@@ -1,6 +1,50 @@
-/# Auto detect text files and perform LF normalization
+# Auto detect text files and perform LF normalization
 * text=auto
 assets/databases/*.db filter=lfs diff=lfs merge=lfs -text
 assets/data/nai_official_random_wordlists.json text eol=lf
 assets/data/random_tag_library.json text eol=lf
 assets/data/tokenizers/* -text
+
+# Keep local verification, diagnostics and documentation out of source archives.
+**/test export-ignore
+**/tests export-ignore
+**/integration_test export-ignore
+**/androidTest export-ignore
+**/RunnerTests export-ignore
+**/*_test.dart export-ignore
+**/docs export-ignore
+**/example export-ignore
+**/examples export-ignore
+**/benchmark export-ignore
+**/benchmarks export-ignore
+**/test_driver export-ignore
+**/fixtures export-ignore
+*.md export-ignore
+**/.gitkeep export-ignore
+/lib/dev export-ignore
+/assets/model3d_editor/spike.html export-ignore
+/assets/database export-ignore
+/assets/images export-ignore
+/assets/icons/ios export-ignore
+/assets/icons/android export-ignore
+/dart_test.yaml export-ignore
+/devtools_options.yaml export-ignore
+/scripts/run_flutter_tests.ps1 export-ignore
+/scripts/test_*.ps1 export-ignore
+/scripts/*_test_images.dart export-ignore
+/scripts/run_cloud_sync_benchmark.ps1 export-ignore
+/scripts/validate_windows_installer_process_handling.ps1 export-ignore
+/tool/cloud_sync export-ignore
+/tool/config/test_constants.dart export-ignore
+/tool/diagnostics export-ignore
+/tool/ole_drag_inspector export-ignore
+/tool/macos_icon/previews export-ignore
+/tool/tag_catalog/benchmark_*.dart export-ignore
+/tool/testing export-ignore
+/tool/.tmp export-ignore
+/dist export-ignore
+/.agents export-ignore
+/.claude export-ignore
+/.codex export-ignore
+/.impeccable export-ignore
+/.mcp.json export-ignore

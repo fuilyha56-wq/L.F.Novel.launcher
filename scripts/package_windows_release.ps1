@@ -4,7 +4,8 @@ param(
   [ValidateSet("Debug", "Release")]
   [string]$BuildMode = "Release",
   [switch]$PortableOnly,
-  [string]$DistDir = "dist"
+  [string]$DistDir = "dist",
+  [switch]$LfnRelease
 )
 
 $ErrorActionPreference = 'Stop'
@@ -99,77 +100,104 @@ $nsisScript = Join-Path $root "installer/windows/nai_launcher.nsi"
 $portablePath = Join-Path $distPath "NAI_Launcher_Windows_${Version}_Portable.zip"
 $installerPath = Join-Path $distPath "NAI_Launcher_Windows_${Version}_Setup.exe"
 
+# LFN uses a fresh runtime-only directory for both package formats.
+# Keep the legacy naming and layout only for callers without -LfnRelease.
+if ($LfnRelease) {
+  if ($BuildMode -ne 'Release') { throw 'LFN requires a Windows Release build.' }
+  . (Join-Path $PSScriptRoot 'stage_windows_runtime.ps1')
+  $portablePath = Join-Path $distPath "LFN_Windows_x64_${Version}_Portable.zip"
+  $installerPath = Join-Path $distPath "LFN_Windows_x64_${Version}_Setup.exe"
+}
+
 if (-not $SkipFlutterBuild) {
   & (Join-Path $PSScriptRoot "verify_nuget.ps1")
   & (Join-Path $PSScriptRoot "verify_flutter_sources.ps1")
   Invoke-CheckedCommand -Command 'flutter' -Arguments @('pub', 'get', '--enforce-lockfile')
   Invoke-CheckedCommand -Command 'flutter' -Arguments @('gen-l10n')
-  Invoke-CheckedCommand -Command 'dart' -Arguments @('run', 'build_runner', 'build', '--delete-conflicting-outputs')
+  Invoke-CheckedCommand -Command 'dart' -Arguments @('run', 'build_runner', 'build')
   $flutterBuildMode = $BuildMode.ToLowerInvariant()
   Invoke-CheckedCommand -Command 'flutter' -Arguments @('build', 'windows', "--$flutterBuildMode")
   & (Join-Path $PSScriptRoot "build_mcp_cli.ps1") `
     -OutputPath (Join-Path $buildPath "nai_launcher_mcp.exe")
 }
 
-Assert-WindowsFlutterRuntime -BundlePath $buildPath
+function New-WindowsPackage([string]$BundlePath) {
+  Assert-WindowsFlutterRuntime -BundlePath $BundlePath
 
-# 便携版更新使用该清单区分应用文件与用户放在程序目录中的个人文件。
-$filesManifestPath = Join-Path $buildPath "app_files_manifest.json"
-if (Test-Path -LiteralPath $filesManifestPath) {
-  Remove-Item -LiteralPath $filesManifestPath -Force
-}
-$managedFiles = Get-ChildItem -LiteralPath $buildPath -File -Recurse |
-  ForEach-Object {
-    $_.FullName.Substring($buildPath.Length).TrimStart([char[]]@('\', '/'))
+  # 便携版更新使用该清单区分应用文件与用户放在程序目录中的个人文件。
+  $filesManifestPath = Join-Path $BundlePath 'app_files_manifest.json'
+  if (Test-Path -LiteralPath $filesManifestPath) {
+    Remove-Item -LiteralPath $filesManifestPath -Force
+  }
+  $managedFiles = Get-ChildItem -LiteralPath $BundlePath -File -Recurse -Force:$LfnRelease |
+    ForEach-Object {
+      $_.FullName.Substring($BundlePath.Length).TrimStart([char[]]@('\', '/'))
+    } |
+    Sort-Object
+  [ordered]@{
+    schemaVersion = 1
+    version = $Version
+    files = @($managedFiles)
   } |
-  Sort-Object
-[ordered]@{
-  schemaVersion = 1
-  version = $Version
-  files = @($managedFiles)
-} |
-  ConvertTo-Json -Depth 4 |
-  Set-Content -LiteralPath $filesManifestPath -Encoding UTF8
+    ConvertTo-Json -Depth 4 |
+    Set-Content -LiteralPath $filesManifestPath -Encoding UTF8
 
-New-Item -ItemType Directory -Force -Path $distPath | Out-Null
+  if ($LfnRelease) {
+    & (Join-Path $PSScriptRoot 'verify_windows_portable_package.ps1') `
+      -DirectoryPath $BundlePath -ExpectedVersion $Version -LfnRelease
+  }
+  New-Item -ItemType Directory -Force -Path $distPath | Out-Null
+  if (Test-Path -LiteralPath $portablePath) {
+    Remove-Item -LiteralPath $portablePath -Force
+  }
+  if ($LfnRelease) {
+    [IO.Compression.ZipFile]::CreateFromDirectory($BundlePath, $portablePath)
+  } else {
+    Compress-Archive -Path (Join-Path $BundlePath '*') -DestinationPath $portablePath -Force
+  }
+  Write-Host "Created Windows portable package: $portablePath"
 
-if (Test-Path -LiteralPath $portablePath) {
-  Remove-Item -LiteralPath $portablePath -Force
+  if ($PortableOnly) { return }
+
+  $makensis = Get-ToolPath `
+    -Name 'makensis.exe' `
+    -FallbackPaths @(
+      "${env:ProgramFiles(x86)}/NSIS/makensis.exe",
+      "${env:ProgramFiles}/NSIS/makensis.exe"
+    )
+  if (Test-Path -LiteralPath $installerPath) {
+    Remove-Item -LiteralPath $installerPath -Force
+  }
+  Invoke-CheckedCommand -Command $makensis -Arguments @(
+    '/INPUTCHARSET'
+    'UTF8'
+    if ($LfnRelease) {
+      '/DAPP_NAME=Love for NAI'
+      '/DPUBLISHER=LFN'
+      '/DINSTALL_DIR=$LOCALAPPDATA\Programs\Love for NAI'
+    }
+    "/DVERSION=$Version"
+    "/DSOURCE_DIR=$BundlePath"
+    "/DOUT_FILE=$installerPath"
+    $nsisScript
+  )
+  if (-not (Test-Path -LiteralPath $installerPath)) {
+    throw "NSIS did not produce installer: $installerPath"
+  }
+  Write-Host "Created Windows installer: $installerPath"
 }
 
-Compress-Archive `
-  -Path (Join-Path $buildPath "*") `
-  -DestinationPath $portablePath `
-  -Force
-
-Write-Host "Created Windows portable package: $portablePath"
-
-if ($PortableOnly) {
+if (!$LfnRelease) {
+  New-WindowsPackage $buildPath
   return
 }
 
-$makensis = Get-ToolPath `
-  -Name "makensis.exe" `
-  -FallbackPaths @(
-    "${env:ProgramFiles(x86)}/NSIS/makensis.exe",
-    "${env:ProgramFiles}/NSIS/makensis.exe"
-  )
-
-if (Test-Path -LiteralPath $installerPath) {
-  Remove-Item -LiteralPath $installerPath -Force
+# Both ZipFile and NSIS File /r must see the same fresh, verified directory.
+$stage = Join-Path $root "tool/.tmp/lfn-win-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Path $stage | Out-Null
+try {
+  Copy-LfnWindowsRuntime -Root $root.Path -Destination $stage
+  New-WindowsPackage $stage
+} finally {
+  Remove-Item -LiteralPath $stage -Recurse -Force
 }
-
-Invoke-CheckedCommand -Command $makensis -Arguments @(
-  "/INPUTCHARSET",
-  "UTF8",
-  "/DVERSION=$Version",
-  "/DSOURCE_DIR=$buildPath",
-  "/DOUT_FILE=$installerPath",
-  $nsisScript
-)
-
-if (-not (Test-Path -LiteralPath $installerPath)) {
-  throw "NSIS did not produce installer: $installerPath"
-}
-
-Write-Host "Created Windows installer: $installerPath"

@@ -4,7 +4,7 @@ setlocal
 set "ROOT=%~dp0.."
 for %%I in ("%ROOT%") do set "ROOT=%%~fI"
 
-pwsh -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\package_windows_release.ps1"
+pwsh -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\scripts\package_windows_release.ps1" -LfnRelease
 if %ERRORLEVEL% neq 0 (
   echo.
   echo [ERROR] Release build failed.

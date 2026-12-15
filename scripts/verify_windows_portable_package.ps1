@@ -4,10 +4,16 @@ param(
   [string]$ArchivePath,
   [Parameter(Mandatory = $true, ParameterSetName = 'Directory')]
   [string]$DirectoryPath,
-  [string]$ExpectedVersion
+  [string]$ExpectedVersion,
+  [switch]$LfnRelease
 )
 
 $ErrorActionPreference = 'Stop'
+$strictRuntime = $LfnRelease -or ($ArchivePath -and
+  [IO.Path]::GetFileName($ArchivePath) -like 'LFN_Windows_x64_*_Portable.zip')
+if ($strictRuntime) {
+  . (Join-Path $PSScriptRoot 'stage_windows_runtime.ps1')
+}
 
 # Path.GetRelativePath needs .NET Core 2.0+, so Windows PowerShell 5.1 has no
 # such method. Callers always pass a descendant, making a prefix cut exact.
@@ -26,7 +32,12 @@ function Get-PathRelativeTo {
 function ConvertTo-PortablePath {
   param([string]$Path)
 
-  $normalized = $Path.Replace('\', '/').TrimStart('/')
+  $normalized = $Path.Replace('\', '/')
+  if ($strictRuntime -and $normalized -ne 'app_files_manifest.json' -and
+      !(Test-LfnRuntimePath $normalized)) {
+    throw "Unexpected file in LFN Windows runtime: $Path"
+  }
+  $normalized = $normalized.TrimStart('/')
   if ([string]::IsNullOrWhiteSpace($normalized)) {
     throw 'Portable package contains an empty file path.'
   }
@@ -39,12 +50,12 @@ function ConvertTo-PortablePath {
 function Assert-WindowsFlutterRuntime {
   param([hashtable]$EntriesByPath)
 
-  foreach ($required in @(
-      'nai_launcher.exe',
-      'nai_launcher_mcp.exe',
-      'flutter_windows.dll',
-      'data/icudtl.dat'
-    )) {
+  $requiredFiles = if ($strictRuntime) {
+    Get-LfnRequiredRuntime
+  } else {
+    'nai_launcher.exe', 'nai_launcher_mcp.exe', 'flutter_windows.dll', 'data/icudtl.dat'
+  }
+  foreach ($required in $requiredFiles) {
     if (-not $EntriesByPath.ContainsKey($required)) {
       throw "Portable package is missing required Windows Flutter runtime file: $required"
     }
@@ -118,7 +129,11 @@ if ($PSCmdlet.ParameterSetName -eq 'Directory') {
   }
 
   $entriesByPath = @{}
-  foreach ($file in Get-ChildItem -LiteralPath $resolvedDirectory -File -Recurse) {
+  foreach ($file in Get-ChildItem -LiteralPath $resolvedDirectory -Recurse -Force:$strictRuntime) {
+    if ($strictRuntime -and ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+      throw "Linked LFN Windows runtime path: $($file.FullName)"
+    }
+    if ($file.PSIsContainer) { continue }
     $relativePath = Get-PathRelativeTo $resolvedDirectory $file.FullName
     $normalized = ConvertTo-PortablePath $relativePath
     if ($entriesByPath.ContainsKey($normalized)) {

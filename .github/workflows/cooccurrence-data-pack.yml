@@ -116,10 +116,3 @@ jobs:
             --latest=false `
             tool/.tmp/cooccurrence/cooccurrence-v2.db.gz `
             tool/.tmp/cooccurrence/manifest.json
-
-      - name: Upload verification report
-        uses: actions/upload-artifact@v4
-        with:
-          name: cooccurrence-data-verification
-          path: tool/.tmp/cooccurrence/verification-report.json
-          if-no-files-found: error

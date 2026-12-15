@@ -25,6 +25,49 @@ jobs:
         uses: actions/checkout@v6
         with:
           lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.gitignore
+            /.metadata
+            /pubspec.yaml
+            /pubspec.lock
+            /analysis_options.yaml
+            /build.yaml
+            /l10n.yaml
+            /LICENSE
+            /lib/
+            /fonts/
+            /assets/
+            /packages/
+            /android/
+            /scripts/verify_lfn_runtime_archive.ps1
+            /scripts/prepare_bundled_database.ps1
+            /scripts/verify_flutter_sources.ps1
+            /tool/database/cooccurrence_source_lock.json
+            /tool/tag_catalog/source_lock.json
+            /tool/tag_catalog/verify_bundled_databases.dart
+            !/lib/dev/
+            !/assets/images/
+            !/assets/database/
+            !/assets/icons/ios/
+            !/assets/icons/android/
+            !**/benchmark/
+            !**/benchmarks/
+            !**/test_driver/
+            !**/fixtures/
+            !**/examples/
+            !/assets/model3d_editor/spike.html
+            !**/androidTest/
+            !**/test/
+            !**/tests/
+            !**/integration_test/
+            !**/example/
+            !**/docs/
+            !**/*_test.dart
+            !**/*.md
+            !**/.gitkeep
 
       - name: Download verified bundled database
         shell: pwsh
@@ -57,7 +100,7 @@ jobs:
         run: flutter gen-l10n
 
       - name: Generate code
-        run: dart run build_runner build --delete-conflicting-outputs
+        run: dart run build_runner build
 
       - name: Verify generated files
         run: git diff --exit-code
@@ -85,7 +128,8 @@ jobs:
           version_code="${BASH_REMATCH[2]}"
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$aapt"
-          package_line="$("$aapt" dump badging "$apk" | head -n 1)"
+          badging="$("$aapt" dump badging "$apk")"
+          package_line="${badging%%$'\n'*}"
           if [[ "$package_line" != *"name='com.aaalice.nai_launcher'"* || \
                 "$package_line" != *"versionCode='$version_code'"* || \
                 "$package_line" != *"versionName='$version'"* ]]; then
@@ -93,20 +137,24 @@ jobs:
             exit 1
           fi
 
-          file_name="NAI_Launcher_Android_${version}_${GITHUB_SHA::7}.apk"
+          file_name="LFN_Android_${version}_universal_${GITHUB_SHA::7}.apk"
           output="dist/$file_name"
           mkdir -p dist
           cp "$apk" "$output"
-          (cd dist && sha256sum "$file_name" > "$file_name.sha256")
+          sha256sum "$output" >> "$GITHUB_STEP_SUMMARY"
           echo "path=$output" >> "$GITHUB_OUTPUT"
+
+      - name: Check universal Android runtime archive
+        shell: pwsh
+        env:
+          APK: ${{ steps.artifact.outputs.path }}
+        run: ./scripts/verify_lfn_runtime_archive.ps1 -Path $env:APK -UniversalAndroid
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NAI-Launcher-Android-${{ github.run_number }}-${{ github.sha }}
-          path: |
-            ${{ steps.artifact.outputs.path }}
-            ${{ steps.artifact.outputs.path }}.sha256
+          name: LFN-Android-${{ github.run_number }}-${{ github.sha }}
+          path: ${{ steps.artifact.outputs.path }}
           if-no-files-found: error
           retention-days: 30
           compression-level: 0

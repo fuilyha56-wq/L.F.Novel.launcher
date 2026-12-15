@@ -1,35 +1,22 @@
 name: Windows portable build
-run-name: Windows ${{ inputs.build-mode || 'release' }} portable
 
 on:
   workflow_dispatch:
-    inputs:
-      build-mode:
-        description: Flutter build mode
-        required: true
-        default: debug
-        type: choice
-        options:
-          - debug
-          - release
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-portable-${{ github.ref }}-${{ inputs.build-mode || 'release' }}
+  group: windows-portable-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: "3.47.5"
   PUB_HOSTED_URL: "https://pub.dev"
-  PORTABLE_RECIPE_VERSION: "2"
-  BUILD_MODE: ${{ inputs.build-mode || 'release' }}
-  BUNDLE_PATH: build/windows/x64/runner/${{ inputs.build-mode == 'debug' && 'Debug' || 'Release' }}
 
 jobs:
   build-windows-portable:
-    name: Build Windows ${{ inputs.build-mode || 'release' }} portable
+    name: Build Windows x64 portable
     # A configured persistent runner is reserved for trusted executable refs.
     if: >-
       vars.WINDOWS_FLUTTER_RUNNER == '' ||
@@ -37,116 +24,106 @@ jobs:
       startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ vars.WINDOWS_FLUTTER_RUNNER || 'windows-2022' }}
     timeout-minutes: 45
-    env:
-      WINDOWS_CACHE_NAMESPACE: ${{ vars.WINDOWS_FLUTTER_RUNNER != '' && 'nai-self-hosted' || 'nai-hosted' }}
-
     steps:
-      - name: Checkout without LFS payloads
+      - name: Checkout runtime and packaging sources
         uses: actions/checkout@v6
         with:
           lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.gitignore
+            /.metadata
+            /.github/actions/prepare-flutter-build/action.yml
+            /pubspec.yaml
+            /pubspec.lock
+            /analysis_options.yaml
+            /l10n.yaml
+            /build.yaml
+            /LICENSE
+            /licenses/
+            /lib/
+            /bin/nai_launcher_mcp.dart
+            /fonts/
+            /assets/
+            /packages/
+            /windows/
+            /scripts/build_mcp_cli.ps1
+            /scripts/package_windows_release.ps1
+            /scripts/prepare_bundled_database.ps1
+            /scripts/stage_windows_runtime.ps1
+            /scripts/verify_flutter_sources.ps1
+            /scripts/verify_lfn_runtime_archive.ps1
+            /scripts/verify_nuget.ps1
+            /scripts/verify_windows_portable_package.ps1
+            !/lib/dev/
+            !/assets/images/
+            !/assets/database/
+            !/assets/icons/ios/
+            !/assets/icons/android/
+            !**/benchmark/
+            !**/benchmarks/
+            !**/test_driver/
+            !**/fixtures/
+            !**/examples/
+            !**/androidTest/
+            !/assets/model3d_editor/spike.html
+            !**/test/
+            !**/tests/
+            !**/integration_test/
+            !**/example/
+            !**/docs/
+            !**/*_test.dart
+            !**/*.md
+            !**/.gitkeep
 
       - name: Download verified bundled database
         shell: pwsh
         run: ./scripts/prepare_bundled_database.ps1
 
-      - name: Fingerprint portable build inputs
-        id: build-inputs
-        shell: pwsh
-        run: |
-          "fingerprint=${{ hashFiles('.github/workflows/windows-portable.yml', '.github/actions/prepare-flutter-build/**', 'scripts/package_windows_release.ps1', 'scripts/verify_windows_portable_package.ps1', 'scripts/verify_nuget.ps1', 'scripts/build_mcp_cli.ps1', 'pubspec.lock', 'pubspec.yaml', 'build.yaml', 'l10n.yaml', 'bin/**', 'lib/**', 'windows/**', 'packages/flutter_inappwebview_windows/**', 'assets/**', 'fonts/**') }}" >> $env:GITHUB_OUTPUT
-
-      - name: Restore exact portable bundle
-        id: portable-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ env.BUNDLE_PATH }}
-          key: ${{ env.WINDOWS_CACHE_NAMESPACE }}-portable-v${{ env.PORTABLE_RECIPE_VERSION }}-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ inputs.build-mode || 'release' }}-${{ steps.build-inputs.outputs.fingerprint }}
-
-      - name: Verify restored portable bundle
-        if: steps.portable-cache.outputs.cache-hit == 'true'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $match = Select-String -Path pubspec.yaml -Pattern '^version:\s*(.+)$'
-          if (!$match) {
-            throw 'pubspec.yaml does not contain a version field.'
-          }
-          $version = $match.Matches[0].Groups[1].Value.Trim() -replace '\+.*$', ''
-          ./scripts/verify_windows_portable_package.ps1 `
-            -DirectoryPath $env:BUNDLE_PATH `
-            -ExpectedVersion $version
-
-      - name: Prepare incremental Flutter build
-        if: steps.portable-cache.outputs.cache-hit != 'true'
+      - name: Prepare Flutter build without reusing application binaries
         uses: ./.github/actions/prepare-flutter-build
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache-namespace: ${{ env.WINDOWS_CACHE_NAMESPACE }}
+          cache-namespace: lfn-portable
           cache-flutter-sdk: ${{ vars.WINDOWS_FLUTTER_SDK_CACHE || 'true' }}
           cache-pub-dependencies: ${{ vars.WINDOWS_PUB_CACHE || 'true' }}
-          cache-windows-build: "true"
 
       - name: Setup NuGet
-        if: steps.portable-cache.outputs.cache-hit != 'true'
         uses: NuGet/setup-nuget@v4
         with:
           nuget-version: latest
 
       - name: Verify NuGet
-        if: steps.portable-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: ./scripts/verify_nuget.ps1
 
-      - name: Build Windows portable
-        if: steps.portable-cache.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: flutter build windows --$env:BUILD_MODE --no-pub
+      - name: Build Windows x64 portable
+        run: flutter build windows --release --no-pub
 
       - name: Build MCP CLI
-        if: steps.portable-cache.outputs.cache-hit != 'true'
         shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $configuration = if ($env:BUILD_MODE -eq 'debug') { 'Debug' } else { 'Release' }
-          ./scripts/build_mcp_cli.ps1 `
-            -OutputPath "build/windows/x64/runner/$configuration/nai_launcher_mcp.exe"
+        run: ./scripts/build_mcp_cli.ps1 -OutputPath 'build/windows/x64/runner/Release/nai_launcher_mcp.exe'
 
-      - name: Package user-ready portable archive
+      - name: Package and verify portable archive
         id: package
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $match = Select-String -Path pubspec.yaml -Pattern '^version:\s*(.+)$'
-          if (!$match) {
-            throw 'pubspec.yaml does not contain a version field.'
-          }
-          $version = $match.Matches[0].Groups[1].Value.Trim() -replace '\+.*$', ''
-          $configuration = if ($env:BUILD_MODE -eq 'debug') { 'Debug' } else { 'Release' }
-          ./scripts/package_windows_release.ps1 `
-            -Version $version `
-            -BuildMode $configuration `
-            -SkipFlutterBuild `
-            -PortableOnly
-          $archive = [IO.Path]::GetFullPath(
-            (Join-Path $env:GITHUB_WORKSPACE "dist/NAI_Launcher_Windows_${version}_Portable.zip")
-          )
-          ./scripts/verify_windows_portable_package.ps1 `
-            -ArchivePath $archive `
-            -ExpectedVersion $version
+          $match = Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)\s*$'
+          if (!$match) { throw 'Missing pubspec version.' }
+          $version = $match.Matches[0].Groups[1].Value
+          ./scripts/package_windows_release.ps1 -LfnRelease -Version $version -SkipFlutterBuild -PortableOnly
+          $archive = "dist/LFN_Windows_x64_${version}_Portable.zip"
+          ./scripts/verify_windows_portable_package.ps1 -LfnRelease -ArchivePath $archive -ExpectedVersion $version
+          ./scripts/verify_lfn_runtime_archive.ps1 -Path $archive
           "archive-path=$archive" >> $env:GITHUB_OUTPUT
-
-      - name: Save exact portable bundle
-        if: steps.portable-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ env.BUNDLE_PATH }}
-          key: ${{ env.WINDOWS_CACHE_NAMESPACE }}-portable-v${{ env.PORTABLE_RECIPE_VERSION }}-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ inputs.build-mode || 'release' }}-${{ steps.build-inputs.outputs.fingerprint }}
 
       - name: Upload Windows portable artifact
         uses: actions/upload-artifact@v6
         with:
-          name: nai-launcher-windows-${{ inputs.build-mode || 'release' }}-portable
+          name: lfn-windows-x64-portable
           path: ${{ steps.package.outputs.archive-path }}
           if-no-files-found: error
           retention-days: 7

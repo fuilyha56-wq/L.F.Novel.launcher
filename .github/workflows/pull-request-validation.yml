@@ -111,6 +111,8 @@ jobs:
               - 'pubspec.yaml'
               - 'scripts/build_mcp_cli.ps1'
               - 'scripts/package_windows_release.ps1'
+              - 'scripts/stage_windows_runtime.ps1'
+              - 'scripts/verify_lfn_runtime_archive.ps1'
               - 'scripts/verify_windows_portable_package.ps1'
               - 'scripts/validate_windows_installer_process_handling.ps1'
               - 'windows/**'
@@ -158,6 +160,14 @@ jobs:
         shell: pwsh
         run: ./scripts/prepare_bundled_database.ps1
 
+      - name: Validate installer process handling separately from packaging
+        if: matrix.shard == 0
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          if ($LASTEXITCODE) { throw 'NSIS setup failed.' }
+          ./scripts/validate_windows_installer_process_handling.ps1
+
       - name: Test Windows portable package verifier
         if: matrix.shard == 0
         shell: pwsh
@@ -185,15 +195,6 @@ jobs:
           ./scripts/run_flutter_tests.ps1
           -TotalShards 6 -ShardIndex ${{ matrix.shard }}
           -TimeoutSeconds 570 -NoPub
-          -ReportPath tool/.tmp/ci-tests/results.json
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-shard-${{ matrix.shard }}
-          path: tool/.tmp/ci-tests/*.json
-          if-no-files-found: warn
 
   cloud-sync-benchmark:
     name: Cloud-sync performance budgets
@@ -215,13 +216,6 @@ jobs:
       - name: Verify cloud-sync performance budgets
         shell: pwsh
         run: ./scripts/run_cloud_sync_benchmark.ps1
-      - name: Upload benchmark evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cloud-sync-benchmark
-          path: tool/.tmp/cloud-sync-benchmark/*.json
-          if-no-files-found: warn
 
   tests:
     name: Test
@@ -273,10 +267,62 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - name: Checkout without LFS payloads
+      - name: Checkout Windows build inputs
         uses: actions/checkout@v6
         with:
           lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: &windows_sources |
+            /.gitattributes
+            /.gitignore
+            /.metadata
+            /.github/actions/prepare-flutter-build/action.yml
+            /pubspec.yaml
+            /pubspec.lock
+            /analysis_options.yaml
+            /l10n.yaml
+            /build.yaml
+            /LICENSE
+            /licenses/
+            /lib/
+            /bin/nai_launcher_mcp.dart
+            /fonts/
+            /assets/
+            /packages/
+            /windows/
+            /installer/windows/nai_launcher.nsi
+            /scripts/build_mcp_cli.ps1
+            /scripts/package_windows_release.ps1
+            /scripts/prepare_bundled_database.ps1
+            /scripts/stage_windows_runtime.ps1
+            /scripts/verify_flutter_sources.ps1
+            /scripts/verify_lfn_runtime_archive.ps1
+            /scripts/verify_nuget.ps1
+            /scripts/verify_windows_portable_package.ps1
+            /tool/database/cooccurrence_source_lock.json
+            /tool/tag_catalog/source_lock.json
+            /tool/tag_catalog/verify_bundled_databases.dart
+            !/lib/dev/
+            !/assets/images/
+            !/assets/database/
+            !/assets/icons/ios/
+            !/assets/icons/android/
+            !/assets/model3d_editor/spike.html
+            !**/benchmark/
+            !**/benchmarks/
+            !**/fixtures/
+            !**/test_driver/
+            !**/androidTest/
+            !**/test/
+            !**/tests/
+            !**/integration_test/
+            !**/example/
+            !**/examples/
+            !**/docs/
+            !**/*_test.dart
+            !**/*.md
+            !**/.gitkeep
 
       - name: Download verified bundled database
         shell: pwsh
@@ -286,8 +332,7 @@ jobs:
         uses: ./.github/actions/prepare-flutter-build
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache-namespace: nai-hosted
-          cache-windows-build: "true"
+          cache-namespace: lfn-windows-validation
 
       - name: Setup NuGet
         uses: NuGet/setup-nuget@v4
@@ -311,10 +356,13 @@ jobs:
     timeout-minutes: 40
 
     steps:
-      - name: Checkout without LFS payloads
+      - name: Checkout Windows build inputs
         uses: actions/checkout@v6
         with:
           lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: *windows_sources
 
       - name: Download verified bundled database
         shell: pwsh
@@ -324,8 +372,7 @@ jobs:
         uses: ./.github/actions/prepare-flutter-build
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache-namespace: nai-hosted
-          cache-windows-build: "true"
+          cache-namespace: lfn-windows-validation
 
       - name: Setup NuGet
         uses: NuGet/setup-nuget@v4
@@ -350,10 +397,6 @@ jobs:
         shell: pwsh
         run: ./scripts/build_mcp_cli.ps1 -OutputPath build/windows/x64/runner/Release/nai_launcher_mcp.exe
 
-      - name: Validate installer process handling
-        shell: pwsh
-        run: ./scripts/validate_windows_installer_process_handling.ps1
-
       - name: Package Windows artifacts
         shell: pwsh
         run: |
@@ -362,9 +405,9 @@ jobs:
           if (!$match) {
             throw 'pubspec.yaml does not contain a version field.'
           }
-          $version = $match.Matches[0].Groups[1].Value.Trim() -replace '\+.*$', ''
+          $version = $match.Matches[0].Groups[1].Value.Trim()
           ./scripts/package_windows_release.ps1 `
-            -Version $version `
+            -LfnRelease -Version $version `
             -SkipFlutterBuild
 
       - name: Verify packaged artifacts
@@ -372,10 +415,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $match = Select-String -Path pubspec.yaml -Pattern '^version:\s*(.+)$'
-          $version = $match.Matches[0].Groups[1].Value.Trim() -replace '\+.*$', ''
+          $version = $match.Matches[0].Groups[1].Value.Trim()
           $required = @(
-            "dist/NAI_Launcher_Windows_${version}_Setup.exe",
-            "dist/NAI_Launcher_Windows_${version}_Portable.zip"
+            "dist/LFN_Windows_x64_${version}_Setup.exe",
+            "dist/LFN_Windows_x64_${version}_Portable.zip"
           )
           foreach ($path in $required) {
             if (!(Test-Path -LiteralPath $path)) {
@@ -383,8 +426,9 @@ jobs:
             }
           }
           ./scripts/verify_windows_portable_package.ps1 `
-            -ArchivePath $required[1] `
+            -LfnRelease -ArchivePath $required[1] `
             -ExpectedVersion $version
+          ./scripts/verify_lfn_runtime_archive.ps1 -Path $required[1]
 
   result:
     name: PR validation

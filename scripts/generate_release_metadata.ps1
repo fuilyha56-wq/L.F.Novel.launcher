@@ -1,4 +1,4 @@
-﻿param(
+param(
   [Parameter(Mandatory = $true)]
   [string]$AssetDirectory,
 
@@ -25,7 +25,7 @@ function Get-AssetInfo {
       platform = 'windows'
       type = 'windows-installer'
       label = 'Windows 安装版'
-      description = '推荐普通用户使用，支持应用内一键更新。'
+      description = '下载 Setup x64，核对文件后运行安装程序。'
     }
   }
   if ($name -match '_Windows_.*_Portable\.zip$') {
@@ -33,7 +33,7 @@ function Get-AssetInfo {
       platform = 'windows'
       type = 'windows-portable'
       label = 'Windows 便携版'
-      description = '解压即用，支持应用内一键更新，适合放在自定义目录。'
+      description = '将 Portable x64 解压到独立目录后运行。'
     }
   }
   if ($name -match '_macOS_.*_Portable\.zip$') {
@@ -51,7 +51,7 @@ function Get-AssetInfo {
       type = 'android-apk'
       abi = $abi
       label = "Android APK ($abi)"
-      description = '下载后由 Android 系统确认并安装更新。'
+      description = '核对架构与文件后，由 Android 系统确认安装。'
     }
   }
   if ($name -match '_Android_.*\.apk$') {
@@ -60,7 +60,7 @@ function Get-AssetInfo {
       type = 'android-apk'
       abi = $null
       label = 'Android APK'
-      description = '下载后由 Android 系统确认并安装更新。'
+      description = '核对架构与文件后，由 Android 系统确认安装。'
     }
   }
   return $null
@@ -98,7 +98,7 @@ function Get-ChangelogSection {
 
   $changelogPath = Join-Path (Resolve-Path ".") "CHANGELOG.md"
   if (-not (Test-Path -LiteralPath $changelogPath)) {
-    return "本次发布见 CHANGELOG.md。"
+    return "Love for NAI $Version"
   }
 
   $lines = Get-Content -Path $changelogPath -Encoding UTF8
@@ -112,7 +112,7 @@ function Get-ChangelogSection {
   }
 
   if ($start -lt 0) {
-    return "本次发布见 CHANGELOG.md。"
+    return "Love for NAI $Version"
   }
 
   $end = $lines.Count
@@ -125,7 +125,7 @@ function Get-ChangelogSection {
 
   $section = $lines[$start..($end - 1)] -join [Environment]::NewLine
   if ([string]::IsNullOrWhiteSpace($section)) {
-    return "本次发布见 CHANGELOG.md。"
+    return "Love for NAI $Version"
   }
   return $section.Trim()
 }
@@ -197,7 +197,7 @@ $changelogSection = Get-ChangelogSection -Version ($Version -replace '\+.*$', ''
 $manifest = [ordered]@{
   version = $Version
   tag = $Tag
-  name = "NAI Launcher $Tag"
+  name = "Love for NAI $Tag"
   publishedAt = (Get-Date).ToUniversalTime().ToString('o')
   releaseNotes = $changelogSection
   assets = $assets
@@ -279,7 +279,7 @@ if ($androidBadges.Count -gt 0) {
   $downloadRows += "| **Android** | $androidCell |"
 }
 $releaseLines = @(
-  "# NAI Launcher $Tag",
+  "# Love for NAI $Tag",
   "",
   "## 📥 按系统下载",
   "",
@@ -291,9 +291,7 @@ $releaseLines = @(
 $releaseLines += $downloadRows
 $releaseLines += @(
   '',
-  '> **应用内更新：** Windows 安装版用户无需手动下载。应用会自动选择 Setup x64，完成下载与 SHA256 校验后退出旧版本、静默安装并重新启动。Portable 版也支持应用内自动更新和失败回滚；Android 应用内更新会自动按设备架构下载对应 APK。',
-  '',
-  '> **安装提示：** Android 下载 APK 后由系统确认更新（大多数手机选 `arm64-v8a`）；macOS 当前需下载 ZIP 后手动替换应用。Windows Setup 为普通用户的推荐版本，Portable 适合放在自定义目录。',
+  '> **安装提示：** Android 下载 APK 后由系统确认安装（大多数手机选 `arm64-v8a`）；macOS 当前需下载 ZIP 后手动替换应用。Windows Setup 为普通用户的推荐版本，Portable 适合放在自定义目录。',
   "",
   "## 📝 更新内容",
   "",
@@ -301,7 +299,7 @@ $releaseLines += @(
   "",
   "## 🔐 文件校验",
   "",
-  '本次 Release 附带 `checksums.txt` 和 `release_manifest.json`。应用内更新会同时校验文件大小与 SHA256，校验失败不会启动安装。'
+  '安装前请按 `release_manifest.json` 中对应的文件名核对大小和 SHA-256；不一致时请停止安装。'
 )
 
 $releaseNotes = $releaseLines -join [Environment]::NewLine

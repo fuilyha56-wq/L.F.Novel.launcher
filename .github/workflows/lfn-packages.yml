@@ -1,0 +1,225 @@
+name: LFN packages (build only)
+
+on:
+  workflow_dispatch:
+
+# No signing environments, publication permissions, release tags or updater feeds.
+permissions:
+  contents: read
+
+concurrency:
+  group: lfn-packages-${{ github.sha }}
+  cancel-in-progress: false
+
+env:
+  PUB_HOSTED_URL: https://pub.dev
+  FLUTTER_VERSION: '3.47.5'
+
+jobs:
+  packages:
+    if: github.ref == 'refs/heads/main'
+    name: Package ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Android
+            runner: ubuntu-latest
+            count: 3
+          - platform: Windows
+            runner: windows-2022
+            count: 2
+          - platform: macOS
+            runner: macos-latest
+            count: 1
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 65
+    steps:
+      - name: Get only runtime and packaging sources
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.gitignore
+            /.metadata
+            /.github/actions/prepare-flutter-build/action.yml
+            /pubspec.yaml
+            /pubspec.lock
+            /analysis_options.yaml
+            /build.yaml
+            /l10n.yaml
+            /LICENSE
+            /licenses/
+            /lib/
+            /bin/nai_launcher_mcp.dart
+            /fonts/
+            /assets/
+            /packages/
+            /windows/
+            /macos/
+            /android/
+            /installer/windows/nai_launcher.nsi
+            /scripts/build_mcp_cli.ps1
+            /scripts/package_windows_release.ps1
+            /scripts/prepare_bundled_database.ps1
+            /scripts/stage_windows_runtime.ps1
+            /scripts/verify_flutter_sources.ps1
+            /scripts/verify_lfn_runtime_archive.ps1
+            /scripts/verify_nuget.ps1
+            /scripts/verify_windows_portable_package.ps1
+            /tool/database/cooccurrence_source_lock.json
+            /tool/tag_catalog/source_lock.json
+            /tool/tag_catalog/verify_bundled_databases.dart
+            !/lib/dev/
+            !/assets/images/
+            !/assets/database/
+            !/assets/icons/ios/
+            !/assets/icons/android/
+            !/assets/model3d_editor/spike.html
+            !/macos/RunnerTests/
+            !**/benchmark/
+            !**/benchmarks/
+            !**/test_driver/
+            !**/fixtures/
+            !**/examples/
+            !**/androidTest/
+            !**/test/
+            !**/tests/
+            !**/integration_test/
+            !**/example/
+            !**/docs/
+            !**/*_test.dart
+            !**/*.md
+            !**/.gitkeep
+
+      - name: Verify build input and download pinned database
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Unexpected checkout.' }
+          $version = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+(?:-[\w.-]+)?\+[0-9]+)\s*$'
+          if (!$version) { throw 'Missing app version and build number.' }
+          "APP_VERSION=$($version.Matches[0].Groups[1].Value)" >> $env:GITHUB_ENV
+          ./scripts/prepare_bundled_database.ps1
+
+      - uses: actions/setup-java@v4
+        if: runner.os == 'Linux'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: NuGet/setup-nuget@v4
+        if: runner.os == 'Windows'
+        with:
+          nuget-version: latest
+      - name: Prepare Windows packaging tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/verify_nuget.ps1
+          choco install nsis -y --no-progress
+      - name: Prepare Flutter and generate runtime code
+        uses: ./.github/actions/prepare-flutter-build
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache-namespace: lfn-packages
+      - name: Validate databases and locked dependencies
+        shell: pwsh
+        run: |
+          dart run tool/tag_catalog/verify_bundled_databases.dart
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git diff --exit-code -- pubspec.yaml pubspec.lock lib/l10n
+
+      - name: Build Android packages with the runner debug certificate
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build apk --release --no-pub --split-per-abi \
+            --target-platform android-arm64,android-arm,android-x64 \
+            --android-project-arg=force-version-code-ignoring-abi=true
+          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          mkdir dist
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+            "$tools" verify --verbose --print-certs "$apk"
+            badging="$(dirname "$tools")/aapt"
+            package="$("$badging" dump badging "$apk")"
+            line="${package%%$'\n'*}"
+            [[ "$line" == *"name='com.aaalice.nai_launcher'"* ]]
+            [[ "$line" == *"versionCode='${APP_VERSION##*+}'"* ]]
+            [[ "$line" == *"versionName='${APP_VERSION%+*}'"* ]]
+            [[ "$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ {print $2}' | sort -u)" == "$abi" ]]
+            cp "$apk" "dist/LFN_Android_${APP_VERSION}_${abi}_Preview.apk"
+          done
+
+      - name: Package Windows x64 portable and installer from the same runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          flutter build windows --release --no-pub
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/build_mcp_cli.ps1 -OutputPath 'build/windows/x64/runner/Release/nai_launcher_mcp.exe'
+          ./scripts/package_windows_release.ps1 -Version $env:APP_VERSION -SkipFlutterBuild -LfnRelease
+          $zip = "dist/LFN_Windows_x64_$($env:APP_VERSION)_Portable.zip"
+          ./scripts/verify_windows_portable_package.ps1 -LfnRelease -ArchivePath $zip -ExpectedVersion $env:APP_VERSION
+
+      - name: Build macOS app and MCP CLI
+        if: runner.os == 'macOS'
+        shell: pwsh
+        run: |
+          flutter build macos --release --no-pub
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $dir = 'build/macos/Build/Products/Release'
+          $apps = @(Get-ChildItem -LiteralPath $dir -Filter '*.app' -Directory)
+          if ($apps.Count -ne 1) { throw 'Expected one built app.' }
+          if ($apps[0].Name -cne 'Love for NAI.app') {
+            Rename-Item -LiteralPath $apps[0].FullName -NewName 'Love for NAI.app'
+          }
+          ./scripts/build_mcp_cli.ps1 -OutputPath "$dir/Love for NAI.app/Contents/MacOS/nai_launcher_mcp"
+      - name: Ad-hoc sign and archive the macOS bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app='build/macos/Build/Products/Release/Love for NAI.app'
+          plutil -replace CFBundleName -string 'Love for NAI' "$app/Contents/Info.plist"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          mkdir dist
+          archive="dist/LFN_macOS_${APP_VERSION}_Portable.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
+          unzip -tq "$archive"
+
+      - name: Verify each package and record SHA-256 in the build summary
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -LiteralPath dist -Force)
+          if ($files.Count -ne ${{ matrix.count }}) { throw 'Unexpected artifact count.' }
+          'Preview packages only. No production signing or cloud OAuth configuration.' >> $env:GITHUB_STEP_SUMMARY
+          foreach ($file in $files) {
+            if ($file.PSIsContainer -or !$file.Length -or $file.Name -cnotmatch '^LFN_[\w.+-]+\.(apk|zip|exe)$') {
+              throw "Unexpected output: $file"
+            }
+            if ($file.Extension -eq '.exe') {
+              if (!$IsWindows -or $file.Name -notlike '*_Setup.exe') { throw 'Unexpected installer.' }
+            } else {
+              ./scripts/verify_lfn_runtime_archive.ps1 -Path $file.FullName
+            }
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            "- $($file.Name) : $hash" >> $env:GITHUB_STEP_SUMMARY
+            Write-Host "$hash  $($file.Name)"
+          }
+      - name: Upload only the application packages
+        uses: actions/upload-artifact@v6
+        with:
+          name: LFN-${{ matrix.platform }}-Preview-${{ github.sha }}
+          path: |
+            dist/LFN_*.apk
+            dist/LFN_*.zip
+            dist/LFN_*.exe
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
