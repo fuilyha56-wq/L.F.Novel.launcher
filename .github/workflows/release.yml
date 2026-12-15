@@ -1002,5 +1002,6 @@ jobs:
             release-assets/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Portable.zip
             release-assets/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Setup.exe
             release-assets/release_manifest.json
+            release-assets/checksums.txt
           draft: false
           prerelease: ${{ needs.prepare.outputs.prerelease }}
