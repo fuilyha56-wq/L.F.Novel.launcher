@@ -42,6 +42,7 @@ class LfnAccountCoordinator {
   Future<void> activate({
     LfnClient? exchanged,
     SavedAccount? stored,
+    Duration? identityTimeout,
     required bool addOnly,
     required void Function(LfnSession session) commit,
     required void Function(LfnSession session) expire,
@@ -78,7 +79,14 @@ class LfnAccountCoordinator {
         _check(captured);
       }
       if (client == null) throw const LfnException('invalid_session');
-      final identity = await client.identity();
+      // 仅限时身份探测。超时进入 finally 关闭本次客户端，任何迟到结果都无法发布会话。
+      final request = client.identity();
+      final identity = identityTimeout == null
+          ? await request
+          : await request.timeout(
+              identityTimeout,
+              onTimeout: () => throw const LfnException('timeout'),
+            );
       _check(captured);
       final origin = client.origin;
       final previous = before.accounts

@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce/hive_ce.dart';
 
 import '../constants/storage_keys.dart';
+import '../utils/hive_startup_box_opener.dart';
+import '../utils/hive_storage_helper.dart';
 
 final generationHistoryBoxStorageProvider =
     Provider<GenerationHistoryBoxStorage>(
@@ -16,6 +18,14 @@ class GenerationHistoryBoxStorage {
   LazyBox<dynamic> get _box => Hive.lazyBox<dynamic>(StorageKeys.historyBox);
 
   bool get isOpen => Hive.isBoxOpen(StorageKeys.historyBox);
+
+  Future<void> ensureOpen() async {
+    if (isOpen) return;
+    await HiveStartupBoxOpener.openLazyBox<dynamic>(
+      StorageKeys.historyBox,
+      hivePath: await HiveStorageHelper.instance.getPath(),
+    );
+  }
 
   Future<Object?> read(String key) => _box.get(key);
 

@@ -3,15 +3,17 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
 
 void main() {
+  final png = img.encodePng(img.Image(width: 1, height: 1));
   late Directory directory;
   late File source;
   setUp(() async {
     await Directory('tool/.tmp').create(recursive: true);
     directory = await Directory('tool/.tmp').createTemp('watermark-transfer-');
-    source = await File('${directory.path}/source.png').writeAsBytes([1, 2, 3]);
+    source = await File('${directory.path}/source.png').writeAsBytes(png);
   });
   tearDown(() async => directory.delete(recursive: true));
 
@@ -46,7 +48,7 @@ void main() {
     () async {
       var writes = 0;
       final cache = ShareImageTransferCache(
-        imageBytes: Uint8List.fromList([1, 2, 3]),
+        imageBytes: Uint8List.fromList(png),
         fileName: 'source.png',
         sourceFilePath: source.path,
         prepareImage: prepare,
@@ -62,7 +64,7 @@ void main() {
         transform: markA,
       );
       expect(marked.path, isNot(source.path));
-      expect(await marked.readAsBytes(), [1, 2, 3, 4]);
+      expect(await marked.readAsBytes(), [...png, 4]);
       final stripped = await cache.prepareFile(stripMetadata: true);
       expect(await stripped.readAsBytes(), [9]);
       final both = await cache.prepareFile(
@@ -81,7 +83,7 @@ void main() {
         same(marked),
       );
       expect(writes, 4);
-      expect(await source.readAsBytes(), [1, 2, 3]);
+      expect(await source.readAsBytes(), png);
     },
   );
 
@@ -96,7 +98,7 @@ void main() {
       addTearDown(service.clearAll);
       void enqueue(ShareImageTransform? transform) => service.enqueue(
         imageId: 'history-1',
-        imageBytes: Uint8List.fromList([1, 2, 3]),
+        imageBytes: Uint8List.fromList(png),
         fileName: 'source.png',
         sourceFilePath: source.path,
         stripMetadata: false,
@@ -114,7 +116,7 @@ void main() {
         stripMetadata: false,
         transform: a,
       );
-      expect(await first!.readAsBytes(), [1, 2, 3, 4]);
+      expect(await first!.readAsBytes(), [...png, 4]);
 
       final gate = Completer<void>();
       final b = transform('b', 5, gate: gate);
@@ -136,11 +138,11 @@ void main() {
         transform: b,
       );
       expect(second!.path, isNot(first.path));
-      expect(await second.readAsBytes(), [1, 2, 3, 5]);
+      expect(await second.readAsBytes(), [...png, 5]);
       await service.clearAll();
       expect(await first.exists(), isFalse);
       expect(await second.exists(), isFalse);
-      expect(await source.readAsBytes(), [1, 2, 3]);
+      expect(await source.readAsBytes(), png);
     },
   );
 
@@ -163,7 +165,7 @@ void main() {
       addTearDown(service.clearAll);
       service.enqueue(
         imageId: 'history-1',
-        imageBytes: Uint8List.fromList([1, 2, 3]),
+        imageBytes: Uint8List.fromList(png),
         fileName: 'source.png',
         sourceFilePath: source.path,
         stripMetadata: false,
@@ -184,7 +186,7 @@ void main() {
         ShareImagePreparationStatus.failed,
       );
       final cache = ShareImageTransferCache(
-        imageBytes: Uint8List.fromList([1, 2, 3]),
+        imageBytes: Uint8List.fromList(png),
         fileName: 'source.png',
         sourceFilePath: source.path,
         prepareImage: prepare,
@@ -199,7 +201,7 @@ void main() {
         throwsStateError,
       );
       expect(writes, 0);
-      expect(await source.readAsBytes(), [1, 2, 3]);
+      expect(await source.readAsBytes(), png);
     },
   );
 }

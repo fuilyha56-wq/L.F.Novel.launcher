@@ -152,6 +152,8 @@ class _AddToLibraryDialogState extends ConsumerState<AddToLibraryDialog> {
     try {
       // 获取 notifier 和当前词库
       final notifier = ref.read(tagLibraryNotifierProvider.notifier);
+      await notifier.whenLoaded;
+      if (!mounted) return;
       final currentLibrary = ref.read(tagLibraryNotifierProvider).library;
 
       if (currentLibrary == null) {

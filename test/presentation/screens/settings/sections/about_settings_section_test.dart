@@ -130,7 +130,11 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('应用信息'), findsOneWidget);
-    expect(find.text('更新'), findsOneWidget);
+    expect(find.text('Love for nai 启动器'), findsOneWidget);
+    expect(find.textContaining('NovelAI 第三方客户端'), findsNothing);
+    expect(find.textContaining('LFN 画廊 (Love for NAI)'), findsOneWidget);
+    expect(find.textContaining('分块超分'), findsOneWidget);
+    expect(find.text('LFN 版本更新'), findsOneWidget);
     expect(find.textContaining('1.0.0'), findsOneWidget);
 
     // 导出诊断日志不依赖更新服务，就绪前必须照常可点。

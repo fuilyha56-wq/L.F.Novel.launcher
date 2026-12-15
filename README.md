@@ -1,44 +1,60 @@
-# NAI Launcher
+# Love for nai 启动器
 
 <p align="center">
   简体中文 · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.en-US.md">English</a>
 </p>
 
 <p align="center">
-  <img src="assets/icons/Icon.png" alt="NAI Launcher 图标" width="112">
+  <img src="assets/icons/Icon.png" alt="Love for nai 启动器图标" width="112">
 </p>
 
 <p align="center">
-  <strong>不只是生成图片，而是把整套 NovelAI 创作流程装进一个应用。</strong>
+  <strong>在启动器里生成图片、分块放大、整理原图，再把选中的作品投稿到 LFN 画廊。</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/Aaalice233/Aaalice_NAI_Launcher?display_name=tag&sort=semver" alt="最新版本"></a>
-  <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Android-可用-6f7785" alt="支持平台">
+  <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases"><img src="https://img.shields.io/badge/LFN-Releases-5865F2" alt="LFN 版本与下载"></a>
+  <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher"><img src="https://img.shields.io/badge/GitHub-LFN-373a40?logo=github" alt="LFN · GitHub"></a>
   <img src="https://img.shields.io/badge/license-MIT-5b8c5a" alt="MIT License">
-  <a href="https://discord.gg/R48n6GwXzD"><img src="https://img.shields.io/badge/Discord-加入社区-5865F2?logo=discord&logoColor=white" alt="Discord 社区"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/latest">下载最新版</a> ·
+  <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases">LFN 版本与下载</a> ·
   <a href="CHANGELOG.md">查看更新记录</a> ·
-  <a href="https://github.com/Aaalice233/Aaalice_NAI_Launcher/issues">反馈问题</a> ·
-  <a href="https://discord.gg/R48n6GwXzD">加入 Discord</a>
+  <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/issues">反馈问题</a>
 </p>
 
-> NAI Launcher 是社区开发的第三方客户端，并非 NovelAI 官方产品。使用在线功能前，请准备自己的 NovelAI 账号，并遵守相关服务条款、内容规则与当地法律。
+这是 **Love for nai 启动器**，基于 Aaalice233 与社区贡献者开发的 [NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher)。原项目的 **16 套主题** 均保留，可在「设置 → 外观」分别选择浅色和深色主题。跳过登录也能整理本地图库和词库。
 
-NAI Launcher 面向经常使用 NovelAI 的图像创作者。生成、改图、Prompt、角色、参考图、图库、队列和智能代理都能在同一套工作流里衔接；Windows、macOS 与 Android 共享核心能力，不登录也能先使用本地工具。
+> “官方”仅指 LFN。启动器同时是 NovelAI 第三方客户端，并非 NovelAI 官方产品。请遵守所用服务的条款、内容规则与当地法律。
 
-## ✨ 一套完整的创作流程
+## 使用启动器内置的 LFN 原生功能
 
-| 你要做什么 | NAI Launcher 可以怎么帮你 |
+1. **选择账号。** 在登录页选「LFN」，核对 HTTPS 站点，点击「获取登录方式」。按站点开放的方式注册或登录，需要时完成两步验证。可在账号菜单中切换身份。LFN 与 NovelAI 的登录状态、可用模型和余额相互独立，AFF 与 Anlas 不通用。
+2. **生成图片。** 选择当前账号可用的标准模型，填写提示词并设置参数。旧草稿或队列任务中的模型已下架时，请重新选模并创建任务；启动器不会自动换用其他模型扣费。**每批单独确认，AFF 预估不锁价**。请核对站点、账号、图包抵扣和个人余额支出，实际扣费以站点结算为准。提交后取消仍可能计费；结果不明时先查扣费记录，再决定是否重试。生成区分别显示预估消耗与总余额，单位为 AFF。
+3. **放大图片。** 从「更多」或桌面侧栏打开独立的「分块超分」，选源图、倍率和模型，查看分块数与预计费用。确认后，LFN 按块重绘并拼接，可查看进度或取消。每块单独计费，取消不退还已完成部分的费用。也可在智能代理（Agent）中请求分块超分，上传原图和费用仍需确认。正向和负向提示词都能从词库插入。若原件超出站点验签上限，请保留当前任务，待站点支持后重试交付，不必重新绘制。
+
+> 如果站点接入 NewAPI 但未启用严格计费，扣费渠道可能不明确。此时启动器会暂停提交，不会自行改用其他余额。
+
+| 你想做什么 | 在哪里操作 |
+| --- | --- |
+| **浏览作品与活动榜** | 在「在线画廊」选择 **LFN 画廊 (Love for NAI)**，按标题、作者或标签搜索，预览作品并收藏。仅此来源显示「当期活动榜」，可按活动、周期和分榜查看排名。 |
+| **筛选分级** | 点击画廊顶栏的彩色圆点菜单。默认勾选 G、R13、R17；可单独勾选 R18、R18G，或点「全部」。需要登录或成年确认时，按菜单提示开启。站点把 R17 和 R18 分在同组，启动器仍分别筛选。选择按站点和账号保存在本机。 |
+| **发送到智能体** | 在生成预览或图片详情的更多菜单中，将原图追加到当前聊天输入栏。检查草稿后自行发送。 |
+| **投稿** | 图片详情右上角的「复制图像」「创建无元数据副本」「上传到 LFN 画廊」是独立操作。选择上传后，核对图片、分级和参数公开范围，再确认投稿。复制或另存不会自动投稿。 |
+| **管理投稿** | 在「更多」或桌面侧栏打开「LFN 创作者工作台」。在「我的发布」查看审核状态，在「活动投稿」查看参赛作品，在「数据分析」查看获赞、导入和下载等统计。 |
+| **保存原件与副本** | LFN 签名原件按原始字节保留，避免破坏官方水印与签名。符合条件的普通静态图片可另存为无元数据 PNG。当前缺少可验证的签名衍生证明，LFN 签名图片暂不支持创建无元数据副本，启动器也不会用原图代替。 |
+| **设置个人水印** | 在「设置 → 安全与分享」管理多层文字和 Logo 水印预设。可选择生成后另存水印副本，默认关闭，保留原图。在编辑器中可直接应用或保存；另存、重命名、复制、设为默认、从默认新建与删除位于管理菜单。 |
+
+## ✨ 当前可用的创作流程
+
+| 你要做什么 | LFN 启动器可以怎么帮你 |
 | --- | --- |
 | **开始创作** | 写 Prompt、选模型和参数，加入角色、Vibe、Precise Reference 或源图。 |
 | **反复调整** | 图生图、局部重绘、扩图、变体、增强，随时从历史图片取回部分参数。 |
-| **批量处理** | 把多组任务交给队列，暂停、继续、排序、重试，并查看真实进度与 Anlas 消耗。 |
+| **批量处理** | 在队列中查看进度，暂停、继续、排序或重试任务。NovelAI 使用 Anlas，LFN 生图按 AFF 预估单独确认。 |
 | **沉淀素材** | 将作品放进本地图库，把标签、Vibe 和精准参考整理成可搜索、可分类的个人资源库。 |
-| **寻找灵感** | 搜索多个在线画廊，查看原始 Prompt 与生成信息，再送回生成页继续创作。 |
+| **寻找灵感** | 搜索多个在线画廊，在作品允许时查看或复用公开的提示词和参数。 |
 | **跨工具与设备** | 连接 Krita、ComfyUI 和云备份，让桌面创作流程延续到 Android。 |
 
 ## 🚀 功能全览
@@ -76,7 +92,7 @@ NAI Launcher 面向经常使用 NovelAI 的图像创作者。生成、改图、P
 - Vibe 与 Precise Reference 都有独立资源库，可分类、搜索、预览、批量管理，并直接送到当前生成任务。
 - 重绘编辑器提供画笔、蒙版、Focused Inpaint 区域和画布扩展；也可以先让智能代理准备蒙版或扩图草稿，再由你检查后提交。
 - 支持从 NovelAI 图片元数据读取模型、尺寸、采样器、Steps、CFG、Seed、角色词等内容，并选择性恢复；下次导入会沿用上次勾选的项目。导入角色时可以覆盖现有角色，也可以按原图顺序增添到末尾。
-- Android 可从 Discord 等应用将单张图片或图片直链分享到 NAI Launcher，读取图片后选择提取元数据、图生图或参考图等用途；图片直链需可访问，恢复参数需原图保留元数据。
+- Android 可从 Discord 等应用将单张图片或图片直链分享到 LFN 启动器，读取图片后选择提取元数据、图生图或参考图等用途；图片直链需可访问，恢复参数需原图保留元数据。
 
 ### 🗂️ 本地图库与作品整理
 
@@ -84,7 +100,9 @@ NAI Launcher 面向经常使用 NovelAI 的图像创作者。生成、改图、P
 - 图片详情会整理正负面 Prompt、固定词、角色词与完整生成参数，可以整组复制，也可以只取需要的部分。
 - 支持批量分类、收藏、移动与删除，并提供图片对比、幻灯片、水印、打码副本和多种查看方式。
 - 在本地图库看大图时，可从顶栏或窄屏的「⋮」菜单删除当前图片，也可按默认快捷键 Delete。确认后会永久删除文件。
-- 在“设置 → 安全与分享”中可独立开启“复制/拖拽时添加水印”，使用已保存的默认水印方案生成输出副本，不修改原图。添加水印不会清除元数据；如需清除，请同时开启保护模式及“复制/拖拽时移除全部元数据”，处理顺序为先清除、再加水印。
+- 在隐私设置「设置 → 安全与分享」中选择「管理预设和图层」。可将多层文字和 Logo 组合成水印，调整顺序，分别命名、保存并切换预设。
+- 先「启用水印工具」，再按需开启「生成后另存水印副本」。**自动副本默认关闭**。开启后先保存原图，再用当前预设另存副本。LFN 图像、受保护图像和来源未确定的图像不参与自动加水印。
+- 「复制/拖拽时添加水印」是独立开关，只处理符合条件的输出副本。加水印本身不会清除元数据；如有需要，同时开启保护模式和「复制/拖拽时移除全部元数据」，先清除再加水印。
 - 水印编辑器支持“自动选位”：以设定的锚点为首选位置，其他角明显更干净时，整套水印镜像过去；文字与 Logo 可分别开启“自动灰阶”，按水印下方的背景亮度取灰，并用“明暗差”控制与背景的反差。
 - 桌面端提供右键、悬浮预览和拖拽，触屏端提供对应菜单；核心操作不会因为换到手机就消失。
 - 本地图库、Vibe 库、精准参考库与词库的常驻侧栏支持拖动调宽，各页面宽度仅在本机保存，不参与云同步。
@@ -98,22 +116,22 @@ NAI Launcher 面向经常使用 NovelAI 的图像创作者。生成、改图、P
 
 ### 🔎 在线画廊与灵感收集
 
-- 聚合 Danbooru、Safebooru、Gelbooru、AI TAG 与法典图鉴（NovelAI QuickTagCloud）。
+- 除 LFN 画廊外，还可浏览 Danbooru、Safebooru、Gelbooru、AI TAG 与法典图鉴（NovelAI QuickTagCloud）。
 - 根据来源提供搜索、热门、随机、排行榜、日期、内容分级、黑名单与输出过滤，不把不支持的筛选硬套到所有站点。
 - 支持本地收藏；登录 Danbooru 或配置 Gelbooru API 后，还可以使用对应的账号能力。
-- 可查看多图作品、原始 Prompt 和结构化生成信息，整组下载，或把可识别的参数送回生成页。
+- 部分来源支持多图作品、整组下载和参数复用。LFN 收藏按当前身份区分；仅显示站点允许公开的提示词和参数。
 - 法典图鉴支持公开法典、分类、版本、多图与纯文本词条、贡献者信息和最近浏览。
 
 ### 🤖 智能代理
 
 - 在桌面侧栏或移动端抽屉中对话，让代理查询标签、整理 Prompt、查看生成历史、操作资源库并准备生成任务。
 - 图片、Vibe 和 Precise Reference 可以直接作为上下文加入会话；图片也能在输入框按 Ctrl/Cmd+V 粘贴，或从文件管理器、浏览器拖到面板，Android 可从输入法插入。代理也能准备重绘蒙版、扩展画布与重绘草稿，或直接放大、增强图片。
-- “准备任务”和“真正生成”严格分开：准备阶段核实费用；完全访问模式下，已核实为零 Anlas 的生成直接执行，删除已保存的数据与付费操作仍需确认。需要无人值守批量出图时可切换到“全自动”：付费操作直接执行，只有单次消耗达到保护模式的高消耗阈值时才确认，删除已保存的数据仍需确认。
+- NovelAI 任务会在准备阶段核实 Anlas 费用。「完全访问」模式下，零 Anlas 的任务可直接执行；「全自动」模式下，单次费用达到保护模式的高消耗阈值时才需确认。两种模式删除已保存的数据都要确认。LFN 生图与分块超分仍需单独确认费用。
 - 默认角色调查流程会结合联网身份核实、标准标签检索和画廊特征；联网关闭或证据不足时会说明限制。
 - 系统提示词可直接用自然语言补充要求或替换内置正文，无需占位符。工作目录、联网状态、Skills 和应用执行规则自动补充，并可预览最终内容；自定义不会绕过应用权限确认。
 - 支持逐题回答的结构化提问：每题三个可行方向、一个“推荐”标记和一个自定义入口，最后统一检查并提交。默认两分钟未提交会自动采用全部推荐选项；提问时显示 Toast、入口问号和 Android 系统通知。
 - Windows 与 macOS 可在“设置 → 集成 → MCP”开启本地 MCP 服务，让 Claude Code、Codex CLI、Cursor、Cherry Studio、Pi、Antigravity、Claude Desktop 等外部智能体通过同一套工具操作 Launcher；服务默认关闭，授权确认与 Anlas 消耗确认仍在 Launcher 内完成。详见 [MCP 服务说明](docs/mcp_server.md)。
-- MCP 生成与取图默认返回原分辨率图片；客户端可能在折叠的工具详情中显示。正文展示支持供 Cherry Studio 等同机客户端使用的短期本机 HTTP 图片地址，以及供 Codex 使用的可选显示缓存，无需另存图库副本。HTTP 地址最长有效 1 小时，服务关闭或缓存淘汰后失效。开启保护模式及“复制/拖拽时移除全部元数据”后，MCP 图片、HTTP 展示、显示缓存、另存导出和剪贴板输出同样清除元数据与 NAI 隐写水印，且不返回原图路径；本地原图不受影响。净化另存使用 PNG，仍保留目标路径权限与禁止覆盖检查。
+- 以下 MCP 输出说明仅适用于可正常导出的非 LFN 图像。MCP 生成与取图默认返回原分辨率图片；客户端可能在折叠的工具详情中显示。正文展示支持供 Cherry Studio 等同机客户端使用的短期本机 HTTP 图片地址，以及供 Codex 使用的可选显示缓存，无需另存图库副本。HTTP 地址最长有效 1 小时，服务关闭或缓存淘汰后失效。开启保护模式及“复制/拖拽时移除全部元数据”后，MCP 图片、HTTP 展示、显示缓存、另存导出和剪贴板输出同样清除元数据与 NAI 隐写水印，且不返回原图路径；本地原图不受影响。净化另存使用 PNG，仍保留目标路径权限与禁止覆盖检查。
 - 支持 OpenAI 兼容接口、Google Gemini 原生接口、Google Vertex AI（服务账号 JSON、gcloud ADC 凭据或 API Key）、第三方 Gemini 兼容中转与 OpenRouter；每个服务商可从接口列表挑选模型或手动添加模型 ID，并按模型能力启用思考等级和工具调用。
 - 模型服务、API Key、可用地区和费用由你选择的提供方负责；联网搜索等额外工具默认关闭。
 
@@ -136,6 +154,7 @@ NAI Launcher 面向经常使用 NovelAI 的图像创作者。生成、改图、P
 - 推送、拉取和恢复都由你主动开始，并可预览差异与处理冲突。
 - 可分别选择设置、Prompt 与词库、词库预览图、在线画廊设置与收藏、本地相簿、固定词使用记录、智能代理 Prompt 与 Skill，以及可选的 Vibe、Precise Reference。
 - 本地图库原图、远程图库原图、账号凭据、缓存和日志不会进入备份。
+- **水印预设、Logo 等素材和自动副本开关仅保存在本机**。水印相关的云同步只包含传统水印设置，换设备后需重新准备预设和素材。
 - 备份使用便于查看和迁移的明文数据，不需要额外恢复密钥；请自行确认目标空间的访问权限。
 
 ## 🖼️ 界面预览
@@ -167,31 +186,37 @@ NAI Launcher 面向经常使用 NovelAI 的图像创作者。生成、改图、P
 
 ## 💻 支持平台
 
-| 平台 | 当前状态 | 说明 |
+不同版本面向的平台可能不同。安装前先查看该版本的下载列表。
+
+| 平台 | 设备 | 使用说明 |
 | --- | --- | --- |
-| **Windows** | 主要开发与发布平台 | 提供安装版和便携版，适合长时间创作、批量任务、Krita / ComfyUI 联动以及 MCP 外部接入。 |
-| **macOS** | 可用，持续完善中 | 需要 macOS 12 或更高版本。提供便携版；若系统阻止打开未公证应用，请按 macOS 安全提示手动允许。 |
-| **Android** | Beta | 支持手机、横屏、平板和大屏；生成、图库、词库、队列、代理与设置均有触屏入口。 |
-| **Linux** | 暂无正式发行包 | 当前不提供正式下载包。 |
+| **Windows** | x64 | 可使用桌面侧栏、批量操作、Krita、ComfyUI 和 MCP。 |
+| **macOS** | macOS 12 或更高版本 | 使用桌面界面，安装时请留意系统安全提示。 |
+| **Android** | 手机、平板 | 支持横屏和触控。可从「更多」打开分块超分与创作者工作台。 |
+| **Linux** | — | 暂无正式安装包。 |
 
 ## ⚡ 下载与开始使用
 
-### 1. 下载对应平台的安装包
+### 1. 确认发行来源和安装包
 
-前往 [GitHub Releases](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/latest)：
+前往 [LFN Releases](https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases)，确认版本、设备架构和文件校验值。下表仅供识别文件，实际可下载的安装包以对应版本页面为准。
 
-| 平台 | 文件 | 用法 |
+| 平台 | 文件名示例 | 用法 |
 | --- | --- | --- |
-| Windows | `NAI_Launcher_Windows_<version>_Setup.exe` | 推荐给大多数用户的安装版。 |
-| Windows | `NAI_Launcher_Windows_<version>_Portable.zip` | 解压后直接运行的便携版。 |
-| macOS | `NAI_Launcher_macOS_<version>_Portable.zip` | 解压后打开 `Aaalice NAI Launcher.app`。 |
-| Android | `NAI_Launcher_Android_<version>_arm64-v8a.apk`<br>`NAI_Launcher_Android_<version>_armeabi-v7a.apk`<br>`NAI_Launcher_Android_<version>_x86_64.apk` | 按设备架构侧载 APK（大多数手机与平板选 `arm64-v8a`，32 位旧设备选 `armeabi-v7a`，桌面模拟器选 `x86_64`）；首次安装可能需要允许当前应用安装未知来源软件。 |
+| Windows x64 | `LFN_Windows_x64_<version>_Portable.zip` | 便携版，解压后直接运行。 |
+| Windows x64 | `LFN_Windows_x64_<version>_Setup.exe` | 安装版，按向导安装。 |
+| macOS | `LFN_macOS_<version>_Portable.zip` | 解压后打开 `Love for NAI.app`。 |
+| Android | `LFN_Android_<version>_<abi>.apk` | 按设备架构选择 `<abi>`：手机和平板首选 `arm64-v8a`，32 位旧设备选 `armeabi-v7a`，兼容的桌面模拟器选 `x86_64`。首次侧载可能需要允许当前应用安装未知来源软件。 |
 
-每个 Release 都会提供 `checksums.txt`。如果下载后无法解压或安装，可以先核对文件校验值。
+请在 `release_manifest.json` 中按文件名核对所选安装包的大小和 SHA-256。请勿使用 [原版 NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases) 的安装包或校验值更新 LFN。
 
-### 2. 登录 NovelAI
+已有设置和作品继续使用 `NAI_Launcher` 数据目录，无需手动改名。
 
-可以使用 NovelAI 账号密码或 **Persistent API Token** 登录。如果网页安全验证导致密码登录失败，建议改用 Persistent API Token。Token 只保存在当前设备的安全存储中。
+### 2. 选择登录方式
+
+- **LFN**：按站点选项使用账号密码或系统令牌登录，或通过邮箱、邀请注册。添加账号后，请确认当前选中的账号再提交任务。
+- **NovelAI**：如需直接使用 NovelAI，请使用自己的 NovelAI 账号或 **Persistent API Token**，不要填入 LFN 登录表单。
+- **仅使用本地功能**：跳过登录，稍后可再添加账号。
 
 ### 3. 设置常用资源
 
@@ -203,12 +228,15 @@ NAI Launcher 面向经常使用 NovelAI 的图像创作者。生成、改图、P
 
 ## 🔒 数据与隐私
 
-NAI Launcher 不在项目自有服务器上托管你的账号或作品。只有在你主动使用对应功能时，数据才会发送给相关服务：
+本地图库不会自动投稿。**提交给站点的原件与画廊公开的内容不同**：即使限制了公开参数，站点也可能收到含完整元数据的原图。
 
 | 使用的功能 | 数据会发送到哪里 |
 | --- | --- |
-| 生成、图生图、重绘、Vibe 编码 | NovelAI；包括本次请求所需的 Prompt、参数和源图或参考图。 |
-| 在线画廊搜索与下载 | 你选择的第三方图库；可用性、限流和内容规则由各站点决定。 |
+| LFN 生图与分块超分 | 所选 LFN 站点会收到任务所需的提示词、参数、源图或参考图。生成结果验签时会回传完整原图。 |
+| LFN 验签与投稿 | 验签会将含内嵌提示词和元数据的完整原件发给 LFN 站点。确认投稿后，站点接收所选原件和投稿信息，或使用当前账号的生成记录。审核通过后按所选范围公开。选择「全部公开」时，未在预览中列出的参数也可能公开。 |
+| 带签名或来源未确定的原件 | 为避免重新编码，投稿需有可读取的 NAI 参数，并选择「全部公开」，不设点赞限制、不附校验图。若不希望公开参数，请勿提交。 |
+| NovelAI 生成、图生图、重绘、Vibe 编码 | NovelAI 会收到本次请求所需的提示词、参数和源图或参考图。 |
+| 在线画廊搜索与下载 | 你选择的 LFN 站点或第三方图库；可见范围、限流和内容规则由各站点决定。 |
 | AI 翻译或智能代理 | 你配置的模型服务；对话、附加图片和完成任务所需的工具结果可能产生服务费用。 |
 | 同步与备份 | 你选择的 Google Drive、OneDrive、GitHub 或 WebDAV；只上传明确勾选的内容。 |
 
@@ -220,15 +248,17 @@ NAI Launcher 不在项目自有服务器上托管你的账号或作品。只有�
 
 ## 🆘 支持与反馈
 
-- 如遇异常，请通过“设置 → 关于 → 导出诊断日志”保存排查信息，并在反馈时一并提供。
-- [提交 Issue](https://github.com/Aaalice233/Aaalice_NAI_Launcher/issues)：报告可以复现的问题或提出功能建议。
-- [加入 Discord](https://discord.gg/R48n6GwXzD)：交流使用经验、获取社区帮助。
-- [查看 Releases](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases)：下载版本、校验文件并阅读更新内容。
+- 在 [LFN 问题反馈](https://github.com/fuilyha56-wq/L.F.Novel.launcher/issues) 提供版本、平台和复现步骤。可从「设置 → 关于 → 导出诊断日志」获取日志，公开前请移除个人信息、令牌和私密图片。
+- [上游 Issue](https://github.com/Aaalice233/Aaalice_NAI_Launcher/issues)：报告在原版中也能复现的问题。
+- [上游 Discord](https://discord.gg/R48n6GwXzD)：交流原版使用经验、获取社区帮助。
+- [上游 Releases](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases)：下载原版、校验文件并阅读更新内容。
 
 ## 🙏 致谢
+
+感谢原作者 [Aaalice233](https://github.com/Aaalice233) 和 NAI Launcher Contributors 为本项目奠定基础。
 
 感谢 [NovelAI](https://novelai.net/)、[法典图鉴](https://novelai.quicktagcloud.com/)、[AgIzT/NovelAI-Tag](https://github.com/AgIzT/NovelAI-Tag)、[Flutter](https://flutter.dev/)、[Riverpod](https://riverpod.dev/) 以及所有贡献者和测试用户。
 
 ## 📄 许可证
 
-本项目基于 [MIT License](LICENSE) 开源。
+本项目基于 [MIT License](LICENSE) 开源，保留上游版权声明：Copyright (c) 2026 NAI Launcher Contributors。第三方代码与资源适用各自的许可，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。

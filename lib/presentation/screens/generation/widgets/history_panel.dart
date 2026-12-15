@@ -117,6 +117,17 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
       },
       isImageVisible: _isHistoryImageVisible,
     );
+    // 用户打开历史抽屉时无需等后台空闲。首屏预取也会复用这次读取。
+    if (PlatformCapabilities.current.isMobile) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          ref
+              .read(imageGenerationNotifierProvider.notifier)
+              .restoreFirstHistoryPage(),
+        );
+      });
+    }
     _scrollController = OwnedScrollController(viewport: widget.viewportOffset);
     _deletion = GenerationImageDeletion(context: context, ref: ref);
     _sharePreparationService.addListener(_handleSharePreparationChanged);

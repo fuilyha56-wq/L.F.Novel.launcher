@@ -69,6 +69,26 @@ void main() {
       expect(info.seed, 123);
     });
 
+    test('does not recover a retired NovelAI model from source or comment', () {
+      for (final (source, model) in [
+        ('NovelAI Diffusion V5 LiMiT', 'nai-diffusion-5-full'),
+        ('NovelAI Diffusion V5 Full', 'nai-v5-full-limit'),
+      ]) {
+        final info = AiTagGenerationParser.parse(
+          rawAiJson: jsonEncode({
+            'Software': 'NovelAI',
+            'Source': source,
+            'Comment': {'model': model, 'prompt': 'orchard', 'seed': 42},
+          }),
+          promptText: null,
+          imageType: 'NovelAI',
+        );
+        expect(info.model, isNull);
+        expect(info.extra, isNot(contains('Model ID')));
+        expect(info.seed, 42);
+      }
+    });
+
     test('parses NovelAI comment and preserves the source model label', () {
       final raw = jsonEncode({
         'Software': 'NovelAI',

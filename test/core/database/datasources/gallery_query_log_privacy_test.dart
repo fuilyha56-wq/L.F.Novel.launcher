@@ -14,9 +14,11 @@ void main() {
     final pool = ConnectionPoolHolder.instance;
     final db = await pool.acquire();
     try {
+      // SQLite validates all triggers on ALTER TABLE. Keep the replacement
+      // trigger's FTS target present until the rename is complete.
       await db.execute('''
-        DROP TABLE ${GalleryTables.ftsIndex};
         ALTER TABLE ${GalleryTables.images} RENAME TO probe_images;
+        DROP TABLE ${GalleryTables.ftsIndex};
       ''');
     } finally {
       await pool.release(db);
@@ -27,13 +29,13 @@ void main() {
       expect(await dataSource.searchFullText(_query), isEmpty);
       expect(await dataSource.searchByFileName(_query), isEmpty);
       expect(await dataSource.searchByMetadataText(_query), isEmpty);
-      expect(
-        await dataSource.searchByDelimitedTextSegments([_query]),
-        isEmpty,
-      );
+      expect(await dataSource.searchByDelimitedTextSegments([_query]), isEmpty);
     });
 
-    expect(logs.where((line) => line.contains('Failed to search')), hasLength(4));
+    expect(
+      logs.where((line) => line.contains('Failed to search')),
+      hasLength(4),
+    );
     expect(logs.where((line) => line.contains('lighthouse')), isEmpty);
   });
 }

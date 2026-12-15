@@ -154,6 +154,22 @@ void main() {
     expect(selected.toString(), equals('ImageDestination.reversePrompt'));
   });
 
+  testWidgets('cached retired source stays hidden without losing seed', (
+    tester,
+  ) async {
+    const source = 'NovelAI Diffusion V5 Full-LIMIT';
+    await _openMetadataDialog(
+      tester,
+      metadata: const NaiImageMetadata(
+        prompt: 'orchard',
+        seed: 123456,
+        source: source,
+      ),
+    );
+    expect(find.text(source), findsNothing);
+    expect(find.text('Seed 123456'), findsOneWidget);
+  });
+
   testWidgets('shows exact positive and negative prompt text from metadata', (
     tester,
   ) async {

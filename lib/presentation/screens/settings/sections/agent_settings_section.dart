@@ -232,15 +232,6 @@ class _ModelCard extends ConsumerWidget {
               );
             },
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const ValueKey('agent-settings-open-integrations'),
-              onPressed: onOpenIntegrations,
-              icon: const Icon(Icons.arrow_forward, size: 18),
-              label: Text(context.l10n.agentSettings_manageProviders),
-            ),
-          ),
           if (available.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -256,6 +247,15 @@ class _ModelCard extends ConsumerWidget {
                 selected.model,
               ),
             ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('agent-settings-open-integrations'),
+              onPressed: onOpenIntegrations,
+              icon: const Icon(Icons.arrow_forward, size: 18),
+              label: Text(context.l10n.agentSettings_manageProviders),
+            ),
+          ),
         ],
       ),
     );

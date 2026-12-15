@@ -27,6 +27,7 @@ class AssetDatabaseManager {
 
   String? _tagCatalogDbPath;
   static Future<void>? _initialization;
+  static Future<Directory>? _runtimeDirectory;
   static bool _initialized = false;
 
   String get tagCatalogDbPath => _requirePath(_tagCatalogDbPath);
@@ -44,15 +45,30 @@ class AssetDatabaseManager {
 
   @visibleForTesting
   static void resetForTesting() {
+    _runtimeDirectory = null;
     _initialized = false;
     _initialization = null;
     _instance._tagCatalogDbPath = null;
   }
 
-  static Future<void> _initialize() async {
+  // 旧版自动补全表与本地图库共用 danbooru.db，必须在连接池启动前迁移。
+  // 独立的只读标签库由首个查询或空闲任务安装，二者复用同一个 Future。
+  static Future<Directory> prepareRuntimeDatabase() => _runtimeDirectory ??=
+      _prepareRuntimeDatabase().onError((Object error, StackTrace stack) {
+        _runtimeDirectory = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+
+  static Future<Directory> _prepareRuntimeDatabase() async {
     final appDir = await getApplicationSupportDirectory();
     final assetDbDir = Directory(p.join(appDir.path, 'asset_databases'));
     await assetDbDir.create(recursive: true);
+    await _migrateLegacyAutocompleteData(appDir, assetDbDir);
+    return assetDbDir;
+  }
+
+  static Future<void> _initialize() async {
+    final assetDbDir = await prepareRuntimeDatabase();
 
     final manifest =
         jsonDecode(await rootBundle.loadString(_manifestAsset))
@@ -72,12 +88,16 @@ class AssetDatabaseManager {
         'zh_translations': {'tag', 'zh_cn', 'mode'},
       },
     );
-    await _migrateLegacyAutocompleteData(appDir, assetDbDir);
     await _migrateBundledCooccurrence(assetDbDir);
     await _removeLegacyTranslationDatabase(assetDbDir);
     _instance._tagCatalogDbPath = catalogPath;
     AppLogger.i('Asset databases initialized', 'AssetDatabaseManager');
   }
+
+  // 首次安装或迁移时会校验数十到数百 MiB。只把文件路径送去后台，
+  // 流式计算摘要，主 isolate 继续响应 Splash 帧与输入。
+  static Future<String> _sha256Of(String path) async =>
+      (await sha256.bind(File(path).openRead()).first).toString();
 
   static Future<void> _install({
     required String fileName,
@@ -116,8 +136,7 @@ class AssetDatabaseManager {
         }
 
         if (await target.length() == expectedSize &&
-            (await sha256.bind(target.openRead()).first).toString() ==
-                expectedHash) {
+            await compute(_sha256Of, target.path) == expectedHash) {
           await _validateDatabase(
             target.path,
             requiredTables: requiredTables,
@@ -146,8 +165,8 @@ class AssetDatabaseManager {
     await temp.deleteIfExists();
     try {
       await _copyBundledDatabase(fileName: fileName, target: temp);
-      final actualHash = await sha256.bind(temp.openRead()).first;
-      if (actualHash.toString() != expectedHash) {
+      final actualHash = await compute(_sha256Of, temp.path);
+      if (actualHash != expectedHash) {
         throw StateError('$fileName SHA256 mismatch');
       }
       await _validateDatabase(
@@ -334,7 +353,7 @@ class AssetDatabaseManager {
       }
     }
     if (recognizedHash == null && await database.exists()) {
-      final hash = (await sha256.bind(database.openRead()).first).toString();
+      final hash = await compute(_sha256Of, database.path);
       if (_knownLegacyCooccurrenceHashes.contains(hash)) {
         recognizedHash = hash;
       }
@@ -410,9 +429,13 @@ class AssetDatabaseManager {
     );
   }
 
-  Future<bool> checkDatabasesExist() async => File(tagCatalogDbPath).exists();
+  Future<bool> checkDatabasesExist() async {
+    await initialize();
+    return File(tagCatalogDbPath).exists();
+  }
 
   Future<Map<String, dynamic>> getDatabaseInfo() async {
+    await initialize();
     Future<Map<String, dynamic>> info(String path) async {
       final file = File(path);
       return {

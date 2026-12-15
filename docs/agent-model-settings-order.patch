@@ -1,0 +1,75 @@
+diff --git a/lib/presentation/screens/settings/sections/agent_settings_section.dart b/lib/presentation/screens/settings/sections/agent_settings_section.dart
+--- a/lib/presentation/screens/settings/sections/agent_settings_section.dart
++++ b/lib/presentation/screens/settings/sections/agent_settings_section.dart
+@@ -232,6 +232,16 @@
+               );
+             },
+           ),
++          if (selected.isConfigured)
++            ContextWindowField(
++              providerId: selected.providerId,
++              model: selected.model,
++              catalogWindow: _catalogWindow(selected),
++              overrideWindow: settings.chat.contextWindowOverrideFor(
++                selected.providerId,
++                selected.model,
++              ),
++            ),
+           Align(
+             alignment: Alignment.centerLeft,
+             child: TextButton.icon(
+@@ -246,16 +256,6 @@
+               padding: const EdgeInsets.only(top: 10),
+               child: Text(context.l10n.agentSettings_noModel),
+             ),
+-          if (selected.isConfigured)
+-            ContextWindowField(
+-              providerId: selected.providerId,
+-              model: selected.model,
+-              catalogWindow: _catalogWindow(selected),
+-              overrideWindow: settings.chat.contextWindowOverrideFor(
+-                selected.providerId,
+-                selected.model,
+-              ),
+-            ),
+         ],
+       ),
+     );
+diff --git a/test/presentation/screens/settings/agent_settings_section_test.dart b/test/presentation/screens/settings/agent_settings_section_test.dart
+--- a/test/presentation/screens/settings/agent_settings_section_test.dart
++++ b/test/presentation/screens/settings/agent_settings_section_test.dart
+@@ -291,6 +291,26 @@
+       final manageProviders = find.byKey(
+         const ValueKey('agent-settings-open-integrations'),
+       );
++      await container.read(agentSettingsProvider.notifier).setModelReference(
++        const AgentModelReference(
++          providerId: 'test-provider',
++          model: 'test-chat-model',
++        ),
++      );
++      await tester.pumpAndSettle();
++      final window = find.byKey(const ValueKey('agent-chat-context-window'));
++
++      void expectModelCardOrder() {
++        expect(window, findsOneWidget);
++        final pickerRect = tester.getRect(modelField);
++        final windowRect = tester.getRect(window);
++        final buttonRect = tester.getRect(manageProviders);
++        expect(pickerRect.bottom, lessThanOrEqualTo(windowRect.top));
++        expect(windowRect.bottom, lessThanOrEqualTo(buttonRect.top));
++        expect(buttonRect.bottom, lessThan(tester.getRect(textScaleControl).top));
++      }
++
++      expectModelCardOrder();
+       await tester.ensureVisible(manageProviders);
+       await tester.tap(manageProviders);
+       expect(openedIntegrations, isTrue);
+@@ -445,6 +465,7 @@
+         await tester.binding.setSurfaceSize(size);
+         await tester.pump(const Duration(milliseconds: 400));
+         expect(find.byType(AgentSettingsSection), findsOneWidget);
++        expectModelCardOrder();
+         expect(
+           find.byType(RadioListTile<AgentPermissionMode>),
+           findsNWidgets(AgentPermissionMode.values.length),

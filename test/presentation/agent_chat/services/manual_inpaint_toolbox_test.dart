@@ -7,9 +7,11 @@ import 'dart:ui' show Rect;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:nai_launcher/core/lfn/lfn_model_migration.dart';
 import 'package:nai_launcher/core/agent/agent_types.dart';
 import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
 import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference_codec.dart';
+import 'package:nai_launcher/core/services/anlas_calculator.dart';
 import 'package:nai_launcher/core/utils/display_thumbnail_utils.dart';
 import 'package:nai_launcher/core/utils/inpaint_mask_utils.dart';
 import 'package:nai_launcher/data/models/image/image_params.dart';
@@ -18,6 +20,7 @@ import 'package:nai_launcher/data/models/inpaint/inpaint_draft_status.dart';
 import 'package:nai_launcher/data/services/inpaint_draft_file_repository.dart';
 import 'package:nai_launcher/presentation/agent_chat/services/agent_image_observation_ledger.dart';
 import 'package:nai_launcher/presentation/agent_chat/services/manual_inpaint_toolbox.dart';
+import 'package:nai_launcher/presentation/agent_chat/services/manual_inpaint_toolbox_serialization.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/generation/image_workflow_controller.dart';
 import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_types.dart';
@@ -52,6 +55,25 @@ void main() {
   tearDown(() async {
     container.dispose();
     if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  test('retired manual-inpaint overrides stay unavailable in draft JSON', () {
+    const base = ImageParams();
+    for (final override in [
+      {'lfnLimitTier': true},
+      {'model': 'nai-v5-LIMIT-full'},
+    ]) {
+      expect(
+        () => buildManualInpaintParameterSnapshot(base, 'edit', override),
+        throwsFormatException,
+      );
+      final legacy = {...base.toJson(), ...override, '_agentBatchSize': 2};
+      final visible = visibleGenerationSnapshot(legacy);
+      expect(visible['model'], isEmpty);
+      expect(visible['_agentBatchSize'], 2);
+      expect(visible.containsKey('lfnLimitTier'), isFalse);
+      expect(ImageParams.fromJson(visible).model, isEmpty);
+    }
   });
 
   for (final cost in [0, 7]) {
@@ -271,10 +293,8 @@ void main() {
       anlasEstimator: (_, _) => 0,
       workspaceDir: root.path,
       repository: repository,
-      editorLauncher: (_, __, ___) => ManualInpaintEditorSession(
-        result: editorResult.future,
-        close: () {},
-      ),
+      editorLauncher: (_, __, ___) =>
+          ManualInpaintEditorSession(result: editorResult.future, close: () {}),
     );
     final tools = {for (final tool in toolbox.tools()) tool.name: tool};
     final created = _json(
@@ -1196,6 +1216,42 @@ void main() {
       expect((submitted.width, submitted.height), (832, 1216));
       expect((panel.width, panel.height), (submitted.width, submitted.height));
       expect(submitted.isOutpaint, isFalse);
+    });
+
+    test('an old retired draft is never priced or submitted', () async {
+      final toolbox = buildToolbox(paidAbovePixels: 1 << 30);
+      final editor = _inpaintResult(128, 128);
+      final source = editor.inpaintSourceImage!;
+      final snapshot = {...const ImageParams().toJson(), 'lfnLimitTier': true};
+      final draft = await repository.prepare(
+        sourceBytes: source,
+        parameterSnapshot: snapshot,
+        estimatedAnlas: 0,
+      );
+      await repository.beginEditing(draft.id);
+      await repository.complete(
+        draft.id,
+        sourceBytes: source,
+        maskBytes: editor.maskImage!,
+        parameterSnapshot: snapshot,
+        estimatedAnlas: 0,
+      );
+      expect(
+        await toolbox.estimateAnlasForDraft(draft.id),
+        AnlasCalculator.invalidCost,
+      );
+      final submit = toolbox.tools().singleWhere(
+        (t) => t.name == 'submit_manual_inpaint_draft',
+      );
+      final result = await submit.execute('submit', {
+        'draft_id': draft.id,
+        'confirm': true,
+      });
+      expect(result.isError, isTrue);
+      expect(
+        (await repository.get(draft.id))!.status,
+        InpaintDraftStatus.ready,
+      );
     });
 
     test(

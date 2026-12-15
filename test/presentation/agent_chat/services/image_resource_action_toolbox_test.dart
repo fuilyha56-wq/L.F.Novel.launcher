@@ -310,7 +310,26 @@ final class _ParentSwapExecutionEnv extends DartIoExecutionEnv {
       _swapped = true;
       final parent = Directory(p.dirname(path));
       await parent.delete(recursive: true);
-      await Link(parent.path).create(externalDirectory);
+      try {
+        await Link(parent.path).create(externalDirectory);
+      } on FileSystemException catch (error) {
+        if (!Platform.isWindows || error.osError?.errorCode != 1314) rethrow;
+        // Without Windows Developer Mode, use a directory junction for the
+        // same real filesystem change, retaining the external-write assertions.
+        final result = await Process.run('cmd.exe', [
+          '/d',
+          '/c',
+          'mklink',
+          '/J',
+          parent.path,
+          externalDirectory,
+        ]);
+        if (result.exitCode != 0) rethrow;
+      }
+      expect(
+        await parent.resolveSymbolicLinks(),
+        await Directory(externalDirectory).resolveSymbolicLinks(),
+      );
     }
     return result;
   }

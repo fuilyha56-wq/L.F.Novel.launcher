@@ -17,6 +17,7 @@ import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
 import 'package:nai_launcher/presentation/widgets/common/horizontal_resize_handle.dart';
 import 'package:nai_launcher/presentation/widgets/common/image_detail/components/detail_metadata_panel.dart';
 import 'package:nai_launcher/presentation/widgets/common/image_detail/components/detail_thumbnail_bar.dart';
+import 'package:nai_launcher/presentation/widgets/common/image_detail/components/detail_top_bar.dart';
 import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
 import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_viewer.dart';
 import 'package:nai_launcher/presentation/widgets/common/themed_confirm_dialog.dart';
@@ -122,6 +123,35 @@ void main() {
 
     expect(find.byIcon(Icons.info_outline), findsOneWidget);
     expect(find.byIcon(Icons.more_vert), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.share_rounded), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('preview-only images have no output or derivative actions', (
+    tester,
+  ) async {
+    await _pumpViewer(
+      tester,
+      images: [
+        GeneratedImageDetailData(
+          imageBytes: _validPngBytes,
+          metadata: const NaiImageMetadata(),
+          showSaveButton: false,
+          showCopyButton: false,
+          showSaveAsButton: false,
+        ),
+      ],
+    );
+    await tester.pump();
+    final actions = tester.widget<DetailTopBar>(find.byType(DetailTopBar));
+    expect(actions.onCopyImage, isNull);
+    expect(actions.onSaveClean, isNull);
+    expect(actions.onPublishLfn, isNull);
+    expect(actions.onShare, isNull);
+    expect(actions.onWatermark, isNull);
+    expect(actions.onMosaic, isNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -752,7 +782,10 @@ void main() {
 
       expect(barFinder, findsOneWidget);
       expect(gradientFinder, findsOneWidget);
-      expect(tester.getSize(find.byType(DetailThumbnailBarOverlay)).height, 100);
+      expect(
+        tester.getSize(find.byType(DetailThumbnailBarOverlay)).height,
+        100,
+      );
       expect(toggleFinder, findsOneWidget);
       expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
       expect(find.byTooltip('Collapse thumbnails'), findsOneWidget);
@@ -875,11 +908,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(840, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await _pumpViewer(
-        tester,
-        images: makeImages(3),
-        disableAnimations: true,
-      );
+      await _pumpViewer(tester, images: makeImages(3), disableAnimations: true);
       await tester.pump();
 
       final toggleFinder = find.byKey(toggleKey);
@@ -965,41 +994,38 @@ void main() {
       (1180.0, 700.0, 1.0),
       (1600.0, 700.0, 1.0),
     ]) {
-      testWidgets(
-        '收起按钮在 $width × $height 缩放 $scale 下无溢出且可点击',
-        (tester) async {
-          _seedValidPngCache();
-          await tester.binding.setSurfaceSize(Size(width, height));
-          addTearDown(() => tester.binding.setSurfaceSize(null));
+      testWidgets('收起按钮在 $width × $height 缩放 $scale 下无溢出且可点击', (tester) async {
+        _seedValidPngCache();
+        await tester.binding.setSurfaceSize(Size(width, height));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-          await _pumpViewer(
-            tester,
-            images: makeImages(5),
-            textScaler: TextScaler.linear(scale),
-          );
-          await tester.pumpAndSettle();
+        await _pumpViewer(
+          tester,
+          images: makeImages(5),
+          textScaler: TextScaler.linear(scale),
+        );
+        await tester.pumpAndSettle();
 
-          final barFinder = find.byType(DetailThumbnailBar);
-          final toggleFinder = find.byKey(toggleKey);
-          final barRect = tester.getRect(barFinder);
-          final toggleRect = tester.getRect(toggleFinder);
+        final barFinder = find.byType(DetailThumbnailBar);
+        final toggleFinder = find.byKey(toggleKey);
+        final barRect = tester.getRect(barFinder);
+        final toggleRect = tester.getRect(toggleFinder);
 
-          expect(toggleRect.left, greaterThanOrEqualTo(0));
-          expect(toggleRect.top, greaterThanOrEqualTo(0));
-          expect(toggleRect.right, lessThanOrEqualTo(width));
-          expect(toggleRect.bottom, lessThanOrEqualTo(height));
-          expect(barRect.right, lessThanOrEqualTo(toggleRect.left));
+        expect(toggleRect.left, greaterThanOrEqualTo(0));
+        expect(toggleRect.top, greaterThanOrEqualTo(0));
+        expect(toggleRect.right, lessThanOrEqualTo(width));
+        expect(toggleRect.bottom, lessThanOrEqualTo(height));
+        expect(barRect.right, lessThanOrEqualTo(toggleRect.left));
 
-          await tester.tap(toggleFinder);
-          await tester.pumpAndSettle();
+        await tester.tap(toggleFinder);
+        await tester.pumpAndSettle();
 
-          expect(barFinder, findsNothing);
-          final collapsedRect = tester.getRect(toggleFinder);
-          expect(collapsedRect.right, lessThanOrEqualTo(width));
-          expect(collapsedRect.bottom, lessThanOrEqualTo(height));
-          expect(tester.takeException(), isNull);
-        },
-      );
+        expect(barFinder, findsNothing);
+        final collapsedRect = tester.getRect(toggleFinder);
+        expect(collapsedRect.right, lessThanOrEqualTo(width));
+        expect(collapsedRect.bottom, lessThanOrEqualTo(height));
+        expect(tester.takeException(), isNull);
+      });
     }
 
     testWidgets('遵循底部与右侧 SafeArea 内边距', (tester) async {
@@ -1172,10 +1198,7 @@ void main() {
       final initialBarRect = tester.getRect(barFinder);
       final initialThumbRect = tester.getRect(activeThumbFinder);
       expect(initialThumbRect.left, greaterThanOrEqualTo(initialBarRect.left));
-      expect(
-        initialThumbRect.right,
-        lessThanOrEqualTo(initialBarRect.right),
-      );
+      expect(initialThumbRect.right, lessThanOrEqualTo(initialBarRect.right));
 
       await tester.tap(toggleFinder);
       await tester.pumpAndSettle();
@@ -1190,10 +1213,7 @@ void main() {
         restoredThumbRect.left,
         greaterThanOrEqualTo(restoredBarRect.left),
       );
-      expect(
-        restoredThumbRect.right,
-        lessThanOrEqualTo(restoredBarRect.right),
-      );
+      expect(restoredThumbRect.right, lessThanOrEqualTo(restoredBarRect.right));
       expect(tester.takeException(), isNull);
     });
   });

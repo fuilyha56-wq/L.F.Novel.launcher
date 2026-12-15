@@ -354,15 +354,17 @@ void main() {
     await tester.pump();
     await _observeTouch(tester);
     await tester.tap(find.byIcon(Icons.more_vert_rounded));
-    await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
-
+    await tester.pump(const Duration(milliseconds: 300));
+    final action = find.text('Create watermarked copy…');
     await tester.scrollUntilVisible(
-      find.text('Create watermarked copy…'),
+      action,
       160,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('Create watermarked copy…'));
+    await tester.pump();
+    expect(action.hitTestable(), findsOneWidget);
+    await tester.tap(action);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(actions, contains(LocalImageContextAction.createWatermark));
@@ -503,13 +505,16 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.more_vert_rounded));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 300));
+    final action = find.text('移动到分类');
     await tester.scrollUntilVisible(
-      find.text('移动到分类'),
+      action,
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('移动到分类'));
+    await tester.pump();
+    expect(action.hitTestable(), findsOneWidget);
+    await tester.tap(action);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(selected, LocalImageContextAction.moveToCategory);

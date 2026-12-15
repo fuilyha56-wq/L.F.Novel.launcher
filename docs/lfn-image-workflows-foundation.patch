@@ -1,0 +1,1200 @@
+diff --git a/lib/core/lfn/active_model_catalog.dart b/lib/core/lfn/active_model_catalog.dart
+new file mode 100644
+index 0000000..e8e4dac
+--- /dev/null
++++ b/lib/core/lfn/active_model_catalog.dart
+@@ -0,0 +1,66 @@
++/// The account coordinator owns this key. Views only select a model.
++typedef ModelScope = ({
++  String accountId,
++  String origin,
++  String bindingId,
++  String operation,
++  int epoch,
++  int revision,
++});
++
++/// [id] is the exact model variant, [group] its display family, and
++/// [wireId] the server ID. Populate from an explicit alias table.
++typedef BoundModel = ({ModelScope scope, String id, String group, String wireId});
++
++final class ActiveModelCatalog {
++  ActiveModelCatalog._(this.scope, this._models);
++
++  factory ActiveModelCatalog({
++    required ModelScope scope,
++    required Iterable<BoundModel> available,
++    required Set<String> supportedIds,
++  }) {
++    final models = <String, BoundModel>{};
++    if (scope.accountId.isEmpty ||
++        scope.origin.isEmpty ||
++        scope.bindingId.isEmpty ||
++        scope.operation.isEmpty) {
++      return ActiveModelCatalog._(scope, const {});
++    }
++    // Filter exact variants before collapsing Effort siblings. A remembered
++    // selection must never expand the list of supported models.
++    for (final option in available) {
++      if (option.scope != scope ||
++          option.id.isEmpty ||
++          option.group.isEmpty ||
++          option.wireId.isEmpty ||
++          !supportedIds.contains(option.id)) {
++        continue;
++      }
++      final previous = models[option.id];
++      if (previous != null && previous != option) {
++        throw StateError('Ambiguous active model binding');
++      }
++      models[option.id] = option;
++    }
++    return ActiveModelCatalog._(scope, Map.unmodifiable(models));
++  }
++
++  final ModelScope scope;
++  final Map<String, BoundModel> _models;
++
++  List<String> get groups => List.unmodifiable(
++    _models.values.map((option) => option.group).toSet(),
++  );
++
++  List<String> variants(String group) => List.unmodifiable(
++    _models.values.where((m) => m.group == group).map((m) => m.id),
++  );
++
++  String? groupFor(String? id) => id == null ? null : _models[id]?.group;
++
++  /// Call on the *current* catalog with the scope captured by the draft.
++  /// A stale selection never silently falls back to a new account or model.
++  String? resolve(ModelScope captured, String id) =>
++      captured == scope ? _models[id]?.wireId : null;
++}
+diff --git a/lib/core/lfn/signed_artifact.dart b/lib/core/lfn/signed_artifact.dart
+new file mode 100644
+index 0000000..93699c2
+--- /dev/null
++++ b/lib/core/lfn/signed_artifact.dart
+@@ -0,0 +1,77 @@
++import 'dart:async';
++
++import 'package:crypto/crypto.dart';
++
++/// A trusted adapter must bind the verdict to the exact file it submitted.
++/// The public verification response alone does NOT contain a file digest.
++typedef ArtifactScope = ({String origin, String owner, int epoch});
++
++enum ArtifactPurpose { original, metadataStripped }
++
++typedef VerifiedTransfer = ({
++  ArtifactScope scope,
++  ArtifactPurpose purpose,
++  String sha256Hex,
++  int length,
++  bool valid,
++  bool shaMatch,
++});
++
++/// A byte-preservation check, not an implementation of server cryptography.
++/// Only the trusted ingestion layer may supply verify; never deserialize a
++/// verdict from a picker, drag event, image header, model response or tool.
++final class SignedArtifact {
++  SignedArtifact._(this._proof);
++
++  final VerifiedTransfer _proof;
++  String get digest => _proof.sha256Hex;
++  int get length => _proof.length;
++
++  static Future<SignedArtifact> admit({
++    required ArtifactScope scope,
++    required ArtifactPurpose purpose,
++    required Future<VerifiedTransfer> Function() verify,
++    required Stream<List<int>> Function() readStaged,
++    required ArtifactScope Function() current,
++  }) async {
++    if (scope.origin.isEmpty || scope.owner.isEmpty || current() != scope) {
++      throw StateError('Missing or expired artifact scope');
++    }
++    final proof = await verify();
++    if (!proof.valid ||
++        !proof.shaMatch ||
++        proof.length <= 0 ||
++        proof.purpose != purpose ||
++        proof.scope != scope ||
++        current() != scope) {
++      throw StateError('Unverified image');
++    }
++    final result = SignedArtifact._(proof);
++    await result.checkCopy(current: current, purpose: purpose, read: readStaged);
++    return result;
++  }
++
++  /// Check private staging or a still-pending destination before publication.
++  /// The caller must hold an exclusive lease through the atomic commit.
++  Future<void> checkCopy({
++    required ArtifactScope Function() current,
++    required ArtifactPurpose purpose,
++    required Stream<List<int>> Function() read,
++  }) async {
++    if (current() != _proof.scope || purpose != _proof.purpose) {
++      throw StateError('Artifact scope or purpose changed');
++    }
++    var size = 0;
++    final checked = read().map((chunk) {
++      if (chunk.length > length - size) throw StateError('Image too long');
++      size += chunk.length;
++      return chunk;
++    });
++    final hash = await sha256.bind(checked).single;
++    if (current() != _proof.scope ||
++        size != length ||
++        hash.toString() != digest) {
++      throw StateError('Image changed before commit');
++    }
++  }
++}
+diff --git a/lib/core/lfn/tile_layout_v2.dart b/lib/core/lfn/tile_layout_v2.dart
+new file mode 100644
+index 0000000..432754a
+--- /dev/null
++++ b/lib/core/lfn/tile_layout_v2.dart
+@@ -0,0 +1,93 @@
++import 'dart:math' as math;
++
++/// Coordinates are half-open. Only sourceStart/sourceLength use source units.
++typedef TileAxis = ({
++  int sourceStart,
++  int sourceLength,
++  int sampleOffset,
++  int inputStart,
++  int inputLength,
++  int coreStart,
++  int coreLength,
++  int cropStart,
++});
++
++typedef TileGeometry = ({int row, int column, TileAxis x, TileAxis y});
++
++/// A lazy preview and cost planner, never a client-side image compositor.
++final class TileLayoutV2 {
++  TileLayoutV2._(
++    this.outputWidth,
++    this.outputHeight,
++    this.scale,
++    this.columns,
++    this.rows,
++  );
++
++  static const edge = 1024;
++  static const contextLimit = 32;
++  static const layoutVersion = 2;
++  static const _safeInteger = 9007199254740991;
++
++  factory TileLayoutV2(int width, int height, int scale) {
++    RangeError.checkValueInInterval(scale, 2, 6, 'scale');
++    final limit = _safeInteger ~/ scale;
++    RangeError.checkValueInInterval(width, 1, limit, 'width');
++    RangeError.checkValueInInterval(height, 1, limit, 'height');
++    final w = width * scale;
++    final h = height * scale;
++    final cols = math.max(math.min(scale, width), _ceilDiv(w, edge));
++    final rows = math.max(math.min(scale, height), _ceilDiv(h, edge));
++    if (cols > _safeInteger ~/ rows) throw RangeError('Too many tiles');
++    return TileLayoutV2._(w, h, scale, cols, rows);
++  }
++
++  final int outputWidth;
++  final int outputHeight;
++  final int scale;
++  final int columns;
++  final int rows;
++  int get count => columns * rows;
++
++  TileGeometry tileAt(int index) {
++    RangeError.checkValueInInterval(index, 0, count - 1, 'index');
++    final row = index ~/ columns;
++    final column = index % columns;
++    return (
++      row: row,
++      column: column,
++      x: _axis(outputWidth, columns, column),
++      y: _axis(outputHeight, rows, row),
++    );
++  }
++
++  static int _ceilDiv(int value, int divisor) => (value - 1) ~/ divisor + 1;
++
++  TileAxis _axis(int length, int parts, int i) {
++    final base = length ~/ parts;
++    final rest = length % parts;
++    final a = i * base + math.min(i, rest);
++    final core = base + (i < rest ? 1 : 0);
++    final b = a + core;
++    final spare = edge - core;
++    final left = math.min(a, contextLimit);
++    final right = math.min(length - b, contextLimit);
++    final after = math.min(right, spare - math.min(left, spare ~/ 2));
++    final before = math.min(left, spare - after);
++    final start = a - before;
++    final end = b + after;
++    final source = start ~/ scale;
++    final input = end - start;
++    final pad = (edge - input) ~/ 2;
++    return (
++      sourceStart: source,
++      sourceLength: _ceilDiv(end, scale) - source,
++      sampleOffset: start - source * scale,
++      inputStart: pad,
++      inputLength: input,
++      coreStart: a,
++      coreLength: core,
++      cropStart: pad + before,
++    );
++  }
++}
+diff --git a/lib/core/services/data_migration_service.dart b/lib/core/services/data_migration_service.dart
+index 11a7113..8b2ee99 100644
+--- a/lib/core/services/data_migration_service.dart
++++ b/lib/core/services/data_migration_service.dart
+@@ -124,11 +124,8 @@ class DataMigrationService {
+ 
+     // 如果新路径已存在且有文件，不需要迁移
+     final newDir = Directory(newPath);
+-    if (await newDir.exists()) {
+-      final files = await newDir.list().toList();
+-      if (files.isNotEmpty) {
+-        return newPath;
+-      }
++    if (await newDir.exists() && !(await newDir.list().isEmpty)) {
++      return newPath;
+     }
+ 
+     // 检查旧位置是否存在且有文件
+diff --git a/lib/l10n/app_en.arb b/lib/l10n/app_en.arb
+index 663c070..98925c7 100644
+--- a/lib/l10n/app_en.arb
++++ b/lib/l10n/app_en.arb
+@@ -4389,6 +4389,8 @@
+   "shortcut_action_save_image": "Save Image",
+   "shortcut_action_upscale_image": "Upscale Image",
+   "shortcut_action_copy_image": "Copy Image",
++  "detail_exportCleanCopy": "Create a copy without metadata",
++  "detail_publishLfn": "Upload to LFN Gallery",
+   "shortcut_action_fullscreen_preview": "Fullscreen Preview",
+   "shortcut_action_open_params_panel": "Open Params Panel",
+   "shortcut_action_open_history_panel": "Open History Panel",
+diff --git a/lib/l10n/app_ja.arb b/lib/l10n/app_ja.arb
+index ac62db9..6e67d7a 100644
+--- a/lib/l10n/app_ja.arb
++++ b/lib/l10n/app_ja.arb
+@@ -4333,6 +4333,8 @@
+   "shortcut_action_save_image": "画像を保存",
+   "shortcut_action_upscale_image": "画像を拡大",
+   "shortcut_action_copy_image": "画像をコピー",
++  "detail_exportCleanCopy": "メタデータなしのコピーを作成",
++  "detail_publishLfn": "LFN ギャラリーにアップロード",
+   "shortcut_action_fullscreen_preview": "全画面プレビュー",
+   "shortcut_action_open_params_panel": "パラメータパネルを開く",
+   "shortcut_action_open_history_panel": "履歴パネルを開く",
+diff --git a/lib/l10n/app_zh.arb b/lib/l10n/app_zh.arb
+index b5cec7f..f10613d 100644
+--- a/lib/l10n/app_zh.arb
++++ b/lib/l10n/app_zh.arb
+@@ -4401,6 +4401,8 @@
+   "shortcut_action_save_image": "保存图像",
+   "shortcut_action_upscale_image": "放大图像",
+   "shortcut_action_copy_image": "复制图像",
++  "detail_exportCleanCopy": "创建无元数据副本",
++  "detail_publishLfn": "上传到 LFN 画廊",
+   "shortcut_action_fullscreen_preview": "全屏预览",
+   "shortcut_action_open_params_panel": "打开参数面板",
+   "shortcut_action_open_history_panel": "打开历史面板",
+diff --git a/lib/l10n/app_zh_Hant.arb b/lib/l10n/app_zh_Hant.arb
+index 698470f..c0117ad 100644
+--- a/lib/l10n/app_zh_Hant.arb
++++ b/lib/l10n/app_zh_Hant.arb
+@@ -4415,6 +4415,8 @@
+   "shortcut_action_save_image": "儲存影象",
+   "shortcut_action_upscale_image": "放大影象",
+   "shortcut_action_copy_image": "複製影象",
++  "detail_exportCleanCopy": "建立無中繼資料副本",
++  "detail_publishLfn": "上傳至 LFN 畫廊",
+   "shortcut_action_fullscreen_preview": "全屏預覽",
+   "shortcut_action_open_params_panel": "開啟引數面板",
+   "shortcut_action_open_history_panel": "開啟歷史面板",
+diff --git a/lib/presentation/agent_chat/widgets/agent_chat_composer.dart b/lib/presentation/agent_chat/widgets/agent_chat_composer.dart
+index ea2280f..f945ff1 100644
+--- a/lib/presentation/agent_chat/widgets/agent_chat_composer.dart
++++ b/lib/presentation/agent_chat/widgets/agent_chat_composer.dart
+@@ -822,7 +822,8 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
+   }
+ 
+   Widget _attachmentCards() {
+-    final imageCount = controller.pendingImages.length;
++    final images = controller.pendingImages;
++    final imageCount = images.length;
+     return SizedBox(
+       key: const ValueKey('agent-chat-attachment-strip'),
+       height: viewData.compactWidth ? 66 : 58,
+@@ -834,7 +835,7 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
+         itemBuilder: (context, index) {
+           if (index < imageCount) {
+             return AgentChatPendingImageCard(
+-              image: controller.pendingImages[index],
++              image: images[index],
+               compactLayout: viewData.compactWidth,
+               onRemove: () => controller.removePendingImage(index),
+             );
+diff --git a/lib/presentation/agent_chat/widgets/agent_chat_messages.dart b/lib/presentation/agent_chat/widgets/agent_chat_messages.dart
+index b655a48..8b644f5 100644
+--- a/lib/presentation/agent_chat/widgets/agent_chat_messages.dart
++++ b/lib/presentation/agent_chat/widgets/agent_chat_messages.dart
+@@ -2,6 +2,7 @@ import 'dart:typed_data';
+ 
+ import 'package:flutter/material.dart';
+ 
++import '../../widgets/common/decoded_memory_image.dart';
+ import '../../widgets/common/image_viewport_surface.dart';
+ import '../../../core/agent/agent_types.dart';
+ import '../../../core/agent/resources/agent_chat_resource_reference.dart';
+@@ -720,12 +721,12 @@ class AgentChatMessages extends StatelessWidget {
+     final Widget imageWidget;
+     if (bytes != null) {
+       size = controller.displaySizeForMessageImage(source, bytes);
+-      imageWidget = Image.memory(
+-        bytes,
+-        width: size.width,
+-        height: size.height,
++      imageWidget = DecodedMemoryImage(
++        key: ObjectKey(bytes),
++        bytes: bytes,
++        evictOnDispose: true,
+         fit: BoxFit.contain,
+-        gaplessPlayback: true,
++        gaplessPlayback: false,
+         filterQuality: FilterQuality.medium,
+         errorBuilder: (_, __, ___) => _brokenImage(theme),
+       );
+@@ -749,10 +750,7 @@ class AgentChatMessages extends StatelessWidget {
+     final content = SizedBox(
+       width: displaySize.width,
+       height: displaySize.height,
+-      child: ClipRRect(
+-        borderRadius: BorderRadius.circular(8),
+-        child: ImageViewportSurface(child: imageWidget),
+-      ),
++      child: ImageViewportSurface(child: imageWidget),
+     );
+     if (bytes == null) return content;
+     return DraggableMemoryImage(
+diff --git a/lib/presentation/agent_chat/widgets/agent_chat_resource_widgets.dart b/lib/presentation/agent_chat/widgets/agent_chat_resource_widgets.dart
+index e6d9cef..fe8cec1 100644
+--- a/lib/presentation/agent_chat/widgets/agent_chat_resource_widgets.dart
++++ b/lib/presentation/agent_chat/widgets/agent_chat_resource_widgets.dart
+@@ -22,6 +22,7 @@ import '../../providers/precise_ref_library_provider.dart';
+ import '../../providers/tag_library_page_provider.dart';
+ import '../../providers/vibe_library_provider.dart';
+ import '../../widgets/common/app_toast.dart';
++import '../../widgets/common/decoded_memory_image.dart';
+ import '../../widgets/common/translated_tag_text.dart';
+ import '../services/agent_resource_resolver.dart';
+ import 'agent_chat_panel_controller.dart';
+@@ -92,17 +93,17 @@ class AgentChatPendingImageCard extends StatelessWidget {
+       child: Row(
+         mainAxisSize: MainAxisSize.max,
+         children: [
+-          ClipRRect(
+-            borderRadius: BorderRadius.circular(7),
+-            child: Image.memory(
+-              image.bytes,
+-              width: compactLayout ? 42 : 34,
+-              height: compactLayout ? 42 : 34,
+-              fit: BoxFit.cover,
+-              errorBuilder: (_, __, ___) => SizedBox.square(
+-                dimension: compactLayout ? 42 : 34,
+-                child: const Icon(Icons.broken_image_outlined, size: 18),
+-              ),
++          SizedBox.square(
++            dimension: compactLayout ? 42 : 34,
++            child: DecodedMemoryImage(
++              key: ObjectKey(image.bytes),
++              bytes: image.bytes,
++              evictOnDispose: true,
++              fit: BoxFit.contain,
++              gaplessPlayback: false,
++              filterQuality: FilterQuality.medium,
++              errorBuilder: (_, __, ___) =>
++                  const Icon(Icons.broken_image_outlined, size: 18),
+             ),
+           ),
+           const SizedBox(width: 8),
+diff --git a/lib/presentation/agent_chat/widgets/agent_chat_tool_result_media_extractors.dart b/lib/presentation/agent_chat/widgets/agent_chat_tool_result_media_extractors.dart
+index 7a8a656..86c4417 100644
+--- a/lib/presentation/agent_chat/widgets/agent_chat_tool_result_media_extractors.dart
++++ b/lib/presentation/agent_chat/widgets/agent_chat_tool_result_media_extractors.dart
+@@ -7,8 +7,8 @@ import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
+ 
+ List<Uint8List> extractToolResultInlineImages(ToolResultMessage result) => [
+   for (final content in result.content)
+-    if (content is ToolResultImageContent && content.image.source.bytes != null)
+-      content.image.source.bytes!,
++    if (content is ToolResultImageContent)
++      if (content.image.source.bytes case final bytes?) bytes,
+ ];
+ 
+ List<String> extractToolResultRemoteImages(ToolResultMessage result) => [
+diff --git a/lib/presentation/screens/generation/widgets/generation_param_sections.dart b/lib/presentation/screens/generation/widgets/generation_param_sections.dart
+index 27a29ab..503707a 100644
+--- a/lib/presentation/screens/generation/widgets/generation_param_sections.dart
++++ b/lib/presentation/screens/generation/widgets/generation_param_sections.dart
+@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ 
+ import '../../../../core/constants/api_constants.dart';
++import '../../../../core/lfn/active_model_catalog.dart';
+ import '../../../../core/utils/localization_extension.dart';
+ import '../../../../data/models/image/image_params.dart';
+ import '../../../providers/image_generation_provider.dart';
+@@ -38,17 +39,50 @@ class ParamSectionTitle extends StatelessWidget {
+   }
+ }
+ 
+-/// 模型选择分节（标题行带模式与档位切换 + 下拉框）
++/// Account-bound views supply this even while loading (an empty catalog).
++/// Only the legacy constructor may use the original static model list.
++typedef ModelSectionBinding = ({
++  ActiveModelCatalog catalog,
++  String? selectedId,
++  ModelOptionBinding? options,
++  void Function(ModelScope scope, String variantId) select,
++});
++
+ class ModelSection extends ConsumerWidget {
+-  const ModelSection({super.key});
++  const ModelSection({super.key}) : _binding = null;
++  const ModelSection.bound({super.key, required ModelSectionBinding binding})
++    : _binding = binding;
++
++  final ModelSectionBinding? _binding;
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+-    final model = ref.watch(
+-      generationParamsNotifierProvider.select((params) => params.model),
+-    );
+-    // 测试期的 custom 键与 Effort 变体都归到下拉框条目，保证 value 一定在候选项里。
+-    final selectorModel = ImageModels.selectorModel(model);
++    final binding = _binding;
++    final String? selectorModel;
++    final List<String> choices;
++    if (binding != null) {
++      selectorModel = binding.catalog.groupFor(binding.selectedId);
++      choices = binding.catalog.groups;
++    } else {
++      final model = ref.watch(
++        generationParamsNotifierProvider.select((params) => params.model),
++      );
++      selectorModel = ImageModels.selectorModel(model);
++      choices = ImageModels.visibleModels(current: selectorModel);
++    }
++    void select(String? value) {
++      if (value == null || value == selectorModel) return;
++      if (binding == null) {
++        ref.read(generationParamsNotifierProvider.notifier).updateModel(value);
++        return;
++      }
++      final variants = binding.catalog.variants(value);
++      if (variants.isNotEmpty) {
++        // Exact account-approved variant, not the display family ID.
++        binding.select(binding.catalog.scope, variants.first);
++      }
++    }
++
+     return Column(
+       crossAxisAlignment: CrossAxisAlignment.stretch,
+       children: [
+@@ -56,13 +90,17 @@ class ModelSection extends ConsumerWidget {
+           children: [
+             ParamSectionTitle(context.l10n.generation_model),
+             const SizedBox(width: 12),
+-            const Expanded(child: ModelOptionControls()),
++            if (binding == null)
++              const Expanded(child: ModelOptionControls())
++            else if (selectorModel != null && binding.options != null)
++              Expanded(child: ModelOptionControls(binding: binding.options)),
+           ],
+         ),
+         const SizedBox(height: 8),
+         ThemedDropdown<String>(
++          key: binding == null ? null : ValueKey(binding.catalog.scope),
+           value: selectorModel,
+-          items: ImageModels.visibleModels(current: selectorModel).map((model) {
++          items: choices.map((model) {
+             return DropdownMenuItem(
+               value: model,
+               child: ModelNameLabel(
+@@ -72,14 +110,7 @@ class ModelSection extends ConsumerWidget {
+               ),
+             );
+           }).toList(),
+-          onChanged: (value) {
+-            // 重选同一条目不能把 Medium 档改回 High。
+-            if (value != null && value != selectorModel) {
+-              ref
+-                  .read(generationParamsNotifierProvider.notifier)
+-                  .updateModel(value);
+-            }
+-          },
++          onChanged: choices.isEmpty ? null : select,
+         ),
+       ],
+     );
+diff --git a/lib/presentation/screens/generation/widgets/model_option_controls.dart b/lib/presentation/screens/generation/widgets/model_option_controls.dart
+index 048f2b9..bdaab3d 100644
+--- a/lib/presentation/screens/generation/widgets/model_option_controls.dart
++++ b/lib/presentation/screens/generation/widgets/model_option_controls.dart
+@@ -10,13 +10,22 @@ import '../../../providers/image_generation_provider.dart';
+ import '../../../widgets/common/horizontal_segmented_control.dart';
+ import 'generation_segmented_toggle.dart';
+ 
++typedef ModelOptionBinding = ({
++  bool hasFurryMode,
++  ImageModelMode modelMode,
++  GenerationEffort? effort,
++  ValueChanged<ImageModelMode> setMode,
++  ValueChanged<GenerationEffort> setEffort,
++});
++
+ /// 模型标题行右侧的模式与档位切换，按当前模型能力显示。
+ class ModelOptionControls extends ConsumerWidget {
+-  const ModelOptionControls({super.key});
++  const ModelOptionControls({super.key, this.binding});
+ 
+-  @override
+-  Widget build(BuildContext context, WidgetRef ref) {
+-    final data = ref.watch(
++  final ModelOptionBinding? binding;
++
++  ModelOptionBinding _generationBinding(WidgetRef ref) {
++    final state = ref.watch(
+       generationParamsNotifierProvider.select(
+         (params) => (
+           hasFurryMode: params.capabilities.hasFurryMode,
+@@ -25,6 +34,22 @@ class ModelOptionControls extends ConsumerWidget {
+         ),
+       ),
+     );
++    return (
++      hasFurryMode: state.hasFurryMode,
++      modelMode: state.modelMode,
++      effort: state.effort,
++      setMode: (mode) => ref
++          .read(generationParamsNotifierProvider.notifier)
++          .updateModelMode(mode),
++      setEffort: (effort) => ref
++          .read(generationParamsNotifierProvider.notifier)
++          .updateEffort(effort),
++    );
++  }
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final data = binding ?? _generationBinding(ref);
+     final effort = data.effort;
+     if (!data.hasFurryMode && effort == null) {
+       return const SizedBox.shrink();
+@@ -50,9 +75,7 @@ class ModelOptionControls extends ConsumerWidget {
+                 ),
+               ],
+               selected: data.modelMode,
+-              onChanged: (mode) => ref
+-                  .read(generationParamsNotifierProvider.notifier)
+-                  .updateModelMode(mode),
++              onChanged: data.setMode,
+             ),
+           if (effort != null)
+             GenerationSegmentedToggle<GenerationEffort>(
+@@ -69,9 +92,7 @@ class ModelOptionControls extends ConsumerWidget {
+                 ),
+               ],
+               selected: effort,
+-              onChanged: (value) => ref
+-                  .read(generationParamsNotifierProvider.notifier)
+-                  .updateEffort(value),
++              onChanged: data.setEffort,
+             ),
+         ],
+       ),
+diff --git a/lib/presentation/widgets/common/image_detail/components/detail_top_bar.dart b/lib/presentation/widgets/common/image_detail/components/detail_top_bar.dart
+index 6602efd..27268d4 100644
+--- a/lib/presentation/widgets/common/image_detail/components/detail_top_bar.dart
++++ b/lib/presentation/widgets/common/image_detail/components/detail_top_bar.dart
+@@ -11,6 +11,7 @@ import '../../../../providers/mosaic_settings_provider.dart';
+ import '../../../../providers/watermark_settings_provider.dart';
+ import '../../animated_favorite_button.dart';
+ import '../../card_action_buttons.dart';
++import '../../image_output_actions.dart';
+ import '../../menu_action_label.dart';
+ import '../image_detail_data.dart';
+ 
+@@ -29,6 +30,8 @@ class DetailTopBar extends StatelessWidget {
+   final VoidCallback? onSave;
+   final VoidCallback? onSaveAs;
+   final VoidCallback? onCopyImage;
++  final VoidCallback? onSaveClean;
++  final VoidCallback? onPublishLfn;
+   final VoidCallback? onShare;
+   final VoidCallback? onWatermark;
+   final VoidCallback? onMosaic;
+@@ -53,6 +56,8 @@ class DetailTopBar extends StatelessWidget {
+     this.onSave,
+     this.onSaveAs,
+     this.onCopyImage,
++    this.onSaveClean,
++    this.onPublishLfn,
+     this.onShare,
+     this.onWatermark,
+     this.onMosaic,
+@@ -134,6 +139,8 @@ class DetailTopBar extends StatelessWidget {
+                 onSave: onSave,
+                 onSaveAs: onSaveAs,
+                 onCopyImage: onCopyImage,
++                onSaveClean: onSaveClean,
++                onPublishLfn: onPublishLfn,
+                 onShare: onShare,
+                 onWatermark: onWatermark,
+                 onMosaic: onMosaic,
+@@ -159,7 +166,6 @@ enum _DetailOverflowAction {
+   reuse,
+   imageToImage,
+   reversePrompt,
+-  copy,
+   watermark,
+   mosaic,
+   addToAlbum,
+@@ -177,6 +183,8 @@ class _DetailTopBarActions extends ConsumerWidget {
+     this.onSave,
+     this.onSaveAs,
+     this.onCopyImage,
++    this.onSaveClean,
++    this.onPublishLfn,
+     this.onShare,
+     this.onWatermark,
+     this.onMosaic,
+@@ -196,6 +204,8 @@ class _DetailTopBarActions extends ConsumerWidget {
+   final VoidCallback? onSave;
+   final VoidCallback? onSaveAs;
+   final VoidCallback? onCopyImage;
++  final VoidCallback? onSaveClean;
++  final VoidCallback? onPublishLfn;
+   final VoidCallback? onShare;
+   final VoidCallback? onWatermark;
+   final VoidCallback? onMosaic;
+@@ -255,6 +265,11 @@ class _DetailTopBarActions extends ConsumerWidget {
+         : null;
+     final canSaveAs = currentImage.showSaveAsButton && onSaveAs != null;
+ 
++    final outputs = ImageOutputActions(
++      copy: onCopyImage,
++      saveClean: onSaveClean,
++      publishLfn: onPublishLfn,
++    );
+     if (compact) {
+       final overflowActions = <PopupMenuEntry<_DetailOverflowAction>>[
+         if (veryCompact && currentImage.showSaveButton && onSave != null)
+@@ -321,14 +336,7 @@ class _DetailTopBarActions extends ConsumerWidget {
+               title: Text(l10n.detail_sendToReversePrompt),
+             ),
+           ),
+-        if (onCopyImage != null)
+-          PopupMenuItem(
+-            value: _DetailOverflowAction.copy,
+-            child: ListTile(
+-              leading: const Icon(Icons.copy),
+-              title: Text(l10n.shortcut_action_copy_image),
+-            ),
+-          ),
++        ...outputs.entries<_DetailOverflowAction>(context),
+         if (onToggleZoomLock != null)
+           PopupMenuItem(
+             value: _DetailOverflowAction.toggleZoomLock,
+@@ -428,9 +436,6 @@ class _DetailTopBarActions extends ConsumerWidget {
+                   case _DetailOverflowAction.reversePrompt:
+                     onSendToReversePrompt?.call();
+                     break;
+-                  case _DetailOverflowAction.copy:
+-                    onCopyImage?.call();
+-                    break;
+                   case _DetailOverflowAction.watermark:
+                     onWatermark?.call();
+                     break;
+@@ -515,7 +520,9 @@ class _DetailTopBarActions extends ConsumerWidget {
+             onPressed: onSendToReversePrompt,
+             tooltip: l10n.detail_sendToReversePrompt,
+           ),
+-        if (onCopyImage != null)
++        if (outputs.hasExtra)
++          outputs.button(context, foreground: ImageOverlayControlStyle.foreground)
++        else if (onCopyImage != null)
+           IconButton(
+             icon: const Icon(Icons.copy, color: Colors.white),
+             onPressed: onCopyImage,
+diff --git a/lib/presentation/widgets/common/image_output_actions.dart b/lib/presentation/widgets/common/image_output_actions.dart
+new file mode 100644
+index 0000000..73c5f54
+--- /dev/null
++++ b/lib/presentation/widgets/common/image_output_actions.dart
+@@ -0,0 +1,49 @@
++import 'package:flutter/material.dart';
++
++import '../../../core/utils/localization_extension.dart';
++import 'menu_action_label.dart';
++
++/// Bind to one immutable media revision. The coordinator revalidates ownership,
++/// epoch and export policy at execution. No callback implies no menu entry.
++@immutable
++class ImageOutputActions {
++  const ImageOutputActions({this.copy, this.saveClean, this.publishLfn});
++
++  final VoidCallback? copy;
++  final VoidCallback? saveClean;
++  final VoidCallback? publishLfn;
++
++  bool get hasExtra => saveClean != null || publishLfn != null;
++  bool get isEmpty => !hasExtra && copy == null;
++
++  /// PopupMenuItem dismisses the route before onTap. No second onSelected
++  /// dispatch: these entries also fit the existing compact overflow enum.
++  List<PopupMenuEntry<T>> entries<T>(BuildContext context) {
++    final l10n = context.l10n;
++    PopupMenuItem<T> item(String key, IconData icon, String label, VoidCallback f) =>
++        PopupMenuItem<T>(
++          key: ValueKey(key),
++          onTap: f,
++          child: MenuActionLabel(leading: Icon(icon), label: label, iconSize: 24),
++        );
++    return [
++      if (copy case final action?)
++        item('image-copy', Icons.copy, l10n.shortcut_action_copy_image, action),
++      if (saveClean case final action?)
++        item('image-save-clean', Icons.file_copy_outlined,
++            l10n.detail_exportCleanCopy, action),
++      if (publishLfn case final action?)
++        item('image-publish-lfn', Icons.cloud_upload_outlined,
++            l10n.detail_publishLfn, action),
++    ];
++  }
++
++  Widget button(BuildContext context, {Color? foreground}) => isEmpty
++      ? const SizedBox.shrink()
++      : PopupMenuButton<Object>(
++          key: const ValueKey('image-output-menu'),
++          tooltip: context.l10n.nav_more,
++          icon: Icon(Icons.more_vert, color: foreground),
++          itemBuilder: entries<Object>,
++        );
++}
+diff --git a/lib/presentation/widgets/online_gallery/gallery_detail_dialog.dart b/lib/presentation/widgets/online_gallery/gallery_detail_dialog.dart
+index 23792c7..7bd11e5 100644
+--- a/lib/presentation/widgets/online_gallery/gallery_detail_dialog.dart
++++ b/lib/presentation/widgets/online_gallery/gallery_detail_dialog.dart
+@@ -33,6 +33,7 @@ class GalleryDetailDialog extends ConsumerStatefulWidget {
+     required this.onDownloadCurrentOriginal,
+     required this.onTagSearch,
+     this.onDownloadAndWatermark,
++    this.imageOutputs,
+     required this.onBlacklistChanged,
+     this.onDownloadAll,
+     this.onSendToReverse,
+@@ -55,6 +56,7 @@ class GalleryDetailDialog extends ConsumerStatefulWidget {
+   final Future<void> Function(GalleryMedia? media) onAddToQueue;
+   final Future<void> Function(GalleryMedia media) onDownloadCurrentOriginal;
+   final Future<void> Function(GalleryMedia media)? onDownloadAndWatermark;
++  final GalleryImageOutputs? imageOutputs;
+   final ValueChanged<String> onTagSearch;
+   final VoidCallback onBlacklistChanged;
+   final Future<void> Function(List<GalleryMedia> media)? onDownloadAll;
+@@ -156,6 +158,7 @@ class _GalleryDetailDialogState extends ConsumerState<GalleryDetailDialog> {
+       toggleFavorite: () => _controller.toggleFavorite(widget.onToggleFavorite),
+       openSource: widget.onOpenSource,
+       copyPrompt: widget.onCopyPrompt,
++      imageOutputs: widget.imageOutputs,
+       sendToGenerate: widget.onSendToGenerate,
+       addToQueue: (media) =>
+           _controller.addToQueue(() => widget.onAddToQueue(media)),
+diff --git a/lib/presentation/widgets/online_gallery/gallery_detail_dialog_view.dart b/lib/presentation/widgets/online_gallery/gallery_detail_dialog_view.dart
+index 093c085..07b6ed0 100644
+--- a/lib/presentation/widgets/online_gallery/gallery_detail_dialog_view.dart
++++ b/lib/presentation/widgets/online_gallery/gallery_detail_dialog_view.dart
+@@ -267,8 +267,17 @@ class _GalleryDetailHeader extends StatelessWidget {
+           ),
+       ],
+     );
++    final media = viewModel.currentMedia;
++    final outputs = media != null &&
++            media.mediaType == 'image' &&
++            media.downloadUrl.isNotEmpty &&
++            galleryMediaHasOriginal(media) &&
++            !viewModel.downloadActionPending
++        ? actions.imageOutputs?.call(media)
++        : null;
+     final headerActions = [
+       _favoriteButton(context),
++      if (outputs != null && !outputs.isEmpty) outputs.button(context),
+       IconButton(
+         onPressed: viewModel.hasSourceUrl ? actions.openSource : null,
+         icon: const Icon(Icons.open_in_new),
+diff --git a/lib/presentation/widgets/online_gallery/gallery_detail_models.dart b/lib/presentation/widgets/online_gallery/gallery_detail_models.dart
+index b1a2882..4eaf371 100644
+--- a/lib/presentation/widgets/online_gallery/gallery_detail_models.dart
++++ b/lib/presentation/widgets/online_gallery/gallery_detail_models.dart
+@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
+ import 'package:flutter/gestures.dart';
+ 
+ import '../../../data/models/online_gallery/gallery_item.dart';
++import '../common/image_output_actions.dart';
++
++typedef GalleryImageOutputs = ImageOutputActions? Function(GalleryMedia media);
+ 
+ /// All user-facing copy used by GalleryDetailDialog.
+ @immutable
+@@ -178,6 +181,7 @@ class GalleryDetailActions {
+     required this.downloadCurrentOriginal,
+     required this.searchTag,
+     this.downloadAndWatermark,
++    this.imageOutputs,
+     required this.showTagMenu,
+     this.downloadAll,
+     this.sendToReverse,
+@@ -194,6 +198,7 @@ class GalleryDetailActions {
+   final Future<void> Function(GalleryMedia? media) addToQueue;
+   final Future<void> Function(GalleryMedia media) downloadCurrentOriginal;
+   final Future<void> Function(GalleryMedia media)? downloadAndWatermark;
++  final GalleryImageOutputs? imageOutputs;
+   final ValueChanged<String> searchTag;
+   final void Function(String tag, TapUpDetails details) showTagMenu;
+   final Future<void> Function(List<GalleryMedia> media)? downloadAll;
+diff --git a/test/core/lfn/active_model_catalog_test.dart b/test/core/lfn/active_model_catalog_test.dart
+new file mode 100644
+index 0000000..cee6c61
+--- /dev/null
++++ b/test/core/lfn/active_model_catalog_test.dart
+@@ -0,0 +1,68 @@
++import 'package:flutter_test/flutter_test.dart';
++import 'package:nai_launcher/core/lfn/active_model_catalog.dart';
++
++void main() {
++  ModelScope scope({
++    String account = 'a',
++    String binding = 'primary',
++    String operation = 'tile',
++    int epoch = 1,
++    int revision = 1,
++  }) => (
++    accountId: account,
++    bindingId: binding,
++    origin: 'https://example.invalid',
++    operation: operation,
++    epoch: epoch,
++    revision: revision,
++  );
++  BoundModel row(ModelScope owner, String id, String wire) =>
++      (scope: owner, id: id, group: 'base', wireId: wire);
++
++  test('only the exact account, task, binding and revision are visible', () {
++    final active = scope();
++    final stale = [
++      scope(account: 'b'),
++      scope(epoch: 2),
++      scope(binding: 'other'),
++      scope(operation: 'generate'),
++      scope(revision: 2),
++    ];
++    final catalog = ActiveModelCatalog(
++      scope: active,
++      available: [
++        for (final s in stale) row(s, 'high', 'elsewhere'),
++        row(active, 'medium', 'allowed'),
++        row(active, 'medium', 'allowed'),
++        row(active, 'unknown', 'unsupported'),
++      ],
++      supportedIds: {'medium', 'high'},
++    );
++    expect(catalog.groups, ['base']);
++    expect(catalog.variants('base'), ['medium']);
++    expect(catalog.groupFor('high'), isNull);
++    expect(catalog.resolve(active, 'high'), isNull);
++    expect(catalog.resolve(active, 'medium'), 'allowed');
++    for (final captured in stale) {
++      expect(catalog.resolve(captured, 'medium'), isNull);
++    }
++  });
++
++  test('missing binding yields no options and conflicting aliases fail', () {
++    final missing = scope(binding: '');
++    final catalog = ActiveModelCatalog(
++      scope: missing,
++      available: [row(missing, 'medium', 'x')],
++      supportedIds: {'medium'},
++    );
++    expect(catalog.groups, isEmpty);
++    expect(
++      () => ActiveModelCatalog(
++        scope: scope(),
++        available: [row(scope(), 'high', 'x'), row(scope(), 'high', 'y')],
++        supportedIds: {'high'},
++      ),
++      throwsStateError,
++    );
++  });
++}
+diff --git a/test/core/lfn/signed_artifact_test.dart b/test/core/lfn/signed_artifact_test.dart
+new file mode 100644
+index 0000000..cc02555
+--- /dev/null
++++ b/test/core/lfn/signed_artifact_test.dart
+@@ -0,0 +1,62 @@
++import 'package:crypto/crypto.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:nai_launcher/core/lfn/signed_artifact.dart';
++
++void main() {
++  const scope = (origin: 'https://example.invalid', owner: 'a', epoch: 7);
++  const other = (origin: 'https://example.invalid', owner: 'a', epoch: 8);
++  const original = ArtifactPurpose.original;
++  const clean = ArtifactPurpose.metadataStripped;
++  Stream<List<int>> staged() => Stream.fromIterable([[1], [2, 3]]);
++  Future<SignedArtifact> admit({bool valid = true, bool match = true}) =>
++      SignedArtifact.admit(
++        scope: scope,
++        purpose: original,
++        current: () => scope,
++        verify: () async => (
++          scope: scope,
++          purpose: original,
++          length: 3,
++          sha256Hex: sha256.convert([1, 2, 3]).toString(),
++          valid: valid,
++          shaMatch: match,
++        ),
++        readStaged: staged,
++      );
++
++  test('byte identity alone never admits a failed remote verdict', () async {
++    await expectLater(admit(valid: false), throwsStateError);
++    await expectLater(admit(match: false), throwsStateError);
++  });
++
++  test('re-chunking is fine; truncation and one-byte changes are not', () async {
++    final file = await admit();
++    Future<void> check(List<int> bytes) => file.checkCopy(
++      current: () => scope,
++      purpose: original,
++      read: () => Stream.value(bytes),
++    );
++    await check([1, 2, 3]);
++    await expectLater(check([1, 2]), throwsStateError);
++    await expectLater(check([1, 2, 4]), throwsStateError);
++    await expectLater(check([1, 2, 3, 4]), throwsStateError);
++  });
++
++  test('no original-as-clean fallback or account switch mid-copy', () async {
++    final file = await admit();
++    await expectLater(
++      file.checkCopy(current: () => scope, purpose: clean, read: staged),
++      throwsStateError,
++    );
++    var current = scope;
++    Stream<List<int>> switched() async* {
++      yield [1];
++      current = other;
++      yield [2, 3];
++    }
++    await expectLater(
++      file.checkCopy(current: () => current, purpose: original, read: switched),
++      throwsStateError,
++    );
++  });
++}
+diff --git a/test/core/lfn/tile_layout_v2_test.dart b/test/core/lfn/tile_layout_v2_test.dart
+new file mode 100644
+index 0000000..a9e5deb
+--- /dev/null
++++ b/test/core/lfn/tile_layout_v2_test.dart
+@@ -0,0 +1,67 @@
++import 'package:flutter_test/flutter_test.dart';
++import 'package:nai_launcher/core/lfn/tile_layout_v2.dart';
++
++void main() {
++  test('matches V2 on uneven rows, odd padding and fractional sampling', () {
++    final plan = TileLayoutV2(832, 1216, 2);
++    expect(plan.count, 6);
++    final tile = plan.tileAt(3);
++    expect((tile.row, tile.column), (1, 1));
++    expect(tile.x, (
++      sourceStart: 400,
++      sourceLength: 432,
++      sampleOffset: 0,
++      inputStart: 80,
++      inputLength: 864,
++      coreStart: 832,
++      coreLength: 832,
++      cropStart: 112,
++    ));
++    expect(tile.y, (
++      sourceStart: 389,
++      sourceLength: 438,
++      sampleOffset: 1,
++      inputStart: 74,
++      inputLength: 875,
++      coreStart: 811,
++      coreLength: 811,
++      cropStart: 106,
++    ));
++  });
++
++  test('complete axis coverage with bounded context and no shifted crop', () {
++    for (final d in [1, 2, 6, 17, 511, 512, 513, 832, 1023, 1024, 1025, 4096]) {
++      for (var s = 2; s <= 6; s++) {
++        final plan = TileLayoutV2(d, 1, s);
++        var next = 0;
++        for (var i = 0; i < plan.columns; i++) {
++          final x = plan.tileAt(i).x;
++          final before = x.cropStart - x.inputStart;
++          expect(x.coreStart, next);
++          expect(x.coreLength, inInclusiveRange(1, 1024));
++          expect(x.sourceStart, greaterThanOrEqualTo(0));
++          expect(x.sourceStart + x.sourceLength, lessThanOrEqualTo(d));
++          expect(x.inputStart, greaterThanOrEqualTo(0));
++          expect(x.inputStart + x.inputLength, lessThanOrEqualTo(1024));
++          expect(x.sampleOffset, inInclusiveRange(0, s - 1));
++          expect(before, inInclusiveRange(0, 32));
++          expect(x.inputLength - before - x.coreLength, inInclusiveRange(0, 32));
++          expect(x.sourceStart * s + x.sampleOffset + before, next);
++          next += x.coreLength;
++        }
++        expect(next, d * s);
++      }
++    }
++  });
++
++  test('no historical 64-tile cap, invalid ranges rejected', () {
++    expect(TileLayoutV2(832, 1216, 6).count, 48);
++    expect(TileLayoutV2(1024, 1024, 2).count, 4);
++    expect(TileLayoutV2(1025, 1025, 2).count, 9);
++    expect(TileLayoutV2(4096, 4096, 6).count, 576);
++    expect(() => TileLayoutV2(0, 1, 2), throwsRangeError);
++    expect(() => TileLayoutV2(1, 1, 7), throwsRangeError);
++    expect(() => TileLayoutV2(1, 1, 2).tileAt(1), throwsRangeError);
++    expect(() => TileLayoutV2(1 << 50, 1 << 50, 2), throwsRangeError);
++  });
++}
+diff --git a/test/presentation/lfn/bound_model_section_test.dart b/test/presentation/lfn/bound_model_section_test.dart
+new file mode 100644
+index 0000000..6c0da06
+--- /dev/null
++++ b/test/presentation/lfn/bound_model_section_test.dart
+@@ -0,0 +1,61 @@
++import 'package:flutter/material.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:nai_launcher/core/constants/api_constants.dart';
++import 'package:nai_launcher/core/lfn/active_model_catalog.dart';
++import 'package:nai_launcher/l10n/app_localizations.dart';
++import 'package:nai_launcher/presentation/screens/generation/widgets/generation_param_sections.dart';
++import 'package:nai_launcher/presentation/widgets/common/themed_dropdown.dart';
++
++void main() {
++  testWidgets('bound model picker never inserts the old or high variant', (
++    tester,
++  ) async {
++    const family = ImageModels.animeDiffusionV5Full;
++    const medium = ImageModels.animeDiffusionV5FullMedium;
++    const scope = (
++      accountId: 'account-a',
++      origin: 'https://example.invalid',
++      bindingId: 'internal',
++      operation: 'tile',
++      epoch: 3,
++      revision: 1,
++    );
++    final catalog = ActiveModelCatalog(
++      scope: scope,
++      available: const [
++        (scope: scope, group: family, id: medium, wireId: 'medium-wire'),
++      ],
++      supportedIds: ImageModels.supportedModels.toSet(),
++    );
++    final selected = <String?>[];
++    await tester.pumpWidget(
++      ProviderScope(
++        child: MaterialApp(
++          locale: const Locale('zh'),
++          supportedLocales: AppLocalizations.supportedLocales,
++          localizationsDelegates: AppLocalizations.localizationsDelegates,
++          home: Scaffold(
++            body: ModelSection.bound(
++              binding: (
++                catalog: catalog,
++                selectedId: family,
++                options: null,
++                select: (owner, id) => selected.add(catalog.resolve(owner, id)),
++              ),
++            ),
++          ),
++        ),
++      ),
++    );
++    final picker = tester.widget<ThemedDropdown<String>>(
++      find.byType(ThemedDropdown<String>),
++    );
++    expect(picker.value, isNull);
++    expect(picker.items.single.value, family);
++    expect(find.byKey(const ValueKey('generation-effort')), findsNothing);
++    picker.onChanged!('invalid');
++    picker.onChanged!(family);
++    expect(selected, ['medium-wire']);
++  });
++}
+diff --git a/test/presentation/lfn/image_output_actions_test.dart b/test/presentation/lfn/image_output_actions_test.dart
+new file mode 100644
+index 0000000..55bb5bb
+--- /dev/null
++++ b/test/presentation/lfn/image_output_actions_test.dart
+@@ -0,0 +1,36 @@
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:nai_launcher/l10n/app_localizations.dart';
++import 'package:nai_launcher/presentation/widgets/common/image_output_actions.dart';
++
++void main() {
++  testWidgets('ordered output actions invoke only the chosen callback', (
++    tester,
++  ) async {
++    final calls = <String>[];
++    final outputs = ImageOutputActions(
++      copy: () => calls.add('copy'),
++      saveClean: () => calls.add('clean'),
++      publishLfn: () => calls.add('publish'),
++    );
++    await tester.pumpWidget(
++      MaterialApp(
++        locale: const Locale('zh'),
++        supportedLocales: AppLocalizations.supportedLocales,
++        localizationsDelegates: AppLocalizations.localizationsDelegates,
++        home: Scaffold(body: Builder(builder: (c) => outputs.button(c))),
++      ),
++    );
++    await tester.tap(find.byKey(const ValueKey('image-output-menu')));
++    await tester.pumpAndSettle();
++    final copy = find.byKey(const ValueKey('image-copy'));
++    final clean = find.text('创建无元数据副本');
++    final publish = find.text('上传到 LFN 画廊');
++    expect(tester.getCenter(copy).dy, lessThan(tester.getCenter(clean).dy));
++    expect(tester.getCenter(clean).dy, lessThan(tester.getCenter(publish).dy));
++    await tester.tap(publish);
++    await tester.pumpAndSettle();
++    expect(calls, ['publish']);
++    expect(publish, findsNothing);
++  });
++}

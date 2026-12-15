@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/core/lfn/lfn_image_container.dart';
 import 'package:nai_launcher/core/network/request_builders/precise_reference_limit_exception.dart';
+import 'package:nai_launcher/presentation/providers/generation/generation_error_classifier.dart';
 import 'package:nai_launcher/core/utils/focused_inpaint_input_exception.dart';
 import 'package:nai_launcher/core/utils/inpaint_mask_utils.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
@@ -17,6 +19,24 @@ void main() {
   };
 
   for (final entry in locales.entries) {
+    testWidgets('protected LFN originals stop retries (${entry.key})', (
+      tester,
+    ) async {
+      final context = await _pumpContext(tester, entry.value);
+      final l10n = AppLocalizations.of(context)!;
+      const failure = LfnProtectedImageException();
+      for (final error in [
+        failure,
+        failure.toString(),
+        'LFN: protected_input',
+      ]) {
+        expect(isDeterministicGenerationError(error), isTrue);
+        expect(
+          describeGenerationError(context, error.toString()).$2,
+          l10n.lfnArtifactsProtected,
+        );
+      }
+    });
     testWidgets('precise reference limit is localized (${entry.key})', (
       tester,
     ) async {

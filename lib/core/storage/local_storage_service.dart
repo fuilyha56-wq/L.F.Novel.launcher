@@ -17,7 +17,7 @@ class LocalStorageService {
   /// 获取已打开的 settings box (在 main.dart 中预先打开)
   Box get _settingsBox => Hive.box(StorageKeys.settingsBox);
 
-  /// 获取已打开的 history box (在 main.dart 中预先打开)
+  /// 历史记录在移动端首次访问时打开。
   LazyBox get _historyBox => Hive.lazyBox(StorageKeys.historyBox);
 
   // ==================== Settings ====================
@@ -1046,7 +1046,7 @@ class LocalStorageService {
   /// 关闭存储
   Future<void> close() async {
     await _settingsBox.close();
-    await _historyBox.close();
+    if (Hive.isBoxOpen(StorageKeys.historyBox)) await _historyBox.close();
   }
 
   // ==================== Fixed Tags ====================

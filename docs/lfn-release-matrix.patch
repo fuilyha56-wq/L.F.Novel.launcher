@@ -1,0 +1,707 @@
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index 7553679..bfd999b 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -1,4 +1,4 @@
+-name: Release
++name: Love for NAI Release
+ 
+ on:
+   push:
+@@ -12,7 +12,11 @@ on:
+         type: string
+ 
+ permissions:
+-  contents: write
++  contents: read
++
++concurrency:
++  group: lfn-release-${{ inputs.tag || github.ref_name }}
++  cancel-in-progress: false
+ 
+ env:
+   FLUTTER_VERSION: "3.47.5"
+@@ -31,14 +35,32 @@ jobs:
+       release_sha: ${{ steps.release-ref.outputs.release_sha }}
+ 
+     steps:
++      - name: Validate release ref before checkout
++        shell: bash
++        env:
++          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
++          REQUESTED_TAG: ${{ inputs.tag }}
++        run: |
++          set -euo pipefail
++          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
++            [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" && "$REQUESTED_TAG" == "$RELEASE_TAG" ]]
++          else
++            [[ "$GITHUB_REF" == "refs/tags/$RELEASE_TAG" ]]
++          fi
++          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]
++
+       - name: Checkout release tag
+         uses: actions/checkout@v6
+         with:
+           ref: refs/tags/${{ env.RELEASE_TAG }}
++          fetch-depth: 0
+           lfs: false
++          persist-credentials: false
+ 
+       - name: Resolve immutable release commit
+         id: release-ref
++        env:
++          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+         shell: pwsh
+         run: |
+           $ErrorActionPreference = 'Stop'
+@@ -46,6 +68,11 @@ jobs:
+           if ($releaseSha -notmatch '^[0-9a-f]{40}$') {
+             throw "Resolved release commit is not a full 40-character SHA: $releaseSha"
+           }
++          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $releaseSha -cne $env:GITHUB_SHA) {
++            throw 'The tag no longer matches the push event.'
++          }
++          git merge-base --is-ancestor $releaseSha "refs/remotes/origin/$env:DEFAULT_BRANCH"
++          if ($LASTEXITCODE -ne 0) { throw 'Release commit must be on the default branch.' }
+           "release_sha=$releaseSha" >> $env:GITHUB_OUTPUT
+ 
+       - name: Verify tag matches pubspec version
+@@ -54,14 +81,15 @@ jobs:
+         run: |
+           $ErrorActionPreference = 'Stop'
+           $match = Select-String -Path pubspec.yaml -Pattern '^version:\s*(.+)$'
+-          if (!$match) {
++          if (@($match).Count -ne 1) {
+             throw 'pubspec.yaml does not contain a version field.'
+           }
+           $version = $match.Matches[0].Groups[1].Value.Trim()
++          if ($version -cnotmatch '^[^+]+\+[1-9][0-9]*\z') { throw 'Expected a positive Android build number.' }
+           $publicVersion = $version -replace '\+.*$', ''
+           $expectedTag = "v$publicVersion"
+-          if ('${{ env.RELEASE_TAG }}' -ne $expectedTag) {
+-            throw "Release tag ${{ env.RELEASE_TAG }} does not match pubspec version $version. Expected $expectedTag."
++          if ($env:RELEASE_TAG -cne $expectedTag) {
++            throw 'Release tag and version must match exactly.'
+           }
+           "version=$version" >> $env:GITHUB_OUTPUT
+           "public_version=$publicVersion" >> $env:GITHUB_OUTPUT
+@@ -147,12 +175,12 @@ jobs:
+           }
+ 
+   build-windows:
+-    name: Build Windows
++    name: Build Windows x64 (Portable + Setup)
+     # A trusted tag may use a prewarmed runner configured by repository vars.
+     runs-on: ${{ vars.WINDOWS_FLUTTER_RUNNER || 'windows-2022' }}
+     needs: prepare
+     env:
+-      WINDOWS_CACHE_NAMESPACE: ${{ vars.WINDOWS_FLUTTER_RUNNER != '' && 'nai-self-hosted' || 'nai-hosted' }}
++      WINDOWS_CACHE_NAMESPACE: ${{ vars.WINDOWS_FLUTTER_RUNNER != '' && 'lfn-self-hosted' || 'lfn-hosted' }}
+ 
+     steps:
+       - name: Checkout immutable release commit without LFS payloads
+@@ -160,6 +188,7 @@ jobs:
+         with:
+           ref: ${{ needs.prepare.outputs.release_sha }}
+           lfs: false
++          persist-credentials: false
+ 
+       - name: Verify checked out release commit
+         shell: pwsh
+@@ -245,21 +274,27 @@ jobs:
+         shell: pwsh
+         env:
+           GOOGLE_DRIVE_WINDOWS_CLIENT_ID: ${{ vars.GOOGLE_DRIVE_WINDOWS_CLIENT_ID }}
+-          GOOGLE_DRIVE_WINDOWS_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_WINDOWS_CLIENT_SECRET }}
++          GOOGLE_DRIVE_WINDOWS_CLIENT_SECRET: ${{ vars.GOOGLE_DRIVE_WINDOWS_PUBLIC_CLIENT_VALUE }}
+           GOOGLE_DRIVE_WINDOWS_REDIRECT_URI: http://127.0.0.1
+           ONEDRIVE_WINDOWS_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
+           ONEDRIVE_WINDOWS_REDIRECT_URI: http://127.0.0.1
+           ONEDRIVE_TENANT_ID: ${{ vars.ONEDRIVE_TENANT_ID || 'common' }}
+-        run: ./scripts/verify_cloud_drive_oauth_config.ps1 -Platform windows -RequireConfigured
++        run: |
++          # Desktop OAuth registration data is public in the distributed binary.
++          if ([string]::IsNullOrWhiteSpace($env:GOOGLE_DRIVE_WINDOWS_CLIENT_SECRET)) {
++            throw 'Configure public desktop OAuth metadata, never a confidential credential.'
++          }
++          ./scripts/verify_cloud_drive_oauth_config.ps1 -Platform windows -RequireConfigured
+ 
+       - name: Build Windows release
+         shell: pwsh
+         env:
+           GOOGLE_DRIVE_WINDOWS_CLIENT_ID: ${{ vars.GOOGLE_DRIVE_WINDOWS_CLIENT_ID }}
+-          GOOGLE_DRIVE_WINDOWS_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_WINDOWS_CLIENT_SECRET }}
++          GOOGLE_DRIVE_WINDOWS_CLIENT_SECRET: ${{ vars.GOOGLE_DRIVE_WINDOWS_PUBLIC_CLIENT_VALUE }}
+           ONEDRIVE_WINDOWS_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
+           ONEDRIVE_TENANT_ID: ${{ vars.ONEDRIVE_TENANT_ID || 'common' }}
+         run: |
++          if ($env:RUNNER_ARCH -ne 'X64') { throw 'Windows requires an x64 runner.' }
+           flutter build windows --release --no-pub `
+             "--dart-define=GOOGLE_DRIVE_WINDOWS_CLIENT_ID=$env:GOOGLE_DRIVE_WINDOWS_CLIENT_ID" `
+             "--dart-define=GOOGLE_DRIVE_WINDOWS_CLIENT_SECRET=$env:GOOGLE_DRIVE_WINDOWS_CLIENT_SECRET" `
+@@ -280,10 +315,12 @@ jobs:
+         run: |
+           $ErrorActionPreference = 'Stop'
+           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_BASE64)) {
++            if ($env:WINDOWS_SIGNING_CERT_PASSWORD) { throw 'Incomplete Windows signing configuration.' }
+             Write-Host 'Windows signing certificate is not configured; skipping application signing.'
+             exit 0
+           }
+-          $certificatePath = Join-Path $env:RUNNER_TEMP 'nai-launcher-signing.pfx'
++          $certificatePath = Join-Path $env:RUNNER_TEMP "lfn-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.pfx"
++          if (!$env:WINDOWS_SIGNING_CERT_PASSWORD) { throw 'Missing Windows certificate password.' }
+           [IO.File]::WriteAllBytes(
+             $certificatePath,
+             [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERT_BASE64)
+@@ -302,13 +339,13 @@ jobs:
+           $ErrorActionPreference = 'Stop'
+           ./scripts/package_windows_release.ps1 `
+             -Version '${{ needs.prepare.outputs.version }}' `
+-            -SkipFlutterBuild
++            -SkipFlutterBuild -LfnRelease
+ 
+       - name: Verify Windows portable package
+         shell: pwsh
+         run: |
+           ./scripts/verify_windows_portable_package.ps1 `
+-            -ArchivePath 'dist/NAI_Launcher_Windows_${{ needs.prepare.outputs.version }}_Portable.zip' `
++            -ArchivePath 'dist/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Portable.zip' `
+             -ExpectedVersion '${{ needs.prepare.outputs.version }}'
+ 
+       - name: Sign Windows installer
+@@ -317,28 +354,29 @@ jobs:
+           WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+         run: |
+           $ErrorActionPreference = 'Stop'
+-          $certificatePath = Join-Path $env:RUNNER_TEMP 'nai-launcher-signing.pfx'
++          $certificatePath = Join-Path $env:RUNNER_TEMP "lfn-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.pfx"
+           if (!(Test-Path -LiteralPath $certificatePath)) {
++            if ($env:WINDOWS_SIGNING_CERT_PASSWORD) { throw 'Missing Windows certificate for installer.' }
+             Write-Host 'Windows signing certificate is not configured; skipping installer signing.'
+             exit 0
+           }
+           ./scripts/sign_windows_binary.ps1 `
+-            -Path 'dist/NAI_Launcher_Windows_${{ needs.prepare.outputs.version }}_Setup.exe' `
++            -Path 'dist/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Setup.exe' `
+             -CertificatePath $certificatePath `
+             -CertificatePassword $env:WINDOWS_SIGNING_CERT_PASSWORD
+ 
+       - name: Remove signing certificate
+         if: ${{ always() }}
+         shell: pwsh
+-        run: Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'nai-launcher-signing.pfx') -Force -ErrorAction SilentlyContinue
++        run: Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP "lfn-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.pfx") -Force -ErrorAction SilentlyContinue
+ 
+       - name: Upload Windows artifacts
+         uses: actions/upload-artifact@v4
+         with:
+           name: windows-release
+           path: |
+-            dist/NAI_Launcher_Windows_*_Setup.exe
+-            dist/NAI_Launcher_Windows_*_Portable.zip
++            dist/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Setup.exe
++            dist/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Portable.zip
+           if-no-files-found: error
+ 
+   build-macos:
+@@ -352,6 +390,7 @@ jobs:
+         with:
+           ref: ${{ needs.prepare.outputs.release_sha }}
+           lfs: false
++          persist-credentials: false
+ 
+       - name: Verify checked out release commit
+         shell: pwsh
+@@ -420,34 +459,42 @@ jobs:
+ 
+       - name: Build MCP CLI
+         shell: pwsh
+-        run: ./scripts/build_mcp_cli.ps1 -OutputPath "build/macos/Build/Products/Release/Aaalice NAI Launcher.app/Contents/MacOS/nai_launcher_mcp"
++        run: |
++          $dir = 'build/macos/Build/Products/Release'
++          $bundles = @(Get-ChildItem -LiteralPath $dir -Directory -Filter '*.app')
++          if ($bundles.Count -ne 1) { throw 'Expected exactly one macOS app.' }
++          if ($bundles[0].Name -cne 'Love for NAI.app') {
++            Rename-Item -LiteralPath $bundles[0].FullName -NewName 'Love for NAI.app'
++          }
++          ./scripts/build_mcp_cli.ps1 -OutputPath "$dir/Love for NAI.app/Contents/MacOS/nai_launcher_mcp"
+ 
+       - name: Re-sign macOS bundle with the bundled CLI
+-        run: codesign --force --deep --sign - "build/macos/Build/Products/Release/Aaalice NAI Launcher.app"
++        run: |
++          app='build/macos/Build/Products/Release/Love for NAI.app'
++          plutil -replace CFBundleName -string 'Love for NAI' "$app/Contents/Info.plist"
++          codesign --force --deep --sign - "$app"
++          codesign --verify --deep --strict "$app"
+ 
+       - name: Package macOS artifact
+         run: |
+           version="${{ needs.prepare.outputs.version }}"
+           mkdir -p dist
+           cd "build/macos/Build/Products/Release"
+-          ditto -c -k --sequesterRsrc --keepParent "Aaalice NAI Launcher.app" "$GITHUB_WORKSPACE/dist/NAI_Launcher_macOS_${version}_Portable.zip"
++          zip="$GITHUB_WORKSPACE/dist/LFN_macOS_${version}_Portable.zip"
++          ditto -c -k --sequesterRsrc --keepParent "Love for NAI.app" "$zip"
++          unzip -tq "$zip"
+ 
+       - name: Upload macOS artifact
+         uses: actions/upload-artifact@v4
+         with:
+           name: macos-release
+-          path: dist/NAI_Launcher_macOS_*_Portable.zip
++          path: dist/LFN_macOS_${{ needs.prepare.outputs.version }}_Portable.zip
+           if-no-files-found: error
+ 
+   build-android:
+-    name: Build Android
++    name: Build Android (arm64-v8a, armeabi-v7a, x86_64)
+     runs-on: ubuntu-latest
+     needs: prepare
+-    env:
+-      ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+ 
+     steps:
+       - name: Checkout immutable release commit without LFS payloads
+@@ -455,6 +502,7 @@ jobs:
+         with:
+           ref: ${{ needs.prepare.outputs.release_sha }}
+           lfs: false
++          persist-credentials: false
+ 
+       - name: Verify checked out release commit
+         run: |
+@@ -502,7 +550,22 @@ jobs:
+       - name: Verify generated files
+         run: git diff --exit-code
+ 
++      - name: Validate cloud-drive OAuth registration
++        shell: pwsh
++        env:
++          GOOGLE_DRIVE_ANDROID_CLIENT_ID: ${{ vars.GOOGLE_DRIVE_ANDROID_CLIENT_ID }}
++          ONEDRIVE_ANDROID_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
++          ONEDRIVE_ANDROID_REDIRECT_URI: ${{ vars.ONEDRIVE_ANDROID_REDIRECT_URI }}
++          ONEDRIVE_TENANT_ID: ${{ vars.ONEDRIVE_TENANT_ID || 'common' }}
++        run: ./scripts/verify_cloud_drive_oauth_config.ps1 -Platform android -RequireConfigured
++
+       - name: Prepare Android signing
++        id: signing
++        env:
++          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
++          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
++          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
++          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+         run: |
+           set -euo pipefail
+           if [[ -z "$ANDROID_SIGNING_KEYSTORE_BASE64" || \
+@@ -512,47 +575,37 @@ jobs:
+             echo 'Android release signing secrets are required.' >&2
+             exit 1
+           fi
+-          keystore="$RUNNER_TEMP/nai-launcher-release.keystore"
++          umask 077
++          keystore="$RUNNER_TEMP/lfn-release.keystore"
+           printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+           test -s "$keystore"
+ 
+-          # Validate the configured store, alias, and passwords before starting a long build.
+-          keytool -list \
+-            -keystore "$keystore" \
+-            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+-            -alias "$ANDROID_KEY_ALIAS" \
+-            -keypass "$ANDROID_KEY_PASSWORD" >/dev/null
+-          expected_signer_sha256="$({
+-            keytool -exportcert \
+-              -keystore "$keystore" \
+-              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+-              -alias "$ANDROID_KEY_ALIAS" \
+-              -keypass "$ANDROID_KEY_PASSWORD"
+-          } | openssl dgst -sha256 -r | awk '{print tolower($1)}')"
++          keytool -list -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD \
++            -alias "$ANDROID_KEY_ALIAS" >/dev/null
++          expected_signer_sha256="$(
++            keytool -exportcert -keystore "$keystore" \
++              -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" |
++              openssl dgst -sha256 -r | awk '{print tolower($1)}'
++          )"
+           if [[ ! "$expected_signer_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+             echo 'Unable to derive the Android release signer digest.' >&2
+             exit 1
+           fi
+           echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+-          echo "ANDROID_EXPECTED_SIGNER_SHA256=$expected_signer_sha256" >> "$GITHUB_ENV"
+-
+-      - name: Validate cloud-drive OAuth registration
+-        shell: pwsh
+-        env:
+-          GOOGLE_DRIVE_ANDROID_CLIENT_ID: ${{ vars.GOOGLE_DRIVE_ANDROID_CLIENT_ID }}
+-          ONEDRIVE_ANDROID_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
+-          ONEDRIVE_ANDROID_REDIRECT_URI: ${{ vars.ONEDRIVE_ANDROID_REDIRECT_URI }}
+-          ONEDRIVE_TENANT_ID: ${{ vars.ONEDRIVE_TENANT_ID || 'common' }}
+-        run: ./scripts/verify_cloud_drive_oauth_config.ps1 -Platform android -RequireConfigured
++          echo "signer_sha256=$expected_signer_sha256" >> "$GITHUB_OUTPUT"
+ 
+       - name: Build signed Android APKs
+         env:
++          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
++          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
++          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+           GOOGLE_DRIVE_ANDROID_CLIENT_ID: ${{ vars.GOOGLE_DRIVE_ANDROID_CLIENT_ID }}
+           ONEDRIVE_ANDROID_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
+           ONEDRIVE_ANDROID_REDIRECT_URI: ${{ vars.ONEDRIVE_ANDROID_REDIRECT_URI }}
+           ONEDRIVE_TENANT_ID: ${{ vars.ONEDRIVE_TENANT_ID || 'common' }}
+         run: |
+-          flutter build apk --release --split-per-abi \
++          flutter build apk --release --no-pub --split-per-abi \
++            --target-platform android-arm64,android-arm,android-x64 \
+             --android-project-arg=force-version-code-ignoring-abi=true \
+             "--dart-define=GOOGLE_DRIVE_ANDROID_CLIENT_ID=$GOOGLE_DRIVE_ANDROID_CLIENT_ID" \
+             "--dart-define=ONEDRIVE_ANDROID_CLIENT_ID=$ONEDRIVE_ANDROID_CLIENT_ID" \
+@@ -560,6 +613,8 @@ jobs:
+             "--dart-define=ONEDRIVE_TENANT_ID=$ONEDRIVE_TENANT_ID"
+ 
+       - name: Verify and package Android APKs
++        env:
++          ANDROID_EXPECTED_SIGNER_SHA256: ${{ steps.signing.outputs.signer_sha256 }}
+         run: |
+           set -euo pipefail
+           apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+@@ -581,7 +636,7 @@ jobs:
+             test -s "$apk"
+ 
+             verification="$("$apksigner" verify --verbose --print-certs "$apk" 2>&1)"
+-            printf '=== %s ===\n%s\n' "$abi" "$verification"
++            printf 'Checking %s\n' "$abi"
+             signer_count="$(
+               sed -nE 's/^Number of signers: ([0-9]+)$/\1/p' \
+                 <<< "$verification"
+@@ -611,7 +666,13 @@ jobs:
+               exit 1
+             fi
+ 
+-            package_line="$("$aapt" dump badging "$apk" | head -n 1)"
++            badging="$("$aapt" dump badging "$apk")"
++            package_line="${badging%%$'\n'*}"
++            native_abis="$("$aapt" list "$apk" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ {print $2}' | sort -u)"
++            if [[ "$native_abis" != "$abi" ]]; then
++              echo "Android APK ($abi) has missing, mixed or incorrect native libraries." >&2
++              exit 1
++            fi
+             if [[ "$package_line" != *"name='com.aaalice.nai_launcher'"* || \
+                   "$package_line" != *"versionCode='$expected_version_code'"* || \
+                   "$package_line" != *"versionName='$expected_version_name'"* ]]; then
+@@ -619,27 +680,30 @@ jobs:
+               exit 1
+             fi
+ 
+-            out_apk="dist/NAI_Launcher_Android_${expected_version}_${abi}.apk"
++            out_apk="dist/LFN_Android_${expected_version}_${abi}.apk"
+             cp "$apk" "$out_apk"
+             test -s "$out_apk"
+           done
+ 
+       - name: Remove Android signing key
+         if: ${{ always() }}
+-        run: rm -f "$RUNNER_TEMP/nai-launcher-release.keystore"
++        run: rm -f "$RUNNER_TEMP/lfn-release.keystore"
+ 
+       - name: Upload Android artifact
+         uses: actions/upload-artifact@v4
+         with:
+           name: android-release
+           path: |
+-            dist/NAI_Launcher_Android_*_arm64-v8a.apk
+-            dist/NAI_Launcher_Android_*_armeabi-v7a.apk
+-            dist/NAI_Launcher_Android_*_x86_64.apk
++            dist/LFN_Android_${{ needs.prepare.outputs.version }}_arm64-v8a.apk
++            dist/LFN_Android_${{ needs.prepare.outputs.version }}_armeabi-v7a.apk
++            dist/LFN_Android_${{ needs.prepare.outputs.version }}_x86_64.apk
+           if-no-files-found: error
+ 
+   publish:
+     name: Publish GitHub Release
++    environment: lfn-release
++    permissions:
++      contents: write
+     runs-on: ubuntu-latest
+     needs:
+       - prepare
+@@ -648,6 +712,16 @@ jobs:
+       - build-android
+ 
+     steps:
++      - name: Require release approval after update-source review
++        shell: bash
++        env:
++          RELEASE_READY: ${{ vars.LFN_RELEASE_READY }}
++        run: |
++          if [[ "$RELEASE_READY" != true ]]; then
++            echo 'Review the LFN update channel and release checklist before publication.' >&2
++            exit 1
++          fi
++
+       - name: Checkout immutable release commit
+         uses: actions/checkout@v6
+         with:
+@@ -666,9 +740,32 @@ jobs:
+       - name: Download artifacts
+         uses: actions/download-artifact@v4
+         with:
++          pattern: '*-release'
+           path: release-assets
+           merge-multiple: true
+ 
++      - name: Require exactly six non-empty release binaries
++        shell: pwsh
++        env:
++          VERSION: ${{ needs.prepare.outputs.version }}
++        run: |
++          $v = $env:VERSION
++          $expected = @(
++            "LFN_Android_${v}_arm64-v8a.apk",
++            "LFN_Android_${v}_armeabi-v7a.apk",
++            "LFN_Android_${v}_x86_64.apk",
++            "LFN_macOS_${v}_Portable.zip",
++            "LFN_Windows_x64_${v}_Portable.zip",
++            "LFN_Windows_x64_${v}_Setup.exe"
++          )
++          $items = @(Get-ChildItem -LiteralPath release-assets -Force)
++          if ($items.Count -ne $expected.Count) { throw 'Expected six release binaries.' }
++          foreach ($item in $items) {
++            if ($item.PSIsContainer -or $item.LinkType -or $item.Length -le 0 -or $item.Name -cnotin $expected) {
++              throw 'Unexpected or empty release asset.'
++            }
++          }
++
+       - name: Generate release metadata
+         shell: pwsh
+         run: |
+@@ -677,8 +774,8 @@ jobs:
+             -AssetDirectory release-assets `
+             -OutputDirectory release-assets `
+             -Version '${{ needs.prepare.outputs.version }}' `
+-            -Tag '${{ env.RELEASE_TAG }}' `
+-            -Repository '${{ github.repository }}'
++            -Tag $env:RELEASE_TAG `
++            -Repository $env:GITHUB_REPOSITORY
+ 
+       - name: Show assets
+         run: ls -lh release-assets
+@@ -687,7 +784,7 @@ jobs:
+         shell: pwsh
+         run: |
+           $ErrorActionPreference = 'Stop'
+-          $tag = '${{ env.RELEASE_TAG }}'
++          $tag = $env:RELEASE_TAG
+           $expected = '${{ needs.prepare.outputs.release_sha }}'
+           $lines = @(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")
+           if ($LASTEXITCODE -ne 0) {
+@@ -718,8 +815,18 @@ jobs:
+         uses: softprops/action-gh-release@v2
+         with:
+           tag_name: ${{ env.RELEASE_TAG }}
+-          name: NAI Launcher ${{ env.RELEASE_TAG }}
++          name: Love for NAI ${{ env.RELEASE_TAG }}
+           body_path: release-assets/release_notes_${{ env.RELEASE_TAG }}.md
+-          files: release-assets/*
++          fail_on_unmatched_files: true
++          files: |
++            release-assets/LFN_Android_${{ needs.prepare.outputs.version }}_arm64-v8a.apk
++            release-assets/LFN_Android_${{ needs.prepare.outputs.version }}_armeabi-v7a.apk
++            release-assets/LFN_Android_${{ needs.prepare.outputs.version }}_x86_64.apk
++            release-assets/LFN_macOS_${{ needs.prepare.outputs.version }}_Portable.zip
++            release-assets/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Portable.zip
++            release-assets/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Setup.exe
++            release-assets/release_manifest.json
++            release-assets/checksums.txt
++            release-assets/release_notes_${{ env.RELEASE_TAG }}.md
+           draft: false
+           prerelease: ${{ needs.prepare.outputs.prerelease }}
+diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
+index b39900c..cc66125 100644
+--- a/android/app/src/main/res/values/strings.xml
++++ b/android/app/src/main/res/values/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Aaalice NAI Launcher</string>
++    <string name="app_name">Love for NAI</string>
+     <string name="generation_notification_channel">AI tasks</string>
+     <string name="generation_notification_channel_description">Keeps active generation and Agent tasks running in the background</string>
+     <string name="generation_notification_title">AI task in progress</string>
+diff --git a/android/app/src/main/res/values-ja/strings.xml b/android/app/src/main/res/values-ja/strings.xml
+index 8c79dc3..0d62f4e 100644
+--- a/android/app/src/main/res/values-ja/strings.xml
++++ b/android/app/src/main/res/values-ja/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Aaalice NAI Launcher</string>
++    <string name="app_name">Love for NAI</string>
+     <string name="generation_notification_channel">AI タスク</string>
+     <string name="generation_notification_channel_description">進行中の画像生成と Agent タスクをバックグラウンドで継続します</string>
+     <string name="generation_notification_title">AI タスクを実行中</string>
+diff --git a/android/app/src/main/res/values-zh-rCN/strings.xml b/android/app/src/main/res/values-zh-rCN/strings.xml
+index ee7257b..fb210df 100644
+--- a/android/app/src/main/res/values-zh-rCN/strings.xml
++++ b/android/app/src/main/res/values-zh-rCN/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Aaalice NAI Launcher</string>
++    <string name="app_name">Love for NAI</string>
+     <string name="generation_notification_channel">AI 任务</string>
+     <string name="generation_notification_channel_description">让正在进行的图像生成和 Agent 任务可在后台继续运行</string>
+     <string name="generation_notification_title">AI 任务进行中</string>
+diff --git a/android/app/src/main/res/values-zh-rTW/strings.xml b/android/app/src/main/res/values-zh-rTW/strings.xml
+index 7049ade..85d502d 100644
+--- a/android/app/src/main/res/values-zh-rTW/strings.xml
++++ b/android/app/src/main/res/values-zh-rTW/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Aaalice NAI Launcher</string>
++    <string name="app_name">Love for NAI</string>
+     <string name="generation_notification_channel">AI 任務</string>
+     <string name="generation_notification_channel_description">讓進行中的圖像生成與 Agent 任務可在背景繼續執行</string>
+     <string name="generation_notification_title">AI 任務進行中</string>
+diff --git a/scripts/generate_release_metadata.ps1 b/scripts/generate_release_metadata.ps1
+index 36b6c28..fc6b30d 100644
+--- a/scripts/generate_release_metadata.ps1
++++ b/scripts/generate_release_metadata.ps1
+@@ -25,7 +25,7 @@ function Get-AssetInfo {
+       platform = 'windows'
+       type = 'windows-installer'
+       label = 'Windows 安装版'
+-      description = '推荐普通用户使用，支持应用内一键更新。'
++      description = '下载 Setup x64，核对文件后运行安装程序。'
+     }
+   }
+   if ($name -match '_Windows_.*_Portable\.zip$') {
+@@ -33,7 +33,7 @@ function Get-AssetInfo {
+       platform = 'windows'
+       type = 'windows-portable'
+       label = 'Windows 便携版'
+-      description = '解压即用，支持应用内一键更新，适合放在自定义目录。'
++      description = '将 Portable x64 解压到独立目录后运行。'
+     }
+   }
+   if ($name -match '_macOS_.*_Portable\.zip$') {
+@@ -51,7 +51,7 @@ function Get-AssetInfo {
+       type = 'android-apk'
+       abi = $abi
+       label = "Android APK ($abi)"
+-      description = '下载后由 Android 系统确认并安装更新。'
++      description = '核对架构与文件后，由 Android 系统确认安装。'
+     }
+   }
+   if ($name -match '_Android_.*\.apk$') {
+@@ -60,7 +60,7 @@ function Get-AssetInfo {
+       type = 'android-apk'
+       abi = $null
+       label = 'Android APK'
+-      description = '下载后由 Android 系统确认并安装更新。'
++      description = '核对架构与文件后，由 Android 系统确认安装。'
+     }
+   }
+   return $null
+@@ -197,7 +197,7 @@ $changelogSection = Get-ChangelogSection -Version ($Version -replace '\+.*$', ''
+ $manifest = [ordered]@{
+   version = $Version
+   tag = $Tag
+-  name = "NAI Launcher $Tag"
++  name = "Love for NAI $Tag"
+   publishedAt = (Get-Date).ToUniversalTime().ToString('o')
+   releaseNotes = $changelogSection
+   assets = $assets
+@@ -279,7 +279,7 @@ if ($androidBadges.Count -gt 0) {
+   $downloadRows += "| **Android** | $androidCell |"
+ }
+ $releaseLines = @(
+-  "# NAI Launcher $Tag",
++  "# Love for NAI $Tag",
+   "",
+   "## 📥 按系统下载",
+   "",
+@@ -291,9 +291,7 @@ $releaseLines = @(
+ $releaseLines += $downloadRows
+ $releaseLines += @(
+   '',
+-  '> **应用内更新：** Windows 安装版用户无需手动下载。应用会自动选择 Setup x64，完成下载与 SHA256 校验后退出旧版本、静默安装并重新启动。Portable 版也支持应用内自动更新和失败回滚；Android 应用内更新会自动按设备架构下载对应 APK。',
+-  '',
+-  '> **安装提示：** Android 下载 APK 后由系统确认更新（大多数手机选 `arm64-v8a`）；macOS 当前需下载 ZIP 后手动替换应用。Windows Setup 为普通用户的推荐版本，Portable 适合放在自定义目录。',
++  '> **安装提示：** Android 下载 APK 后由系统确认安装（大多数手机选 `arm64-v8a`）；macOS 当前需下载 ZIP 后手动替换应用。Windows Setup 为普通用户的推荐版本，Portable 适合放在自定义目录。',
+   "",
+   "## 📝 更新内容",
+   "",
+@@ -301,7 +299,7 @@ $releaseLines += @(
+   "",
+   "## 🔐 文件校验",
+   "",
+-  '本次 Release 附带 `checksums.txt` 和 `release_manifest.json`。应用内更新会同时校验文件大小与 SHA256，校验失败不会启动安装。'
++  '本次 Release 附带 `checksums.txt` 和 `release_manifest.json`。安装前请核对下载文件的大小与 SHA-256；不一致时请停止安装。'
+ )
+ 
+ $releaseNotes = $releaseLines -join [Environment]::NewLine
+diff --git a/scripts/package_windows_release.ps1 b/scripts/package_windows_release.ps1
+index 10f244e..71ea33f 100644
+--- a/scripts/package_windows_release.ps1
++++ b/scripts/package_windows_release.ps1
+@@ -4,7 +4,8 @@ param(
+   [ValidateSet("Debug", "Release")]
+   [string]$BuildMode = "Release",
+   [switch]$PortableOnly,
+-  [string]$DistDir = "dist"
++  [string]$DistDir = "dist",
++  [switch]$LfnRelease
+ )
+ 
+ $ErrorActionPreference = 'Stop'
+@@ -99,6 +100,12 @@ $nsisScript = Join-Path $root "installer/windows/nai_launcher.nsi"
+ $portablePath = Join-Path $distPath "NAI_Launcher_Windows_${Version}_Portable.zip"
+ $installerPath = Join-Path $distPath "NAI_Launcher_Windows_${Version}_Setup.exe"
+ 
++# Keep the separate portable/PR workflows' existing output contract.
++if ($LfnRelease) {
++  $portablePath = Join-Path $distPath "LFN_Windows_x64_${Version}_Portable.zip"
++  $installerPath = Join-Path $distPath "LFN_Windows_x64_${Version}_Setup.exe"
++}
++
+ if (-not $SkipFlutterBuild) {
+   & (Join-Path $PSScriptRoot "verify_nuget.ps1")
+   & (Join-Path $PSScriptRoot "verify_flutter_sources.ps1")
+@@ -161,7 +168,12 @@ if (Test-Path -LiteralPath $installerPath) {
+ 
+ Invoke-CheckedCommand -Command $makensis -Arguments @(
+   "/INPUTCHARSET",
+-  "UTF8",
++  "UTF8"
++  if ($LfnRelease) {
++    '/DAPP_NAME=Love for NAI'
++    '/DPUBLISHER=LFN'
++    '/DINSTALL_DIR=$LOCALAPPDATA\Programs\Love for NAI'
++  }
+   "/DVERSION=$Version",
+   "/DSOURCE_DIR=$buildPath",
+   "/DOUT_FILE=$installerPath",
+diff --git a/windows/runner/Runner.rc b/windows/runner/Runner.rc
+index b77c342..c50969a 100644
+--- a/windows/runner/Runner.rc
++++ b/windows/runner/Runner.rc
+@@ -90,12 +90,12 @@ BEGIN
+         BLOCK "040904e4"
+         BEGIN
+             VALUE "CompanyName", "com.example" "\0"
+-            VALUE "FileDescription", "nai_launcher" "\0"
++            VALUE "FileDescription", "Love for NAI" "\0"
+             VALUE "FileVersion", VERSION_AS_STRING "\0"
+             VALUE "InternalName", "nai_launcher" "\0"
+             VALUE "LegalCopyright", "Copyright (C) 2025 com.example. All rights reserved." "\0"
+             VALUE "OriginalFilename", "nai_launcher.exe" "\0"
+-            VALUE "ProductName", "nai_launcher" "\0"
++            VALUE "ProductName", "Love for NAI" "\0"
+             VALUE "ProductVersion", VERSION_AS_STRING "\0"
+         END
+     END

@@ -1,44 +1,60 @@
-# NAI Launcher
+# Love for nai Launcher
 
 <p align="center">
   <a href="README.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · English
 </p>
 
 <p align="center">
-  <img src="assets/icons/Icon.png" alt="NAI Launcher icon" width="112">
+  <img src="assets/icons/Icon.png" alt="Love for nai Launcher icon" width="112">
 </p>
 
 <p align="center">
-  <strong>More than image generation: your complete NovelAI creative workflow in one application.</strong>
+  <strong>Generate images, upscale them in tiles, organize your originals, and submit selected work to LFN Gallery.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/Aaalice233/Aaalice_NAI_Launcher?display_name=tag&sort=semver" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Android-available-6f7785" alt="Supported platforms">
+  <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases"><img src="https://img.shields.io/badge/LFN-Releases-5865F2" alt="LFN releases and downloads"></a>
+  <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher"><img src="https://img.shields.io/badge/GitHub-LFN-373a40?logo=github" alt="LFN · GitHub"></a>
   <img src="https://img.shields.io/badge/license-MIT-5b8c5a" alt="MIT License">
-  <a href="https://discord.gg/R48n6GwXzD"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Discord community"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/latest">Download latest release</a> ·
+  <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases">LFN releases and downloads</a> ·
   <a href="CHANGELOG.md">Read the changelog</a> ·
-  <a href="https://github.com/Aaalice233/Aaalice_NAI_Launcher/issues">Report an issue</a> ·
-  <a href="https://discord.gg/R48n6GwXzD">Join Discord</a>
+  <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/issues">Report an issue</a>
 </p>
 
-> NAI Launcher is a community-developed third-party client, not an official NovelAI product. Bring your own NovelAI account for online features, and follow the applicable terms of service, content rules, and local laws.
+The **Love for nai Launcher** is based on [NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher) by Aaalice233 and community contributors. It retains all **16 themes** from the original. Choose separate light and dark themes in **Settings → Appearance**. You can organize your local gallery and tag library without signing in.
 
-NAI Launcher is built for people who use NovelAI regularly. Generation, editing, Prompts, characters, references, galleries, queues, and Agent Chat connect in one workflow. Windows, macOS, and Android share the same core features, and local tools work before you sign in.
+> The launcher is official for LFN only. It also works as a third-party NovelAI client and is not an official NovelAI product. Follow the terms and content rules of each service you use, as well as local laws.
 
-## ✨ One complete creative workflow
+## Using the launcher's native LFN tools
 
-| What you want to do | How NAI Launcher helps |
+1. **Choose an account.** Select **LFN** on the sign-in screen, check the HTTPS site address, and select **Get sign-in options**. Register or sign in with a method the site offers and complete two-step verification if prompted. Switch accounts from the account menu. LFN and NovelAI have separate sessions, model access, and balances. AFF and Anlas are not interchangeable.
+2. **Generate an image.** Pick a standard model available to your account and enter your prompt and settings. If an old draft or queued job uses a retired model, choose a model and create a new job. The launcher won’t automatically switch models and charge you. **Confirm each batch separately. The AFF estimate is not a locked price.** Check the site, account, and amounts drawn from your package and personal balances. The site determines the final charge. Cancelling after submission may still incur charges. If the outcome is unclear, check your billing history before retrying. The generation panel shows the estimated cost and total balance separately in AFF.
+3. **Enlarge an image.** Open the dedicated **Tiled upscale** page from **More** or the desktop sidebar. Choose a source image, magnification, and model, then review the tile count and estimated cost. Once you confirm, LFN redraws and joins the tiles. You can track progress or cancel. Each tile is billed separately, and cancelling does not refund completed tiles. You can also request tiled upscaling in Agent Chat. You still need to approve the upload and cost. Both prompt fields accept tag library entries. If the original exceeds the site’s signature verification limit, keep the task and retry delivery when the site supports it. You do not need to redraw the image.
+
+> If a site uses NewAPI without strict billing, it may be unclear which balance will be charged. The launcher pauses submission instead of silently switching balances.
+
+| What you want to do | Where to go |
+| --- | --- |
+| **Browse artwork and event rankings** | In **Online Gallery**, select **LFN Gallery (Love for NAI)**. Search by title, author, or tags, preview images, and save favorites. Only this source shows **Current event rankings**, with filters for event, period, and board. |
+| **Filter by rating** | Use the colored dots in the gallery toolbar. G, R13 and R17 are selected by default. Select R18 and R18G independently, or choose **All**. Follow the menu instructions if sign-in or age confirmation is required. The site groups R17 and R18 together, but the launcher filters them separately. Filters are saved locally per site and account. |
+| **Send to agent** | From the More menu in a generation preview or image details, attach the original to the current chat draft. Review the draft and send it yourself. |
+| **Submit artwork** | The top right of image details offers separate actions: **Copy Image**, **Create a copy without metadata**, and **Upload to LFN Gallery**. Choose Upload, check the image, rating, and which parameters will be public, then confirm. Copying or saving does not submit anything. |
+| **Manage submissions** | Open **LFN Creator Studio** from **More** or the desktop sidebar. Check review status in **My submissions**, see contest entries in **Event entries**, and review likes, imports, and downloads in **Analytics**. |
+| **Save originals and copies** | The launcher keeps signed LFN originals byte for byte to preserve the official watermark and signature. You can save eligible ordinary still images as PNG copies without metadata. Signed LFN images do not currently support this option because the site does not provide verifiable proof for a signed copy. The launcher never substitutes the original. |
+| **Set a personal watermark** | Manage layered text and logo presets under **Settings → Privacy & Sharing**. Saving a separate watermarked copy after generation is optional and off by default. Your original stays intact. Apply and Save are separate actions. The management menu lets you save as, rename, duplicate, set a default, create from the default, or delete. |
+
+## ✨ What you can do today
+
+| What you want to do | How the LFN launcher helps |
 | --- | --- |
 | **Start creating** | Write a Prompt, choose a model and parameters, then add characters, Vibes, Precise References, or a source image. |
 | **Keep refining** | Use image-to-image, inpainting, outpainting, variations, and enhancement, or restore selected settings from an older image. |
-| **Process a batch** | Queue multiple jobs, pause, resume, reorder, retry, and see real progress and Anlas cost. |
+| **Process a batch** | Track, pause, resume, reorder, or retry queued jobs. NovelAI uses Anlas. LFN generation requires separate confirmation of the AFF estimate. |
 | **Build a library** | Organize artwork in the local gallery and turn tags, Vibes, and references into searchable personal libraries. |
-| **Find inspiration** | Search several online galleries, inspect original Prompts and metadata, then continue from them in generation. |
+| **Find inspiration** | Search multiple online galleries. Where permitted, view or reuse public prompts and settings. |
 | **Move between tools** | Connect Krita, ComfyUI, and cloud backup so the same workflow can continue on Android. |
 
 ## 🚀 Feature guide
@@ -76,7 +92,7 @@ NAI Launcher is built for people who use NovelAI regularly. Generation, editing,
 - Dedicated Vibe and Precise Reference libraries provide categories, search, previews, batch management, import/export, and direct use in the current generation.
 - The inpaint editor includes brushes, masks, Focused Inpaint regions, and canvas expansion. Agent Chat can prepare a mask or outpaint draft for review.
 - NovelAI image metadata can restore selected model, size, sampler, Steps, CFG, Seed, pinned tags, and character content; the next import reuses the items you last checked. Imported characters can replace your existing characters or be appended in the order they appear in the image.
-- On Android, share a single image or a direct image link from apps such as Discord to NAI Launcher, then choose metadata import, img2img, or reference use. Direct links must be accessible, and restoring parameters requires an original image with metadata intact.
+- On Android, share a single image or a direct image link from apps such as Discord to the LFN launcher, then choose metadata import, img2img, or reference use. Direct links must be accessible, and restoring parameters requires an original image with metadata intact.
 
 ### 🗂️ Local gallery and artwork organization
 
@@ -84,7 +100,9 @@ NAI Launcher is built for people who use NovelAI regularly. Generation, editing,
 - Image details separate positive and negative Prompts, pinned tags, character content, and full parameters for all-at-once or selective copying.
 - Batch categorization, favorites, moving, and deletion sit alongside comparison, slideshows, watermarks, redacted copies, and several viewing modes.
 - In the local gallery viewer, use Delete in the toolbar or the ⋮ menu on narrower screens. The default keyboard shortcut is Delete. Confirming permanently deletes the current image file.
-- In Settings → Privacy & Sharing, independently enable "Add watermark when copying or dragging" to apply the saved default watermark to an output copy without changing the original. Adding a watermark does not remove metadata. To remove it, also enable Protection Mode and "Remove all metadata when copying or dragging"; metadata is removed before the watermark is added.
+- Open **Settings → Privacy & Sharing → Manage presets and layers**. Combine and reorder text and logo layers, then name, save, and switch between watermark presets.
+- Turn on **Enable watermark tool** before choosing **Save a watermarked copy after generation**. **Automatic copies are off by default.** When enabled, the launcher saves the original first and then a separate copy with the active preset. Automatic watermarking excludes LFN images, protected images, and images of uncertain origin.
+- **Add watermark when copying or dragging** is a separate switch for eligible output copies. Adding a watermark does not remove metadata. To remove it, enable Protection Mode and **Remove all metadata when copying or dragging**. Metadata is removed before the watermark is applied.
 - The watermark editor offers Auto placement: the anchor you set is preferred, and when another corner is clearly cleaner, the whole watermark is mirrored there. Text and logo each have Auto grayscale, which picks a gray from the background beneath them, with Tone difference controlling how far it stands out.
 - Desktop gets context menus, hover previews, and drag-and-drop; touch devices get equivalent menus instead of losing features.
 - Persistent sidebars in the local gallery, Vibe library, Precise Reference library, and tag library can be resized by dragging. Each page remembers its width on this device only, outside cloud sync.
@@ -98,22 +116,22 @@ NAI Launcher is built for people who use NovelAI regularly. Generation, editing,
 
 ### 🔎 Online galleries and inspiration
 
-- Browse Danbooru, Safebooru, Gelbooru, AI TAG, and Codex Gallery (NovelAI QuickTagCloud) from one place.
+- Alongside LFN Gallery, browse Danbooru, Safebooru, Gelbooru, AI TAG, and Codex Gallery (NovelAI QuickTagCloud).
 - Search, popular, random, ranking, date, rating, blacklist, and output filters appear according to each source's real capabilities.
 - Local favorites work independently. Danbooru sign-in and Gelbooru API settings unlock the matching account features.
-- Inspect multi-image posts, original Prompts, and structured generation metadata, download a set, or return recognized settings to generation.
+- Some sources support multi-image posts, downloads of entire sets, and parameter reuse. LFN favorites are specific to the current identity. Only prompts and parameters the site makes visible are shown.
 - Codex Gallery includes public codices, categories, versions, multi-image and text entries, contributor credits, and recently viewed items.
 
 ### 🤖 Agent Chat
 
 - From a desktop sidebar or mobile drawer, the agent can search tags, organize Prompts, inspect generation history, use libraries, and prepare generation tasks.
 - Images, Vibes, and Precise References can be added directly as context. Images can also be pasted into the input with Ctrl/Cmd+V or dragged onto the panel from a file manager or browser, and Android keyboards can insert them. The agent can also prepare masks, expanded canvases, and inpaint drafts, or upscale and enhance images directly.
-- Preparation verifies the cost before generation. In Full Access, verified zero-Anlas generations proceed directly; deleting saved data and paid operations still require approval. For unattended batch work, switch to Autopilot: paid operations run directly and only ask when a single request reaches the Protection Mode high-cost threshold, while deleting saved data still requires approval.
+- For NovelAI, the agent checks the Anlas cost during preparation. Full Access runs verified zero-Anlas tasks directly. Autopilot asks for approval when a request reaches the Protection Mode high-cost threshold. Both modes ask before deleting saved data. LFN generation and tiled upscaling still require separate cost approval.
 - The default character research workflow combines online identity verification, canonical tag lookup, and gallery appearance evidence, noting disabled web access or missing evidence.
 - Customize the system prompt by adding plain-language instructions or replacing the built-in body; no placeholders are needed. The working directory, web availability, Skills, and app execution rules are added automatically, with a preview of the final prompt. Customization does not bypass app permission checks.
 - Structured questions offer three feasible directions, one Recommended marker, and a custom-answer option per question. Answer sequentially, then review and submit the full set. After two minutes without submission, all recommended options are selected automatically. New questions show a Toast, a question-mark entry icon, and an Android system notification.
 - On Windows and macOS, a local MCP server can be enabled under Settings → Integrations → MCP, letting external agents such as Claude Code, Codex CLI, Cursor, Cherry Studio, Pi, Antigravity, and Claude Desktop drive Launcher through the same tools. The server is off by default; approvals and Anlas cost confirmations still happen inside Launcher. See [MCP server](docs/mcp_server.md).
-- MCP generation and image retrieval return original-resolution images by default. Clients may show them inside collapsed tool details. Inline answers can use temporary loopback HTTP image URLs for same-machine clients such as Cherry Studio, or optional display-cache files for Codex, without saving gallery copies. HTTP links last at most one hour and are revoked on server shutdown or cache eviction. With Protection Mode and "Remove all metadata when copying or dragging" enabled, MCP images, HTTP display, display-cache files, saved exports, and clipboard output all remove metadata and NAI steganographic watermark data without exposing original file paths. Local originals remain unchanged. Sanitized exports use PNG and retain destination-permission and no-overwrite checks.
+- These MCP output options apply only to exportable non-LFN images. MCP generation and image retrieval return original-resolution images by default. Clients may show them inside collapsed tool details. Inline answers can use temporary loopback HTTP image URLs for same-machine clients such as Cherry Studio, or optional display-cache files for Codex, without saving gallery copies. HTTP links last at most one hour and are revoked on server shutdown or cache eviction. With Protection Mode and "Remove all metadata when copying or dragging" enabled, MCP images, HTTP display, display-cache files, saved exports, and clipboard output all remove metadata and NAI steganographic watermark data without exposing original file paths. Local originals remain unchanged. Sanitized exports use PNG and retain destination-permission and no-overwrite checks.
 - Supports OpenAI-compatible APIs, Google's native Gemini API, Google Vertex AI (service account JSON, gcloud ADC credentials, or an API key), third-party Gemini-compatible relays, and OpenRouter. Pick models from each provider's list or add a model ID by hand, with thinking levels and tool calls when supported.
 - Your provider controls API keys, regional availability, and fees. Extra network tools such as web search are off by default.
 
@@ -136,6 +154,7 @@ NAI Launcher is built for people who use NovelAI regularly. Generation, editing,
 - Push, pull, and restore start only when requested, with change previews and conflict handling.
 - Select settings, Prompts and libraries, previews, online-gallery settings and favorites, local albums, fixed-tag usage records, Agent Prompts and Skills, and optional Vibe or Precise Reference content independently.
 - Original local and remote gallery images, credentials, caches, and logs never enter a backup.
+- **Watermark presets, assets such as logos, and the automatic copy switch stay on this device.** Only legacy watermark settings sync to the cloud. Set up presets and assets again on each device.
 - Backups use readable plain data and need no separate recovery key. Check the destination's permissions before syncing.
 
 ## 🖼️ Interface preview
@@ -167,31 +186,37 @@ NAI Launcher is built for people who use NovelAI regularly. Generation, editing,
 
 ## 💻 Platform support
 
-| Platform | Current status | Notes |
+Platform availability varies by version. Check the file list for the release you want to install.
+
+| Platform | Device | Notes |
 | --- | --- | --- |
-| **Windows** | Primary development and release platform | Installer and portable packages are available. Well suited to long sessions, batch work, Krita / ComfyUI integration, and external MCP access. |
-| **macOS** | Available and still being refined | Requires macOS 12 or later. A portable package is available. If macOS blocks an unnotarized build, allow it through the system security prompt. |
-| **Android** | Beta | Supports phones, landscape, tablets, and large screens, with touch access to generation, galleries, libraries, queues, Agent Chat, and settings. |
-| **Linux** | No official release package | No official download is currently provided. |
+| **Windows** | x64 | Use the desktop sidebar, batch actions, Krita, ComfyUI, and MCP. |
+| **macOS** | macOS 12 or later | Use the desktop interface and follow system security prompts during installation. |
+| **Android** | Phones and tablets | Use touch controls in portrait or landscape. Open Tiled upscale and LFN Creator Studio from More. |
+| **Linux** | — | No official package is currently available. |
 
 ## ⚡ Download and get started
 
-### 1. Download the package for your platform
+### 1. Check the release source and package
 
-Open [GitHub Releases](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/latest):
+Open [LFN Releases](https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases) and check the version, device architecture, and file checksum. The names below are examples. Only files listed on that release page are available for download.
 
-| Platform | File | Usage |
+| Platform | File name pattern | Usage |
 | --- | --- | --- |
-| Windows | `NAI_Launcher_Windows_<version>_Setup.exe` | Installer recommended for most users. |
-| Windows | `NAI_Launcher_Windows_<version>_Portable.zip` | Portable package; extract and run. |
-| macOS | `NAI_Launcher_macOS_<version>_Portable.zip` | Extract and open `Aaalice NAI Launcher.app`. |
-| Android | `NAI_Launcher_Android_<version>_arm64-v8a.apk`<br>`NAI_Launcher_Android_<version>_armeabi-v7a.apk`<br>`NAI_Launcher_Android_<version>_x86_64.apk` | Sideload the APK matching your device architecture (`arm64-v8a` for most phones and tablets, `armeabi-v7a` for older 32-bit devices, `x86_64` for desktop emulators). The first install may require permission to install unknown apps. |
+| Windows x64 | `LFN_Windows_x64_<version>_Portable.zip` | Portable version: extract and run. |
+| Windows x64 | `LFN_Windows_x64_<version>_Setup.exe` | Installer: follow the setup wizard. |
+| macOS | `LFN_macOS_<version>_Portable.zip` | Extract and open `Love for NAI.app`. |
+| Android | `LFN_Android_<version>_<abi>.apk` | Choose `<abi>` for your device. Prefer `arm64-v8a` for phones and tablets. Use `armeabi-v7a` for older 32-bit devices or `x86_64` for compatible desktop emulators. The first sideload may require permission to install unknown apps. |
 
-Every release includes `checksums.txt`. If an archive cannot be extracted or installed, verify the downloaded file first.
+Find your package by file name in `release_manifest.json` and verify its size and SHA-256. Do not use packages or checksums from [the original NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases) to update LFN.
 
-### 2. Sign in to NovelAI
+Existing settings and artwork continue to use the `NAI_Launcher` data folder. You do not need to rename it.
 
-Sign in with NovelAI credentials or a **Persistent API Token**. If web security verification prevents password login, a Persistent API Token is usually more reliable. The token is stored only in the current device's secure storage.
+### 2. Choose how to sign in
+
+- **LFN**: Depending on the site, sign in with a username and password or a system token, or register by email or invitation. After adding an account, check which account is active before submitting a job.
+- **NovelAI**: To use NovelAI directly, use your own NovelAI account or **Persistent API Token**. Do not enter these in the LFN sign-in form.
+- **Local use only**: Skip sign-in and add an account later.
 
 ### 3. Set up the resources you use
 
@@ -203,12 +228,15 @@ Sign in with NovelAI credentials or a **Persistent API Token**. If web security 
 
 ## 🔒 Data and privacy
 
-NAI Launcher does not host your account or artwork on a project-operated server. Data is sent to another service only when you actively use the related feature:
+Your local gallery never submits artwork automatically. **What the site receives differs from what the gallery shows.** Even if you limit public parameters, the site may receive the original image with all embedded metadata.
 
 | Feature in use | Where the data goes |
 | --- | --- |
-| Generation, image-to-image, inpainting, Vibe encoding | NovelAI, including the Prompt, parameters, and source or reference images required for that request. |
-| Online gallery search and downloads | The third-party gallery you selected. Availability, rate limits, and content rules belong to each site. |
+| LFN generation and tiled upscaling | The selected LFN site receives the prompts, parameters, and source or reference images needed for the task. Signature verification sends the entire generated image back to the site. |
+| LFN verification and submissions | Verification sends the full original to the LFN site, including embedded prompts and metadata. When you confirm a submission, the site receives your selected original and submission details or uses an existing generation record from your account. After approval, the gallery applies your disclosure choice. Choosing **All parameters** may expose values not shown in the preview. |
+| Signed originals or images of uncertain origin | To avoid re-encoding, these submissions require readable NAI parameters and **All parameters**, with no like requirement or proof attachment. If you want to keep any parameters private, do not submit the image. |
+| NovelAI generation, image-to-image, inpainting, and Vibe encoding | NovelAI receives the prompts, parameters, and source or reference images required for the request. |
+| Online gallery searches and downloads | Your selected LFN site or third-party gallery. Each site determines visibility, rate limits, and content rules. |
 | AI translation or Agent Chat | The model service you configured. Conversations, attached images, and tool results required by the task may incur provider fees. |
 | Sync and backup | Your selected Google Drive, OneDrive, GitHub, or WebDAV destination. Only explicitly selected content is uploaded. |
 
@@ -220,15 +248,17 @@ NAI Launcher does not host your account or artwork on a project-operated server.
 
 ## 🆘 Support and feedback
 
-- If something goes wrong, use **Settings → About → Export diagnostic logs** and attach the exported information to your report.
-- [Open an Issue](https://github.com/Aaalice233/Aaalice_NAI_Launcher/issues) for a reproducible bug or feature request.
-- [Join Discord](https://discord.gg/R48n6GwXzD) for usage discussion and community help.
-- [View Releases](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases) to download packages, verify files, and read release notes.
+- Report the version, platform, and steps to reproduce the problem in [LFN Issues](https://github.com/fuilyha56-wq/L.F.Novel.launcher/issues). Export logs from **Settings → About → Export diagnostic logs**. Remove personal information, tokens, and private images before posting.
+- [Upstream issues](https://github.com/Aaalice233/Aaalice_NAI_Launcher/issues): report problems you can also reproduce in the original app.
+- [Upstream Discord](https://discord.gg/R48n6GwXzD): discuss the original app and get community help.
+- [Upstream releases](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases): download the original app, verify files, and read release notes.
 
 ## 🙏 Acknowledgments
+
+Thanks to original author [Aaalice233](https://github.com/Aaalice233) and the NAI Launcher Contributors for the work this project builds on.
 
 Thanks to [NovelAI](https://novelai.net/), [Codex Gallery](https://novelai.quicktagcloud.com/), [AgIzT/NovelAI-Tag](https://github.com/AgIzT/NovelAI-Tag), [Flutter](https://flutter.dev/), [Riverpod](https://riverpod.dev/), and all contributors and testers.
 
 ## 📄 License
 
-This project is open source under the [MIT License](LICENSE).
+This project is open source under the [MIT License](LICENSE) and retains the upstream copyright notice: Copyright (c) 2026 NAI Launcher Contributors. Third-party code and assets retain their own licenses. See [Third-Party Notices](THIRD_PARTY_NOTICES.md).

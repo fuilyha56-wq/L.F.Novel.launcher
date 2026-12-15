@@ -602,6 +602,7 @@ try {
         '--debug',
         '-d',
         $selectedDevice.id,
+        '--target=test_driver/launcher.dart',
         '--dart-define=ENABLE_FLUTTER_DRIVER=true'
     ) + @(Get-OptionalOAuthDartDefines)
     & $flutterCommand @flutterArguments

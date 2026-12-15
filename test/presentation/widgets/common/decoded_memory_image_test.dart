@@ -185,6 +185,53 @@ void main() {
       return provider as BoxFitResizeImage;
     }
 
+    testWidgets('消息气泡内的多图按给定尺寸解码，支持固有宽度测量', (tester) async {
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: IntrinsicWidth(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      for (var i = 0; i < 2; i++)
+                        SizedBox(
+                          width: 100,
+                          height: 80,
+                          child: DecodedMemoryImage(
+                            bytes: bytes,
+                            fit: BoxFit.contain,
+                            maxLogicalWidth: 100,
+                            maxLogicalHeight: 80,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const Text('OK'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(Row)), const Size(206, 80));
+      expect(find.byType(Image), findsNWidgets(2));
+      for (final image in tester.widgetList<Image>(find.byType(Image))) {
+        final provider = image.image as BoxFitResizeImage;
+        expect((provider.width, provider.height), (224, 160));
+        expect(image.fit, BoxFit.contain);
+      }
+      expect(_trackedImageCount(), 1);
+    });
+
     testWidgets('面板宽度小幅变化时缓存键不变，不重复解码', (tester) async {
       tester.view.devicePixelRatio = 1.25;
       addTearDown(tester.view.resetDevicePixelRatio);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -9,7 +10,10 @@ import 'package:nai_launcher/core/network/nai_api_endpoint.dart';
 import 'package:nai_launcher/core/network/nai_api_endpoint_service.dart';
 import 'package:nai_launcher/core/storage/secure_storage_service.dart';
 import 'package:nai_launcher/data/datasources/remote/nai_auth_api_service.dart';
+import 'package:nai_launcher/data/models/auth/saved_account.dart';
+import 'package:nai_launcher/data/services/account_manager_provider.dart';
 import 'package:nai_launcher/data/services/auth_provider.dart';
+import 'package:nai_launcher/data/services/lfn/lfn_account_coordinator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _oldToken = 'pst-existing-session-12345';
@@ -208,6 +212,163 @@ void main() {
     expect(restored.hasError, isTrue);
   });
 
+  for (final status in [200, 401]) {
+    test(
+      'delayed $status after logout never replaces a newer session',
+      () async {
+        final started = Completer<void>();
+        final response = Completer<ResponseBody>();
+        adapter.respond = (_) {
+          started.complete();
+          return response.future;
+        };
+        final pending = login();
+        await started.future;
+        final auth = container.read(authNotifierProvider.notifier);
+        await auth.logout();
+        expect(await storage.getAccessToken(), isNull);
+        adapter.respond = (_) async => _subscriptionResponse();
+        expect(
+          await auth.loginWithToken(_oldToken, accountId: 'replacement'),
+          isTrue,
+        );
+        response.complete(
+          status == 200
+              ? _subscriptionResponse()
+              : ResponseBody.fromString('expired', 401),
+        );
+        expect(await pending, isFalse);
+        expect(container.read(authNotifierProvider).accountId, 'replacement');
+        expect(await storage.getAccessToken(), _oldToken);
+      },
+    );
+  }
+
+  test(
+    'a late persistence failure restores the previous account and endpoint',
+    () async {
+      final previous = NaiApiEndpointConfig.fromInput(
+        mainBaseUrl: 'https://relay.invalid',
+      );
+      endpoints.setCurrent(previous);
+      storage.afterSave = () {
+        storage.afterSave = null;
+        throw StateError('simulated persistence failure');
+      };
+      expect(await login(), isFalse);
+      expect(container.read(authNotifierProvider).accountId, 'existing');
+      expect(endpoints.current, previous);
+      expect(await storage.getAccessToken(), _oldToken);
+      expect(await secureStorage.readAll(), savedCredentials);
+    },
+  );
+
+  test(
+    'logout during token persistence invalidates the pending activation',
+    () async {
+      final auth = container.read(authNotifierProvider.notifier);
+      late Future<void> logout;
+      storage.afterSave = () {
+        logout = auth.logout();
+      };
+      expect(await login(), isFalse);
+      await logout;
+      expect(
+        container.read(authNotifierProvider).status,
+        AuthStatus.unauthenticated,
+      );
+      expect(await storage.getAccessToken(), isNull);
+    },
+  );
+
+  test(
+    'implicit authorization is pinned to the current provider and its base path',
+    () async {
+      endpoints.setCurrent(
+        NaiApiEndpointConfig.fromInput(
+          mainBaseUrl: 'https://relay.invalid/provider',
+        ),
+      );
+      for (final url in [
+        'https://relay.invalid/provider2/user/subscription',
+        'https://image.novelai.net/user/subscription',
+      ]) {
+        await expectLater(dio.get<dynamic>(url), throwsA(isA<DioException>()));
+      }
+      expect(adapter.requests, isEmpty);
+      await dio.get<dynamic>(
+        'https://relay.invalid/provider/user/subscription',
+      );
+      expect(
+        adapter.requests.single.headers['Authorization'],
+        'Bearer $_oldToken',
+      );
+      expect(adapter.requests.single.followRedirects, isFalse);
+    },
+  );
+
+  test(
+    'sign-in records an issuer without re-enabling automatic login',
+    () async {
+      SharedPreferences.setMockInitialValues({'auto_login': false});
+      expect(await login(), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString(LfnAccountCoordinator.activeKey),
+        'legacy:candidate',
+      );
+      expect(prefs.getBool('auto_login'), isFalse);
+    },
+  );
+
+  for (final scenario in [
+    'ambiguous',
+    'selected',
+    'offline',
+    'removed',
+    'signedOut',
+  ]) {
+    test('restart with identical token values: $scenario', () async {
+      SharedPreferences.setMockInitialValues({
+        if (scenario != 'ambiguous')
+          LfnAccountCoordinator.activeKey: switch (scenario) {
+            'removed' => 'legacy:absent',
+            'signedOut' => '',
+            _ => 'legacy:relay',
+          },
+      });
+      if (scenario == 'offline') {
+        adapter.respond = (options) async => throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionTimeout,
+        );
+      }
+      final restart = ProviderContainer(
+        overrides: [
+          secureStorageServiceProvider.overrideWithValue(storage),
+          naiApiEndpointServiceProvider.overrideWithValue(endpoints),
+          naiAuthApiServiceProvider.overrideWithValue(NAIAuthApiService(dio)),
+          accountManagerNotifierProvider.overrideWith(_SameTokenAccounts.new),
+        ],
+      );
+      addTearDown(restart.dispose);
+      await restart.read(authNotifierProvider.notifier).whenInitialized;
+      final auth = restart.read(authNotifierProvider);
+      if (scenario == 'selected' || scenario == 'offline') {
+        expect(adapter.requests.single.uri.host, 'selected.invalid');
+        expect(
+          auth.status,
+          scenario == 'offline' ? AuthStatus.error : AuthStatus.authenticated,
+        );
+        if (scenario == 'selected') expect(auth.accountId, 'relay');
+      } else {
+        expect(adapter.requests, isEmpty);
+        expect(auth.status, AuthStatus.unauthenticated);
+      }
+      expect(await secureStorage.readAll(), savedCredentials);
+    });
+  }
+
   test('invalid token format does not touch stored credentials', () async {
     final success = await container
         .read(authNotifierProvider.notifier)
@@ -228,6 +389,23 @@ ResponseBody _subscriptionResponse() => ResponseBody.fromString(
     Headers.contentTypeHeader: [Headers.jsonContentType],
   },
 );
+
+class _SameTokenAccounts extends AccountManagerNotifier {
+  @override
+  AccountManagerState build() => AccountManagerState(
+    accounts: [
+      for (final id in ['existing', 'relay'])
+        SavedAccount(id: id, email: id, createdAt: DateTime.utc(2026)),
+    ],
+    accountApiEndpoints: {
+      'relay': NaiApiEndpointConfig.fromInput(
+        mainBaseUrl: 'https://selected.invalid',
+      ),
+    },
+  );
+  @override
+  Future<String?> getAccountToken(String accountId) async => _oldToken;
+}
 
 class _SessionAuthNotifier extends AuthNotifier {
   @override

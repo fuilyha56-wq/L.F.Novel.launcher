@@ -22,8 +22,8 @@
 
 ## 连接当前应用
 
-1. 按 [开发会话技能](../.agents/skills/aaalice-dev-sessions/SKILL.md) 检查 `Status`，只为缺失平台启动 Runner。两个 Runner 均带 `--print-dtd` 和 `ENABLE_FLUTTER_DRIVER=true`。
-2. 若 Agent 运行在无交互桌面或无 GPU/DXGI 权限的隔离宿主环境（例如远程会话或沙盒桌面导致子进程拉起 Windows GUI 窗口失败），不强行在子进程中启动新窗口，而是直接复用用户在主桌面已启动的 `windows_runner.ps1`（或带 `--print-dtd` 与 `--dart-define=ENABLE_FLUTTER_DRIVER=true` 的 `flutter run -d windows`）会话，通过下述 DTD 流程接入已有 Debug 应用。
+1. 按 [开发会话技能](../.agents/skills/aaalice-dev-sessions/SKILL.md) 检查 `Status`，只为缺失平台启动 Runner。两个 Runner 均以 `--target=test_driver/launcher.dart` 启动开发入口，并传入 `--print-dtd` 和 `--dart-define=ENABLE_FLUTTER_DRIVER=true`。正式入口不引用 Flutter Driver。
+2. 若 Agent 运行在无交互桌面或无 GPU/DXGI 权限的隔离宿主环境（例如远程会话或沙盒桌面导致子进程拉起 Windows GUI 窗口失败），不强行在子进程中启动新窗口，而是直接复用用户在主桌面已启动的 `windows_runner.ps1`（或 `flutter --print-dtd run -d windows --target=test_driver/launcher.dart --dart-define=ENABLE_FLUTTER_DRIVER=true`）会话，通过下述 DTD 流程接入已有 Debug 应用。
 3. 使用 MCP 的 `roots` 注册当前仓库的 `file:` URI，再用 `dtd` 的 `listDtdUris` 查找该工作树对应的 DTD；也可使用当前 Runner 日志中实际输出的 DTD URI。旧版 MCP 发现列表为空时，使用同一 SDK 的 `dart tooling-daemon --list`，根据工作树和 PID 核对真实 URI，再交给 MCP 连接。
 4. 用 `dtd` 的 `connect` 连接，再通过 `listConnectedApps` 确认应用。存在多个平台或工作树时，后续调用显式传返回的 `appUri`，不得猜 URI、端口或复用旧会话地址。
 5. 使用 `widget_inspector` 的 `get_widget_tree` 和 `flutter_driver_command` 的 `get_health` 确认检查器与 Driver 均可用，再执行操作。

@@ -237,6 +237,7 @@ try {
         'run',
         '-d',
         'windows',
+        '--target=test_driver/launcher.dart',
         '--dart-define=ENABLE_FLUTTER_DRIVER=true'
     ) + @(Get-OptionalOAuthDartDefines)
     & $flutterCommand @flutterArguments

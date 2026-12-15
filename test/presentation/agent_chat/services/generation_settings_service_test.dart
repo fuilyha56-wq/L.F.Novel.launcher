@@ -7,6 +7,7 @@ import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/core/enums/image_model_mode.dart';
 import 'package:nai_launcher/data/models/image/image_params.dart'
     show ImageParams;
+import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
 import 'package:nai_launcher/presentation/agent_chat/services/generation_settings_service.dart';
 import 'package:nai_launcher/presentation/providers/generation/generation_params_notifier.dart';
 
@@ -47,6 +48,7 @@ void main() {
   setUp(() {
     final container = ProviderContainer(
       overrides: [
+        lfnSessionProvider.overrideWithValue(null),
         generationParamsNotifierProvider.overrideWith(
           _MemoryGenerationParamsNotifier.new,
         ),
@@ -99,6 +101,26 @@ void main() {
     expect(result.details['code'], 'effort_unavailable');
     expect(service.settingsJson()['model'], ImageModels.animeDiffusionV5Full);
   });
+
+  test(
+    'excluded native model names do not partially apply other settings',
+    () async {
+      final before = service.settingsJson();
+      for (final id in const [
+        '${ImageModels.animeDiffusionV5Full}-limit',
+        'v5 LiMiT medium',
+      ]) {
+        final result = await service.updateSettings({
+          'model': id,
+          'steps': 43,
+          'model_mode': 'furry',
+        });
+        expect(result.isError, isTrue);
+        expect(result.details['code'], 'unknown_model');
+        expect(service.settingsJson(), before);
+      }
+    },
+  );
 
   test('friendly medium aliases resolve to the medium model', () async {
     final result = await service.updateSettings({'model': 'v5 medium'});

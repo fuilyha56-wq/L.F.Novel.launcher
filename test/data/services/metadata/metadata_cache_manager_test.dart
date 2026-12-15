@@ -59,6 +59,29 @@ void main() {
       await directory.delete(recursive: true);
     });
 
+    test(
+      'first cache accesses share a lazy reopen and wait for migration',
+      () async {
+        await Hive.close();
+        final old = await Hive.openBox<String>(_cacheBoxName);
+        await old.put('_cacheVersion', '1');
+        await old.put(
+          'stale',
+          jsonEncode(const NaiImageMetadata(prompt: 'old').toJson()),
+        );
+        await old.close();
+        final first = manager.getFromPersistent('stale');
+        final save = manager.save(
+          'fresh',
+          const NaiImageMetadata(prompt: 'new'),
+        );
+        expect(manager.initialize(), same(manager.initialize()));
+        expect(await first, isNull);
+        await save;
+        expect((await manager.getFromPersistent('fresh'))?.prompt, 'new');
+      },
+    );
+
     test('saved values carry the write time ahead of the json', () async {
       final hash = 'a' * 64;
       final before = DateTime.now().millisecondsSinceEpoch;

@@ -108,9 +108,7 @@ class TagLibraryNotifier extends _$TagLibraryNotifier {
         error: e.toString(),
       );
     } finally {
-      if (revision == _loadRevision && !_initialLoadCompleter.isCompleted) {
-        _initialLoadCompleter.complete();
-      }
+      _finishInitialLoad(revision);
     }
   }
 
@@ -121,15 +119,23 @@ class TagLibraryNotifier extends _$TagLibraryNotifier {
 
     try {
       final library = await _libraryService.getAvailableLibrary();
-      if (revision != _loadRevision) return;
+      if (!ref.mounted || revision != _loadRevision) return;
       state = state.copyWith(
         library: library,
         isLoading: false,
         clearError: true,
       );
     } catch (e) {
-      if (revision != _loadRevision) return;
+      if (!ref.mounted || revision != _loadRevision) return;
       state = state.copyWith(isLoading: false, error: e.toString());
+    } finally {
+      _finishInitialLoad(revision);
+    }
+  }
+
+  void _finishInitialLoad(int revision) {
+    if (revision == _loadRevision && !_initialLoadCompleter.isCompleted) {
+      _initialLoadCompleter.complete();
     }
   }
 
@@ -277,7 +283,9 @@ class TagLibraryNotifier extends _$TagLibraryNotifier {
   Future<void> mergePoolTags(
     Map<TagSubCategory, List<WeightedTag>> poolTags,
   ) async {
-    if (state.library == null || poolTags.isEmpty) return;
+    if (poolTags.isEmpty) return;
+    await whenLoaded;
+    if (!ref.mounted || state.library == null) return;
 
     final mergedLibrary = _libraryService.mergePoolTags(
       state.library!,
@@ -293,7 +301,9 @@ class TagLibraryNotifier extends _$TagLibraryNotifier {
   Future<void> mergeTagGroupTags(
     Map<TagSubCategory, List<WeightedTag>> tagGroupTags,
   ) async {
-    if (state.library == null || tagGroupTags.isEmpty) return;
+    if (tagGroupTags.isEmpty) return;
+    await whenLoaded;
+    if (!ref.mounted || state.library == null) return;
 
     final mergedLibrary = _libraryService.mergeTagGroupTags(
       state.library!,

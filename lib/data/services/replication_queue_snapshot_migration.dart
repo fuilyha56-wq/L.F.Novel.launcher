@@ -19,16 +19,13 @@ Future<void> prepareReplicationQueue({
   required ReplicationQueueBlobStore blobStore,
 }) async {
   try {
-    await Future.wait([
-      HiveStartupBoxOpener.openBox<String>(
-        StorageKeys.replicationQueueBox,
-        hivePath: hivePath,
-      ),
-      HiveStartupBoxOpener.openBox<String>(
-        StorageKeys.queueExecutionStateBox,
-        hivePath: hivePath,
-      ),
-    ]);
+    // 旧版队列与失败池可能各自带有内联图片，逐个打开以免同时保留两份文件缓冲。
+    for (final name in [
+      StorageKeys.replicationQueueBox,
+      StorageKeys.queueExecutionStateBox,
+    ]) {
+      await HiveStartupBoxOpener.openBox<String>(name, hivePath: hivePath);
+    }
     await ReplicationQueueSnapshotMigration(
       queueBox: Hive.box<String>(StorageKeys.replicationQueueBox),
       stateBox: Hive.box<String>(StorageKeys.queueExecutionStateBox),

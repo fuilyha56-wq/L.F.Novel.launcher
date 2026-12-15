@@ -26,6 +26,7 @@ class MetadataCacheManager {
   static const String _versionKey = '_cacheVersion';
 
   LazyBox<String>? _persistentBox;
+  Future<void>? _opening;
   final _memoryCache = _LRUCache<String, _MemoryEntry>(
     capacity: _memoryCacheCapacity,
   );
@@ -37,9 +38,14 @@ class MetadataCacheManager {
   int _persistentCacheMisses = 0;
 
   /// 初始化缓存管理器
-  Future<void> initialize() async {
-    if (_persistentBox != null && _persistentBox!.isOpen) return;
+  Future<void> initialize() {
+    // 迁移结束前所有访问共享同一次打开，防止新写入被旧版本清理覆盖。
+    if (_opening != null) return _opening!;
+    if (_persistentBox?.isOpen ?? false) return Future.value();
+    return _opening = _open().whenComplete(() => _opening = null);
+  }
 
+  Future<void> _open() async {
     try {
       _persistentBox = Hive.isBoxOpen(StorageKeys.localMetadataCacheBox)
           ? Hive.lazyBox<String>(StorageKeys.localMetadataCacheBox)
@@ -52,6 +58,7 @@ class MetadataCacheManager {
         'MetadataCacheManager',
       );
     } catch (e) {
+      _persistentBox = null;
       AppLogger.e(
         'Failed to initialize MetadataCacheManager',
         e,
@@ -81,6 +88,7 @@ class MetadataCacheManager {
   /// 从 L2 持久化缓存获取，命中后放入 L1
   Future<NaiImageMetadata?> getFromPersistent(String hash) async {
     try {
+      await initialize();
       final raw = await _getBox().get(hash);
       final jsonString = raw == null
           ? null
@@ -108,6 +116,12 @@ class MetadataCacheManager {
 
   /// 保存到两级缓存
   Future<void> save(String hash, NaiImageMetadata metadata) async {
+    // 先完成旧版缓存迁移，磁盘不可用时仍可写入 L1。
+    try {
+      await initialize();
+    } catch (_) {
+      // _open 已记录失败。
+    }
     final raw = MetadataCacheEntryCodec.encode(
       jsonEncode(metadata.toJson()),
       writtenAtMillis: DateTime.now().millisecondsSinceEpoch,
@@ -116,6 +130,7 @@ class MetadataCacheManager {
     _memoryCache.put(hash, _MemoryEntry(metadata, raw.length));
 
     // L2 持久化缓存
+    if (_persistentBox == null) return;
     try {
       await _getBox().put(hash, raw);
     } catch (e) {

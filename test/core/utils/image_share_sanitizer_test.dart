@@ -349,28 +349,25 @@ void main() {
       },
     );
 
-    test(
-      'background sanitizing waits for the shared compute gate',
-      () async {
-        final png = _buildPngWithTextChunks({'Comment': '{"prompt":"x"}'});
-        final expected = await ImageShareSanitizer.prepareForCopyOrDrag(
+    test('background sanitizing waits for the shared compute gate', () async {
+      final png = _buildPngWithTextChunks({'Comment': '{"prompt":"x"}'});
+      final expected = await ImageShareSanitizer.prepareForCopyOrDrag(
+        png,
+        fileName: 'sample.png',
+        stripMetadata: true,
+      );
+
+      final result = await expectQueuedBehindSharedComputeGate(
+        () => ImageShareSanitizer.prepareForCopyOrDragInBackground(
           png,
           fileName: 'sample.png',
           stripMetadata: true,
-        );
+        ),
+      );
 
-        final result = await expectQueuedBehindSharedComputeGate(
-          () => ImageShareSanitizer.prepareForCopyOrDragInBackground(
-            png,
-            fileName: 'sample.png',
-            stripMetadata: true,
-          ),
-        );
-
-        expect(result.bytes, orderedEquals(expected.bytes));
-        expect(result.fileName, expected.fileName);
-      },
-    );
+      expect(result.bytes, orderedEquals(expected.bytes));
+      expect(result.fileName, expected.fileName);
+    });
 
     test('background copy preparation keeps sanitize errors', () async {
       await expectLater(
@@ -548,6 +545,7 @@ void main() {
 
         final sourceFile = File('${tempDir.path}/source.png');
         await sourceFile.writeAsBytes(const [1, 2, 3, 4]);
+        final started = Completer<void>();
         final allowPrepare = Completer<void>();
         var prepareStripValue = false;
 
@@ -555,6 +553,7 @@ void main() {
           prepareImage:
               (bytes, {required fileName, required stripMetadata}) async {
                 prepareStripValue = stripMetadata;
+                started.complete();
                 await allowPrepare.future;
                 return SanitizedShareImage(
                   bytes: Uint8List.fromList(
@@ -570,7 +569,11 @@ void main() {
             return file;
           },
         );
-        addTearDown(service.clearAll);
+        addTearDown(() async {
+          if (!allowPrepare.isCompleted) allowPrepare.complete();
+          await service.waitUntilReady('image-a', stripMetadata: true);
+          await service.clearAll();
+        });
 
         service.enqueue(
           imageId: 'image-a',
@@ -579,7 +582,7 @@ void main() {
           sourceFilePath: sourceFile.path,
           stripMetadata: true,
         );
-        await Future<void>.delayed(Duration.zero);
+        await started.future.timeout(const Duration(seconds: 5));
 
         expect(prepareStripValue, isTrue);
         expect(service.readyFileFor('image-a', stripMetadata: true), isNull);

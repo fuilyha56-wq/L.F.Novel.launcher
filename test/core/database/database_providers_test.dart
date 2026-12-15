@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +10,7 @@ import 'package:nai_launcher/core/database/database_manager.dart';
 import 'package:nai_launcher/core/database/database_providers.dart';
 import 'package:nai_launcher/core/database/data_source.dart';
 import 'package:nai_launcher/core/database/services/service_providers.dart';
+import 'package:nai_launcher/core/platform/platform_capabilities.dart';
 import 'package:nai_launcher/core/utils/app_logger.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -154,6 +154,38 @@ void main() {
 
       expect(await target.exists(), isFalse);
       expect(await translations.translate('tag_1'), isNull);
+    },
+  );
+
+  test(
+    'Android starts the gallery before installing the catalog and shares its first install',
+    () async {
+      final prior = PlatformCapabilities.debugOverride;
+      PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+        TargetPlatform.android,
+      );
+      addTearDown(() => PlatformCapabilities.debugOverride = prior);
+      final manager = await DatabaseManager.initialize();
+      expect(manager.isInitialized, isTrue);
+      final assets = Directory(p.join(appSupportDir.path, 'asset_databases'));
+      expect(
+        await File(p.join(assets.path, '.autocomplete-v1-migrated')).exists(),
+        isTrue,
+      );
+      final catalog = File(
+        p.join(assets.path, AssetDatabaseManager.tagCatalogDb),
+      );
+      expect(await catalog.exists(), isFalse);
+      final install = AssetDatabaseManager.initialize();
+      expect(AssetDatabaseManager.initialize(), same(install));
+      final db = await AssetDatabaseManager.instance.openTagCatalogDatabase();
+      try {
+        await install;
+        expect(await catalog.exists(), isTrue);
+        expect(await db.rawQuery('SELECT id FROM tags LIMIT 1'), isNotEmpty);
+      } finally {
+        await db.close();
+      }
     },
   );
 

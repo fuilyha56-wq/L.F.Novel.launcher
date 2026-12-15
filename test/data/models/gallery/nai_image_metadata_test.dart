@@ -48,6 +48,34 @@ void main() {
     ]);
   });
   group('NaiImageMetadata', () {
+    test('excluded source or model cannot fall back to a family alias', () {
+      for (final (source, model) in [
+        ('NovelAI Diffusion V5 LiMiT Full', ImageModels.animeDiffusionV5Full),
+        (
+          'NovelAI Diffusion V5 Full',
+          '${ImageModels.animeDiffusionV5Full}-limit',
+        ),
+      ]) {
+        final metadata = NaiImageMetadata.fromNaiComment({
+          'Software': 'NovelAI',
+          'Source': source,
+          'Comment': jsonEncode({
+            'model': model,
+            'prompt': 'orchard',
+            'seed': 24,
+          }),
+        });
+        expect(metadata.seed, 24);
+        expect(metadata.effectiveModel, isNull);
+        expect(metadata.importableModel, isNull);
+        final old = NaiImageMetadata(model: model, source: source);
+        expect(old.effectiveModel, isNull);
+        expect(old.visibleSource, isNull);
+        expect(old.source, source);
+        expect(old.importableModel, isNull);
+        expect(old.upgradeFromRawJsonIfNeeded().effectiveModel, isNull);
+      }
+    });
     test('generated JSON round-trip remains compatible', () {
       const metadata = NaiImageMetadata(
         prompt: '1girl',

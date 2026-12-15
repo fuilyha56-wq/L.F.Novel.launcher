@@ -13,10 +13,12 @@ import 'package:timeago/timeago.dart' as timeago;
 
 import 'core/constants/app_version.dart';
 import 'core/constants/storage_keys.dart';
+import 'core/database/asset_database_manager.dart';
 import 'l10n/app_localizations.dart';
 import 'l10n/app_localizations_en.dart';
 import 'l10n/app_localizations_ja.dart';
 import 'l10n/app_localizations_zh.dart';
+import 'core/platform/platform_capabilities.dart';
 import 'core/services/desktop_app_shutdown_service.dart';
 import 'core/services/interactive_work_gate.dart';
 import 'core/storage/replication_queue_startup_gate.dart';
@@ -39,9 +41,11 @@ import 'data/datasources/remote/nai_image_enhancement_api_service.dart';
 import 'data/models/gallery/nai_image_metadata.dart';
 import 'data/repositories/gallery_folder_repository.dart';
 import 'data/services/temp_image_service.dart';
+import 'data/services/metadata/cache_manager.dart';
 import 'data/services/metadata/l2_cache_cleaner.dart';
 import 'core/cache/local_gallery_thumbnail_migration.dart';
 import 'core/services/sqflite_bootstrap_service.dart';
+import 'presentation/providers/image_generation_provider.dart';
 import 'presentation/providers/lfn_vibe_transport.dart';
 import 'presentation/providers/online_gallery_blacklist_provider.dart';
 import 'presentation/providers/startup_initialization_provider.dart';
@@ -483,6 +487,30 @@ void _scheduleDeferredStartup(
   ProviderContainer container,
   DateTime launchedAt,
 ) {
+  // 即便是 LazyBox，打开时也要校验每一帧。移动端先显示可操作的主界面。
+  if (PlatformCapabilities.current.isMobile) {
+    unawaited(
+      InteractiveWorkGate.instance.runWhenIdle(
+        priority: InteractiveWorkPriority.userVisible,
+        quietPeriod: const Duration(milliseconds: 300),
+        action: () => _runNonFatalStartupStep(
+          'History preview',
+          () => container
+              .read(imageGenerationNotifierProvider.notifier)
+              .restoreFirstHistoryPage(),
+        ),
+      ),
+    );
+    unawaited(
+      InteractiveWorkGate.instance.runWhenIdle(
+        minimumDelay: const Duration(milliseconds: 500),
+        action: () => _runNonFatalStartupStep(
+          'Tag catalog preparation',
+          AssetDatabaseManager.initialize,
+        ),
+      ),
+    );
+  }
   unawaited(
     InteractiveWorkGate.instance.runWhenIdle(
       minimumDelay: const Duration(seconds: 5),
@@ -529,10 +557,10 @@ Future<void> _runDeferredStartup(
       );
     }
   });
-  await _runNonFatalStartupStep(
-    'L2 cache cleanup',
-    () => L2CacheCleaner().checkAndClean(),
-  );
+  await _runNonFatalStartupStep('L2 cache cleanup', () async {
+    await MetadataCacheManager().initialize();
+    await L2CacheCleaner().checkAndClean();
+  });
   await _runNonFatalStartupStep(
     'Temp files cleanup',
     () => TempImageService().cleanupOldTempFiles(),
@@ -570,6 +598,7 @@ void runLauncher({VoidCallback? beforeBinding}) {
 
 Future<void> _bootstrapApplication(VoidCallback? beforeBinding) async {
   // 单实例运行，早于此刻的分享临时文件都属于之前异常退出的进程。
+  final startupTimer = Stopwatch()..start();
   final launchedAt = DateTime.now();
   beforeBinding?.call();
   WidgetsFlutterBinding.ensureInitialized();
@@ -647,6 +676,11 @@ Future<void> _bootstrapApplication(VoidCallback? beforeBinding) async {
       container: container,
       child: AppBootstrap(
         onWarmupComplete: () {
+          startupTimer.stop();
+          AppLogger.i(
+            'Main application first frame after ${startupTimer.elapsedMilliseconds}ms',
+            'Startup',
+          );
           _scheduleDeferredStartup(container, launchedAt);
         },
       ),
@@ -654,7 +688,10 @@ Future<void> _bootstrapApplication(VoidCallback? beforeBinding) async {
   );
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    AppLogger.i('Flutter first frame completed', 'Main');
+    AppLogger.i(
+      'Flutter first frame completed in ${startupTimer.elapsedMilliseconds}ms',
+      'Main',
+    );
     if (desktopWindow != null) {
       unawaited(desktopWindow.show());
     }

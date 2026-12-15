@@ -154,6 +154,15 @@ void main() {
 
     for (final state in states) {
       final view = onlineGalleryViewJson(state);
+      if (state.activeSourceId == GallerySourceId.lfn) {
+        expect(properties['source']['enum'], isNot(contains('lfn')));
+        expect(view, isEmpty);
+        expect(agentGalleryContext(state), isNull);
+        continue;
+      }
+      final context = agentGalleryContext(state)!;
+      expect(context['visible_count'], state.posts.length);
+      expect(context['source'], state.activeSourceId.key);
       expect(
         properties.keys,
         containsAll(view.keys.toSet().difference(pageOnly)),

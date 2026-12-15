@@ -18,6 +18,46 @@ void main() {
     expect(info.model, rawModel);
   });
 
+  testWidgets(
+    'old model aliases are omitted from badges, settings and Agent output',
+    (tester) async {
+      const info = AiTagGenerationInfo(
+        software: 'NovelAI',
+        model: 'NovelAI Diffusion V5 Full',
+        extra: {'model_id': 'nai-v5-full-LiMiT', 'Version': 'v42'},
+        seed: 974,
+        prettyJson: '{}',
+        rawJson: '{}',
+      );
+      final visible = AiTagGenerationInfo.mediaGenerationParameters({
+        'model': info.model,
+        'source_model': 'nai-v5-full-LiMiT',
+        'aiTagModel': info.model,
+        'aiTag': info.toJson(),
+        'seed': 974,
+      });
+      expect(info.modelBadgeLabel(), isEmpty);
+      expect(visible['seed'], 974);
+      expect(visible, isNot(contains('model')));
+      expect(visible, isNot(contains('source_model')));
+      expect(visible, isNot(contains('aiTagModel')));
+      expect(visible['aiTag']['extra'], {'Version': 'v42'});
+      expect(visible['aiTag'], isNot(contains('model')));
+      expect(info.extra['model_id'], 'nai-v5-full-LiMiT');
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: AiTagGenerationInfoSection(info: info)),
+        ),
+      );
+      expect(find.text(info.model!), findsNothing);
+      expect(find.text('nai-v5-full-LiMiT'), findsNothing);
+      expect(find.text('v42'), findsOneWidget);
+      expect(find.text('974'), findsOneWidget);
+    },
+  );
+
   testWidgets('raw JSON expands naturally without an inner scroll view', (
     tester,
   ) async {

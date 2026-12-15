@@ -53,6 +53,8 @@ void main() {
         unorderedEquals([
           AppBranch.vibeLibrary,
           AppBranch.preciseRefLibrary,
+          AppBranch.tiledUpscale,
+          AppBranch.creatorStudio,
           AppBranch.promptConfig,
           AppBranch.statistics,
           AppBranch.settings,

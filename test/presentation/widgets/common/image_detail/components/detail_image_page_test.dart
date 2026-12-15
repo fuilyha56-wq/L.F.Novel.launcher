@@ -95,9 +95,11 @@ void main() {
 
     await pumpPage(tester, FileImageDetailData(filePath: path));
 
-    expect(
-      tester.widget<Image>(find.byType(Image)).image,
-      LocalFileImage(path),
-    );
+    final provider =
+        tester.widget<Image>(find.byType(Image)).image as ResizeImage;
+    expect(provider.imageProvider, LocalFileImage(path));
+    expect(provider.policy, ResizeImagePolicy.fit);
+    expect((provider.width, provider.height), (4096, 4096));
+    expect(provider.allowUpscaling, isFalse);
   });
 }

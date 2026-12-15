@@ -276,6 +276,50 @@ void main() {
     expect(params.smeaDyn, isFalse);
   });
 
+  test('excluded names cannot be guessed as a normal NAI family', () {
+    for (final info in const [
+      AiTagGenerationInfo(
+        software: 'NovelAI',
+        model: 'nai-v5-full-LIMIT',
+        seed: 24,
+        prettyJson: '{}',
+        rawJson: '{}',
+      ),
+      AiTagGenerationInfo(
+        software: 'NovelAI',
+        model: 'NovelAI Diffusion V4.5 Curated',
+        seed: 24,
+        extra: {'Model ID': 'nai-v4.5-curated-limit'},
+        prettyJson: '{}',
+        rawJson: '{}',
+      ),
+    ]) {
+      final configuration = GenerationTransferConfiguration.tryFromAiTag(info)!;
+      expect(info.modelBadgeLabel(), isEmpty);
+      expect(configuration.model, isNull);
+      expect(configuration.availableSettings, {GenerationTransferSetting.seed});
+    }
+  });
+
+  test('a retired flat alias overrides cached regular AI TAG fields', () {
+    final info = AiTagGenerationInfo.tryFromMediaMetadata({
+      'source_model': 'nai-v5-full-LiMiT',
+      'aiTag': {
+        'software': 'NovelAI',
+        'model': 'NovelAI Diffusion V5 Full',
+        'extra': {'Model ID': ImageModels.animeDiffusionV5Full},
+        'seed': 24,
+      },
+    })!;
+    expect(AiTagGenerationInfo.visibleBadge(info, 'NAI'), isNull);
+    final configuration = GenerationTransferConfiguration.tryFromAiTag(info)!;
+    expect(configuration.availableSettings, {GenerationTransferSetting.seed});
+    expect(configuration.seed, 24);
+    expect(AiTagGenerationInfo.visibleBadge(null, 'NAI-Limit'), isNull);
+    expect(AiTagGenerationInfo.visibleBadge(null, '  '), isNull);
+    expect(AiTagGenerationInfo.visibleBadge(null, 'NAI'), 'NAI');
+  });
+
   test('non-NAI config cannot be transferred', () {
     const info = AiTagGenerationInfo(
       software: 'Stable Diffusion WebUI',

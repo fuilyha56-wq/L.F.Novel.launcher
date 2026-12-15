@@ -4,7 +4,6 @@ import 'package:video_player_media_kit/video_player_media_kit.dart';
 import '../../core/constants/storage_keys.dart';
 import '../../core/database/database_providers.dart';
 import '../../core/database/services/service_providers.dart';
-import '../../core/services/avatar_image_cache.dart';
 import '../../core/network/startup_proxy_resolver.dart';
 import '../../core/network/system_proxy_http_overrides.dart';
 import '../../core/platform/platform_capabilities.dart';
@@ -19,15 +18,11 @@ import '../../core/utils/log_url_redaction.dart';
 import '../../core/database/datasources/gallery_data_source.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../core/storage/replication_queue_blob_store_provider.dart';
-import '../../data/datasources/local/random_tag_library_data_source.dart';
-import '../../data/datasources/local/tag_group_cache_service.dart';
 import '../../data/repositories/collection_repository.dart';
 import '../../data/services/gallery/gallery_album_import_coordinator.dart';
-import '../../data/services/gallery/scan_state_manager.dart';
-import '../../data/services/image_metadata_service.dart';
+import '../../data/services/fixed_tag/fixed_tag_usage_record_store.dart';
 import '../../data/services/replication_queue_snapshot_migration.dart';
 import '../../data/services/vibe_library_migration_service.dart';
-import '../../data/services/wordlist_service.dart';
 import '../../data/services/account_manager_provider.dart';
 import '../../data/services/auth_provider.dart';
 import 'character_prompt_provider.dart';
@@ -38,7 +33,6 @@ import 'online_gallery_provider.dart';
 import 'precise_ref_library_provider.dart';
 import 'random_preset_provider.dart';
 import 'tag_library_page_provider.dart';
-import 'tag_library_provider.dart';
 import 'vibe_library_provider.dart';
 import '../agent_chat/providers/agent_chat_dock_provider.dart';
 import '../agent_chat/providers/agent_chat_notifier.dart';
@@ -69,12 +63,20 @@ class StartupInitializationTasks {
 }
 
 // 生命周期与启动容器一致，Splash 重建或重试不会重复启动未结束的服务。
-final startupStagesProvider = Provider(
-  (ref) => (
-    services: StartupStage('criticalServices'),
-    shell: StartupStage('mainShellData'),
-  ),
-);
+final startupStagesProvider = Provider((ref) {
+  final mobile = PlatformCapabilities.current.isMobile;
+  final stages = (
+    // LazyBox 打开时仍须扫描历史帧，不与旧队列图片迁移等大文件操作重叠。
+    services: StartupStage(
+      'criticalServices',
+      maxConcurrent: mobile ? 1 : null,
+    ),
+    shell: StartupStage('mainShellData', maxConcurrent: mobile ? 2 : null),
+  );
+  ref.onDispose(stages.services.dispose);
+  ref.onDispose(stages.shell.dispose);
+  return stages;
+});
 
 final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
   (ref) {
@@ -125,6 +127,11 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
           }
           if (result.isSuccess) {
             completedMigration = result;
+            if (ref.mounted && PlatformCapabilities.current.isMobile) {
+              // 代理、旧账号迁移已完成。网络验证可与运行库初始化重叠，
+              // 进入首页前仍由 auth 任务等待同一次验证。
+              ref.read(authNotifierProvider);
+            }
           }
           return result;
         } finally {
@@ -134,6 +141,8 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
       initializeDatabase: () async {
         final manager = await ref.read(databaseManagerProvider.future);
         await manager.initialized;
+        // 可选的翻译包与运行库相互独立。移动端首次查询时再打开。
+        if (PlatformCapabilities.current.isMobile) return;
 
         try {
           final translationCount = await ref
@@ -169,10 +178,11 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
         if (!ref.mounted) return;
         // 旧版 gallery / tags 已无 Hive 消费者；不要把旧文件整箱解码到主 isolate。
         await services.runParallel({
-          'history': () => HiveStartupBoxOpener.openLazyBox<dynamic>(
-            StorageKeys.historyBox,
-            hivePath: hivePath,
-          ),
+          if (!PlatformCapabilities.current.isMobile)
+            'history': () => HiveStartupBoxOpener.openLazyBox<dynamic>(
+              StorageKeys.historyBox,
+              hivePath: hivePath,
+            ),
           'localFavorites': () => HiveStartupBoxOpener.openBox(
             StorageKeys.localFavoritesBox,
             hivePath: hivePath,
@@ -190,8 +200,8 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
           },
           'replicationQueue': () =>
               prepareReplicationQueue(hivePath: hivePath, blobStore: blobs),
-          'metadata': () => ImageMetadataService().initialize(),
-          'scanState': () => ScanStateManager.instance.initialize(),
+          // 固定词使用记录有同步消费者。可重建的图片元数据缓存按需打开。
+          'fixedTagUsage': () => FixedTagUsageRecordStore().initialize(),
           'shortcuts': () => ShortcutStorage().init(),
         });
       },
@@ -199,25 +209,10 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
         // Only create first-view futures here. Local gallery and category
         // enumeration start at gallery entry; statistics load on visibility.
         final shell = ref.read(startupStagesProvider).shell;
-        final accountLoad = ref
-            .read(accountManagerNotifierProvider.notifier)
-            .whenLoaded;
-        // 仅头像与认证依赖账号。其他任务创建时就监听异常，不等账号读完才挂 Future.wait。
+        // 账号头像由可见头像控件按需加载；随机词库与标签组由各自入口加载。
         await shell.runParallel({
-          'avatars': () async {
-            await accountLoad;
-            if (!ref.mounted) return;
-            await AvatarImageCache.instance.preload(
-              ref
-                  .read(accountManagerNotifierProvider)
-                  .accounts
-                  .map((account) => account.avatarPath)
-                  .whereType<String>()
-                  .where((path) => path.isNotEmpty),
-            );
-          },
           'auth': () async {
-            await accountLoad;
+            await ref.read(accountManagerNotifierProvider.notifier).whenLoaded;
             if (!ref.mounted) return;
             await ref.read(authNotifierProvider.notifier).whenInitialized;
           },
@@ -240,18 +235,12 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
           'generationState': () => ref
               .read(generationParamsNotifierProvider.notifier)
               .restoreGenerationState(),
-          'historyPage': () => ref
-              .read(imageGenerationNotifierProvider.notifier)
-              .restoreFirstHistoryPage(),
+          if (!PlatformCapabilities.current.isMobile)
+            'historyPage': () => ref
+                .read(imageGenerationNotifierProvider.notifier)
+                .restoreFirstHistoryPage(),
           'randomPresets': () =>
               ref.read(randomPresetNotifierProvider.notifier).whenLoaded,
-          'tagLibrary': () =>
-              ref.read(tagLibraryNotifierProvider.notifier).whenLoaded,
-          'officialWordlists': () =>
-              ref.read(officialWordlistDataProvider.future),
-          'randomTagLibrary': () =>
-              ref.read(randomTagLibraryDataProvider.future),
-          'tagGroupCache': () => ref.read(tagGroupCacheServiceProvider).init(),
           'viewState': () async {
             // 这些包含同步本地解码；提前创建可避免首次切页时集中占用 UI isolate。
             ref.read(fixedTagsNotifierProvider);

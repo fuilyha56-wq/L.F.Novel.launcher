@@ -55,18 +55,34 @@ void main() {
         ),
       ),
     );
+    expect(criticalSource, contains('StorageKeys.historyBox'));
+    expect(criticalSource, contains('prepareReplicationQueue('));
+    expect(criticalSource, isNot(contains('StorageKeys.galleryBox')));
+    expect(criticalSource, isNot(contains('StorageKeys.tagsBox')));
     final mainShellSource = initializationSource.substring(
       mainShellStart,
       deferredStart,
     );
-    expect(mainShellSource, contains('randomTagLibraryDataProvider.future'));
+    expect(criticalSource, contains('FixedTagUsageRecordStore().initialize()'));
+    expect(
+      criticalSource,
+      isNot(contains('ImageMetadataService().initialize()')),
+    );
     expect(mainShellSource, contains('randomPresetNotifierProvider.notifier'));
-    expect(mainShellSource, contains('tagLibraryNotifierProvider.notifier'));
-    expect(mainShellSource, contains('officialWordlistDataProvider.future'));
+    for (final optional in [
+      'randomTagLibraryDataProvider',
+      'tagLibraryNotifierProvider',
+      'officialWordlistDataProvider',
+      'tagGroupCacheServiceProvider',
+      'AvatarImageCache',
+      'MetadataCacheManager',
+      'ScanStateManager',
+    ]) {
+      expect(startupSource, isNot(contains(optional)), reason: optional);
+    }
     expect(mainShellSource, contains('layoutState.rightPanelExpanded'));
     expect(mainShellSource, contains('chatVisibleAtStartup'));
     expect(mainShellSource, contains('agentChatNotifierProvider.notifier'));
-    expect(mainShellSource, contains('tagGroupCacheServiceProvider'));
     expect(mainShellSource, contains('onlineGalleryNotifierProvider'));
     expect(
       initializationSource.substring(criticalStart, deferredStart),
@@ -80,7 +96,16 @@ void main() {
     final imageGenerationSource = File(
       'lib/presentation/providers/image_generation_provider.dart',
     ).readAsStringSync();
-    expect(mainShellSource, contains('ensureGenerationHistoryRestored()'));
+    expect(mainShellSource, contains('restoreFirstHistoryPage()'));
+    for (final heavy in [
+      'ensureGenerationHistoryRestored()',
+      'localGalleryNotifierProvider',
+      'galleryCategoryNotifierProvider',
+      'galleryAlbumNotifierProvider',
+      'statisticsNotifierProvider',
+    ]) {
+      expect(mainShellSource, isNot(contains(heavy)), reason: heavy);
+    }
     expect(
       imageGenerationSource,
       isNot(contains('Future.microtask(ensureGenerationHistoryRestored)')),

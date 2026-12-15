@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/platform/platform_capabilities.dart';
 import '../../core/storage/generation_history_box_storage.dart';
 import '../../core/utils/app_logger.dart';
 import '../../data/models/gallery/nai_image_metadata.dart';
@@ -20,6 +21,9 @@ final generationHistoryStorageServiceProvider =
     Provider<GenerationHistoryStorageService>(
       (ref) => GenerationHistoryStorageService(
         enabled: ref.watch(generationSessionPersistenceEnabledProvider),
+        firstPageByteBudget: PlatformCapabilities.current.isMobile
+            ? 4 << 20
+            : null,
         boxStorage: ref.watch(generationHistoryBoxStorageProvider),
       ),
     );
@@ -41,6 +45,7 @@ typedef GenerationHistoryPage = ({
 class GenerationHistoryStorageService {
   GenerationHistoryStorageService({
     this.enabled = true,
+    this.firstPageByteBudget,
     GenerationHistoryBoxStorage boxStorage =
         const GenerationHistoryBoxStorage(),
   }) : _boxStorage = boxStorage;
@@ -51,13 +56,21 @@ class GenerationHistoryStorageService {
   static const maxEntries = 50;
 
   final bool enabled;
+  // 单条大小在 Hive 读出后才知道。至少保留一张预览，达到预算后不再预读下一张。
+  final int? firstPageByteBudget;
   final GenerationHistoryBoxStorage _boxStorage;
   Future<void> _pending = Future<void>.value();
 
   final Set<String> _knownIds = <String>{};
   final Set<List<String>> _pendingSaveOrders = {};
 
-  bool get _canAccessBox => enabled && _boxStorage.isOpen;
+  // 所有访问均已由 _serialized 排队。首帧后恢复与用户更早触发的保存/清空
+  // 共用同一个打开入口，不能因延迟打开把未读取的记录当成空历史。
+  Future<bool> _ensureAvailable() async {
+    if (!enabled) return false;
+    if (!_boxStorage.isOpen) await _boxStorage.ensureOpen();
+    return _boxStorage.isOpen;
+  }
 
   // Unindexed records can belong to an in-progress save.
   Future<List<GeneratedImage>> load() => _serialized(_load).then((images) {
@@ -66,7 +79,7 @@ class GenerationHistoryStorageService {
   });
 
   Future<List<GeneratedImage>> _load() async =>
-      (await _readPage(const {}, maxEntries)).images;
+      (await _readPage(const {}, maxEntries, budget: null)).images;
 
   /// Read the small v1 order again on each page, never a numeric offset: a
   /// save may prepend entries between reads. Do not acknowledge an in-flight
@@ -77,7 +90,13 @@ class GenerationHistoryStorageService {
   }) {
     RangeError.checkValueInInterval(limit, 1, maxEntries, 'limit');
     final skipped = Set<String>.of(skipIds);
-    return _serialized(() => _readPage(skipped, limit));
+    return _serialized(
+      () => _readPage(
+        skipped,
+        limit,
+        budget: skipped.isEmpty ? firstPageByteBudget : null,
+      ),
+    );
   }
 
   void acknowledgePage(Iterable<GeneratedImage> visible) {
@@ -86,9 +105,10 @@ class GenerationHistoryStorageService {
 
   Future<GenerationHistoryPage> _readPage(
     Set<String> skipped,
-    int limit,
-  ) async {
-    if (!_canAccessBox) {
+    int limit, {
+    required int? budget,
+  }) async {
+    if (!await _ensureAvailable()) {
       return (images: <GeneratedImage>[], visited: <String>{}, remaining: 0);
     }
     final timer = Stopwatch()..start();
@@ -97,6 +117,7 @@ class GenerationHistoryStorageService {
       ..removeAll(skipped);
     final images = <GeneratedImage>[];
     final visited = <String>{};
+    var bytes = 0;
     for (final id in candidates) {
       if (images.length == limit) break;
       visited.add(id);
@@ -104,7 +125,10 @@ class GenerationHistoryStorageService {
         final raw = await _boxStorage.read('$_recordPrefix$id');
         if (raw is! Map) continue;
         final image = _decodeRecord(id, raw);
-        if (image != null) images.add(image);
+        if (image == null) continue;
+        images.add(image);
+        bytes += image.bytes.length;
+        if (budget != null && bytes >= budget) break;
       } catch (_) {
         AppLogger.w('Skipping invalid persisted generation image', _tag);
       }
@@ -120,10 +144,6 @@ class GenerationHistoryStorageService {
         await _boxStorage.deleteAll(staleKeys);
       }
     }
-    final bytes = images.fold<int>(
-      0,
-      (count, image) => count + image.bytes.length,
-    );
     AppLogger.i(
       'historyPage first=${skipped.isEmpty} rows=${images.length} '
       'reads=${visited.length} bytes=$bytes ms=${timer.elapsedMilliseconds}',
@@ -196,7 +216,7 @@ class GenerationHistoryStorageService {
     _pendingSaveOrders.add(requestedOrder);
 
     return _enqueue(() async {
-      if (!_canAccessBox) return;
+      if (!await _ensureAvailable()) return;
 
       final previousOrder = await _readOrRebuildOrder();
       final boundedOrder = <String>{
@@ -226,7 +246,7 @@ class GenerationHistoryStorageService {
   }
 
   Future<void> clear() => _enqueue(() async {
-    if (!_canAccessBox) return;
+    if (!await _ensureAvailable()) return;
     await _boxStorage.put(_orderKey, const <String>[]);
     _knownIds.clear();
     final recordKeys = _boxStorage.keysWithPrefix(_recordPrefix);

@@ -5,9 +5,19 @@ import '../../utils/app_logger.dart';
 /// 一个启动阶段只运行一次。超时只结束 Splash 的等待，不能取消正在读写的 Hive
 /// 或迁移任务；下次等待复用原 Future。只有所有子任务都结束且失败才允许重做。
 class StartupStage {
-  StartupStage(this.name);
+  StartupStage(this.name, {this.maxConcurrent})
+    : assert(maxConcurrent == null || maxConcurrent > 0);
 
   final String name;
+  final int? maxConcurrent;
+  bool _disposed = false;
+
+  // 仅在容器销毁时停止分派。Splash 等待超时仍需复用在途初始化。
+  void dispose() {
+    _disposed = true;
+    _report = null;
+  }
+
   Future<void>? _operation;
   final _pending = <String>{};
   int _completed = 0;
@@ -63,36 +73,55 @@ class StartupStage {
   Future<void> runParallel(Map<String, Future<void> Function()> tasks) async {
     _total = tasks.length;
     _completed = 0;
-    _pending.addAll(tasks.keys);
-    await Future.wait<void>(
-      tasks.entries.map((entry) async {
-        final watch = Stopwatch()..start();
+    final entries = tasks.entries.iterator;
+    final workers = (maxConcurrent ?? _total).clamp(0, _total);
+
+    // 共享迭代器仅在当前 isolate 同步推进。失败后等待已开始的 I/O 收尾，
+    // 避免重试时同时读写同一份文件。
+    var failed = false;
+    Future<void> worker() async {
+      while (!_disposed && !failed && entries.moveNext()) {
+        final entry = entries.current;
         try {
-          await entry.value();
-          _completed++;
-          _report?.call(_completed, _total);
-        } catch (error, stack) {
-          AppLogger.e(
-            'Startup task $name.${entry.key} failed',
-            error.runtimeType,
-            stack,
-            'Warmup',
-          );
+          await _runTask(entry.key, entry.value);
+        } catch (_) {
+          failed = true;
           rethrow;
-        } finally {
-          _pending.remove(entry.key);
-          final ms = watch.elapsedMilliseconds;
-          if (ms >= 1000) {
-            AppLogger.w(
-              'Slow startup task $name.${entry.key}: ${ms}ms',
-              'Warmup',
-            );
-          } else {
-            AppLogger.d('Startup task $name.${entry.key}: ${ms}ms', 'Warmup');
-          }
         }
-      }),
-    );
+        if (maxConcurrent != null && _completed < _total) {
+          // 给计时器、触摸和 Splash 的下一帧留出调度机会。
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+    }
+
+    await Future.wait(List.generate(workers, (_) => worker()));
+  }
+
+  Future<void> _runTask(String key, Future<void> Function() task) async {
+    final watch = Stopwatch()..start();
+    _pending.add(key);
+    try {
+      await task();
+      _completed++;
+      _report?.call(_completed, _total);
+    } catch (error, stack) {
+      AppLogger.e(
+        'Startup task $name.$key failed',
+        error.runtimeType,
+        stack,
+        'Warmup',
+      );
+      rethrow;
+    } finally {
+      _pending.remove(key);
+      final ms = watch.elapsedMilliseconds;
+      if (ms >= 1000) {
+        AppLogger.w('Slow startup task $name.$key: ${ms}ms', 'Warmup');
+      } else {
+        AppLogger.d('Startup task $name.$key: ${ms}ms', 'Warmup');
+      }
+    }
   }
 }
 

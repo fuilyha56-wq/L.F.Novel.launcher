@@ -291,6 +291,25 @@ void main() {
       final manageProviders = find.byKey(
         const ValueKey('agent-settings-open-integrations'),
       );
+      expect(
+        find.byKey(const ValueKey('agent-chat-context-window')),
+        findsNothing,
+      );
+      await tester.runAsync(
+        () => container
+            .read(agentSettingsProvider.notifier)
+            .setModelReference(
+              const AgentModelReference(
+                providerId: 'test-provider',
+                model: 'test-chat-model',
+              ),
+            ),
+      );
+      await tester.pumpAndSettle();
+      final contextWindow = find.byKey(
+        const ValueKey('agent-chat-context-window'),
+      );
+      expect(contextWindow, findsOneWidget);
       await tester.ensureVisible(manageProviders);
       await tester.tap(manageProviders);
       expect(openedIntegrations, isTrue);
@@ -371,6 +390,8 @@ void main() {
       final savePrompt = find.byKey(const ValueKey('agent-system-prompt-save'));
       await tester.ensureVisible(savePrompt);
       await tester.tap(savePrompt);
+      // 设置队列在 runAsync 中创建，先让真实事件循环提交内存存储的变更。
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       final savedChat = container.read(agentSettingsProvider).settings.chat;
       expect(savedChat.customSystemPrompt, custom);
@@ -389,6 +410,8 @@ void main() {
       );
       await tester.ensureVisible(savePrompt);
       await tester.tap(savePrompt);
+      // 设置队列在 runAsync 中创建，先让真实事件循环提交内存存储的变更。
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       final restoredChat = container.read(agentSettingsProvider).settings.chat;
       expect(
@@ -445,6 +468,14 @@ void main() {
         await tester.binding.setSurfaceSize(size);
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(AgentSettingsSection), findsOneWidget);
+        expect(
+          tester.getBottomLeft(modelField).dy,
+          lessThanOrEqualTo(tester.getTopLeft(contextWindow).dy),
+        );
+        expect(
+          tester.getBottomLeft(contextWindow).dy,
+          lessThanOrEqualTo(tester.getTopLeft(manageProviders).dy),
+        );
         expect(
           find.byType(RadioListTile<AgentPermissionMode>),
           findsNWidgets(AgentPermissionMode.values.length),

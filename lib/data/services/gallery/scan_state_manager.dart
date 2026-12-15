@@ -100,12 +100,12 @@ class ScanProgressInfo {
   });
 
   const ScanProgressInfo.initial()
-      : processed = 0,
-        total = 0,
-        currentFile = null,
-        phase = ScanPhase.idle,
-        speed = null,
-        estimatedRemaining = null;
+    : processed = 0,
+      total = 0,
+      currentFile = null,
+      phase = ScanPhase.idle,
+      speed = null,
+      estimatedRemaining = null;
 
   /// 复制并修改
   ScanProgressInfo copyWith({
@@ -127,13 +127,13 @@ class ScanProgressInfo {
   }
 
   Map<String, dynamic> toJson() => {
-        'processed': processed,
-        'total': total,
-        'currentFile': currentFile,
-        'phase': phase.name,
-        'speed': speed,
-        'estimatedRemaining': estimatedRemaining?.inMilliseconds,
-      };
+    'processed': processed,
+    'total': total,
+    'currentFile': currentFile,
+    'phase': phase.name,
+    'speed': speed,
+    'estimatedRemaining': estimatedRemaining?.inMilliseconds,
+  };
 
   factory ScanProgressInfo.fromJson(Map<String, dynamic> json) {
     return ScanProgressInfo(
@@ -174,11 +174,11 @@ class ScanLogEntry {
   });
 
   Map<String, dynamic> toJson() => {
-        'timestamp': timestamp.toIso8601String(),
-        'level': level.name,
-        'message': message,
-        'details': details,
-      };
+    'timestamp': timestamp.toIso8601String(),
+    'level': level.name,
+    'message': message,
+    'details': details,
+  };
 
   factory ScanLogEntry.fromJson(Map<String, dynamic> json) {
     return ScanLogEntry(
@@ -194,12 +194,7 @@ class ScanLogEntry {
 }
 
 /// 扫描日志级别
-enum ScanLogLevel {
-  debug,
-  info,
-  warning,
-  error,
-}
+enum ScanLogLevel { debug, info, warning, error }
 
 /// 扫描统计信息
 class ScanStatistics {
@@ -245,14 +240,14 @@ class ScanStatistics {
   });
 
   const ScanStatistics.initial()
-      : filesScanned = 0,
-        filesAdded = 0,
-        filesUpdated = 0,
-        filesDeleted = 0,
-        filesSkipped = 0,
-        filesFailed = 0,
-        startTime = null,
-        endTime = null;
+    : filesScanned = 0,
+      filesAdded = 0,
+      filesUpdated = 0,
+      filesDeleted = 0,
+      filesSkipped = 0,
+      filesFailed = 0,
+      startTime = null,
+      endTime = null;
 
   /// 复制并修改
   ScanStatistics copyWith({
@@ -278,15 +273,15 @@ class ScanStatistics {
   }
 
   Map<String, dynamic> toJson() => {
-        'filesScanned': filesScanned,
-        'filesAdded': filesAdded,
-        'filesUpdated': filesUpdated,
-        'filesDeleted': filesDeleted,
-        'filesSkipped': filesSkipped,
-        'filesFailed': filesFailed,
-        'startTime': startTime?.toIso8601String(),
-        'endTime': endTime?.toIso8601String(),
-      };
+    'filesScanned': filesScanned,
+    'filesAdded': filesAdded,
+    'filesUpdated': filesUpdated,
+    'filesDeleted': filesDeleted,
+    'filesSkipped': filesSkipped,
+    'filesFailed': filesFailed,
+    'startTime': startTime?.toIso8601String(),
+    'endTime': endTime?.toIso8601String(),
+  };
 
   factory ScanStatistics.fromJson(Map<String, dynamic> json) {
     return ScanStatistics(
@@ -336,13 +331,13 @@ class ScanCheckpoint {
   });
 
   Map<String, dynamic> toJson() => {
-        'rootPath': rootPath,
-        'scanType': scanType.name,
-        'processedPaths': processedPaths.toList(),
-        'lastProcessedPath': lastProcessedPath,
-        'statistics': statistics.toJson(),
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'rootPath': rootPath,
+    'scanType': scanType.name,
+    'processedPaths': processedPaths.toList(),
+    'lastProcessedPath': lastProcessedPath,
+    'statistics': statistics.toJson(),
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory ScanCheckpoint.fromJson(Map<String, dynamic> json) {
     return ScanCheckpoint(
@@ -351,7 +346,8 @@ class ScanCheckpoint {
         (e) => e.name == json['scanType'],
         orElse: () => ScanType.incremental,
       ),
-      processedPaths: (json['processedPaths'] as List<dynamic>?)
+      processedPaths:
+          (json['processedPaths'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toSet() ??
           const {},
@@ -376,7 +372,8 @@ class ScanStateManager {
   static ScanStateManager? _instance;
   static ScanStateManager get instance => _instance ??= ScanStateManager._();
 
-  Box<String>? _box;
+  LazyBox<String>? _box;
+  Future<void>? _opening;
 
   // 状态流
   final _statusController = StreamController<ScanStatus>.broadcast();
@@ -467,10 +464,16 @@ class ScanStateManager {
   ScanStateManager._();
 
   /// 初始化
-  Future<void> initialize() async {
-    if (_box != null) return;
-    _box = await Hive.openBox<String>(_hiveBoxName);
-    _loadLogs();
+  Future<void> initialize() {
+    if (_opening != null) return _opening!;
+    if (_box?.isOpen ?? false) return Future.value();
+    return _opening = _open().whenComplete(() => _opening = null);
+  }
+
+  Future<void> _open() async {
+    // 仅恢复近期日志，完整文件路径检查点等到断点续扫时读取。
+    _box = await Hive.openLazyBox<String>(_hiveBoxName);
+    await _loadLogs();
     AppLogger.i('ScanStateManager initialized', 'ScanStateManager');
   }
 
@@ -568,7 +571,8 @@ class ScanStateManager {
     _statisticsController.add(_statistics);
     logInfo(
       '扫描完成',
-      details: '耗时: ${_statistics.duration.inSeconds}s, '
+      details:
+          '耗时: ${_statistics.duration.inSeconds}s, '
           '扫描: ${_statistics.filesScanned}, '
           '新增: ${_statistics.filesAdded}, '
           '更新: ${_statistics.filesUpdated}',
@@ -720,7 +724,7 @@ class ScanStateManager {
   Future<ScanCheckpoint?> loadCheckpoint() async {
     try {
       await initialize(); // 确保已初始化
-      final json = _box?.get(_checkpointKey);
+      final json = await _box?.get(_checkpointKey);
       if (json == null) return null;
       return ScanCheckpoint.fromJson(jsonDecode(json) as Map<String, dynamic>);
     } catch (e) {
@@ -732,6 +736,7 @@ class ScanStateManager {
   /// 清除检查点（私有）
   Future<void> _clearCheckpoint() async {
     try {
+      await initialize();
       await _box?.delete(_checkpointKey);
     } catch (e) {
       AppLogger.w('Failed to clear checkpoint: $e', 'ScanStateManager');
@@ -768,6 +773,7 @@ class ScanStateManager {
   /// 保存日志到 Hive
   Future<void> _saveLogs() async {
     try {
+      await initialize();
       final logsJson = jsonEncode(_logs.map((e) => e.toJson()).toList());
       await _box?.put(_logsKey, logsJson);
     } catch (e) {
@@ -776,14 +782,15 @@ class ScanStateManager {
   }
 
   /// 从 Hive 加载日志
-  void _loadLogs() {
+  Future<void> _loadLogs() async {
     try {
-      final json = _box?.get(_logsKey);
+      final json = await _box?.get(_logsKey);
       if (json == null) return;
 
       final list = jsonDecode(json) as List<dynamic>;
-      _logs.clear();
-      _logs.addAll(
+      // 第一次写日志也可触发打开，此时内存里已包含本轮扫描的日志。
+      _logs.insertAll(
+        0,
         list.map((e) => ScanLogEntry.fromJson(e as Map<String, dynamic>)),
       );
 
@@ -798,6 +805,7 @@ class ScanStateManager {
 
   /// 清除所有日志
   Future<void> clearLogs() async {
+    await initialize();
     _logs.clear();
     await _box?.delete(_logsKey);
     logInfo('日志已清除');
@@ -837,10 +845,11 @@ class ScanStateManager {
 /// 旧的进度回调类型（保持兼容）
 ///
 /// 改进：添加 filesSkipped 参数，让UI可以显示包含跳过文件的总进度
-typedef ScanProgressCallback = void Function({
-  required int processed,
-  required int total,
-  String? currentFile,
-  required String phase,
-  int? filesSkipped, // 新增：跳过的文件数
-});
+typedef ScanProgressCallback =
+    void Function({
+      required int processed,
+      required int total,
+      String? currentFile,
+      required String phase,
+      int? filesSkipped, // 新增：跳过的文件数
+    });

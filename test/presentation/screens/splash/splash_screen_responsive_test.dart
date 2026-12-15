@@ -77,7 +77,12 @@ void main() {
         size.width,
         size.height - keyboardInset,
       );
-      for (final content in [find.text('NAI Launcher'), find.text('0%')]) {
+      expect(find.textContaining('NovelAI 第三方客户端'), findsNothing);
+      for (final content in [
+        find.image(const AssetImage('assets/icons/Icon.png')),
+        find.text('Love for nai 启动器'),
+        find.text('0%'),
+      ]) {
         await tester.ensureVisible(content);
         await tester.pump();
         expect(

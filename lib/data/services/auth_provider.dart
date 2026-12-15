@@ -369,6 +369,7 @@ class AuthNotifier extends _$AuthNotifier {
     try {
       await _lfn.activate(
         stored: account,
+        identityTimeout: startup ? const Duration(seconds: 5) : null,
         addOnly: false,
         commit: _commitLfn,
         expire: _expireLfn,

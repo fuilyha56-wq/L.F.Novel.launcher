@@ -350,17 +350,14 @@ Future<void> _pumpModeSwitcher(
 void _expectSingleRowInTokenFirstOrder(WidgetTester tester) {
   final token = find.byKey(const Key('auth_mode_token'));
   final credentials = find.byKey(const Key('auth_mode_credentials'));
+  final lfn = find.byKey(const Key('auth_mode_lfn'));
   final thirdParty = find.byKey(const Key('auth_mode_third_party'));
-
-  final tokenTopLeft = tester.getTopLeft(token);
-  final credentialsTopLeft = tester.getTopLeft(credentials);
-  final thirdPartyTopLeft = tester.getTopLeft(thirdParty);
-  expect(tokenTopLeft.dx, lessThan(credentialsTopLeft.dx));
-  expect(credentialsTopLeft.dx, lessThan(thirdPartyTopLeft.dx));
-  expect(tokenTopLeft.dy, moreOrLessEquals(credentialsTopLeft.dy));
-  expect(credentialsTopLeft.dy, moreOrLessEquals(thirdPartyTopLeft.dy));
-
-  final tokenWidth = tester.getSize(token).width;
-  expect(tokenWidth, moreOrLessEquals(tester.getSize(credentials).width));
-  expect(tokenWidth, moreOrLessEquals(tester.getSize(thirdParty).width));
+  var previous = tester.getRect(token);
+  for (final choice in [credentials, lfn, thirdParty]) {
+    final current = tester.getRect(choice);
+    expect(current.left, greaterThan(previous.right));
+    expect(current.top, moreOrLessEquals(previous.top));
+    expect(current.width, moreOrLessEquals(previous.width));
+    previous = current;
+  }
 }

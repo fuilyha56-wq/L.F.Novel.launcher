@@ -105,6 +105,43 @@ void main() {
     expect(await storage.getAccountToken(kept.id), 'pst-refreshed');
   });
 
+  test('同一中转站的独立密钥与同名官方账号在重启后保留独立的端点和身份', () async {
+    final notifier = createContainer().read(
+      accountManagerNotifierProvider.notifier,
+    );
+    final endpoint = NaiApiEndpointConfig.fromInput(
+      mainBaseUrl: 'https://relay.example.com',
+    );
+    final ids = <String>[];
+    for (final key in ['first', 'second', 'official', 'first']) {
+      final profile = await notifier.addAccount(
+        identifier: endpoint.mainBaseUrl,
+        nickname: key,
+        token: key,
+        apiEndpoint: key == 'official'
+            ? NaiApiEndpointConfig.official
+            : endpoint,
+      );
+      ids.add(profile.id);
+    }
+    expect(ids[0], ids[3]);
+    expect(ids.toSet(), hasLength(3));
+    await Hive.box('accounts').close();
+    final manager = createContainer().read(
+      accountManagerNotifierProvider.notifier,
+    );
+    await manager.whenLoaded;
+    expect(manager.getAccountApiEndpoint(ids[0]), endpoint);
+    expect(manager.getAccountApiEndpoint(ids[1]), endpoint);
+    expect(
+      manager.getAccountApiEndpoint(ids[2]),
+      NaiApiEndpointConfig.official,
+    );
+    expect(await manager.getAccountToken(ids[0]), 'first');
+    expect(await manager.getAccountToken(ids[1]), 'second');
+    expect(await manager.getAccountToken(ids[2]), 'official');
+  });
+
   test('移除不存在的账号不改动已有数据', () async {
     final container = createContainer();
     final notifier = container.read(accountManagerNotifierProvider.notifier);

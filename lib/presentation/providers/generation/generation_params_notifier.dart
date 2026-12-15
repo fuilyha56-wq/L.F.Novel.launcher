@@ -849,11 +849,8 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
         normalizeVibeStrength: restored.normalizeVibeStrength,
       );
       if (restored.shouldRewrite) unawaited(saveGenerationState());
-      if (state.requestPreciseReferenceCapabilities.resizesImages) {
-        for (final reference in restored.preciseReferences) {
-          unawaited(_vibeReferences.normalizePrecisePng(reference.image));
-        }
-      }
+      // 恢复只保留原始引用。提交时 DirectorReferencePayloadBuilder 已按需
+      // 转换 PNG，启动时不并发解码所有大图或为禁用的参考图分配位图。
     } catch (error, stackTrace) {
       AppLogger.e('恢复生成状态失败', error, stackTrace, 'GenerationParams');
     }

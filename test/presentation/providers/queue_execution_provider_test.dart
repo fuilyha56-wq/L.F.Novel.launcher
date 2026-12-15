@@ -1143,6 +1143,31 @@ void main() {
       );
     });
 
+    for (final error in [
+      'generation_outcome_unknown',
+      'partial_generation',
+      'save_failed',
+    ]) {
+      test('LFN $error 在自动重试策略下也只结算一次', () {
+        driveQueueRun(
+          (async) => QueueRun(
+            async,
+            prompts: ['paid', 'next'],
+            strategy: FailureHandlingStrategy.autoRetry,
+            localStorage: queueRetries(3),
+          ),
+          (run) {
+            pauseThenFail(run, message: 'LFN: $error');
+            expect(run.state.retryCount, 0);
+            final queue = run.container.read(replicationQueueNotifierProvider);
+            expect(queue.failedTasks.single.id, run.tasks[0].id);
+            expect(queue.tasks.single.id, run.tasks[1].id);
+            resumeOnce(run, ['paid', 'next']);
+          },
+        );
+      });
+    }
+
     test('确定性错误不重试直接进失败池，恢复后跑下一条', () {
       driveQueueRun(
         (async) => QueueRun(

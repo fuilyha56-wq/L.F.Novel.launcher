@@ -269,7 +269,7 @@ void main() {
         '关闭窗口',
       );
 
-      final title = tester.getSemantics(find.text('NAI Launcher'));
+      final title = tester.getSemantics(find.text('Love for nai 启动器'));
       expect(title.flagsCollection.isHeader, isTrue);
       expect(title.headingLevel, 1);
     },

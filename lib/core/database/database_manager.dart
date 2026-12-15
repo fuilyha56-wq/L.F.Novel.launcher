@@ -98,7 +98,7 @@ class DatabaseManager {
   }
 
   static int get _defaultMaxConnections =>
-      PlatformCapabilities.operatingSystem.isMobile ? 4 : 20;
+      PlatformCapabilities.current.isMobile ? 4 : 20;
   static const String _danbooruDbName = 'danbooru.db';
 
   int _maxConnections = _defaultMaxConnections;
@@ -162,7 +162,11 @@ class DatabaseManager {
     _maxConnections = maxConnections;
 
     try {
-      await AssetDatabaseManager.initialize();
+      if (PlatformCapabilities.current.isMobile) {
+        await AssetDatabaseManager.prepareRuntimeDatabase();
+      } else {
+        await AssetDatabaseManager.initialize();
+      }
 
       _dbPath = await _getDatabasePath(_danbooruDbName);
 

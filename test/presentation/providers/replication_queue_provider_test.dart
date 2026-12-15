@@ -19,6 +19,8 @@ import 'package:nai_launcher/data/models/queue/replication_task_generation_snaps
 import 'package:nai_launcher/data/models/queue/replication_task_status.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:nai_launcher/data/services/replication_queue_persistence.dart';
+import 'package:nai_launcher/presentation/agent_chat/services/queue_toolbox_serialization.dart';
+import 'package:nai_launcher/presentation/providers/queued_generation_request.dart';
 import 'package:nai_launcher/presentation/providers/replication_queue_provider.dart';
 import 'package:path/path.dart' as p;
 
@@ -247,6 +249,54 @@ void main() {
     );
     expect(queueStorage.tasks.map((t) => t.id), [task.id]);
   });
+
+  test(
+    'retired queued models never inherit a regular priced selection',
+    () async {
+      const base = ImageParams(prompt: 'page');
+      final snapshot = await ReplicationTaskGenerationSnapshot.encode(base);
+      final retired = [
+        ReplicationTask.create(prompt: 'old', model: 'nai-v5-LiMiT-full'),
+        for (final change in [
+          {'lfnLimitTier': true},
+          {'model': 'nai-v4.5-full-limit'},
+          {'model': ''},
+        ])
+          ReplicationTask.create(
+            prompt: 'old',
+            model: base.model,
+            generationSnapshot: {
+              ...snapshot,
+              'params': {...base.toJson(), ...change},
+            },
+          ),
+      ];
+      final container = _buildContainer(
+        queueStorage: _MemoryReplicationQueueStorage()..tasks = retired,
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(
+        replicationQueueNotifierProvider.notifier,
+      );
+      for (final task in retired) {
+        expect(replicationTaskJson(task)['model'], isNull);
+        expect(
+          jsonEncode(replicationTaskJson(task)).toLowerCase(),
+          isNot(contains('limit')),
+        );
+        expect(
+          () => resolveQueuedTaskParams(task, base: base),
+          throwsFormatException,
+        );
+        expect(
+          (await notifier.duplicateTask(task.id)).result,
+          DuplicateTaskStatus.invalidSnapshot,
+        );
+      }
+      final inherited = ReplicationTask.create(prompt: 'legacy');
+      expect(resolveQueuedTaskParams(inherited, base: base).model, base.model);
+    },
+  );
 
   test('duplicate failures report why', () async {
     final empty = ReplicationTask.create(prompt: '  ');

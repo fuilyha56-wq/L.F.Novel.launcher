@@ -20,6 +20,7 @@ import 'package:nai_launcher/presentation/agent_settings/providers/agent_setting
 import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import 'package:nai_launcher/presentation/prompt_assistant/providers/web_access_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:nai_launcher/presentation/widgets/common/decoded_memory_image.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,6 +56,60 @@ void main() {
     );
   });
 
+  for (final width in [320.0, 600.0]) {
+    testWidgets('two inline images keep size and spacing at $width', (
+      tester,
+    ) async {
+      final fixture = await _pumpPanel(tester, width: width);
+      final image = UserImageContent(
+        ImageContent(
+          source: ImageSource.base64(
+            mimeType: 'image/png',
+            base64Data: base64Encode(_pngBytes),
+          ),
+        ),
+      );
+      fixture.notifier.showMessages([
+        UserMessage(content: [image, image, const UserTextContent('OK')]),
+      ]);
+      await tester.pump();
+      final bubble = find.byKey(const ValueKey('agent-user-message-bubble-0'));
+      final before = tester.getSize(bubble);
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(bubble), before);
+      final thumbnails = find.descendant(
+        of: bubble,
+        matching: find.byType(DecodedMemoryImage),
+      );
+      expect(thumbnails, findsNWidgets(2));
+      // Read local sizes directly: subtracting fractional screen coordinates
+      // can introduce rounding error even when the layout size is integral.
+      expect(tester.getSize(thumbnails.first), const Size.square(180));
+      expect(tester.getSize(thumbnails.last), const Size.square(180));
+      final first = tester.getRect(thumbnails.first);
+      final second = tester.getRect(thumbnails.last);
+      expect(tester.getRect(bubble).contains(first.topLeft), isTrue);
+      expect(tester.getRect(bubble).contains(second.bottomRight), isTrue);
+      if (width == 600) {
+        expect(second.top, moreOrLessEquals(first.top));
+        expect(second.left - first.right, moreOrLessEquals(6));
+        expect(before.width, 180 * 2 + 6 + 24);
+      } else {
+        expect(second.left, moreOrLessEquals(first.left));
+        expect(second.top - first.bottom, moreOrLessEquals(6));
+      }
+      for (final thumbnail in tester.widgetList<DecodedMemoryImage>(
+        thumbnails,
+      )) {
+        expect(thumbnail.fit, BoxFit.contain);
+        expect(thumbnail.filterQuality, FilterQuality.medium);
+        expect(thumbnail.bytes, _pngBytes);
+      }
+    });
+  }
+
   testWidgets('edit restores text, inline images, and resource references', (
     tester,
   ) async {
@@ -82,6 +137,29 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'an in-flight edit never restores references into a new session',
+    (tester) async {
+      final fixture = await _pumpPanel(tester);
+      fixture.notifier.showMessages([_resourceMessage], sessionId: 'first');
+      await tester.pump();
+      _editButton(tester).onPressed!();
+      fixture.notifier.showMessages([
+        UserMessage.text('next'),
+      ], sessionId: 'next');
+      await tester.pump();
+      expect(fixture.notifier.state.pendingResources, isEmpty);
+      expect(
+        find.byKey(const ValueKey('agent-chat-message-edit-header')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('agent-chat-pending-image-card')),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('a stale edit action cannot bind to a replacement entry', (
     tester,
@@ -281,7 +359,7 @@ Future<void> _pressEdit(WidgetTester tester) async {
 }
 
 Future<({_EditNotifier notifier, ValueNotifier<bool> tickerEnabled})>
-_pumpPanel(WidgetTester tester) async {
+_pumpPanel(WidgetTester tester, {double width = 420}) async {
   final notifier = _EditNotifier();
   final tickerEnabled = ValueNotifier(true);
   addTearDown(tickerEnabled.dispose);
@@ -304,10 +382,10 @@ _pumpPanel(WidgetTester tester) async {
             valueListenable: tickerEnabled,
             builder: (context, enabled, panel) =>
                 TickerMode(enabled: enabled, child: panel!),
-            child: const SizedBox(
-              width: 420,
+            child: SizedBox(
+              width: width,
               height: 720,
-              child: AgentChatPanel(),
+              child: const AgentChatPanel(),
             ),
           ),
         ),
