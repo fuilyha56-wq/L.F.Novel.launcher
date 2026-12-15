@@ -96,7 +96,7 @@ double _weight(int delta) {
 int _mix(int a, int b, double t) => (a + (b - a) * t).round();
 
 void _join(LocalTileBand band, int y, Uint8List dest) {
-  final stride = _side * 3;
+  const stride = _side * 3;
   final start = band.loadRow(y) * stride;
   final width = dest.length ~/ 3;
   for (var c = 0; c < band.length; c++) {

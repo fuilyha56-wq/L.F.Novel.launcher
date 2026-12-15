@@ -157,11 +157,11 @@ final class LocalClipTokenizer {
   }
 
   static List<String> _byteEncoder() {
-    final visible = <int>[
+    final visible = <int>{
       for (var i = 33; i <= 126; i++) i,
       for (var i = 161; i <= 172; i++) i,
       for (var i = 174; i <= 255; i++) i,
-    ].toSet();
+    };
     var extra = 256;
     return [
       for (var byte = 0; byte < 256; byte++)
