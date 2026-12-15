@@ -33,6 +33,7 @@ final class LfnGeneration {
     ImageParams params, {
     CancelToken? cancelToken,
     String? expectedWireId,
+    bool encodeWithGeneration = false,
     EncodeVibeFn? encodeVibe,
   }) async {
     void check() {
@@ -45,6 +46,7 @@ final class LfnGeneration {
     check();
     final request = await LfnGenerationRequest.prepare(
       params,
+      encodeWithGeneration: encodeWithGeneration,
       encodeVibe: encodeVibe,
     );
     check();
@@ -103,6 +105,9 @@ final class LfnGeneration {
     } on LfnException catch (e) {
       if (cancelToken?.isCancelled == true) {
         throw const LfnException('cancelled');
+      }
+      if (e.status == 402) {
+        throw const LfnException('insufficient_balance', status: 402);
       }
       if (e.code == 'network' ||
           e.code == 'timeout' ||

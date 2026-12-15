@@ -46,7 +46,7 @@ Future<void> submitGenerationWithProtection(
       await Future<void>.delayed(Duration.zero);
     }
     if (!context.mounted || accountChanged) return;
-    // LFN confirms the live AFF quote for the prepared request at dispatch.
+    // LFN confirms the prepared request at dispatch.
     final confirmed =
         ref.read(authNotifierProvider).lfnSession != null ||
         await AssetProtectionGuard.confirmHighAnlasCost(

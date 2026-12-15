@@ -29,12 +29,14 @@ class LfnAffChip extends ConsumerWidget {
     final quote = state?.asData?.value;
     final balance = wallet?.asData?.value;
     final loading = state?.isLoading ?? wallet!.isLoading;
-    final value = estimate ? quote?.totalAff : balance?.totalBalance;
-    final title = estimate ? l.lfnPayEstimate : l.lfnCreatorTotal;
+    final value = estimate
+        ? (quote == null ? _placeholder(loading) : formatLfnQuote(quote.charge))
+        : _balances(balance, loading);
+    final title = estimate ? l.lfnPayEstimate : l.lfnPayBalance;
     final hint = estimate
         ? _quoteDetails(l, state!)
         : _walletDetails(l, wallet!);
-    final label = '$title: ${_amount(value, loading)}';
+    final label = compact && !estimate ? value : '$title: $value';
     final text = Text(
       label,
       key: ValueKey(estimate ? 'lfn-aff-estimate' : 'lfn-aff-balance'),
@@ -50,7 +52,7 @@ class LfnAffChip extends ConsumerWidget {
                     : theme.colorScheme.primary,
               ),
     );
-    final warning = quote?.insufficient == true || quote?.conditional == true;
+    final warning = quote?.insufficient == true;
     return Tooltip(
       key: ObjectKey(session),
       message: hint,
@@ -63,12 +65,7 @@ class LfnAffChip extends ConsumerWidget {
                       alignment: WrapAlignment.center,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Icon(
-                          quote!.insufficient
-                              ? Icons.warning_amber_rounded
-                              : Icons.info_outline,
-                          size: 16,
-                        ),
+                        const Icon(Icons.warning_amber_rounded, size: 16),
                         text,
                       ],
                     )
@@ -87,23 +84,32 @@ class LfnAffChip extends ConsumerWidget {
   }
 }
 
-String _amount(double? value, bool loading) => value != null
-    ? formatLfnAff(value)
-    : loading
-    ? '… AFF'
-    : '— AFF';
+String _placeholder(bool loading) => loading ? '…' : '—';
+
+String _balances(LfnBilling? billing, bool loading) {
+  final values = [
+    if (billing?.totalBalance case final total?) formatLfnAff(total),
+    if (billing?.newApiBalance case final usd?) 'NewAPI ${formatLfnUsd(usd)}',
+  ];
+  return values.isEmpty ? _placeholder(loading) : values.join(' · ');
+}
 
 String _walletDetails(AppLocalizations l, AsyncValue<LfnBilling?> state) {
   final wallet = state.asData?.value;
-  return [
-    '${l.lfnCreatorTotal}: ${_amount(wallet?.totalBalance, state.isLoading)}',
-    '${l.lfnPayPersonal}: ${_amount(wallet?.personalBalance, state.isLoading)}',
-    '${l.lfnPayPackage}: ${_amount(wallet?.packageBalance, state.isLoading)}',
-    if (state.isLoading)
-      l.common_loading
-    else if (wallet?.totalBalance == null)
-      l.lfnPayUnavailable,
-  ].join('\n');
+  if (wallet == null) {
+    return state.isLoading ? l.common_loading : l.lfnPayUnavailable;
+  }
+  final lines = [
+    if (wallet.personalBalance case final personal?)
+      '${l.lfnPayPersonal}: ${formatLfnAff(personal)}',
+    if (wallet.packageBalance case final pack?)
+      '${l.lfnPayPackage}: ${formatLfnAff(pack)}',
+    if (wallet.totalBalance != null &&
+        (wallet.personalBalance == null || wallet.packageBalance == null))
+      '${l.lfnCreatorTotal}: ${formatLfnAff(wallet.totalBalance!)}',
+    if (wallet.newApiBalance case final usd?) 'NewAPI: ${formatLfnUsd(usd)}',
+  ];
+  return lines.isEmpty ? l.lfnPayUnavailable : lines.join('\n');
 }
 
 String _quoteDetails(AppLocalizations l, AsyncValue<LfnAffEstimate?> state) {
@@ -114,17 +120,17 @@ String _quoteDetails(AppLocalizations l, AsyncValue<LfnAffEstimate?> state) {
       LfnException(code: 'unsupported_parameters') => l.lfnPayUnsupported,
       LfnException(code: 'model_unavailable') => l.lfnModelsSelect,
       LfnException(code: 'focused_crop') => l.lfnPayCrop,
-      LfnException(code: 'ambiguous_billing') => l.lfnPayAmbiguous,
       _ => l.lfnPayUnavailable,
     };
   }
   return [
-    '${l.lfnPayEstimate}: ${formatLfnAff(quote.totalAff)}',
-    l.batchSize_tooltip(quote.samples),
-    '${l.lfnPayPackageDebit}: ${formatLfnAff(quote.packageAff)}',
-    '${l.lfnPayPersonalDebit}: ${formatLfnAff(quote.personalAff)}',
+    '${l.lfnPayEstimate}: ${formatLfnQuote(quote.charge)}',
+    if (quote.samples > 1) l.batchSize_tooltip(quote.samples),
+    if (quote.packageAff > 0)
+      '${l.lfnPayPackageDebit}: ${formatLfnAff(quote.packageAff)}',
+    if (quote.personalAff > 0)
+      '${l.lfnPayPersonalDebit}: ${formatLfnAff(quote.personalAff)}',
     if (quote.insufficient) l.lfnPayInsufficient,
-    if (quote.conditional) l.lfnPayEstimateOnly,
   ].join('\n');
 }
 
@@ -133,7 +139,7 @@ String _quoteDetails(AppLocalizations l, AsyncValue<LfnAffEstimate?> state) {
 void _showBilling(BuildContext context, LfnSession session) {
   AdaptivePresenter.showForm<void>(
     context: context,
-    title: 'AFF',
+    title: context.l10n.lfnPayBalance,
     headerScrollsWithContent: true,
     builder: (context, scroll) => Consumer(
       builder: (context, ref, _) {
@@ -150,11 +156,6 @@ void _showBilling(BuildContext context, LfnSession session) {
               Text(_walletDetails(l, wallet)),
               const SizedBox(height: 16),
               Text(_quoteDetails(l, estimate)),
-              const SizedBox(height: 12),
-              Text(
-                l.lfnPayNotice,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
               const SizedBox(height: 16),
               TextButton.icon(
                 icon: const Icon(Icons.refresh),

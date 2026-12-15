@@ -10,6 +10,7 @@ import '../../core/utils/byte_content.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/image/image_params.dart';
 import '../../data/services/lfn/lfn_billing.dart';
+import '../../data/services/lfn/lfn_new_api_pricing.dart';
 import '../../data/services/lfn/lfn_session.dart';
 import '../../data/services/lfn/models/lfn_models.dart';
 import '../../data/services/lfn/tiled/lfn_tile_quote.dart';
@@ -123,6 +124,14 @@ final _lfnDraftProvider = FutureProvider.autoDispose<ImageParams?>((ref) async {
   );
 }, retry: (_, _) => null);
 
+final _newApiPricing = FutureProvider.autoDispose
+    .family<LfnJson?, (LfnSession, LfnBilling, String)>((ref, key) {
+      final (session, _, wireId) = key;
+      final token = CancelToken();
+      ref.onDispose(() => token.cancel());
+      return loadLfnNewApiPrice(session, wireId, cancelToken: token);
+    }, retry: (_, _) => null);
+
 final lfnAffEstimateProvider =
     Provider.autoDispose<AsyncValue<LfnAffEstimate?>>((ref) {
       final session = ref.watch(lfnSessionProvider);
@@ -140,7 +149,13 @@ final lfnAffEstimateProvider =
       if (billing.isPricingPending) return const AsyncLoading();
       try {
         final model = resolveLfnModel(params, models.requireValue);
-        return AsyncData(billing.estimate(params, wireId: model));
+        final estimate = billing.estimate(params, wireId: model);
+        if (!estimate.usesNewApi) return AsyncData(estimate);
+        final price = ref.watch(_newApiPricing((session, billing, model)));
+        return price.whenData(
+          (data) =>
+              billing.estimate(params, wireId: model, newApiPricing: data),
+        );
       } on LfnException catch (error, stack) {
         return AsyncError(error, stack);
       }
@@ -148,6 +163,21 @@ final lfnAffEstimateProvider =
 
 String formatLfnAff(num value) =>
     '${value.toStringAsFixed(4).replaceFirst(RegExp(r'\.?0+$'), '')} AFF';
+
+String formatLfnUsd(num value) =>
+    '\$${value.toStringAsFixed(8).replaceFirst(RegExp(r'\.?0+$'), '')}';
+
+String formatLfnQuote(LfnTileQuote quote) {
+  if (quote.settlement == LfnSettlement.aff) {
+    return formatLfnAff(quote.totalAff);
+  }
+  if (quote.settlement == LfnSettlement.automatic) return 'AFF / NewAPI';
+  final price = quote.newApiUsd;
+  return [
+    if (quote.totalAff > 0) formatLfnAff(quote.totalAff),
+    price == null ? 'NewAPI' : 'NewAPI ${formatLfnUsd(price)}',
+  ].join(' + ');
+}
 
 final lfnPaymentApprovalProvider = Provider<LfnPaymentApproval>((ref) {
   return (session, model, params, quote) async {
@@ -166,7 +196,7 @@ final lfnPaymentApprovalProvider = Provider<LfnPaymentApproval>((ref) {
       builder: (panel, scroll) => ContentSizedAdaptiveForm(
         scrollController: scroll,
         content: [
-          Text('${session.displayName} · ${session.origin}'),
+          Text(session.displayName),
           const SizedBox(height: 12),
           if (quote.vibeEncodings > 0)
             Text(
@@ -177,14 +207,16 @@ final lfnPaymentApprovalProvider = Provider<LfnPaymentApproval>((ref) {
               '$model · ${params.width} × ${params.height} · ${params.effectiveSteps} ${l.lfnPaySteps} × ${quote.requests}',
             ),
           const SizedBox(height: 16),
-          Text('${l.lfnPayPackageDebit}: ${formatLfnAff(quote.packageAff)}'),
-          Text('${l.lfnPayPersonalDebit}: ${formatLfnAff(quote.personalAff)}'),
+          if (quote.packageAff > 0 && quote.personalAff > 0) ...[
+            Text('${l.lfnPayPackageDebit}: ${formatLfnAff(quote.packageAff)}'),
+            Text(
+              '${l.lfnPayPersonalDebit}: ${formatLfnAff(quote.personalAff)}',
+            ),
+          ],
           Text(
-            '${l.lfnPayEstimate}: ${formatLfnAff(quote.totalAff)}',
+            '${l.lfnPayEstimate}: ${formatLfnQuote(quote)}',
             style: Theme.of(panel).textTheme.titleMedium,
           ),
-          const SizedBox(height: 12),
-          Text(l.lfnPayNotice),
           const SizedBox(height: 16),
           Wrap(
             alignment: WrapAlignment.end,

@@ -104,7 +104,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnPayPartial.
   ///
   /// In en, this message translates to:
-  /// **'Only some images arrived. Verified originals were kept and the remaining batches were stopped. Check billing before retrying.'**
+  /// **'Some images were saved.'**
   String get lfnPayPartial;
 
   /// No description provided for @lfnAuthLabel.
@@ -116,14 +116,8 @@ abstract class AppLocalizations {
   /// No description provided for @lfnAuthOrigin.
   ///
   /// In en, this message translates to:
-  /// **'LFN site (HTTPS)'**
+  /// **'LFN site'**
   String get lfnAuthOrigin;
-
-  /// No description provided for @lfnAuthVerificationNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'When you generate images and verify official signatures, original files are sent back to the selected LFN site.'**
-  String get lfnAuthVerificationNotice;
 
   /// No description provided for @lfnAuthLoad.
   ///
@@ -152,14 +146,8 @@ abstract class AppLocalizations {
   /// No description provided for @lfnAuthToken.
   ///
   /// In en, this message translates to:
-  /// **'System token'**
+  /// **'NewAPI system token'**
   String get lfnAuthToken;
-
-  /// No description provided for @lfnAuthTokenHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Use your NewAPI system access token, not a Draw key or a browser cookie.'**
-  String get lfnAuthTokenHelp;
 
   /// No description provided for @lfnAuthEmailRegistration.
   ///
@@ -212,7 +200,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnAuthSecondFactor.
   ///
   /// In en, this message translates to:
-  /// **'Two-step verification: enter an authenticator code or a recovery code'**
+  /// **'Authenticator or recovery code'**
   String get lfnAuthSecondFactor;
 
   /// No description provided for @lfnAuthVerify.
@@ -226,12 +214,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep the LFN session for 30 days'**
   String get lfnAuthRemember;
-
-  /// No description provided for @lfnAuthAddOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Adding an account does not switch the active account.'**
-  String get lfnAuthAddOnly;
 
   /// No description provided for @lfnAuthShow.
   ///
@@ -260,13 +242,13 @@ abstract class AppLocalizations {
   /// No description provided for @lfnAuthRewardPending.
   ///
   /// In en, this message translates to:
-  /// **'Account created, but the invitation reward was not applied. Contact the site administrator.'**
+  /// **'Account created. Reward pending.'**
   String get lfnAuthRewardPending;
 
   /// No description provided for @lfnAuthInvalidOrigin.
   ///
   /// In en, this message translates to:
-  /// **'Enter the HTTPS site address without a path, query or account details.'**
+  /// **'Enter a valid HTTPS site URL.'**
   String get lfnAuthInvalidOrigin;
 
   /// No description provided for @lfnAuthPolicyError.
@@ -338,7 +320,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnAuthInvalidSecondFactor.
   ///
   /// In en, this message translates to:
-  /// **'Check the 6-digit code or enter a recovery code (6–32 letters, digits or hyphens).'**
+  /// **'Invalid verification or recovery code.'**
   String get lfnAuthInvalidSecondFactor;
 
   /// No description provided for @lfnAuthExpired.
@@ -362,7 +344,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnAuthSessionLimit.
   ///
   /// In en, this message translates to:
-  /// **'Session limit reached. Try later or ask the site administrator to clear old sessions.'**
+  /// **'Session limit reached.'**
   String get lfnAuthSessionLimit;
 
   /// No description provided for @lfnAuthRetry.
@@ -380,7 +362,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnAuthUnconfirmed.
   ///
   /// In en, this message translates to:
-  /// **'Registration status is unknown. Try signing in before submitting again.'**
+  /// **'Registration pending.'**
   String get lfnAuthUnconfirmed;
 
   /// No description provided for @lfnModelsRetry.
@@ -394,12 +376,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose an available model for this account.'**
   String get lfnModelsSelect;
-
-  /// No description provided for @lfnPayAmbiguous.
-  ///
-  /// In en, this message translates to:
-  /// **'This site may switch from AFF to NewAPI billing. No request was submitted. The site must enforce AFF billing for this account.'**
-  String get lfnPayAmbiguous;
 
   /// No description provided for @lfnSendToAgent.
   ///
@@ -422,8 +398,14 @@ abstract class AppLocalizations {
   /// No description provided for @lfnPayTitle.
   ///
   /// In en, this message translates to:
-  /// **'Confirm LFN generation'**
+  /// **'Confirm generation'**
   String get lfnPayTitle;
+
+  /// No description provided for @lfnPayBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get lfnPayBalance;
 
   /// No description provided for @lfnPayEstimate.
   ///
@@ -431,22 +413,16 @@ abstract class AppLocalizations {
   /// **'Estimated cost'**
   String get lfnPayEstimate;
 
-  /// No description provided for @lfnPayEstimateOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'This estimate assumes AFF billing. Your account may be billed through NewAPI instead.'**
-  String get lfnPayEstimateOnly;
-
   /// No description provided for @lfnPayPackageDebit.
   ///
   /// In en, this message translates to:
-  /// **'Estimated package charge'**
+  /// **'Package'**
   String get lfnPayPackageDebit;
 
   /// No description provided for @lfnPayPersonalDebit.
   ///
   /// In en, this message translates to:
-  /// **'Estimated personal charge'**
+  /// **'Personal'**
   String get lfnPayPersonalDebit;
 
   /// No description provided for @lfnPaySteps.
@@ -467,52 +443,46 @@ abstract class AppLocalizations {
   /// **'Package balance'**
   String get lfnPayPackage;
 
-  /// No description provided for @lfnPayNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm each batch separately. This AFF estimate is not a locked price. The server determines the final charge. Cancelling after submission may not stop billing. If the result is uncertain, check your account before trying again.'**
-  String get lfnPayNotice;
-
   /// No description provided for @lfnPayUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'AFF estimate unavailable. Check the model, settings and wallet.'**
+  /// **'Unavailable'**
   String get lfnPayUnavailable;
 
   /// No description provided for @lfnPayInsufficient.
   ///
   /// In en, this message translates to:
-  /// **'Insufficient AFF. No other balance was selected.'**
+  /// **'Insufficient balance'**
   String get lfnPayInsufficient;
 
   /// No description provided for @lfnPayChanged.
   ///
   /// In en, this message translates to:
-  /// **'The estimate changed. Review a new quote before submitting.'**
+  /// **'Price updated. Confirm again.'**
   String get lfnPayChanged;
 
   /// No description provided for @lfnPayUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'These settings are not supported by this LFN model. Check references, effects and samples per request.'**
+  /// **'Unsupported model settings.'**
   String get lfnPayUnsupported;
 
   /// No description provided for @lfnPayCrop.
   ///
   /// In en, this message translates to:
-  /// **'Turn off focused cropping to preserve the signed original.'**
+  /// **'Turn off focused cropping.'**
   String get lfnPayCrop;
 
   /// No description provided for @lfnPayUnknown.
   ///
   /// In en, this message translates to:
-  /// **'The signed result could not be confirmed. No automatic retry was made. Check your billing history first.'**
+  /// **'Generation result unconfirmed.'**
   String get lfnPayUnknown;
 
   /// No description provided for @lfnPaySaveFailed.
   ///
   /// In en, this message translates to:
-  /// **'The original could not be saved. Use Save As on the existing image instead of generating again.'**
+  /// **'Save failed. Use Save As.'**
   String get lfnPaySaveFailed;
 
   /// No description provided for @lfnGallerySource.
@@ -1850,7 +1820,7 @@ abstract class AppLocalizations {
   /// No description provided for @settings_lfnRoadmap.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to LFN to generate images, upscale them in tiles, and manage submissions in LFN Creator Studio. Select LFN Gallery (Love for NAI) in Online Gallery for current event rankings.'**
+  /// **'LFN generation, gallery and Creator Studio'**
   String get settings_lfnRoadmap;
 
   /// No description provided for @desktopWindow_minimize.

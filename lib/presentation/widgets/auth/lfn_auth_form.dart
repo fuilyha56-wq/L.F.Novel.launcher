@@ -107,10 +107,6 @@ class _LfnAuthFormState extends ConsumerState<LfnAuthForm> {
           onChanged: _form.changeOrigin,
           onSubmit: _form.loadPolicy,
         ),
-        Text(
-          l10n.lfnAuthVerificationNotice,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
         if (!_form.inChallenge) _policyButton(l10n),
         if (_form.registered && !_form.accepted && !_form.busy)
           Semantics(
@@ -118,14 +114,14 @@ class _LfnAuthFormState extends ConsumerState<LfnAuthForm> {
             child: Text(l10n.lfnAuthCreated, key: const Key('lfn_registered')),
           ),
         if (policy != null && method != null) ...[
-          if (!_form.inChallenge) _methods(l10n, policy, method),
+          if (!_form.inChallenge && policy.methods.length > 1)
+            _methods(l10n, policy, method),
           LfnAuthFields(
             form: _form,
             policy: policy,
             method: method,
             onSubmit: _submit,
           ),
-          if (widget.addOnly) Text(l10n.lfnAuthAddOnly),
         ],
         if (_form.issue != null || _form.retrySeconds > 0) _feedback(context),
         if (method != null) _submitButton(l10n, method),
@@ -165,12 +161,6 @@ class _LfnAuthFormState extends ConsumerState<LfnAuthForm> {
       LfnAuthMethod.email => l10n.lfnAuthEmailRegistration,
       LfnAuthMethod.invite => l10n.lfnAuthInviteRegistration,
     };
-    if (policy.methods.length == 1) {
-      return Text(
-        label(selected),
-        style: Theme.of(context).textTheme.titleSmall,
-      );
-    }
     return AuthChoiceStrip<LfnAuthMethod>(
       value: selected,
       onChanged: _form.busy ? null : _form.select,

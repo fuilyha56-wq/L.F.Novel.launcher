@@ -9,16 +9,13 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get lfnPayPartial => '本批仅返回部分图片，已保留验签通过的原图并停止后续批次。请先核对扣费记录再重试。';
+  String get lfnPayPartial => '部分图片已保存。';
 
   @override
   String get lfnAuthLabel => 'LFN';
 
   @override
-  String get lfnAuthOrigin => 'LFN 站点（HTTPS）';
-
-  @override
-  String get lfnAuthVerificationNotice => '生成图片和验证官方签名时，原件会发回所选 LFN 站点。';
+  String get lfnAuthOrigin => 'LFN 站点';
 
   @override
   String get lfnAuthLoad => '获取登录方式';
@@ -33,10 +30,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAuthUsername => '用户名';
 
   @override
-  String get lfnAuthToken => '系统令牌';
-
-  @override
-  String get lfnAuthTokenHelp => '请使用 NewAPI 系统访问令牌，而非 Draw 密钥或浏览器 Cookie。';
+  String get lfnAuthToken => 'NewAPI 系统令牌';
 
   @override
   String get lfnAuthEmailRegistration => '邮箱注册';
@@ -63,16 +57,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAuthSent => '验证码已发送，再次发送倒计时';
 
   @override
-  String get lfnAuthSecondFactor => '两步验证：输入动态验证码或恢复码';
+  String get lfnAuthSecondFactor => '动态验证码或恢复码';
 
   @override
   String get lfnAuthVerify => '验证';
 
   @override
   String get lfnAuthRemember => '保持 LFN 登录状态 30 天';
-
-  @override
-  String get lfnAuthAddOnly => '添加后不会切换当前账号。';
 
   @override
   String get lfnAuthShow => '显示内容';
@@ -87,10 +78,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAuthReward => '已获得邀请奖励';
 
   @override
-  String get lfnAuthRewardPending => '账号已创建，邀请奖励尚未发放，请联系站点管理员核查。';
+  String get lfnAuthRewardPending => '账号已创建，邀请奖励待发放。';
 
   @override
-  String get lfnAuthInvalidOrigin => '请输入 HTTPS 站点地址，不含路径、查询参数或账号信息。';
+  String get lfnAuthInvalidOrigin => '请输入有效的 HTTPS 站点地址。';
 
   @override
   String get lfnAuthPolicyError => '读取登录方式失败，请检查站点地址后重试。';
@@ -126,8 +117,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAuthInvalidEmailCode => '请输入有效的邮箱验证码，过期后请重新获取。';
 
   @override
-  String get lfnAuthInvalidSecondFactor =>
-      '请核对 6 位验证码，或输入由字母、数字和短横线组成的 6–32 位恢复码。';
+  String get lfnAuthInvalidSecondFactor => '验证码或恢复码无效。';
 
   @override
   String get lfnAuthExpired => '两步验证已过期，请重新登录。';
@@ -139,7 +129,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAuthRegistrationError => '请核对注册信息；如果账号已存在，请直接登录。';
 
   @override
-  String get lfnAuthSessionLimit => '账号的登录会话数已达上限，请稍后重试或联系站点管理员清理旧会话。';
+  String get lfnAuthSessionLimit => '登录会话已达上限。';
 
   @override
   String get lfnAuthRetry => '请求过于频繁，请稍后重试';
@@ -148,17 +138,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAuthUnavailable => '账号验证失败，请检查网络后重试。';
 
   @override
-  String get lfnAuthUnconfirmed => '注册结果尚未确认，请先尝试登录再决定是否重新提交。';
+  String get lfnAuthUnconfirmed => '注册结果待确认。';
 
   @override
   String get lfnModelsRetry => '暂无可用图像模型，重新加载';
 
   @override
   String get lfnModelsSelect => '请选择当前账号可用的模型。';
-
-  @override
-  String get lfnPayAmbiguous =>
-      '本站可能从 AFF 切换到 NewAPI 扣费，已暂停提交。请联系站点管理员确认该账号仅使用 AFF 结算。';
 
   @override
   String get lfnSendToAgent => '发送到智能体';
@@ -170,19 +156,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnPresetsResetDraft => '用默认预设替换当前编辑内容吗？可撤销。';
 
   @override
-  String get lfnPayTitle => '确认 LFN 生图';
+  String get lfnPayTitle => '确认生图';
+
+  @override
+  String get lfnPayBalance => '余额';
 
   @override
   String get lfnPayEstimate => '预估消耗';
 
   @override
-  String get lfnPayEstimateOnly => '仅估算按 AFF 结算时的费用，当前账号可能改用 NewAPI 结算。';
+  String get lfnPayPackageDebit => '图包';
 
   @override
-  String get lfnPayPackageDebit => '预计扣除图包';
-
-  @override
-  String get lfnPayPersonalDebit => '预计扣除个人余额';
+  String get lfnPayPersonalDebit => '个人';
 
   @override
   String get lfnPaySteps => '步';
@@ -194,29 +180,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnPayPackage => '图包余额';
 
   @override
-  String get lfnPayNotice =>
-      '每批单独确认。AFF 预估不锁价，实际扣费以服务端结算为准。提交后取消仍可能计费。结果不明时，请核对账户记录再重试。';
+  String get lfnPayUnavailable => '暂不可用';
 
   @override
-  String get lfnPayUnavailable => '暂未取得 AFF 报价，请检查模型、参数和钱包。';
+  String get lfnPayInsufficient => '余额不足';
 
   @override
-  String get lfnPayInsufficient => '可用 AFF 不足，未切换到其他余额。';
+  String get lfnPayChanged => '报价已更新，请重新确认。';
 
   @override
-  String get lfnPayChanged => '报价已变化，请重新核对后提交。';
+  String get lfnPayUnsupported => '当前模型不支持此参数组合。';
 
   @override
-  String get lfnPayUnsupported => '当前 LFN 模型不支持此组合，请检查参考图、特效和单次出图张数。';
+  String get lfnPayCrop => '请关闭聚焦裁切。';
 
   @override
-  String get lfnPayCrop => '请关闭聚焦裁切，以保留完整的官方签名原图。';
+  String get lfnPayUnknown => '生成结果未确认。';
 
   @override
-  String get lfnPayUnknown => '未能确认已签名的结果，未自动重试。请先检查扣费记录。';
-
-  @override
-  String get lfnPaySaveFailed => '原图保存失败，请对已有图片执行另存为，避免重复生图。';
+  String get lfnPaySaveFailed => '原图保存失败，请另存为。';
 
   @override
   String get lfnGallerySource => 'LFN 画廊 (Love for NAI)';
@@ -897,8 +879,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get app_title => 'Love for nai 启动器';
 
   @override
-  String get settings_lfnRoadmap =>
-      '登录 LFN 即可生图、使用分块超分，并在 LFN 创作者工作台管理投稿。在「在线画廊」选择「LFN 画廊 (Love for NAI)」可查看当期活动榜。';
+  String get settings_lfnRoadmap => 'LFN 生图、画廊与创作者工作台';
 
   @override
   String get desktopWindow_minimize => '最小化';
@@ -16725,16 +16706,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
 
   @override
-  String get lfnPayPartial => '本批僅回傳部分圖片，已保留驗證通過的原圖並停止後續批次。請先核對扣費紀錄再重試。';
+  String get lfnPayPartial => '部分圖片已儲存。';
 
   @override
   String get lfnAuthLabel => 'LFN';
 
   @override
-  String get lfnAuthOrigin => 'LFN 站台（HTTPS）';
-
-  @override
-  String get lfnAuthVerificationNotice => '產生圖片和驗證官方簽章時，原始檔會傳回所選的 LFN 站台。';
+  String get lfnAuthOrigin => 'LFN 站台';
 
   @override
   String get lfnAuthLoad => '取得登入方式';
@@ -16749,10 +16727,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAuthUsername => '使用者名稱';
 
   @override
-  String get lfnAuthToken => '系統權杖';
-
-  @override
-  String get lfnAuthTokenHelp => '請使用 NewAPI 系統存取權杖，而非 Draw 金鑰或瀏覽器 Cookie。';
+  String get lfnAuthToken => 'NewAPI 系統權杖';
 
   @override
   String get lfnAuthEmailRegistration => '電子郵件註冊';
@@ -16779,16 +16754,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAuthSent => '驗證碼已傳送，重新傳送倒數';
 
   @override
-  String get lfnAuthSecondFactor => '兩步驟驗證：輸入動態驗證碼或復原碼';
+  String get lfnAuthSecondFactor => '動態驗證碼或復原碼';
 
   @override
   String get lfnAuthVerify => '驗證';
 
   @override
   String get lfnAuthRemember => '保持 LFN 登入狀態 30 天';
-
-  @override
-  String get lfnAuthAddOnly => '新增後不會切換目前帳號。';
 
   @override
   String get lfnAuthShow => '顯示內容';
@@ -16803,10 +16775,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAuthReward => '已獲得邀請獎勵';
 
   @override
-  String get lfnAuthRewardPending => '帳號已建立，邀請獎勵尚未發放，請聯絡站台管理員查詢。';
+  String get lfnAuthRewardPending => '帳號已建立，邀請獎勵待發放。';
 
   @override
-  String get lfnAuthInvalidOrigin => '請輸入 HTTPS 站台位址，不含路徑、查詢參數或帳號資訊。';
+  String get lfnAuthInvalidOrigin => '請輸入有效的 HTTPS 站台網址。';
 
   @override
   String get lfnAuthPolicyError => '讀取登入方式失敗，請檢查站台位址後重試。';
@@ -16842,8 +16814,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAuthInvalidEmailCode => '請輸入有效的電子郵件驗證碼，過期後請重新取得。';
 
   @override
-  String get lfnAuthInvalidSecondFactor =>
-      '請核對 6 位驗證碼，或輸入由字母、數字和連字號組成的 6–32 位復原碼。';
+  String get lfnAuthInvalidSecondFactor => '驗證碼或復原碼無效。';
 
   @override
   String get lfnAuthExpired => '兩步驟驗證已過期，請重新登入。';
@@ -16855,7 +16826,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAuthRegistrationError => '請核對註冊資訊；若帳號已存在，請直接登入。';
 
   @override
-  String get lfnAuthSessionLimit => '帳號的登入工作階段已達上限，請稍後重試或聯絡站台管理員清除舊工作階段。';
+  String get lfnAuthSessionLimit => '登入工作階段已達上限。';
 
   @override
   String get lfnAuthRetry => '請求過於頻繁，請稍後重試';
@@ -16864,17 +16835,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAuthUnavailable => '帳號驗證失敗，請檢查網路後重試。';
 
   @override
-  String get lfnAuthUnconfirmed => '註冊結果尚未確認，請先嘗試登入再決定是否重新送出。';
+  String get lfnAuthUnconfirmed => '註冊結果待確認。';
 
   @override
   String get lfnModelsRetry => '暫無可用圖像模型，重新載入';
 
   @override
   String get lfnModelsSelect => '請選擇目前帳號可用的模型。';
-
-  @override
-  String get lfnPayAmbiguous =>
-      '本站可能從 AFF 切換到 NewAPI 扣費，已暫停提交。請聯絡網站管理員確認該帳號僅使用 AFF 結算。';
 
   @override
   String get lfnSendToAgent => '傳送到智慧體';
@@ -16886,19 +16853,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnPresetsResetDraft => '用預設範本取代目前編輯的內容嗎？可以復原。';
 
   @override
-  String get lfnPayTitle => '確認 LFN 生圖';
+  String get lfnPayTitle => '確認生圖';
+
+  @override
+  String get lfnPayBalance => '餘額';
 
   @override
   String get lfnPayEstimate => '預估消耗';
 
   @override
-  String get lfnPayEstimateOnly => '僅估算以 AFF 結算的費用，目前帳號可能改用 NewAPI 結算。';
+  String get lfnPayPackageDebit => '圖包';
 
   @override
-  String get lfnPayPackageDebit => '預計扣除圖包';
-
-  @override
-  String get lfnPayPersonalDebit => '預計扣除個人餘額';
+  String get lfnPayPersonalDebit => '個人';
 
   @override
   String get lfnPaySteps => '步';
@@ -16910,29 +16877,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnPayPackage => '圖包餘額';
 
   @override
-  String get lfnPayNotice =>
-      '每批單獨確認。AFF 預估不鎖價，實際扣費以伺服器結算為準。提交後取消仍可能計費。結果不明時，請核對帳戶記錄再重試。';
+  String get lfnPayUnavailable => '暫時無法使用';
 
   @override
-  String get lfnPayUnavailable => '暫未取得 AFF 報價，請檢查模型、參數和錢包。';
+  String get lfnPayInsufficient => '餘額不足';
 
   @override
-  String get lfnPayInsufficient => '可用 AFF 不足，未切換到其他餘額。';
+  String get lfnPayChanged => '報價已更新，請重新確認。';
 
   @override
-  String get lfnPayChanged => '報價已變更，請重新核對後提交。';
+  String get lfnPayUnsupported => '目前模型不支援此參數組合。';
 
   @override
-  String get lfnPayUnsupported => '目前 LFN 模型不支援此組合，請檢查參考圖、特效和單次出圖張數。';
+  String get lfnPayCrop => '請關閉聚焦裁切。';
 
   @override
-  String get lfnPayCrop => '請關閉聚焦裁切，以保留完整的官方簽章原圖。';
+  String get lfnPayUnknown => '生成結果未確認。';
 
   @override
-  String get lfnPayUnknown => '未能確認已簽章的結果，未自動重試。請先檢查扣費記錄。';
-
-  @override
-  String get lfnPaySaveFailed => '原圖儲存失敗，請對現有圖片執行另存新檔，避免重複生圖。';
+  String get lfnPaySaveFailed => '原圖儲存失敗，請另存新檔。';
 
   @override
   String get lfnGallerySource => 'LFN 畫廊 (Love for NAI)';
@@ -17615,8 +17578,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get app_title => 'Love for nai 啟動器';
 
   @override
-  String get settings_lfnRoadmap =>
-      '登入 LFN 後即可生圖、使用分塊超解析，並在 LFN 創作者工作臺管理投稿。在線上畫廊選擇「LFN 畫廊 (Love for NAI)」可查看當期活動榜。';
+  String get settings_lfnRoadmap => 'LFN 生圖、畫廊與創作者工作臺';
 
   @override
   String get desktopWindow_minimize => '最小化';

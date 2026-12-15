@@ -8,6 +8,7 @@ import '../../../../core/lfn/lfn_model_migration.dart';
 import '../../../../core/network/request_builders/nai_image_request_builder.dart';
 import '../../../../core/network/request_builders/precise_reference_send_filter.dart';
 import '../../../../core/services/anlas_calculator.dart';
+import '../../../../core/utils/exif_orientation.dart';
 import '../../../../core/utils/image_file_signature.dart';
 import '../../../../core/utils/inpaint_mask_utils.dart';
 import '../../../../core/utils/prompt_effective_params.dart';
@@ -70,6 +71,7 @@ final class LfnGenerationRequest {
 
   static Future<LfnGenerationRequest> prepare(
     ImageParams input, {
+    bool encodeWithGeneration = false,
     EncodeVibeFn? encodeVibe,
   }) async {
     final p = effectivePromptParams(input);
@@ -87,6 +89,11 @@ final class LfnGenerationRequest {
       encodeVibe: (image, {required model, informationExtracted = 1}) async {
         if (failed != null) return '';
         try {
+          // The buffered /operate route accepts source images and embeddings
+          // together. Keep raw inputs out of the standalone encoding cache.
+          if (encodeWithGeneration) {
+            return _image(await ExifOrientation.bakeToPngAsync(image));
+          }
           if (encodeVibe == null) throw _unsupported;
           final value = await encodeVibe(
             image,
@@ -106,7 +113,7 @@ final class LfnGenerationRequest {
         sampler: Samplers.resolveForModel(p.sampler, p.model),
       );
       if (failed case final error?) throw error;
-      return _fromNative(builder.params, request);
+      return _fromNative(builder.params, request, encodeWithGeneration);
     } on EmptyInpaintMaskException {
       throw _unsupported;
     } on ArgumentError {
@@ -119,6 +126,7 @@ final class LfnGenerationRequest {
   static LfnGenerationRequest _fromNative(
     ImageParams p,
     NAIImageRequestBuildResult request,
+    bool encodeWithGeneration,
   ) {
     final parameters = request.requestParameters;
     final director = parameters['director_reference_images'] as List?;
@@ -128,8 +136,16 @@ final class LfnGenerationRequest {
       throw _unsupported;
     }
     if (vibes != null && p.capabilities.supportsEncodedVibeTransfer) {
-      for (final value in vibes) {
-        LfnVibeEncoding.checkEmbedding(value as String);
+      final enabled = p.enabledVibeReferencesV4;
+      for (final (index, value) in vibes.indexed) {
+        if (encodeWithGeneration &&
+            enabled[index].needsEncodingForModel(p.model)) {
+          if (value is! String || !value.startsWith('data:image/')) {
+            throw _unsupported;
+          }
+        } else {
+          LfnVibeEncoding.checkEmbedding(value as String);
+        }
       }
     }
     // Nested parameters and controlnet_strength trigger unrelated paid extras
@@ -167,6 +183,10 @@ final class LfnGenerationRequest {
             ),
         ],
       if (vibes != null) 'reference_images': vibes,
+      if (encodeWithGeneration && vibes != null)
+        'reference_information_extracted_multiple': [
+          for (final ref in p.enabledVibeReferencesV4) ref.infoExtracted,
+        ],
     });
   }
 

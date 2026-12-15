@@ -9,18 +9,13 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get lfnPayPartial =>
-      'Only some images arrived. Verified originals were kept and the remaining batches were stopped. Check billing before retrying.';
+  String get lfnPayPartial => 'Some images were saved.';
 
   @override
   String get lfnAuthLabel => 'LFN';
 
   @override
-  String get lfnAuthOrigin => 'LFN site (HTTPS)';
-
-  @override
-  String get lfnAuthVerificationNotice =>
-      'When you generate images and verify official signatures, original files are sent back to the selected LFN site.';
+  String get lfnAuthOrigin => 'LFN site';
 
   @override
   String get lfnAuthLoad => 'Get sign-in options';
@@ -35,11 +30,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnAuthUsername => 'Username';
 
   @override
-  String get lfnAuthToken => 'System token';
-
-  @override
-  String get lfnAuthTokenHelp =>
-      'Use your NewAPI system access token, not a Draw key or a browser cookie.';
+  String get lfnAuthToken => 'NewAPI system token';
 
   @override
   String get lfnAuthEmailRegistration => 'Sign up by email';
@@ -66,18 +57,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnAuthSent => 'Code sent. Resend in';
 
   @override
-  String get lfnAuthSecondFactor =>
-      'Two-step verification: enter an authenticator code or a recovery code';
+  String get lfnAuthSecondFactor => 'Authenticator or recovery code';
 
   @override
   String get lfnAuthVerify => 'Verify';
 
   @override
   String get lfnAuthRemember => 'Keep the LFN session for 30 days';
-
-  @override
-  String get lfnAuthAddOnly =>
-      'Adding an account does not switch the active account.';
 
   @override
   String get lfnAuthShow => 'Show value';
@@ -93,12 +79,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnAuthReward => 'Invitation reward received';
 
   @override
-  String get lfnAuthRewardPending =>
-      'Account created, but the invitation reward was not applied. Contact the site administrator.';
+  String get lfnAuthRewardPending => 'Account created. Reward pending.';
 
   @override
-  String get lfnAuthInvalidOrigin =>
-      'Enter the HTTPS site address without a path, query or account details.';
+  String get lfnAuthInvalidOrigin => 'Enter a valid HTTPS site URL.';
 
   @override
   String get lfnAuthPolicyError =>
@@ -141,7 +125,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lfnAuthInvalidSecondFactor =>
-      'Check the 6-digit code or enter a recovery code (6–32 letters, digits or hyphens).';
+      'Invalid verification or recovery code.';
 
   @override
   String get lfnAuthExpired => 'Two-step verification expired. Sign in again.';
@@ -155,8 +139,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check the registration details or try signing in if the account already exists.';
 
   @override
-  String get lfnAuthSessionLimit =>
-      'Session limit reached. Try later or ask the site administrator to clear old sessions.';
+  String get lfnAuthSessionLimit => 'Session limit reached.';
 
   @override
   String get lfnAuthRetry => 'Too many requests. Try again in';
@@ -166,18 +149,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'The account could not be verified. Check your connection and try again.';
 
   @override
-  String get lfnAuthUnconfirmed =>
-      'Registration status is unknown. Try signing in before submitting again.';
+  String get lfnAuthUnconfirmed => 'Registration pending.';
 
   @override
   String get lfnModelsRetry => 'No available image models. Reload';
 
   @override
   String get lfnModelsSelect => 'Choose an available model for this account.';
-
-  @override
-  String get lfnPayAmbiguous =>
-      'This site may switch from AFF to NewAPI billing. No request was submitted. The site must enforce AFF billing for this account.';
 
   @override
   String get lfnSendToAgent => 'Send to agent';
@@ -190,20 +168,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Replace your edits with the default preset? You can undo this.';
 
   @override
-  String get lfnPayTitle => 'Confirm LFN generation';
+  String get lfnPayTitle => 'Confirm generation';
+
+  @override
+  String get lfnPayBalance => 'Balance';
 
   @override
   String get lfnPayEstimate => 'Estimated cost';
 
   @override
-  String get lfnPayEstimateOnly =>
-      'This estimate assumes AFF billing. Your account may be billed through NewAPI instead.';
+  String get lfnPayPackageDebit => 'Package';
 
   @override
-  String get lfnPayPackageDebit => 'Estimated package charge';
-
-  @override
-  String get lfnPayPersonalDebit => 'Estimated personal charge';
+  String get lfnPayPersonalDebit => 'Personal';
 
   @override
   String get lfnPaySteps => 'steps';
@@ -215,36 +192,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnPayPackage => 'Package balance';
 
   @override
-  String get lfnPayNotice =>
-      'Confirm each batch separately. This AFF estimate is not a locked price. The server determines the final charge. Cancelling after submission may not stop billing. If the result is uncertain, check your account before trying again.';
+  String get lfnPayUnavailable => 'Unavailable';
 
   @override
-  String get lfnPayUnavailable =>
-      'AFF estimate unavailable. Check the model, settings and wallet.';
+  String get lfnPayInsufficient => 'Insufficient balance';
 
   @override
-  String get lfnPayInsufficient =>
-      'Insufficient AFF. No other balance was selected.';
+  String get lfnPayChanged => 'Price updated. Confirm again.';
 
   @override
-  String get lfnPayChanged =>
-      'The estimate changed. Review a new quote before submitting.';
+  String get lfnPayUnsupported => 'Unsupported model settings.';
 
   @override
-  String get lfnPayUnsupported =>
-      'These settings are not supported by this LFN model. Check references, effects and samples per request.';
+  String get lfnPayCrop => 'Turn off focused cropping.';
 
   @override
-  String get lfnPayCrop =>
-      'Turn off focused cropping to preserve the signed original.';
+  String get lfnPayUnknown => 'Generation result unconfirmed.';
 
   @override
-  String get lfnPayUnknown =>
-      'The signed result could not be confirmed. No automatic retry was made. Check your billing history first.';
-
-  @override
-  String get lfnPaySaveFailed =>
-      'The original could not be saved. Use Save As on the existing image instead of generating again.';
+  String get lfnPaySaveFailed => 'Save failed. Use Save As.';
 
   @override
   String get lfnGallerySource => 'LFN Gallery (Love for NAI)';
@@ -986,7 +952,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_lfnRoadmap =>
-      'Sign in to LFN to generate images, upscale them in tiles, and manage submissions in LFN Creator Studio. Select LFN Gallery (Love for NAI) in Online Gallery for current event rankings.';
+      'LFN generation, gallery and Creator Studio';
 
   @override
   String get desktopWindow_minimize => 'Minimize';

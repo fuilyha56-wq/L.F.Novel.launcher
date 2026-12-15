@@ -11,6 +11,7 @@ import 'generation/lfn_generation.dart';
 import 'generation/lfn_generation_input.dart';
 import 'generation/lfn_vibe_encoding.dart';
 import 'lfn_client.dart';
+import 'lfn_new_api_pricing.dart';
 import 'models/lfn_models.dart';
 import 'tiled/lfn_tile_quote.dart';
 
@@ -26,20 +27,15 @@ final class LfnBilling {
     LfnSession session, {
     CancelToken? cancelToken,
   }) async {
+    final token = cancelToken ?? CancelToken();
+    final result = await watchDisplay(session, cancelToken: token).firstWhere(
+      (value) => !value.isPricingPending,
+      orElse: () => throw const LfnException('cancelled'),
+    );
     session.checkCurrent();
-    final responses = await Future.wait([
-      session.client.get(
-        '/api/public/credit-pricing',
-        cancelToken: cancelToken,
-      ),
-      session.client.get('/api/wallet', cancelToken: cancelToken),
-    ]);
-    session.checkCurrent();
-    return LfnBilling(responses.first, responses.last);
+    return result;
   }
 
-  /// A missing rate sheet must not hide a verified wallet. Only the read-only
-  /// display consumes this stream. Dispatch always awaits both responses above.
   static Stream<LfnBilling> watchDisplay(
     LfnSession session, {
     required CancelToken cancelToken,
@@ -67,7 +63,6 @@ final class LfnBilling {
         Error.throwWithStackTrace(error, stack);
       }
     }
-    // An empty rate sheet never yields a price, not even a free sample.
     yield LfnBilling(rates, wallet);
   }
 
@@ -84,6 +79,12 @@ final class LfnBilling {
     } catch (error, stack) {
       return (const <String, dynamic>{}, (error, stack));
     }
+  }
+
+  double? get newApiBalance {
+    final account = wallet['newApi'];
+    final amount = account is Map ? account['balance'] : null;
+    return amount is num && amount.isFinite ? amount.toDouble() : null;
   }
 
   double? get personalBalance => _balance('balance');
@@ -110,11 +111,36 @@ final class LfnBilling {
   /// nSamples here is the sample count of ONE concrete server request, not
   /// the number of independently seeded batches in the launcher's draft.
   LfnTileQuote quote(ImageParams params, {String? wireId}) =>
-      estimate(params, wireId: wireId).requireAffCoverage();
+      estimate(params, wireId: wireId).requireCoverage();
 
-  LfnAffEstimate estimate(ImageParams params, {String? wireId}) {
+  Future<LfnTileQuote> liveQuote(
+    LfnSession session,
+    ImageParams params,
+    String wireId,
+    CancelToken cancellation,
+  ) async {
+    final initial = estimate(params, wireId: wireId);
+    if (!initial.usesNewApi) return initial.requireCoverage();
+    final price = await loadLfnNewApiPrice(
+      session,
+      wireId,
+      cancelToken: cancellation,
+    );
+    return estimate(
+      params,
+      wireId: wireId,
+      newApiPricing: price,
+    ).requireCoverage();
+  }
+
+  LfnAffEstimate estimate(
+    ImageParams params, {
+    String? wireId,
+    LfnJson? newApiPricing,
+  }) {
     LfnGeneration.validateParameters(params);
-    if (pricing.isEmpty || isPricingPending) {
+    if (isPricingPending ||
+        (pricing.isEmpty && !LfnTileQuote.allowsNewApi(pricing, wallet))) {
       throw const LfnException('tiled_pricing');
     }
     final request = params.requestModel;
@@ -132,7 +158,9 @@ final class LfnBilling {
         (model == 'nai-v4.5-full' || model == 'nai-v4.5-curated') &&
         params.action == ImageGenerationAction.generate &&
         !LfnGeneration.hasPaidExtras(params);
-    if (eligible && (remaining is! int || remaining < 0)) {
+    if (eligible &&
+        (remaining is! int || remaining < 0) &&
+        !LfnTileQuote.allowsNewApi(pricing, wallet)) {
       throw const LfnException('tiled_pricing');
     }
     final free = eligible && remaining is int && remaining > 0;
@@ -155,6 +183,7 @@ final class LfnBilling {
       charges: charges,
       vibeEncodings: AnlasCalculator.resolveVibeEncodingCost(params) ~/ 2,
       encodingPricing: pricing,
+      newApiPricing: newApiPricing,
       freeSamples: free ? 1 : 0,
     );
   }
@@ -263,7 +292,7 @@ Future<List<Uint8List>> submitLfnGeneration({
   final wireId = resolveLfnModel(params, await loadLfnModels(session));
   check();
   final preview = await LfnBilling.load(session, cancelToken: cancellation);
-  final quote = preview.quote(params, wireId: wireId);
+  final quote = await preview.liveQuote(session, params, wireId, cancellation);
   check();
   if (!await approve(session, wireId, params, quote)) {
     cancellation.cancel();
@@ -274,7 +303,14 @@ Future<List<Uint8List>> submitLfnGeneration({
   check();
   final live = await LfnBilling.load(session, cancelToken: cancellation);
   check();
-  if (!quote.sameCharge(live.quote(params, wireId: wireId))) {
+  final currentQuote = await live.liveQuote(
+    session,
+    params,
+    wireId,
+    cancellation,
+  );
+  check();
+  if (!quote.sameCharge(currentQuote)) {
     throw const LfnException('quote_changed');
   }
   var remaining = quote.vibeEncodings;
@@ -282,6 +318,7 @@ Future<List<Uint8List>> submitLfnGeneration({
     params,
     cancelToken: cancellation,
     expectedWireId: wireId,
+    encodeWithGeneration: quote.encodeWithGeneration,
     encodeVibe: (image, {required model, informationExtracted = 1}) async {
       check();
       if (model != params.model ||

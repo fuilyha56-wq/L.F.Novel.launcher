@@ -60,7 +60,7 @@ class LfnVibeTransport extends NAIImageEnhancementApiService {
         model: lfnBillingModel(model),
         charges: const [],
         vibeEncodings: 1,
-      ).requireAffCoverage();
+      ).requireCoverage();
     }
 
     final preview = await quote();

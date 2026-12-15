@@ -1,24 +1,25 @@
 import 'dart:math' as math;
 
+import '../lfn_new_api_pricing.dart';
 import '../lfn_session.dart';
 import '../models/lfn_models.dart';
 
-/// An advisory AFF amount is not an approval. In particular, NewAPI fallback
-/// can be possible even when the local balance covers the full estimate.
+enum LfnSettlement { aff, newApi, automatic }
+
 final class LfnAffEstimate {
-  const LfnAffEstimate._(this._charge, this.conditional, this.insufficient);
+  const LfnAffEstimate._(this.charge, this.insufficient);
 
-  final LfnTileQuote _charge;
-  final bool conditional, insufficient;
-  double get totalAff => _charge.totalAff;
-  double get packageAff => _charge.packageAff;
-  double get personalAff => _charge.personalAff;
-  int get samples => _charge.requests;
+  final LfnTileQuote charge;
+  final bool insufficient;
+  double get totalAff => charge.totalAff;
+  double get packageAff => charge.packageAff;
+  double get personalAff => charge.personalAff;
+  int get samples => charge.requests;
+  bool get usesNewApi => charge.settlement == LfnSettlement.newApi;
 
-  LfnTileQuote requireAffCoverage() {
-    if (conditional) throw const LfnException('ambiguous_billing');
+  LfnTileQuote requireCoverage() {
     if (insufficient) throw const LfnException('tiled_balance', status: 402);
-    return _charge;
+    return charge;
   }
 }
 
@@ -31,8 +32,14 @@ final class LfnTileQuote {
     required this.personalAff,
     required this.anlas,
     this.vibeEncodings = 0,
+    this.settlement = LfnSettlement.aff,
+    this.encodeWithGeneration = false,
+    this.newApiUsd,
   });
 
+  final LfnSettlement settlement;
+  final bool encodeWithGeneration;
+  final double? newApiUsd;
   final int requests;
   final int vibeEncodings;
   final double packageAff, personalAff;
@@ -40,6 +47,9 @@ final class LfnTileQuote {
   double get totalAff => _round(packageAff + personalAff);
 
   bool sameCharge(LfnTileQuote other) =>
+      settlement == other.settlement &&
+      encodeWithGeneration == other.encodeWithGeneration &&
+      newApiUsd == other.newApiUsd &&
       requests == other.requests &&
       vibeEncodings == other.vibeEncodings &&
       packageAff == other.packageAff &&
@@ -91,7 +101,7 @@ final class LfnTileQuote {
     charges: charges,
     freeSamples: freeSamples,
     separateRequests: separateRequests,
-  ).requireAffCoverage();
+  ).requireCoverage();
 
   static LfnAffEstimate estimateCharges({
     required Map<String, dynamic> pricing,
@@ -102,98 +112,156 @@ final class LfnTileQuote {
     bool separateRequests = false,
     int vibeEncodings = 0,
     LfnJson? encodingPricing,
+    LfnJson? newApiPricing,
   }) {
     if ((charges.isEmpty && vibeEncodings == 0) || !isLfnBillingModel(model)) {
       throw const LfnException('tiled_pricing');
     }
-    final conditional = _maySwitchBillingChannel(pricing, wallet);
-    final credits = _map(wallet['aff']);
-    if (credits['enabled'] != true || freeSamples < 0) {
-      if (conditional) throw const LfnException('ambiguous_billing');
+    if (freeSamples < 0 || freeSamples > charges.length || vibeEncodings < 0) {
       throw const LfnException('tiled_pricing');
     }
-    final billing = _map(wallet['dailyBilling']);
-    final rates = _Rates(pricing, billing, model);
-    final balance = _number(credits['balance']);
-    final packageBalance = _number(credits['packageBalance']);
-    var remaining = _count(credits['packageRateLimitRemaining']);
-    var package = 0.0;
-    var personal = 0.0;
-    var requests = 0;
-    var anlas = 0;
-    if (freeSamples > 0 &&
-        freeSamples >
-            _count(_map(wallet['packageFreeAllowance'])['remaining'])) {
+    final upstream = charges.isNotEmpty && allowsNewApi(pricing, wallet);
+    final aff = wallet['aff'];
+    final hasAff = aff is Map && aff['enabled'] == true;
+    LfnAffEstimate upstreamQuote({
+      double package = 0,
+      double personal = 0,
+      bool automatic = false,
+      bool inline = true,
+    }) {
+      final units = charges.fold<int>(
+        0,
+        (total, item) => total + _count(item.anlas),
+      );
+      return LfnAffEstimate._(
+        LfnTileQuote(
+          requests: charges.length,
+          vibeEncodings: vibeEncodings,
+          packageAff: package,
+          personalAff: personal,
+          anlas: units + 2 * vibeEncodings,
+          encodeWithGeneration: inline && vibeEncodings > 0,
+          settlement: automatic
+              ? LfnSettlement.automatic
+              : LfnSettlement.newApi,
+          newApiUsd: automatic
+              ? null
+              : estimateLfnNewApiUsd(
+                  newApiPricing,
+                  model: model,
+                  samples: charges.length,
+                  anlas: units + (inline ? 2 * vibeEncodings : 0),
+                  small: charges.first.small,
+                ),
+        ),
+        false,
+      );
+    }
+
+    if (!hasAff) {
+      if (upstream) return upstreamQuote();
       throw const LfnException('tiled_pricing');
     }
-    // Studio settles encoding calls first, without the daily generation fee.
-    if (vibeEncodings > 0) {
-      final amount = _Rates(
-        encodingPricing ?? pricing,
-        billing,
-        model,
-      ).encodingPrice();
-      for (var i = 0; i < vibeEncodings; i++) {
+    // The server selects one wallet per /operate call. An unavailable local
+    // quote is not a zero-priced order and does not disable a dual wallet.
+    try {
+      final credits = _map(aff);
+      final billing = _map(wallet['dailyBilling']);
+      final rates = _Rates(pricing, billing, model);
+      final balance = _number(credits['balance']);
+      final packageBalance = _number(credits['packageBalance']);
+      var remaining = _count(credits['packageRateLimitRemaining']);
+      var package = 0.0;
+      var personal = 0.0;
+      var requests = 0;
+      var anlas = 0;
+      if (freeSamples > 0 &&
+          freeSamples >
+              _count(_map(wallet['packageFreeAllowance'])['remaining'])) {
+        throw const LfnException('tiled_pricing');
+      }
+      // Studio settles encoding calls first, without the daily generation fee.
+      if (vibeEncodings > 0) {
+        final amount = _Rates(
+          encodingPricing ?? pricing,
+          billing,
+          model,
+        ).encodingPrice();
+        for (var i = 0; i < vibeEncodings; i++) {
+          final draw = remaining > 0
+              ? _round(math.min(amount, packageBalance - package))
+              : 0.0;
+          if (draw > 0) remaining--;
+          package = _round(package + draw);
+          personal = _round(personal + amount - draw);
+          anlas += 2;
+        }
+      }
+      final preparedPackage = package;
+      final preparedPersonal = personal;
+      for (final charge in charges) {
+        requests++;
+        if (requests <= freeSamples) continue;
+        anlas += _count(charge.anlas);
+        final amount = rates.price(
+          rates.startCount + requests - freeSamples,
+          charge.small,
+          charge.anlas,
+        );
         final draw = remaining > 0
             ? _round(math.min(amount, packageBalance - package))
             : 0.0;
-        if (draw > 0) remaining--;
+        if (draw > 0 || !separateRequests) remaining--;
         package = _round(package + draw);
         personal = _round(personal + amount - draw);
-        anlas += 2;
       }
-    }
-    for (final charge in charges) {
-      requests++;
-      if (requests <= freeSamples) continue;
-      anlas += _count(charge.anlas);
-      final amount = rates.price(
-        rates.startCount + requests - freeSamples,
-        charge.small,
-        charge.anlas,
+      if (personal > balance && upstream) {
+        // If even the separate preparation does not fit, send the original
+        // inputs in the single buffered generation request instead.
+        if (preparedPersonal > balance) return upstreamQuote();
+        return upstreamQuote(
+          package: preparedPackage,
+          personal: preparedPersonal,
+          inline: false,
+        );
+      }
+      _round(package + personal);
+      return LfnAffEstimate._(
+        LfnTileQuote(
+          requests: requests,
+          vibeEncodings: vibeEncodings,
+          packageAff: package,
+          personalAff: personal,
+          anlas: anlas,
+        ),
+        personal > balance,
       );
-      final draw = remaining > 0
-          ? _round(math.min(amount, packageBalance - package))
-          : 0.0;
-      if (draw > 0 || !separateRequests) remaining--;
-      package = _round(package + draw);
-      personal = _round(personal + amount - draw);
+    } on LfnException catch (e) {
+      if (!upstream || e.code != 'tiled_pricing') rethrow;
+      return upstreamQuote(automatic: true);
     }
-    if (freeSamples > requests) throw const LfnException('tiled_pricing');
-    // Reject an overflowing total before a quote can reach the approval UI.
-    _round(package + personal);
-    return LfnAffEstimate._(
-      LfnTileQuote(
-        requests: requests,
-        vibeEncodings: vibeEncodings,
-        packageAff: package,
-        personalAff: personal,
-        anlas: anlas,
-      ),
-      conditional,
-      personal > balance,
-    );
   }
-}
 
-/// Non-strict servers can switch from AFF to NewAPI even with sufficient
-/// local funds (e.g. the AFF gateway is unavailable). Upstream balances are
-/// not quotes. Check before inspecting AFF balances, waivers or fixed prices.
-bool _maySwitchBillingChannel(Map pricing, Map wallet) {
-  final capabilities = wallet['capabilities'];
-  final channels = capabilities is Map ? capabilities['wallet'] : null;
-  final auth = capabilities is Map ? capabilities['auth'] : null;
-  final hasNewApi =
-      wallet['newApi'] != null ||
-      (channels is Map && channels['upstreamBalance'] == true) ||
-      (auth is Map && auth['provider'] == 'newapi');
-  if (!hasNewApi) return false;
-  final policy = pricing['policy'];
-  final billing = wallet['dailyBilling'];
-  final accountPolicy = billing is Map ? billing['policy'] : null;
-  return policy is! Map ||
-      policy['strictApiBilling'] != true ||
-      (accountPolicy is Map && accountPolicy['strictApiBilling'] == false);
+  static bool allowsNewApi(Map pricing, Map wallet) {
+    final capabilities = wallet['capabilities'];
+    final channels = capabilities is Map ? capabilities['wallet'] : null;
+    final auth = capabilities is Map ? capabilities['auth'] : null;
+    if (channels is Map && channels['upstreamBalance'] == false) return false;
+    final hasNewApi =
+        wallet['newApi'] is Map ||
+        (channels is Map && channels['upstreamBalance'] == true) ||
+        (auth is Map && auth['provider'] == 'newapi');
+    if (!hasNewApi) return false;
+    final policy = pricing['policy'];
+    final billing = wallet['dailyBilling'];
+    final accountPolicy = billing is Map ? billing['policy'] : null;
+    final strict = policy is Map ? policy['strictApiBilling'] : null;
+    return (strict ??
+            (accountPolicy is Map
+                ? accountPolicy['strictApiBilling']
+                : null)) !=
+        true;
+  }
 }
 
 Map _map(Object? value) {

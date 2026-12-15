@@ -40,7 +40,7 @@ class LfnAuthFields extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 12,
       children: [
-        if (method == LfnAuthMethod.token) ...[
+        if (method == LfnAuthMethod.token)
           LfnAuthField(
             key: const Key('lfn_token'),
             label: l10n.lfnAuthToken,
@@ -48,9 +48,8 @@ class LfnAuthFields extends StatelessWidget {
             kind: LfnInputKind.token,
             enabled: !form.busy,
             onSubmit: onSubmit,
-          ),
-          Text(l10n.lfnAuthTokenHelp),
-        ] else ...[
+          )
+        else ...[
           LfnAuthField(
             key: const Key('lfn_username'),
             label: l10n.lfnAuthUsername,
@@ -79,7 +78,6 @@ class LfnAuthFields extends StatelessWidget {
     final l10n = context.l10n;
     final hint = Theme.of(context).textTheme.bodySmall;
     return [
-      Text(l10n.lfnAuthNewPassword, style: hint),
       if (policy.needsInvite(method))
         LfnAuthField(
           key: const Key('lfn_invite'),

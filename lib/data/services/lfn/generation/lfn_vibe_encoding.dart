@@ -60,6 +60,9 @@ abstract final class LfnVibeEncoding {
       return value;
     } on LfnException catch (e) {
       check();
+      if (e.status == 402) {
+        throw const LfnException('insufficient_balance', status: 402);
+      }
       if (e.status == null || e.status == 408 || e.status! >= 500) {
         throw LfnException('generation_outcome_unknown', status: e.status);
       }

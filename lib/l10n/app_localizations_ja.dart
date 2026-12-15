@@ -9,18 +9,13 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
-  String get lfnPayPartial =>
-      '一部の画像のみが届きました。検証済みの原本を保持し、残りのバッチを停止しました。再試行の前に課金履歴をご確認ください。';
+  String get lfnPayPartial => '一部の画像を保存しました。';
 
   @override
   String get lfnAuthLabel => 'LFN';
 
   @override
-  String get lfnAuthOrigin => 'LFN サイト（HTTPS）';
-
-  @override
-  String get lfnAuthVerificationNotice =>
-      '画像の生成と公式署名の検証時に、元のファイルが選択した LFN サイトに送信されます。';
+  String get lfnAuthOrigin => 'LFN サイト';
 
   @override
   String get lfnAuthLoad => 'ログイン方法を取得';
@@ -35,11 +30,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnAuthUsername => 'ユーザー名';
 
   @override
-  String get lfnAuthToken => 'システムトークン';
-
-  @override
-  String get lfnAuthTokenHelp =>
-      'Draw キーやブラウザーの Cookie ではなく、NewAPI のシステムアクセストークンを使用してください。';
+  String get lfnAuthToken => 'NewAPI システムトークン';
 
   @override
   String get lfnAuthEmailRegistration => 'メール登録';
@@ -66,16 +57,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnAuthSent => 'コード送信済み。再送まで';
 
   @override
-  String get lfnAuthSecondFactor => '2 段階認証：認証アプリのコードまたはリカバリーコードを入力';
+  String get lfnAuthSecondFactor => '認証コードまたはリカバリーコード';
 
   @override
   String get lfnAuthVerify => '認証';
 
   @override
   String get lfnAuthRemember => 'LFN のログイン状態を 30 日間保持する';
-
-  @override
-  String get lfnAuthAddOnly => '追加しても現在のアカウントは切り替わりません。';
 
   @override
   String get lfnAuthShow => '内容を表示';
@@ -90,12 +78,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnAuthReward => '招待特典を獲得しました';
 
   @override
-  String get lfnAuthRewardPending =>
-      'アカウントを作成しましたが、招待特典は付与されていません。サイト管理者にご確認ください。';
+  String get lfnAuthRewardPending => '登録完了。招待特典は付与待ちです。';
 
   @override
-  String get lfnAuthInvalidOrigin =>
-      'パス、クエリ、アカウント情報を含まない HTTPS サイトのアドレスを入力してください。';
+  String get lfnAuthInvalidOrigin => '有効な HTTPS サイト URL を入力してください。';
 
   @override
   String get lfnAuthPolicyError => 'ログイン方法を取得できませんでした。サイトのアドレスを確認して再試行してください。';
@@ -132,8 +118,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '有効なメール認証コードを入力してください。期限切れの場合は再取得してください。';
 
   @override
-  String get lfnAuthInvalidSecondFactor =>
-      '6 桁の認証コードを確認するか、英数字とハイフンで 6～32 文字のリカバリーコードを入力してください。';
+  String get lfnAuthInvalidSecondFactor => '認証コードまたはリカバリーコードが無効です。';
 
   @override
   String get lfnAuthExpired => '2 段階認証の有効期限が切れました。再度ログインしてください。';
@@ -146,8 +131,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '登録情報を確認してください。すでにアカウントをお持ちの場合はログインしてください。';
 
   @override
-  String get lfnAuthSessionLimit =>
-      'ログインセッション数が上限に達しました。時間をおくか、管理者に古いセッションの削除を依頼してください。';
+  String get lfnAuthSessionLimit => 'ログインセッションが上限に達しました。';
 
   @override
   String get lfnAuthRetry => 'リクエストが多すぎます。再試行まで';
@@ -156,17 +140,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnAuthUnavailable => 'アカウントを確認できませんでした。接続を確認して再試行してください。';
 
   @override
-  String get lfnAuthUnconfirmed => '登録結果を確認できませんでした。再送信する前にログインをお試しください。';
+  String get lfnAuthUnconfirmed => '登録結果を確認できませんでした。';
 
   @override
   String get lfnModelsRetry => '利用できる画像モデルがありません。再読み込み';
 
   @override
   String get lfnModelsSelect => 'このアカウントで利用できるモデルを選択してください。';
-
-  @override
-  String get lfnPayAmbiguous =>
-      'このサイトでは AFF から NewAPI 課金に切り替わる可能性があるため、送信を停止しました。管理者に AFF のみでの決済をご確認ください。';
 
   @override
   String get lfnSendToAgent => 'エージェントに送る';
@@ -178,20 +158,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnPresetsResetDraft => '編集中の内容を既定のプリセットで置き換えますか？元に戻せます。';
 
   @override
-  String get lfnPayTitle => 'LFN 画像生成の確認';
+  String get lfnPayTitle => '画像生成の確認';
+
+  @override
+  String get lfnPayBalance => '残高';
 
   @override
   String get lfnPayEstimate => '消費見込み';
 
   @override
-  String get lfnPayEstimateOnly =>
-      'AFF で決済する場合の見積もりです。このアカウントでは NewAPI で決済される場合があります。';
+  String get lfnPayPackageDebit => 'パック';
 
   @override
-  String get lfnPayPackageDebit => 'パックからの引き落とし見込み';
-
-  @override
-  String get lfnPayPersonalDebit => '個人残高からの引き落とし見込み';
+  String get lfnPayPersonalDebit => '個人';
 
   @override
   String get lfnPaySteps => 'ステップ';
@@ -203,30 +182,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnPayPackage => 'パック残高';
 
   @override
-  String get lfnPayNotice =>
-      'バッチごとに確認します。AFF の見積もりは確定額ではありません。最終料金はサーバーが決定します。送信後にキャンセルしても課金される場合があります。結果が不明なときは再試行前に履歴をご確認ください。';
+  String get lfnPayUnavailable => '利用できません';
 
   @override
-  String get lfnPayUnavailable => 'AFF 見積もりを取得できません。モデル、設定、ウォレットをご確認ください。';
+  String get lfnPayInsufficient => '残高不足';
 
   @override
-  String get lfnPayInsufficient => '利用可能な AFF が不足しています。他の残高は選択していません。';
+  String get lfnPayChanged => '料金が変わりました。再確認してください。';
 
   @override
-  String get lfnPayChanged => '見積もりが変わりました。新しい料金をご確認ください。';
+  String get lfnPayUnsupported => 'このモデルでは使用できない設定です。';
 
   @override
-  String get lfnPayUnsupported =>
-      'この LFN モデルはこの組み合わせに対応していません。参照画像、効果、出力枚数をご確認ください。';
+  String get lfnPayCrop => 'フォーカス切り抜きをオフにしてください。';
 
   @override
-  String get lfnPayCrop => '署名付き原本を保つため、フォーカス切り抜きをオフにしてください。';
+  String get lfnPayUnknown => '生成結果を確認できませんでした。';
 
   @override
-  String get lfnPayUnknown => '署名付き結果を確認できませんでした。自動再試行はしていません。先に課金履歴をご確認ください。';
-
-  @override
-  String get lfnPaySaveFailed => '原本を保存できませんでした。再生成せず、既存の画像を別名で保存してください。';
+  String get lfnPaySaveFailed => '保存に失敗しました。別名で保存してください。';
 
   @override
   String get lfnGallerySource => 'LFN ギャラリー (Love for NAI)';
@@ -924,8 +898,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get app_title => 'Love for nai ランチャー';
 
   @override
-  String get settings_lfnRoadmap =>
-      'LFN にログインすると、画像生成、タイル超解像、LFN クリエイタースタジオでの投稿管理ができます。オンラインギャラリーで「LFN ギャラリー (Love for NAI)」を選ぶと、開催中のイベントのランキングを確認できます。';
+  String get settings_lfnRoadmap => 'LFN 画像生成・ギャラリー・クリエイタースタジオ';
 
   @override
   String get desktopWindow_minimize => '最小化';
