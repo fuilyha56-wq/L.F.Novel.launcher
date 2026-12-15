@@ -13,7 +13,27 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 function Assert-RuntimeEntry {
-  param([string]$Name)
+  param([string]$Name, [IO.Compression.ZipArchiveEntry]$Entry)
+
+  # R8 renames ServiceLoader interfaces, e.g. META-INF/services/k4.a. These
+  # are UTF-8 provider names, not static libraries. Validate before allowing.
+  if ($isApk -and $Name -cmatch '^META-INF/services/[A-Za-z][0-9]+\.[acmo]$') {
+    if ($Entry.Length -lt 1 -or $Entry.Length -gt 16384) { throw "Invalid service descriptor: $Name" }
+    $reader = [IO.StreamReader]::new($Entry.Open(), [Text.UTF8Encoding]::new($false, $true), $false)
+    try {
+      $found = $false
+      while ($null -ne ($line = $reader.ReadLine())) {
+        $provider = ($line -split '#', 2)[0].Trim()
+        if (!$provider) { continue }
+        if ($provider -cnotmatch '^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$') {
+          throw "Invalid service descriptor: $Name"
+        }
+        $found = $true
+      }
+      if (!$found) { throw "Invalid service descriptor: $Name" }
+    } finally { $reader.Dispose() }
+    return
+  }
 
   # Signed APK metadata and the AppCompat vector compatibility check ship at runtime.
   if ($isApk -and ($Name -cmatch '^META-INF/com/android/build(?:/gradle(?:/app-metadata\.properties)?)?$' -or
@@ -102,7 +122,7 @@ try {
     # AppleDouble files use the represented name, not the ._ prefix, for
     # policy matching. Check them together with the macOS bundle below.
     if ($isApk -or $directory -or !$name.StartsWith('__MACOSX/', [StringComparison]::Ordinal)) {
-      Assert-RuntimeEntry $name
+      Assert-RuntimeEntry $name $entry
     }
     if (!$directory) { $lengths.Add($name, $entry.Length) }
   }
