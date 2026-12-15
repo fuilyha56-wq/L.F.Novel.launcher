@@ -214,11 +214,10 @@ class UpdateCheckService {
 
   final DateTime Function() _now;
 
-  /// 默认仓库所有者
-  static const String defaultOwner = 'Aaalice233';
-
-  /// 默认仓库名称
-  static const String defaultRepo = 'Aaalice_NAI_Launcher';
+  /// 应用发布与更新说明共用此仓库；独立词库的数据源另行固定。
+  static const String defaultOwner = 'fuilyha56-wq';
+  static const String defaultRepo = 'L.F.Novel.launcher';
+  static const String repository = '$defaultOwner/$defaultRepo';
 
   /// 前台使用期间定期发现启动后发布的新版本。
   static const Duration defaultCheckInterval = Duration(minutes: 30);

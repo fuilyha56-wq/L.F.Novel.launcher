@@ -33,6 +33,13 @@ class LocalGalleryQuery {
 
   List<File> _allFiles = [];
   final folderCounts = GalleryFolderCounts();
+  Map<String, String>? _tracked;
+
+  // Avoid O(request count × gallery size) when recovering multiple paths.
+  Map<String, String> get _byPath => _tracked ??= {
+    for (final file in _allFiles.reversed)
+      galleryFilePathKey(file.path): file.path,
+  };
   List<File> _filteredFiles = [];
   final _listingExclusions = <Set<String>>{};
   FilterCriteria _currentFilter = const FilterCriteria();
@@ -74,6 +81,7 @@ class LocalGalleryQuery {
 
   void replaceAll(List<File> files) {
     _allFiles = files;
+    _tracked = null;
     folderCounts.replaceFiles(files);
     _fileListGeneration++;
     if (!_currentFilter.hasFilters) _filteredFiles = files;
@@ -82,21 +90,17 @@ class LocalGalleryQuery {
   String resolveTrackedPath(String filePath) {
     final normalized = normalizeGalleryFilePath(filePath);
     final key = galleryFilePathKey(normalized);
-    for (final file in _allFiles) {
-      if (galleryFilePathKey(file.path) == key) return file.path;
-    }
-    return normalized;
+    return _byPath[key] ?? normalized;
   }
 
-  bool containsPath(String filePath) {
-    final key = galleryFilePathKey(filePath);
-    return _allFiles.any((file) => galleryFilePathKey(file.path) == key);
-  }
+  bool containsPath(String filePath) =>
+      _byPath.containsKey(galleryFilePathKey(filePath));
 
   void addFirst(File file) {
     if (containsPath(file.path)) return;
     // 异步查询仍持有旧版本的列表。
     _allFiles = [file, ..._allFiles];
+    _tracked?[galleryFilePathKey(file.path)] = file.path;
     folderCounts.addToFolder(p.dirname(file.path), 1);
     _fileListGeneration++;
   }
@@ -130,6 +134,7 @@ class LocalGalleryQuery {
     if (removed.isEmpty) return removed;
 
     _allFiles = remaining;
+    _tracked?.removeWhere((key, _) => keys.contains(key));
     _fileListGeneration++;
     // Removing members keeps every surviving file's filter verdict valid.
     _filteredFiles = _currentFilter.hasFilters
@@ -156,17 +161,28 @@ class LocalGalleryQuery {
     }
 
     if (isFavoriteOnlyFastFilter(criteria)) {
-      final records = await _repository.queryFavoriteImages(
-        limit: max(1, _allFiles.length),
-      );
-      if (generation != _filterGeneration || _currentFilter != criteria) return;
-      final pathToFile = {
-        for (final file in _allFiles) galleryFilePathKey(file.path): file,
-      };
+      if (_allFiles.isEmpty) {
+        _filteredFiles = [];
+        return;
+      }
+      // The SQL result includes other roots. Keep the common single-query
+      // case, but a full page containing outsiders can hide local favorites.
+      final limit = _allFiles.length;
+      var records = await _repository.queryFavoriteImages(limit: limit);
+      if (generation != _filterGeneration) return;
+      if (records.length == limit &&
+          records.any((record) => !containsPath(record.filePath))) {
+        final total = await _repository.getFavoriteCount();
+        if (generation != _filterGeneration) return;
+        if (total > limit) {
+          records = await _repository.queryFavoriteImages(limit: total);
+          if (generation != _filterGeneration) return;
+        }
+      }
       _filteredFiles = [
         for (final record in records)
-          if (pathToFile[galleryFilePathKey(record.filePath)] != null)
-            pathToFile[galleryFilePathKey(record.filePath)]!,
+          if (_byPath[galleryFilePathKey(record.filePath)] case final path?)
+            File(path),
       ];
       return;
     }
@@ -209,11 +225,12 @@ class LocalGalleryQuery {
 
   Future<List<LocalImageRecord>> getPage(int page, {int? pageSize}) async {
     final effectivePageSize = pageSize ?? _pageSize;
-    final totalPages = (effectiveFiles.length / effectivePageSize).ceil();
-    if (page < 0 || (totalPages > 0 && page >= totalPages)) return [];
+    final files = effectiveFiles;
+    if (page < 0 || effectivePageSize <= 0 || files.isEmpty) return [];
+    if (page > (files.length - 1) ~/ effectivePageSize) return [];
     final start = page * effectivePageSize;
-    final end = min(start + effectivePageSize, effectiveFiles.length);
-    return _repository.loadRecords(effectiveFiles.sublist(start, end));
+    final end = min(start + effectivePageSize, files.length);
+    return _repository.loadRecords(files.sublist(start, end));
   }
 
   Future<LocalGalleryQueryPage> queryPage({
@@ -289,6 +306,7 @@ class LocalGalleryQuery {
     if (operationId != null) _filterService.cancelFilter(operationId);
     _activeFilterOperationId = null;
     _allFiles = [];
+    _tracked = null;
     folderCounts.replaceFiles(const []);
     _filteredFiles = [];
     _fileListGeneration++;

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../../core/cache/local_file_image.dart';
+import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../data/models/gallery/nai_image_metadata.dart';
 import '../../../../data/services/image_metadata_service.dart';
@@ -48,8 +49,26 @@ class FileImageDetailData extends ImageDetailData {
        _showCopyButton = showCopyButton,
        _showSaveAsButton = showSaveAsButton;
 
+  /// Preserve the original from the generation session even if an existing
+  /// gallery file is externally replaced between viewing and exporting it.
+  Uint8List? get protectedOriginal {
+    final bytes = _cachedBytes;
+    return bytes != null && LfnImageContainer.inspect(bytes).hasMarker
+        ? bytes
+        : null;
+  }
+
   @override
   ImageProvider getImageProvider() {
+    final original = protectedOriginal;
+    if (original != null) {
+      return ResizeImage(
+        MemoryImage(original),
+        width: _maxImageDimension,
+        height: _maxImageDimension,
+        policy: ResizeImagePolicy.fit,
+      );
+    }
     final fileImage = LocalFileImage(filePath);
 
     // 尝试从初始元数据或缓存获取元数据以进行缩放优化
@@ -72,9 +91,15 @@ class FileImageDetailData extends ImageDetailData {
 
         return ResizeImage(fileImage, width: targetWidth, height: targetHeight);
       }
+      if (width > 0 && height > 0) return fileImage;
     }
 
-    return fileImage;
+    return ResizeImage(
+      fileImage,
+      width: _maxImageDimension,
+      height: _maxImageDimension,
+      policy: ResizeImagePolicy.fit,
+    );
   }
 
   @override
@@ -209,5 +234,5 @@ class FileImageDetailData extends ImageDetailData {
   bool get showFavoriteButton => true;
 
   @override
-  bool get preserveOriginalBytesOnSave => false;
+  bool get preserveOriginalBytesOnSave => protectedOriginal != null;
 }

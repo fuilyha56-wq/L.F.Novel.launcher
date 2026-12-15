@@ -5,15 +5,20 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' hide AsyncError;
 
 import '../../core/cache/gallery_cache_manager.dart';
+import '../../core/database/datasources/gallery_data_source.dart';
+import '../../core/database/datasources/gallery_root_index.dart';
 import '../../core/exceptions/gallery_exceptions.dart';
+import '../../core/services/interactive_work_gate.dart';
 import '../../core/utils/app_logger.dart';
 import '../../data/models/gallery/gallery_index_admission.dart';
 import '../../data/models/gallery/local_image_record.dart';
 import '../../data/models/gallery/nai_image_metadata.dart';
-import '../../core/database/datasources/gallery_data_source.dart';
 import '../../data/repositories/gallery_folder_repository.dart';
+import '../../data/services/gallery/gallery_favorite_batch.dart';
 import '../../data/services/gallery/gallery_filter_service.dart';
+import '../../data/services/gallery/gallery_image_files.dart';
 import '../../data/services/gallery/gallery_stream_scanner.dart';
+import '../../data/services/gallery/local_gallery_repository.dart';
 import '../../data/services/gallery/scan_state_manager.dart';
 import '../../data/services/gallery/unified_gallery_service.dart';
 import '../../l10n/app_localizations.dart';
@@ -155,11 +160,55 @@ abstract class LocalGalleryState with _$LocalGalleryState {
 /// 3. 处理错误并转换为友好的错误消息
 @Riverpod(keepAlive: true)
 class LocalGalleryNotifier extends _$LocalGalleryNotifier {
+  LocalGalleryNotifier({
+    void Function(Future<void> Function())? scheduleReconcile,
+  }) : _scheduleReconcile = scheduleReconcile ?? _afterInteraction;
+
+  final void Function(Future<void> Function()) _scheduleReconcile;
+
+  static void _afterInteraction(Future<void> Function() start) {
+    unawaited(
+      InteractiveWorkGate.instance.runWhenIdle(
+        minimumDelay: const Duration(seconds: 1),
+        priority: InteractiveWorkPriority.maintenance,
+        // Only admission is serialized. Do not occupy the global gate for an
+        // entire directory traversal, or thumbnail work behind it will starve.
+        action: () async {
+          unawaited(start());
+        },
+      ),
+    );
+  }
+
   LocalGalleryState? _cachedState;
   LocalGalleryService? _service;
   Future<void>? _initialization;
   Future<int>? _favoriteCountLoad;
   DateTime? _lastSynchronizedAt;
+  GalleryRootView? _indexedView;
+  Future<GalleryRootView?>? _openingRoot;
+  final _repository = LocalGalleryRepository(dataSource: GalleryDataSource());
+
+  Future<GalleryRootView?> _openRoot() async {
+    final source = GalleryDataSource();
+    if (!source.isInitialized) return null;
+    final path = await GalleryFolderRepository.instance.getRootPath();
+    if (path == null ||
+        path.trim().isEmpty ||
+        !await Directory(path).exists()) {
+      return null;
+    }
+    return source.roots.open(LocalGalleryRepository.rootKey(path));
+  }
+
+  Future<GalleryRootView?> _tryIndex() =>
+      _openingRoot ??= _openRoot().catchError((Object error) {
+        AppLogger.w(
+          'Gallery index unavailable (${error.runtimeType})',
+          'LocalGallery',
+        );
+        return null;
+      });
   int _filterRequestSerial = 0;
   _GalleryPageRead? _pageRead;
   int _groupRequestSerial = 0;
@@ -168,6 +217,12 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
 
   DateTime? get lastSynchronizedAt => _lastSynchronizedAt;
 
+  GalleryDirectorySnapshot? get latestListing {
+    final service = _service;
+    if (state.error != null || service is! LocalGalleryServiceImpl) return null;
+    return service.lastListing;
+  }
+
   @override
   LocalGalleryState build() {
     if (_cachedState != null) return _cachedState!;
@@ -175,6 +230,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
   }
 
   void _setState(LocalGalleryState newState) {
+    if (!ref.mounted) return;
     _cachedState = newState;
     state = newState;
   }
@@ -184,7 +240,27 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
     final cached = _service;
     if (cached != null) return cached;
 
-    await ref.read(galleryServiceProvider.notifier).ensureInitialized();
+    final notifier = ref.read(galleryServiceProvider.notifier);
+    if (!state.isInitialized && state.isIndexing) {
+      final timer = Stopwatch()..start();
+      notifier.registerPreview((records) {
+        if (!ref.mounted ||
+            state.isInitialized ||
+            state.hasFilters ||
+            state.isGroupedView ||
+            records.isEmpty) {
+          return;
+        }
+        AppLogger.i(
+          'galleryPreview rows=${records.length} '
+              'ms=${timer.elapsedMilliseconds}',
+          'LocalGallery',
+        );
+        _setState(state.copyWith(currentImages: records));
+      });
+    }
+    await notifier.ensureInitialized();
+    if (!ref.mounted) throw const GalleryNotInitializedException();
     final service = ref.read(galleryServiceProvider);
     if (service is ErrorGalleryService) {
       throw GalleryDatabaseException(
@@ -196,7 +272,25 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
         message: 'Gallery service initialization completed without readiness',
       );
     }
+    if (_service == service) return service;
     _service = service;
+    _favoriteCountLoad = null;
+    _indexedView = null;
+    _openingRoot = null;
+    if (service is LocalGalleryServiceImpl && service.lastListing != null) {
+      final listing = service.lastListing!;
+      unawaited(
+        ref
+            .read(galleryCategoryNotifierProvider.notifier)
+            .syncListing(listing)
+            .catchError((Object error) {
+              AppLogger.w(
+                'Gallery folder sync skipped (${error.runtimeType})',
+                'LocalGallery',
+              );
+            }),
+      );
+    }
     await _flushDeferredAdmissions(service);
     await _flushDeferredRemovals(service);
     return service;
@@ -265,9 +359,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
 
     late final Future<void> operation;
     operation = _initialize().whenComplete(() {
-      if (state.error != null && identical(_initialization, operation)) {
-        _initialization = null;
-      }
+      if (identical(_initialization, operation)) _initialization = null;
     });
     _initialization = operation;
     return operation;
@@ -284,7 +376,37 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
     );
 
     try {
+      final timer = Stopwatch()..start();
+      if (_service == null && !state.hasFilters && !state.isGroupedView) {
+        final view = await _tryIndex();
+        if (!ref.mounted) return;
+        if (view != null &&
+            view.total > 0 &&
+            _service == null &&
+            _deferredAdmissions.isEmpty &&
+            _deferredRemovals.isEmpty &&
+            !state.hasFilters &&
+            !state.isGroupedView) {
+          _indexedView = view;
+          _setState(state.copyWith(isInitialized: true));
+          await loadPage(0);
+          if (!ref.mounted) return;
+          _setState(state.copyWith(isIndexing: false, isPageLoading: false));
+          if (state.error == null) {
+            _lastSynchronizedAt = DateTime.now();
+            final indexed = _indexedView == view;
+            AppLogger.i(
+              'firstGalleryPage indexed=$indexed rows=${state.currentImages.length} '
+                  'ms=${timer.elapsedMilliseconds}',
+              'LocalGallery',
+            );
+            if (indexed) _scheduleReconcile(() => _reconcile(view));
+          }
+          return;
+        }
+      }
       final service = await getService();
+      if (!ref.mounted) return;
 
       // 检测是否为首次大量索引
       final totalCount = service.totalCount;
@@ -313,10 +435,17 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
       // 加载首页
       await loadPage(0);
 
+      if (!ref.mounted) return;
+      AppLogger.i(
+        'firstGalleryPage indexed=false rows=${state.currentImages.length} '
+            'ms=${timer.elapsedMilliseconds}',
+        'LocalGallery',
+      );
       // 后台扫描（通过服务层自动处理）
       _setState(state.copyWith(isIndexing: false, isPageLoading: false));
       _lastSynchronizedAt = DateTime.now();
     } on GalleryPermissionDeniedException catch (e) {
+      if (!ref.mounted) return;
       AppLogger.e('Gallery permission denied', e, null, 'LocalGalleryNotifier');
       _setState(
         state.copyWith(
@@ -329,6 +458,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
         ),
       );
     } on GalleryScanException catch (e) {
+      if (!ref.mounted) return;
       AppLogger.e('Gallery scan failed', e, null, 'LocalGalleryNotifier');
       _setState(
         state.copyWith(
@@ -342,6 +472,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
         ),
       );
     } catch (e) {
+      if (!ref.mounted) return;
       AppLogger.e(
         'Failed to initialize gallery',
         e,
@@ -365,6 +496,36 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
   // ============================================================
   // 数据加载
   // ============================================================
+
+  Future<void> _reconcile(GalleryRootView view) async {
+    if (!ref.mounted || _indexedView != view) return;
+    try {
+      final service = await getService();
+      if (!ref.mounted || state.hasFilters || state.isGroupedView) return;
+      _favoriteCountLoad = null;
+      _lastSynchronizedAt = DateTime.now();
+      final previous = state.currentImages.firstOrNull;
+      final page = state.currentPage;
+      if (_pageRead != null) return; // A newer page request owns its result.
+      final anchored =
+          service is LocalGalleryServiceImpl && previous != null && page > 0
+          ? service.pageContaining(previous.path, state.pageSize)
+          : null;
+      await loadPage(anchored ?? page, showLoading: false);
+    } catch (error) {
+      if (!ref.mounted) return;
+      _openingRoot = null;
+      _lastSynchronizedAt = null;
+      _setState(
+        state.copyWith(
+          error: LocalGalleryError(
+            LocalGalleryErrorCode.refreshFailed,
+            details: error.runtimeType.toString(),
+          ),
+        ),
+      );
+    }
+  }
 
   /// 加载指定页面
   ///
@@ -408,12 +569,87 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
     return state;
   }
 
+  Future<bool> _tryReadIndexedPage(
+    GalleryRootView view,
+    _GalleryPageRead request,
+  ) async {
+    try {
+      final size = state.pageSize;
+      final pages = (view.total / size).ceil();
+      final page = request.page.clamp(0, pages - 1);
+      final files = await view.read(page, size);
+      if (!ref.mounted || request != _pageRead || _indexedView != view) {
+        return false;
+      }
+      final root = await GalleryFolderRepository.instance.getRootPath();
+      if (root == null || LocalGalleryRepository.rootKey(root) != view.key) {
+        return false;
+      }
+      final expected = page == pages - 1 ? view.total - page * size : size;
+      if (files.length != expected ||
+          files.any((file) => !GalleryImageFiles.accepts(root, file.path))) {
+        throw const FormatException('Incomplete or stale root snapshot');
+      }
+      final records = await _repository.loadIndexedRecords(files);
+      if (!ref.mounted ||
+          request != _pageRead ||
+          _indexedView != view ||
+          records.isEmpty ||
+          state.hasFilters ||
+          state.isGroupedView) {
+        return false;
+      }
+      _setState(
+        state.copyWith(
+          currentImages: records,
+          currentPage: page,
+          totalPages: pages,
+          totalCount: view.total,
+          filteredCount: view.total,
+          isLoading: false,
+          isPageLoading: false,
+          error: null,
+        ),
+      );
+      return true;
+    } catch (error) {
+      if (!ref.mounted || request != _pageRead) return false;
+      AppLogger.w(
+        'Gallery snapshot unavailable (${error.runtimeType})',
+        'LocalGallery',
+      );
+      try {
+        await view.markForRebuild();
+      } catch (failure) {
+        // An offline database must not prevent the live directory fallback.
+        AppLogger.w(
+          'Snapshot reset failed (${failure.runtimeType})',
+          'LocalGallery',
+        );
+      }
+      return false;
+    }
+  }
+
   Future<void> _loadRequestedPage(_GalleryPageRead request) async {
     AsyncError? failure;
     try {
-      await _readPage(await getService(), request);
+      final view = _indexedView;
+      if (view != null &&
+          !state.hasFilters &&
+          !state.isGroupedView &&
+          await _tryReadIndexedPage(view, request)) {
+        return;
+      }
+      if (!ref.mounted || request != _pageRead) return;
+      _indexedView = null;
+      _openingRoot = null;
+      final service = await getService();
+      if (ref.mounted && request == _pageRead) {
+        await _readPage(service, request);
+      }
     } catch (error, stackTrace) {
-      if (request != _pageRead) return;
+      if (!ref.mounted || request != _pageRead) return;
       failure = AsyncError(error, stackTrace);
       AppLogger.e(
         'Failed to load page ${request.page}: ${error.runtimeType}',
@@ -460,7 +696,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
         records = fallback;
       }
     }
-    if (request != _pageRead) return;
+    if (!ref.mounted || request != _pageRead) return;
     _setState(
       state.copyWith(
         currentImages: records,
@@ -496,15 +732,20 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
       // 共享服务已被别处初始化时，页面初始化只读它的内存列表，还得真正刷一次磁盘。
       final serviceWasReady = ref.read(galleryServiceProvider).isInitialized;
       await initialize();
-      if (!serviceWasReady || !state.isInitialized) return;
+      if (!ref.mounted || !serviceWasReady || !state.isInitialized) return;
     }
 
     try {
+      final wasIndexed = _indexedView != null;
       final service = await getService();
-      await service.refresh(scan: scan);
+      // A light refresh can reuse the initialization walk. An explicit
+      // metadata retry must still run when the file count did not change.
+      if (!wasIndexed || scan) await service.refresh(scan: scan);
+      if (!ref.mounted) return;
 
       // 重新应用当前过滤
       await service.applyFilter(state.filterCriteria);
+      if (!ref.mounted) return;
 
       _setState(
         state.copyWith(
@@ -518,6 +759,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
       _favoriteCountLoad = null;
       _lastSynchronizedAt = DateTime.now();
     } on GalleryScanException catch (e) {
+      if (!ref.mounted) return;
       _setState(
         state.copyWith(
           error: LocalGalleryError(
@@ -528,6 +770,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
         ),
       );
     } catch (e) {
+      if (!ref.mounted) return;
       _setState(
         state.copyWith(
           error: LocalGalleryError(
@@ -559,6 +802,8 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
       for (final filePath in filePaths) {
         _deferredAdmissions[galleryFilePathKey(filePath)] = filePath;
       }
+      final view = _indexedView;
+      if (view != null) unawaited(_reconcile(view));
       return GalleryIndexAdmission.deferred;
     }
 
@@ -584,6 +829,22 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
         final key = galleryFilePathKey(filePath);
         _deferredAdmissions.remove(key);
         _deferredRemovals[key] = filePath;
+      }
+      final view = _indexedView;
+      if (view != null) {
+        _finishPageRead();
+        _setState(
+          state.copyWith(
+            currentImages: [
+              for (final image in state.currentImages)
+                if (!_deferredRemovals.containsKey(
+                  galleryFilePathKey(image.path),
+                ))
+                  image,
+            ],
+          ),
+        );
+        await _reconcile(view);
       }
       return;
     }
@@ -818,6 +1079,10 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
     if (state.pageSize == size) return;
 
     _setState(state.copyWith(pageSize: size, currentPage: 0));
+    if (_indexedView != null && !state.hasFilters && !state.isGroupedView) {
+      await loadPage(0);
+      return;
+    }
 
     // 更新服务层的分页大小
     try {
@@ -1186,6 +1451,12 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
     }
   }
 
+  final _favoriteBatch = GalleryFavoriteBatch(GalleryDataSource());
+
+  Future<bool> historyFavorite(String path) => GalleryDataSource().isInitialized
+      ? _favoriteBatch.read(path)
+      : Future<bool>.value(false);
+
   Future<bool> isFavorite(String filePath) async {
     try {
       final service = await getService();
@@ -1203,8 +1474,14 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
     late final Future<int> operation;
     operation = () async {
       try {
-        final service = await getService();
-        return await service.getFavoriteCount();
+        if (_service == null) {
+          // The sidebar is built before the page's permission check. Never
+          // wake a full scan from this badge, even on an uncached root.
+          final view = _indexedView ?? await _tryIndex();
+          if (view != null) return await view.countFavorites();
+          if (_service == null) return 0;
+        }
+        return await _service!.getFavoriteCount();
       } catch (e) {
         if (identical(_favoriteCountLoad, operation)) {
           _favoriteCountLoad = null;

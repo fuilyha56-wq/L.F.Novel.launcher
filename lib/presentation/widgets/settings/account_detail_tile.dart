@@ -97,7 +97,9 @@ class AccountDetailTile extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        account.accountType == AccountType.credentials
+                        account.isLfn
+                            ? 'LFN · ${account.lfnOrigin ?? ''}'
+                            : account.accountType == AccountType.credentials
                             ? account.maskedEmail
                             : context.l10n.settings_tokenAccount,
                         style: theme.textTheme.bodySmall?.copyWith(

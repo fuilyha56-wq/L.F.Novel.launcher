@@ -55,6 +55,7 @@ class AgentResourceDropRegion extends ConsumerStatefulWidget {
     required this.onDropImages,
     required this.child,
     this.enabled = true,
+    this.isCurrentSession,
     this.readExternalImage = readExternalDropImage,
   });
 
@@ -62,6 +63,7 @@ class AgentResourceDropRegion extends ConsumerStatefulWidget {
   final Future<void> Function(List<DroppedFileData> files) onDropImages;
   final Widget child;
   final bool enabled;
+  final bool Function()? isCurrentSession;
   final AgentChatExternalImageReader readExternalImage;
 
   @override
@@ -99,6 +101,9 @@ class _AgentResourceDropRegionState
 
   Future<void> _handleDrop(PerformDropEvent event) async {
     _setHovering(false);
+    final session = widget.isCurrentSession;
+    bool current() => mounted && widget.enabled && (session?.call() ?? true);
+    if (!current()) return;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     final l10n = context.l10n;
     final items = List<DropItem>.unmodifiable(event.session.items);
@@ -109,13 +114,16 @@ class _AgentResourceDropRegionState
     try {
       final payloads = await reader.read(items);
       _setReadingExternal(false);
-      final failures = await _addToComposer(payloads);
-      if (failures.isNotEmpty) {
+      if (!current()) return;
+      final failures = await _addToComposer(payloads, current);
+      if (current() && failures.isNotEmpty) {
         _reportFailures(overlay, l10n, failures, items.length);
       }
     } catch (error, stack) {
       AppLogger.e('Agent resource drop failed', error, stack, 'CardDrag');
-      AppToast.errorOnOverlay(overlay, '${l10n.common_error}: $error');
+      if (current()) {
+        AppToast.errorOnOverlay(overlay, '${l10n.common_error}: $error');
+      }
     } finally {
       _setReadingExternal(false);
     }
@@ -125,7 +133,8 @@ class _AgentResourceDropRegionState
   AgentChatDropReader _dropReaderFor(List<DropItem> items) {
     final database =
         items.any(
-          (item) => galleryInternalDragPathFromLocalData(item.localData) != null,
+          (item) =>
+              galleryInternalDragPathFromLocalData(item.localData) != null,
         )
         ? ref.read(databaseManagerProvider.future)
         : null;
@@ -138,6 +147,7 @@ class _AgentResourceDropRegionState
 
   Future<List<({Object error, StackTrace stackTrace})>> _addToComposer(
     List<AgentChatDropPayload> payloads,
+    bool Function() current,
   ) async {
     final images = [
       for (final payload in payloads)
@@ -148,7 +158,11 @@ class _AgentResourceDropRegionState
         if (payload is AgentChatDroppedResource) payload.reference,
     ];
     if (images.isNotEmpty) await widget.onDropImages(images);
-    final added = await ImageCardBatchResult.execute(references, widget.onDrop);
+    final added = await ImageCardBatchResult.execute(references, (
+      reference,
+    ) async {
+      if (current()) await widget.onDrop(reference);
+    });
     return [
       for (final payload in payloads)
         if (payload is AgentChatDropFailure)

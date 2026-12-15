@@ -1,14 +1,25 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/cache/online_gallery_image_cache_manager.dart';
+import '../../../core/lfn/lfn_image_container.dart';
+import '../../../core/save_naming/image_save_naming.dart';
 import '../../../core/services/file_export_service.dart';
+import '../../../core/services/image_save_as_service.dart';
+import '../../../data/services/lfn/artifacts/lfn_artifacts.dart';
+import '../../../data/services/online_gallery/lfn_gallery_access.dart';
+import '../../providers/online_gallery_dependencies.dart'
+    show lfnGalleryAccessProvider;
+import '../../widgets/lfn/lfn_image_outputs.dart';
+import '../../widgets/settings/lfn_account_entry.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/media_mime_type.dart';
@@ -54,15 +65,25 @@ class OnlineGalleryDetailLauncher {
     GalleryItem item, {
     GalleryDetail? preloadedDetail,
   }) async {
+    final isLfn = item.sourceId == GallerySourceId.lfn;
+    final access = isLfn ? ref.read(lfnGalleryAccessProvider) : null;
+    if (access != null && !access.allows(item)) return;
     final pendingDetails =
         controller?.pendingGalleryDetails ?? _standalonePendingDetails;
     if (!pendingDetails.add(item.stableKey)) return;
     final galleryNotifier = ref.read(onlineGalleryNotifierProvider.notifier);
     try {
       final detail =
-          preloadedDetail ??
+          (isLfn ? null : preloadedDetail) ??
           await _loadGalleryDetailWithProgress(context, item);
       if (detail == null) return;
+      if (access != null) {
+        if (!access.allows(detail.item) ||
+            detail.item.stableKey != item.stableKey) {
+          return;
+        }
+        item = detail.item;
+      }
       if (item.sourceId == GallerySourceId.quickTagCloud) {
         try {
           await galleryNotifier.recordQuickTagCloudViewed(item);
@@ -95,125 +116,225 @@ class OnlineGalleryDetailLauncher {
         context: context,
         showHeader: false,
         dialogWidth: 960,
-        builder: (dialogContext, _) => GalleryDetailDialog(
-          embedded: true,
-          item: item,
-          detail: detail,
-          isFavorited: isFavorited,
-          favoriteLoading: galleryState.favoriteLoadingPostKeys.contains(
-            stableKey,
-          ),
-          canUseGenerationActions: projection.hasUsableOutput,
-          prefetchCoordinator: controller?.prefetchCoordinator,
-          canToggleFavorite: true,
-          labels: GalleryDetailDialogLabels(
-            sourceName: item.sourceId == GallerySourceId.quickTagCloud
-                ? l10n.onlineGallery_sourceQuickTagCloud
-                : item.sourceId.label,
-            untitled: l10n.onlineGallery_codexUntitled,
-            codex: l10n.onlineGallery_codexLabel,
-            category: l10n.common_category,
-            positivePrompt: l10n.onlineGallery_codexPrompt,
-            negativePrompt: l10n.onlineGallery_codexNegativePrompt,
-            characterPrompts: l10n.onlineGallery_codexCharacterPrompts,
-            note: l10n.onlineGallery_codexNote,
-            rawTags: l10n.onlineGallery_tags,
-            artists: l10n.onlineGallery_artists,
-            characters: l10n.onlineGallery_characters,
-            copyrights: l10n.onlineGallery_copyrights,
-            general: l10n.onlineGallery_general,
-            metadata: l10n.onlineGallery_metadata,
-            tagContextMenuTooltip: l10n.onlineGallery_tagContextMenuTooltip,
-            outputFilteredTagTooltip:
-                l10n.onlineGallery_outputFilteredTagTooltip,
-            author: l10n.onlineGallery_codexAuthor,
-            imageFile: l10n.onlineGallery_codexImageFile,
-            originalFile: l10n.onlineGallery_codexOriginalFile,
-            declaredSource: l10n.onlineGallery_codexDeclaredSource,
-            contributors: l10n.onlineGallery_codexContributors,
-            noImage: l10n.onlineGallery_codexNoImage,
-            noImageDescription: l10n.onlineGallery_codexNoImageDescription,
-            imageLoadFailed: l10n.detail_imageLoadFailed,
-            retry: l10n.common_retry,
-            zoomHint: l10n.onlineGallery_pinchToZoom,
-            copyPrompt: l10n.onlineGallery_copyPrompt,
-            addFavorite: l10n.common_favorite,
-            removeFavorite: l10n.common_unfavorite,
-            openSource: l10n.onlineGallery_codexOpenSource,
-            sendToGenerate: item.sourceId == GallerySourceId.quickTagCloud
-                ? l10n.onlineGallery_codexSendToGeneration
-                : l10n.onlineGallery_sendToTextToImage,
-            addToQueue: item.sourceId == GallerySourceId.quickTagCloud
-                ? l10n.onlineGallery_codexAddToQueue
-                : l10n.onlineGallery_addToQueue,
-            downloadOriginal: item.sourceId == GallerySourceId.quickTagCloud
-                ? l10n.onlineGallery_codexDownloadOriginal
-                : l10n.common_download,
-            downloadAndWatermark: l10n.watermark_actionDownloadCreate,
-            previousImage: l10n.onlineGallery_previousPage,
-            nextImage: l10n.onlineGallery_nextPage,
-            close: l10n.common_close,
-            emptyValue: l10n.common_emptyValue,
-            imageCounter: (current, total) => '$current / $total',
-            multipleImages: l10n.onlineGallery_multipleImages,
-            views: l10n.onlineGallery_views,
-            favoriteCount: l10n.onlineGallery_favCount,
-            rating: l10n.onlineGallery_ratingLabel,
-            score: l10n.onlineGallery_score,
-            downloadAll: l10n.onlineGallery_downloadAllMedia,
-            sendToReverse: l10n.onlineGallery_sendToReversePrompt,
-          ),
-          onCopyPrompt: (media) =>
-              unawaited(_showPromptCopy(context, item, detail, media)),
-          onToggleFavorite: () => toggleFavorite(context, item),
-          onOpenSource: () => unawaited(
-            _openCodexSource(
-              context,
-              detail.sourceUrl?.trim().isNotEmpty == true
-                  ? detail.sourceUrl
-                  : item.postUrl,
-            ),
-          ),
-          onSendToGenerate: (media) {
-            unawaited(
-              _sendDetailToGenerationWithOptions(
-                context,
-                item,
-                _projectionFor(item, detail, media),
-                media,
+        builder: (dialogContext, _) => Consumer(
+          builder: (ctx, dialogRef, _) {
+            if (access != null &&
+                (dialogRef.watch(
+                          onlineGalleryNotifierProvider.select(
+                            (s) => s.lfnScope,
+                          ),
+                        ) !=
+                        access.scope ||
+                    !access.allows(item))) {
+              return TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(l10n.lfnGalleryUnavailable),
+              );
+            }
+            return GalleryDetailDialog(
+              embedded: true,
+              imageOutputs: access == null
+                  ? null
+                  : (media) => LfnImageOutputs.online(
+                      context: ctx,
+                      ref: dialogRef,
+                      isCurrent: () =>
+                          ctx.mounted &&
+                          access.canExport(item) &&
+                          media.metadata['hasOriginal'] == true,
+                      loadBytes: () => _verifiedLfnBytes(ctx, access, item),
+                    ),
+              item: item,
+              detail: detail,
+              isFavorited: isFavorited,
+              favoriteLoading: galleryState.favoriteLoadingPostKeys.contains(
+                stableKey,
               ),
+              canUseGenerationActions: projection.hasUsableOutput,
+              prefetchCoordinator: controller?.prefetchCoordinator,
+              canToggleFavorite: true,
+              labels: GalleryDetailDialogLabels(
+                sourceName: isLfn
+                    ? l10n.lfnGallerySource
+                    : item.sourceId == GallerySourceId.quickTagCloud
+                    ? l10n.onlineGallery_sourceQuickTagCloud
+                    : item.sourceId.label,
+                untitled: l10n.onlineGallery_codexUntitled,
+                codex: l10n.onlineGallery_codexLabel,
+                category: l10n.common_category,
+                positivePrompt: l10n.onlineGallery_codexPrompt,
+                negativePrompt: l10n.onlineGallery_codexNegativePrompt,
+                characterPrompts: l10n.onlineGallery_codexCharacterPrompts,
+                note: l10n.onlineGallery_codexNote,
+                rawTags: l10n.onlineGallery_tags,
+                artists: l10n.onlineGallery_artists,
+                characters: l10n.onlineGallery_characters,
+                copyrights: l10n.onlineGallery_copyrights,
+                general: l10n.onlineGallery_general,
+                metadata: l10n.onlineGallery_metadata,
+                tagContextMenuTooltip: l10n.onlineGallery_tagContextMenuTooltip,
+                outputFilteredTagTooltip:
+                    l10n.onlineGallery_outputFilteredTagTooltip,
+                author: l10n.onlineGallery_codexAuthor,
+                imageFile: l10n.onlineGallery_codexImageFile,
+                originalFile: l10n.onlineGallery_codexOriginalFile,
+                declaredSource: l10n.onlineGallery_codexDeclaredSource,
+                contributors: l10n.onlineGallery_codexContributors,
+                noImage: l10n.onlineGallery_codexNoImage,
+                noImageDescription: l10n.onlineGallery_codexNoImageDescription,
+                imageLoadFailed: l10n.detail_imageLoadFailed,
+                retry: l10n.common_retry,
+                zoomHint: l10n.onlineGallery_pinchToZoom,
+                copyPrompt: l10n.onlineGallery_copyPrompt,
+                addFavorite: l10n.common_favorite,
+                removeFavorite: l10n.common_unfavorite,
+                openSource: l10n.onlineGallery_codexOpenSource,
+                sendToGenerate: item.sourceId == GallerySourceId.quickTagCloud
+                    ? l10n.onlineGallery_codexSendToGeneration
+                    : l10n.onlineGallery_sendToTextToImage,
+                addToQueue: item.sourceId == GallerySourceId.quickTagCloud
+                    ? l10n.onlineGallery_codexAddToQueue
+                    : l10n.onlineGallery_addToQueue,
+                downloadOriginal: item.sourceId == GallerySourceId.quickTagCloud
+                    ? l10n.onlineGallery_codexDownloadOriginal
+                    : l10n.common_download,
+                downloadAndWatermark: l10n.watermark_actionDownloadCreate,
+                previousImage: l10n.onlineGallery_previousPage,
+                nextImage: l10n.onlineGallery_nextPage,
+                close: l10n.common_close,
+                emptyValue: l10n.common_emptyValue,
+                imageCounter: (current, total) => '$current / $total',
+                multipleImages: l10n.onlineGallery_multipleImages,
+                views: l10n.onlineGallery_views,
+                favoriteCount: l10n.onlineGallery_favCount,
+                rating: l10n.onlineGallery_ratingLabel,
+                score: l10n.onlineGallery_score,
+                downloadAll: l10n.onlineGallery_downloadAllMedia,
+                sendToReverse: l10n.onlineGallery_sendToReversePrompt,
+              ),
+              onCopyPrompt: (media) => unawaited(
+                _showPromptCopy(isLfn ? ctx : context, item, detail, media),
+              ),
+              onToggleFavorite: () => toggleFavorite(context, item),
+              onOpenSource: () => unawaited(
+                _openCodexSource(
+                  context,
+                  detail.sourceUrl?.trim().isNotEmpty == true
+                      ? detail.sourceUrl
+                      : item.postUrl,
+                ),
+              ),
+              onSendToGenerate: (media) {
+                if (!_current(item)) return;
+                unawaited(
+                  _sendDetailToGenerationWithOptions(
+                    isLfn ? ctx : context,
+                    item,
+                    _projectionFor(item, detail, media),
+                    media,
+                  ),
+                );
+              },
+              onAddToQueue: (media) async {
+                if (!_current(item)) return;
+                await _addCodexDetailToQueue(
+                  isLfn ? ctx : context,
+                  item,
+                  _projectionFor(item, detail, media),
+                );
+              },
+              onDownloadCurrentOriginal: (media) => access == null
+                  ? _downloadCodexMedia(context, item, media)
+                  : _saveLfn(ctx, access, item),
+              onDownloadAndWatermark: !isLfn && watermarkEnabled
+                  ? (media) => _downloadAndWatermark(context, item, media)
+                  : null,
+              onTagSearch: (tag) {
+                controller?.searchController.text = tag;
+                galleryNotifier.search(tag);
+              },
+              onBlacklistChanged: () => galleryNotifier.refresh(),
+              onDownloadAll: isLfn
+                  ? null
+                  : (media) => _downloadGalleryMediaBatch(context, item, media),
+              onSendToReverse: isLfn
+                  ? null
+                  : (media) => _sendGalleryMediaToReverse(context, item, media),
             );
           },
-          onAddToQueue: (media) => _addCodexDetailToQueue(
-            context,
-            item,
-            _projectionFor(item, detail, media),
-          ),
-          onDownloadCurrentOriginal: (media) =>
-              _downloadCodexMedia(context, item, media),
-          onDownloadAndWatermark: watermarkEnabled
-              ? (media) => _downloadAndWatermark(context, item, media)
-              : null,
-          onTagSearch: (tag) {
-            controller?.searchController.text = tag;
-            galleryNotifier.search(tag);
-          },
-          onBlacklistChanged: () => galleryNotifier.refresh(),
-          onDownloadAll: (media) =>
-              _downloadGalleryMediaBatch(context, item, media),
-          onSendToReverse: (media) =>
-              _sendGalleryMediaToReverse(context, item, media),
         ),
       );
     } catch (error) {
       if (context.mounted) {
         AppToast.error(
           context,
-          '${context.l10n.onlineGallery_loadFailed}: $error',
+          isLfn
+              ? context.l10n.lfnGalleryUnavailable
+              : '${context.l10n.onlineGallery_loadFailed}: $error',
         );
       }
     } finally {
       pendingDetails.remove(item.stableKey);
+    }
+  }
+
+  Future<Uint8List> _verifiedLfnBytes(
+    BuildContext ctx,
+    LfnGalleryAccess access,
+    GalleryItem item, {
+    bool export = false,
+  }) async {
+    bool active() => ctx.mounted && access.canExport(item);
+    if (!active()) throw const LfnProtectedImageException();
+    final verified = await access.readImage(
+      item,
+      CancelToken(),
+      large: true,
+      outputCurrent: active,
+      guestExport: export,
+    );
+    if (!active()) throw const LfnProtectedImageException();
+    return verified;
+  }
+
+  Future<void> _saveLfn(
+    BuildContext ctx,
+    LfnGalleryAccess access,
+    GalleryItem item,
+  ) async {
+    final session = access.session;
+    final l = ctx.l10n;
+    try {
+      final verified = await _verifiedLfnBytes(
+        ctx,
+        access,
+        item,
+        export: session == null,
+      );
+      if (!ctx.mounted || !access.allows(item)) return;
+      final path = session == null
+          ? await ImageSaveAsService.saveOne(
+              ImageSaveAsSource(bytes: verified, preserveOriginalBytes: true),
+              dialogTitle: l.common_download,
+              naming: ImageSaveNaming.standard,
+              preventOverwrite: true,
+            )
+          : await LfnArtifacts.saveOriginal(session, verified);
+      if (path != null && ctx.mounted && access.allows(item)) {
+        AppToast.success(ctx, l.image_savedAsToChosenLocation);
+      }
+    } on LfnProtectedImageException {
+      if (!ctx.mounted || !access.allows(item)) return;
+      if (session == null) {
+        AppToast.info(ctx, l.lfnGalleryGuest);
+        await showLfnAccountEntry(ctx);
+      } else {
+        AppToast.error(ctx, l.lfnGalleryUnavailable);
+      }
+    } catch (_) {
+      if (ctx.mounted && access.allows(item)) {
+        AppToast.error(ctx, l.lfnGalleryUnavailable);
+      }
     }
   }
 
@@ -262,6 +383,11 @@ class OnlineGalleryDetailLauncher {
     }
   }
 
+  bool _current(GalleryItem item) =>
+      context.mounted &&
+      (item.sourceId != GallerySourceId.lfn ||
+          ref.read(lfnGalleryAccessProvider).allows(item));
+
   GalleryPromptProjection _projectionFor(
     GalleryItem item,
     GalleryDetail detail,
@@ -280,7 +406,11 @@ class OnlineGalleryDetailLauncher {
     GalleryDetail detail,
     GalleryMedia? media,
   ) async {
+    if (!_current(item)) return;
     final projection = _projectionFor(item, detail, media);
+    if (item.sourceId == GallerySourceId.lfn && !projection.hasUsableOutput) {
+      return;
+    }
     final preferredCategories = ref
         .read(onlineGalleryPromptTagSettingsProvider)
         .categories
@@ -294,7 +424,7 @@ class OnlineGalleryDetailLauncher {
       projection: projection.copy,
       initialSelection: initialSelection,
     );
-    if (selection == null || !dialogContext.mounted) return;
+    if (selection == null || !dialogContext.mounted || !_current(item)) return;
     final text = projection.copy.buildText(selection);
     if (text.isEmpty) return;
     await _copyCodexText(text, dialogContext.l10n.onlineGallery_copyPrompt);
@@ -512,18 +642,24 @@ class OnlineGalleryDetailLauncher {
     GalleryPromptProjection projection,
     GalleryMedia? media,
   ) async {
+    if (item.sourceId == GallerySourceId.lfn && !projection.hasUsableOutput) {
+      return;
+    }
     final promptTransfer = ref.read(generationPromptTransferServiceProvider);
     final configuration = item.sourceId == GallerySourceId.aiTag
         ? _replacementConfigurationFor(media)
+        : item.sourceId == GallerySourceId.lfn
+        ? _lfnConfiguration(media)
         : null;
     Set<GenerationTransferSetting>? selectedSettings;
-    if (item.sourceId == GallerySourceId.aiTag) {
+    if (item.sourceId == GallerySourceId.aiTag || configuration != null) {
       selectedSettings = await GalleryGenerationTransferDialog.show(
         dialogContext,
         configuration: configuration,
       );
       if (selectedSettings == null || !dialogContext.mounted) return;
     }
+    if (!_current(item)) return;
     _sendCodexDetailToGeneration(
       dialogContext,
       item,
@@ -532,6 +668,30 @@ class OnlineGalleryDetailLauncher {
       configuration: configuration,
       configurationSettings: selectedSettings,
     );
+  }
+
+  GenerationTransferConfiguration? _lfnConfiguration(GalleryMedia? media) {
+    final params = media?.generationParametersFor(GallerySourceId.lfn);
+    if (params == null ||
+        params.isEmpty ||
+        media?.metadata['parametersLocked'] != false ||
+        media?.metadata['promptMode'] != 'full') {
+      return null;
+    }
+    final info = AiTagGenerationInfo.tryFromMediaMetadata({
+      'aiTag': {
+        'software': 'NovelAI',
+        ...params,
+        'scheduler': params['noise_schedule'],
+        'cfgScale': params['scale'],
+        'cfgRescale': params['cfg_rescale'],
+        'smea': params['sm'],
+        'smeaDyn': params['sm_dyn'],
+      },
+    });
+    return info == null
+        ? null
+        : GenerationTransferConfiguration.tryFromAiTag(info);
   }
 
   GenerationTransferConfiguration? _replacementConfigurationFor(
@@ -549,6 +709,7 @@ class OnlineGalleryDetailLauncher {
     GalleryItem item,
     GalleryPromptProjection projection,
   ) async {
+    if (!_current(item)) return;
     final prompt = projection.positivePrompt.trim();
     final negativePrompt = projection.negativePrompt.trim();
     final hasCharacterPrompt = projection.characterPrompts.any(
@@ -564,7 +725,9 @@ class OnlineGalleryDetailLauncher {
           prompt: prompt,
           negativePrompt: negativePrompt,
           applyNegativePrompt: negativePrompt.isNotEmpty,
-          thumbnailUrl: item.previewUrl,
+          thumbnailUrl: item.sourceId == GallerySourceId.lfn
+              ? null
+              : item.previewUrl,
           source: ReplicationTaskSource.online,
           characterPrompts: [
             for (final character in projection.characterPrompts)
@@ -578,7 +741,7 @@ class OnlineGalleryDetailLauncher {
         ),
       );
       // 对话框挂在根导航器上，可能比持有 ref 的组件存活更久
-      if (!dialogContext.mounted || !context.mounted) return;
+      if (!dialogContext.mounted || !_current(item)) return;
       final count = ref.read(
         replicationQueueNotifierProvider.select((state) => state.count),
       );
@@ -591,12 +754,14 @@ class OnlineGalleryDetailLauncher {
       );
     } catch (error, stack) {
       AppLogger.e(
-        'Failed to add QuickTagCloud entry to queue',
+        'Failed to add gallery entry to queue',
         '${error.runtimeType}',
         stack,
         'OnlineGallery',
       );
-      if (dialogContext.mounted) showEnqueueErrorToast(dialogContext);
+      if (dialogContext.mounted && _current(item)) {
+        showEnqueueErrorToast(dialogContext);
+      }
     }
   }
 

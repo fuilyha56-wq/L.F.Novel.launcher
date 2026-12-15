@@ -139,8 +139,16 @@ class LocalGalleryScreenController extends ChangeNotifier {
 
   Future<void> refreshGallery({bool scan = true}) async {
     final categories = _ref.read(galleryCategoryNotifierProvider.notifier);
-    await _ref.read(localGalleryNotifierProvider.notifier).refresh(scan: scan);
-    await categories.syncWithFileSystem();
+    final gallery = _ref.read(localGalleryNotifierProvider.notifier);
+    final before = gallery.latestListing;
+    await gallery.refresh(scan: scan);
+    if (!_mounted()) return;
+    final listing = gallery.latestListing;
+    if (listing == null || identical(listing, before)) {
+      await categories.syncWithFileSystem();
+    } else {
+      await categories.syncListing(listing);
+    }
   }
 
   void focusSearch() => searchFocusNode.requestFocus();

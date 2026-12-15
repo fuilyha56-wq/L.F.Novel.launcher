@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../core/services/date_formatting_service.dart';
 import '../../../../../core/utils/localization_extension.dart';
 import '../../../../../data/models/online_gallery/danbooru_post.dart';
+import 'lfn_gallery_controls.dart';
 import '../../../../../data/services/gelbooru_auth_service.dart';
 import '../../../../../data/services/online_gallery/quick_tag_cloud_access.dart';
 import '../../../../adaptive/interaction_policy.dart';
@@ -174,6 +175,7 @@ class OnlineGalleryToolbarSourceControls {
           GallerySourceId.aiTag: 'AI TAG',
           GallerySourceId.quickTagCloud:
               context.l10n.onlineGallery_sourceQuickTagCloud,
+          GallerySourceId.lfn: context.l10n.lfnGallerySource,
         },
         selectedLabel: selectedLabel,
         maxLabelWidth: maxLabelWidth,
@@ -215,6 +217,7 @@ class OnlineGalleryToolbarSourceControls {
           GallerySourceId.aiTag: 'AI TAG',
           GallerySourceId.quickTagCloud:
               context.l10n.onlineGallery_sourceQuickTagCloud,
+          GallerySourceId.lfn: context.l10n.lfnGallerySource,
         },
         selectedLabel: selectedLabel,
         maxLabelWidth: maxLabelWidth,
@@ -235,6 +238,9 @@ class OnlineGalleryToolbarSourceControls {
     OnlineGalleryState state, {
     required bool compact,
   }) {
+    if (state.activeSourceId == GallerySourceId.lfn) {
+      return LfnRatingControl(compact: compact);
+    }
     Widget sourceRatingStatus({
       required IconData icon,
       required String label,
@@ -401,7 +407,19 @@ class OnlineGalleryToolbarSourceControls {
         state.currentCache.hasFavoritesPartialFailure) {
       controls.add(_buildFavoritesPartialFailureNotice(theme, state));
     }
-    if (activeSourceId == GallerySourceId.quickTagCloud) {
+    if (activeSourceId == GallerySourceId.lfn) {
+      if (state.viewMode == GalleryViewMode.search) {
+        controls.add(
+          LfnActivityControls(
+            state: state,
+            wrap: wrapControls,
+            saveScroll: bindings.commands.saveScrollOffset,
+          ),
+        );
+      } else if (state.viewMode == GalleryViewMode.favorites) {
+        controls.add(Text(context.l10n.lfnGalleryLocal));
+      }
+    } else if (activeSourceId == GallerySourceId.quickTagCloud) {
       controls.add(
         QuickTagCloudToolbar(
           favoritesMode: state.viewMode == GalleryViewMode.favorites,

@@ -105,9 +105,13 @@ class AgentChatDraftController {
   Future<void> clearPendingResources() async {
     final current = _readState();
     if (current.pendingResources.isEmpty) return;
-    _writeState(current.copyWith(pendingResources: const []));
+    _writeState(
+      current.copyWith(
+        pendingResources: const [],
+        unavailableResourceKeys: const {},
+      ),
+    );
     await _resourceStore.save(current.activeSessionId, const []);
-    _writeState(_readState().copyWith(unavailableResourceKeys: const {}));
   }
 
   void setComposerText(String value) {
@@ -139,9 +143,15 @@ class AgentChatDraftController {
   }
 
   Future<void> clearComposerText() async {
+    final draft = _readState();
     _composerDraftDirty = false;
     await _composerDraftSaveFuture;
+    if (!_isMounted()) return;
     final current = _readState();
+    if (current.activeSessionId != draft.activeSessionId ||
+        current.composerText != draft.composerText) {
+      return;
+    }
     _writeState(current.copyWith(composerText: ''));
     if (current.activeSessionId.isNotEmpty) {
       await _localStorage.setSetting(
@@ -151,18 +161,27 @@ class AgentChatDraftController {
     }
   }
 
+  bool _sameResourceDraft(AgentChatState snapshot) {
+    if (!_isMounted()) return false;
+    final latest = _readState();
+    return latest.activeSessionId == snapshot.activeSessionId &&
+        identical(latest.pendingResources, snapshot.pendingResources);
+  }
+
   Future<void> refreshPendingResourceAvailability({
     bool resolveExternal = false,
   }) async {
+    if (!_isMounted()) return;
     final current = _readState();
-    if (!_isMounted() || current.pendingResources.isEmpty) {
-      if (_isMounted() && current.unavailableResourceKeys.isNotEmpty) {
+    if (current.pendingResources.isEmpty) {
+      if (current.unavailableResourceKeys.isNotEmpty) {
         _writeState(current.copyWith(unavailableResourceKeys: const {}));
       }
       return;
     }
     final unavailable = <String>{};
     for (final reference in current.pendingResources) {
+      if (!_sameResourceDraft(current)) return;
       var exists = true;
       try {
         final resolver = _createResourceResolver();
@@ -182,13 +201,16 @@ class AgentChatDraftController {
         unavailable.add(AgentChatResourceReferenceCodec.encodeJson(reference));
       }
     }
-    if (_isMounted()) {
+    if (_sameResourceDraft(current)) {
       _writeState(_readState().copyWith(unavailableResourceKeys: unavailable));
     }
   }
 
   Future<bool> validatePendingResourcesForSend() async {
+    if (!_isMounted()) return false;
+    final draft = _readState();
     await refreshPendingResourceAvailability(resolveExternal: true);
+    if (!_sameResourceDraft(draft)) return false;
     final current = _readState();
     if (current.unavailableResourceKeys.isEmpty) return true;
     _writeState(

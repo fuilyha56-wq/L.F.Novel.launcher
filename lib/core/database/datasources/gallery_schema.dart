@@ -4,6 +4,7 @@ import '../../utils/app_logger.dart';
 import '../data_source.dart' show DataSourceHealth, HealthStatus;
 import 'gallery_database_gateway.dart';
 import 'gallery_fts_index.dart';
+import 'gallery_root_index.dart';
 import 'gallery_store_context.dart';
 import 'gallery_tables.dart';
 
@@ -21,6 +22,16 @@ class GallerySchema {
   Future<void> initialize() async {
     await gateway.execute('doInitialize', (db) async {
       await _createImagesTable(db);
+      // Optional filesystem snapshots are not a prerequisite for older
+      // databases to read favorites, albums, metadata or run migrations.
+      try {
+        await GalleryRootIndex.install(db);
+      } on DatabaseException catch (error) {
+        AppLogger.w(
+          'Gallery paging unavailable (${error.runtimeType})',
+          'GalleryDS',
+        );
+      }
       await _createMetadataTable(db);
       await _createFavoritesTable(db);
       await _createTagsTable(db);

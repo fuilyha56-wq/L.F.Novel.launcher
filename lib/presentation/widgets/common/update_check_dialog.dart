@@ -5,6 +5,7 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/platform/platform_capabilities.dart';
+import '../../../core/services/update_check_service.dart';
 import '../../../core/utils/byte_format.dart';
 import '../../../core/utils/in_app_release_notes.dart';
 import '../../../core/utils/localization_extension.dart';
@@ -480,9 +481,9 @@ class UpdateCheckDialog extends ConsumerWidget {
     final versionTag = versionInfo.displayVersion.startsWith('v')
         ? versionInfo.displayVersion
         : 'v${versionInfo.displayVersion}';
-    final rawContentBase = Uri.parse(
-      'https://raw.githubusercontent.com/Aaalice233/'
-      'Aaalice_NAI_Launcher/$versionTag/',
+    final rawContentBase = Uri.https(
+      'raw.githubusercontent.com',
+      '/${UpdateCheckService.repository}/$versionTag/',
     );
     final codeBackground = colorScheme.surfaceContainerHighest;
     final codeForeground = _readableForeground(codeBackground);
@@ -608,10 +609,13 @@ class UpdateCheckDialog extends ConsumerWidget {
           ? uri
           : null;
     }
-    return Uri.parse(
-      'https://github.com/Aaalice233/Aaalice_NAI_Launcher/blob/'
-      '$versionTag/',
-    ).resolveUri(uri);
+    if (uri.hasAuthority) return null;
+    final base = Uri.https(
+      'github.com',
+      '/${UpdateCheckService.repository}/blob/$versionTag/',
+    );
+    final resolved = base.resolveUri(uri);
+    return resolved.path.startsWith(base.path) ? resolved : null;
   }
 
   /// 构建已是最新内容

@@ -6,6 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../data/services/lfn/artifacts/lfn_artifacts.dart';
+
 class WatermarkLogoException implements Exception {
   const WatermarkLogoException(this.message, [this.cause]);
 
@@ -25,6 +27,12 @@ class WatermarkLogoService {
   static const _maxPixels = 32000000;
 
   Future<String?> pickAndImport({String? dialogTitle}) async {
+    final source = await pickSource(dialogTitle: dialogTitle);
+    if (source == null) return null;
+    return importFromPath(source);
+  }
+
+  Future<String?> pickSource({String? dialogTitle}) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: _extensions,
@@ -32,9 +40,7 @@ class WatermarkLogoService {
       withData: false,
       dialogTitle: dialogTitle,
     );
-    final selectedPath = result?.files.single.path;
-    if (selectedPath == null) return null;
-    return importFromPath(selectedPath);
+    return result?.files.single.path;
   }
 
   Future<String> importFromPath(String sourcePath) async {
@@ -90,6 +96,9 @@ class WatermarkLogoService {
         'The saved logo is missing. Choose the logo again.',
       );
     }
+    if (await file.length() > _maxFileBytes) {
+      throw const WatermarkLogoException('The logo is too large.');
+    }
     final bytes = await file.readAsBytes();
     await validate(
       bytes,
@@ -99,6 +108,11 @@ class WatermarkLogoService {
   }
 
   Future<void> validate(Uint8List bytes, {String? expectedExtension}) async {
+    if (bytes.isEmpty ||
+        bytes.length > _maxFileBytes ||
+        await LfnArtifacts.isProtected(bytes)) {
+      throw const WatermarkLogoException('Invalid or protected logo.');
+    }
     final detectedExtension = _detectExtension(bytes);
     final normalizedExpected = expectedExtension == 'jpeg'
         ? 'jpg'

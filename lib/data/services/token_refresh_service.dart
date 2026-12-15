@@ -4,6 +4,7 @@ import '../../core/storage/secure_storage_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/jwt_parser.dart';
 import 'account_manager_provider.dart';
+import 'auth_provider.dart';
 import '../datasources/remote/nai_auth_api_service.dart';
 import '../models/auth/saved_account.dart';
 
@@ -45,10 +46,21 @@ class TokenRefreshService extends _$TokenRefreshService {
   Future<TokenRefreshOutcome> _refreshCurrentTokenSafely() async {
     try {
       return await _performRefresh();
-    } catch (e, stack) {
-      AppLogger.e('Token refresh failed: $e', e, stack, 'TokenRefresh');
+    } catch (e) {
+      AppLogger.w('Token refresh failed: ${e.runtimeType}', 'TokenRefresh');
       return TokenRefreshOutcome.failed;
     }
+  }
+
+  // A background service may also be used before the auth UI is built.
+  // Never initialize a second login to check a running refresh.
+  bool _isSelected(String id) {
+    if (!ref.mounted) return false;
+    if (!ref.read(authNotifierProvider.exists)) return true;
+    final session = ref.read(authNotifierProvider);
+    return session.isAuthenticated &&
+        session.accountId == id &&
+        session.lfnSession == null;
   }
 
   /// 执行刷新逻辑
@@ -76,10 +88,11 @@ class TokenRefreshService extends _$TokenRefreshService {
     // 3. 查找对应的账号
     SavedAccount? currentAccount;
     for (final account in accounts) {
+      if (account.isLfn || !_isSelected(account.id)) continue;
       final accountToken = await accountManager.getAccountToken(account.id);
       if (accountToken == currentToken) {
+        if (currentAccount != null) return TokenRefreshOutcome.failed;
         currentAccount = account;
-        break;
       }
     }
 
@@ -118,12 +131,14 @@ class TokenRefreshService extends _$TokenRefreshService {
     final newToken = loginResponse['accessToken'] as String;
 
     // 7. 会话仍停在刷新前的 token 上时才写入全局存储
-    final applied = await storage.replaceAuthIfCurrent(
-      expectedToken: currentToken,
-      accessToken: newToken,
-      expiry: DateTime.now().add(const Duration(days: 30)),
-      email: currentAccount.email,
-    );
+    final applied =
+        _isSelected(currentAccount.id) &&
+        await storage.replaceAuthIfCurrent(
+          expectedToken: currentToken,
+          accessToken: newToken,
+          expiry: DateTime.now().add(const Duration(days: 30)),
+          email: currentAccount.email,
+        );
 
     // 8. 更新账号管理器中的 token；它按账号存放，会话已变也不会串到别的账号
     await accountManager.updateAccountToken(currentAccount.id, newToken);
@@ -180,7 +195,7 @@ class TokenRefreshService extends _$TokenRefreshService {
 
       await accountManager.updateAccountToken(accountId, newToken);
       // 只有会话正停在该账号的旧 token 上才同步全局存储，否则会顶掉别的会话
-      if (previousToken != null) {
+      if (previousToken != null && _isSelected(accountId)) {
         await storage.replaceAuthIfCurrent(
           expectedToken: previousToken,
           accessToken: newToken,
@@ -191,13 +206,8 @@ class TokenRefreshService extends _$TokenRefreshService {
 
       AppLogger.d('Token refreshed for account $accountId', 'TokenRefresh');
       return newToken;
-    } catch (e, stack) {
-      AppLogger.e(
-        'Failed to refresh token for account $accountId: $e',
-        e,
-        stack,
-        'TokenRefresh',
-      );
+    } catch (e) {
+      AppLogger.w('Account refresh failed: ${e.runtimeType}', 'TokenRefresh');
       return null;
     }
   }

@@ -76,19 +76,14 @@ class NAIAuthApiService {
     // 所有 token 都使用 Bearer 前缀（与 NAI-Generator-Flutter 保持一致）
     final authHeader = 'Bearer $normalizedToken';
 
-    // 详细的日志记录用于诊断登录问题
-    final tokenFormat = normalizedToken.startsWith('pst-') ? 'pst' : 'jwt';
-    final prefix = normalizedToken.startsWith('pst-')
-        ? normalizedToken.substring(
-            0,
-            normalizedToken.length > 10 ? 10 : normalizedToken.length,
-          )
-        : normalizedToken.substring(
-            0,
-            normalizedToken.length > 20 ? 20 : normalizedToken.length,
-          );
+    // Third-party credentials may be shorter than even a diagnostic prefix.
+    final tokenFormat = allowAnyTokenFormat
+        ? 'custom'
+        : normalizedToken.startsWith('pst-')
+        ? 'pst'
+        : 'jwt';
     AppLogger.i(
-      'Validating token: format=$tokenFormat, length=${normalizedToken.length}, prefix=$prefix...',
+      'Validating token: format=$tokenFormat, length=${normalizedToken.length}',
       'NAIAuth',
     );
     AppLogger.d(
@@ -102,6 +97,8 @@ class NAIAuthApiService {
         endpoint.userUrl(ApiConstants.userSubscriptionEndpoint),
         options: Options(
           headers: {'Authorization': authHeader},
+          followRedirects: false,
+          extra: const {'validatingAccount': true},
           receiveTimeout: _timeout,
           sendTimeout: _timeout,
         ),
@@ -110,7 +107,7 @@ class NAIAuthApiService {
       if (endpoint.isThirdParty && e.response?.statusCode == 404) {
         AppLogger.w(
           'Third-party site has no /user/subscription, '
-          'falling back to image endpoint probe',
+              'falling back to image endpoint probe',
           'NAIAuth',
         );
         return _probeThirdPartyImageAuth(endpoint, authHeader);
@@ -119,7 +116,7 @@ class NAIAuthApiService {
         final responseData = e.response?.data;
         final message = responseData is Map ? responseData['message'] : null;
         AppLogger.e(
-          'Token validation failed (400): $message, authHeader format=$tokenFormat',
+          'Token validation failed (400), authHeader format=$tokenFormat',
           'NAIAuth',
         );
         // 添加更详细的错误信息
@@ -144,7 +141,7 @@ class NAIAuthApiService {
       if (endpoint.isThirdParty) {
         AppLogger.w(
           'Third-party /user/subscription returned non-JSON body, '
-          'falling back to image endpoint probe',
+              'falling back to image endpoint probe',
           'NAIAuth',
         );
         return _probeThirdPartyImageAuth(endpoint, authHeader);
@@ -178,6 +175,8 @@ class NAIAuthApiService {
       data: const <String, dynamic>{},
       options: Options(
         headers: {'Authorization': authHeader},
+        followRedirects: false,
+        extra: const {'validatingAccount': true},
         receiveTimeout: _timeout,
         sendTimeout: _timeout,
         validateStatus: (_) => true,
@@ -220,7 +219,7 @@ class NAIAuthApiService {
 
     AppLogger.i(
       'Third-party auth probe passed (status=$status), '
-      'logging in without subscription info',
+          'logging in without subscription info',
       'NAIAuth',
     );
     return const TokenValidationResult.withoutSubscription();
@@ -236,7 +235,12 @@ class NAIAuthApiService {
     final response = await _dio.post(
       endpoint.userUrl(ApiConstants.loginEndpoint),
       data: {'key': accessKey},
-      options: Options(receiveTimeout: _timeout, sendTimeout: _timeout),
+      options: Options(
+        receiveTimeout: _timeout,
+        sendTimeout: _timeout,
+        followRedirects: false,
+        extra: const {'validatingAccount': true},
+      ),
     );
 
     return response.data as Map<String, dynamic>;

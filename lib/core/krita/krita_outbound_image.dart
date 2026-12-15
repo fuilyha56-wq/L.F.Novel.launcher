@@ -3,14 +3,12 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
+import '../lfn/lfn_image_container.dart';
 import '../utils/exif_orientation.dart';
 import '../utils/isolate_pool.dart';
 
 class KritaOutboundImage {
-  const KritaOutboundImage({
-    required this.bytes,
-    required this.name,
-  });
+  const KritaOutboundImage({required this.bytes, required this.name});
 
   final Uint8List bytes;
   final String name;
@@ -19,6 +17,8 @@ class KritaOutboundImage {
     Uint8List imageBytes, {
     required String name,
   }) {
+    // The bridge delivers a raster layer, not a verifiable original file.
+    LfnImageContainer.guardLegacyOutput(imageBytes);
     if (_isPng(imageBytes)) {
       return KritaOutboundImage(bytes: imageBytes, name: _pngName(name));
     }

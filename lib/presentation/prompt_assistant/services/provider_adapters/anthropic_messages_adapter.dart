@@ -183,9 +183,7 @@ class AnthropicMessagesAdapter extends PromptAssistantProviderAdapter {
                 };
                 if (stopReason == StopReason.error) {
                   sawError = true;
-                  pending.add(
-                    AgentWireError('Provider stopped with: $reason'),
-                  );
+                  pending.add(AgentWireError('Provider stopped with: $reason'));
                 }
               }
             }
@@ -305,7 +303,7 @@ class AnthropicMessagesAdapter extends PromptAssistantProviderAdapter {
               'source': {
                 'type': 'base64',
                 'media_type': image.mimeType,
-                'data': base64Encode(image.bytes),
+                'data': image.data,
               },
             });
           }

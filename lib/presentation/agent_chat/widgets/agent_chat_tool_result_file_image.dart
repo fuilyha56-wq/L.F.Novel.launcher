@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/local_file_image.dart';
+import '../../../core/cache/box_fit_resize_image.dart';
+import '../../widgets/common/decoded_memory_image.dart';
+import 'agent_chat_visible_image.dart';
 import '../../../core/database/utils/lru_cache.dart';
 import '../../../core/utils/local_file_identity.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
@@ -150,9 +153,15 @@ Future<void> _showAgentChatImageSendMenu({
 }
 
 class AgentChatToolResultFileImage extends ConsumerStatefulWidget {
-  const AgentChatToolResultFileImage({super.key, required this.path});
+  const AgentChatToolResultFileImage({
+    super.key,
+    required this.path,
+    this.fallback,
+  });
 
   final String path;
+  // Only explicit slot mappings can safely pair an original with a thumbnail.
+  final Widget? fallback;
 
   @override
   ConsumerState<AgentChatToolResultFileImage> createState() =>
@@ -235,7 +244,7 @@ class _AgentChatToolResultFileImageState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (_missingFile) return _missing(theme);
+    if (_missingFile) return widget.fallback ?? _missing(theme);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Center(
@@ -270,12 +279,33 @@ class _AgentChatToolResultFileImageState
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image(
-                          image: LocalFileImage(widget.path),
-                          fit: BoxFit.contain,
-                          gaplessPlayback: true,
-                          filterQuality: FilterQuality.medium,
-                          errorBuilder: (_, __, ___) => _missing(theme),
+                        child: AgentChatVisibleImage(
+                          placeholder: const SizedBox.expand(),
+                          builder: (context) => LayoutBuilder(
+                            builder: (context, constraints) {
+                              final dpr = MediaQuery.devicePixelRatioOf(
+                                context,
+                              );
+                              int? pixels(double size) =>
+                                  DecodedMemoryImage.resolveCacheDimension(
+                                    logicalSize: null,
+                                    constrainedSize: size,
+                                    pixelRatio: dpr,
+                                  );
+                              return Image(
+                                image: BoxFitResizeImage.resizeIfNeeded(
+                                  LocalFileImage(widget.path),
+                                  width: pixels(constraints.maxWidth),
+                                  height: pixels(constraints.maxHeight),
+                                  fit: BoxFit.contain,
+                                ),
+                                fit: BoxFit.contain,
+                                gaplessPlayback: false,
+                                filterQuality: FilterQuality.medium,
+                                errorBuilder: (_, _, _) => _missing(theme),
+                              );
+                            },
+                          ),
                         ),
                       ),
                     ),

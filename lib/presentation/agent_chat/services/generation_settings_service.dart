@@ -4,6 +4,8 @@ import '../../../core/constants/api_constants.dart';
 import '../../../core/enums/generation_effort.dart';
 import '../../../core/enums/image_model_mode.dart';
 import '../../../data/models/image/image_params.dart';
+import '../../../data/services/lfn/lfn_session.dart';
+import '../../providers/lfn_models.dart';
 import '../../providers/image_generation_provider.dart';
 import 'defined_agent_tool.dart';
 
@@ -22,22 +24,51 @@ class GenerationSettingsService {
     'variety_plus',
   ];
 
+  // Null denotes the native catalog. An LFN account with no current list has
+  // zero choices, never the native fallback. Only exact operation variants
+  // advertised for the current account may be selected.
+  Iterable<String>? _accountModels(ImageParams params) {
+    final session = _ref.read(lfnSessionProvider);
+    if (session == null) return null;
+    if (!session.isCurrent) return const <String>{};
+    final models = _ref.read(lfnModelsProvider);
+    if (models.isLoading || models.hasError) return const <String>{};
+    final catalog = bindLfnModels(
+      session,
+      models.asData?.value ?? const [],
+      infill: params.action == ImageGenerationAction.infill,
+    );
+    return catalog.groups.expand(catalog.variants).toSet();
+  }
+
+  String _currentId(ImageParams params, Iterable<String>? available) =>
+      available != null && params.lfnLimitTier
+      ? '${params.model}-limit'
+      : params.model;
+
   Map<String, dynamic> settingsJson() {
     final params = _ref.read(generationParamsNotifierProvider);
+    final available = _accountModels(params);
+    final current = _currentId(params, available);
+    final valid = available == null || available.contains(current);
     return {
-      'model': params.model,
-      'effort': ImageModels.effortOf(params.model)?.name,
+      'model': valid ? current : null,
+      'effort': valid ? ImageModels.effortOf(current)?.name : null,
       'model_mode': params.modelMode.name,
-      'model_mode_applies': params.capabilities.hasFurryMode,
-      if (params.usesFixedSettings) 'locked_by_effort': _fixedSettingFields,
+      'model_mode_applies': valid && params.capabilities.hasFurryMode,
+      if (valid && params.usesFixedSettings)
+        'locked_by_effort': _fixedSettingFields,
       'available_models': [
-        for (final id in ImageModels.allModels)
+        for (final id in available ?? ImageModels.allModels)
           {
             'id': id,
-            'name': ImageModels.modelDisplayNames[id] ?? id,
+            'name': generationModelLabel(id),
             if (ImageModels.effortOf(id) != null)
               'efforts': [
-                for (final effort in GenerationEffort.values) effort.name,
+                for (final effort in GenerationEffort.values)
+                  if (available == null ||
+                      available.contains(ImageModels.withEffort(id, effort)))
+                    effort.name,
               ],
           },
       ],
@@ -77,15 +108,18 @@ class GenerationSettingsService {
 
     // model 先应用（切换模型可能联动 steps/scale 默认值），随后显式字段覆盖。
     // 支持友好别名（v5 / v4.5 curated / v3 等），解析失败时列出可选模型。
+    final params = _ref.read(generationParamsNotifierProvider);
+    final available = _accountModels(params);
     final model = (args['model'] as String?)?.trim();
     String? resolvedModel;
     if (model != null && model.isNotEmpty) {
-      resolvedModel = _resolveModelId(model);
-      if (resolvedModel == null) {
+      resolvedModel = available == null ? _resolveModelId(model) : model;
+      if (resolvedModel == null ||
+          (available != null && !available.contains(resolvedModel))) {
         return agentToolError(
           'unknown_model',
           'Unknown model "$model". Available models: '
-              '${ImageModels.supportedModels.join(", ")}.',
+              '${(available ?? ImageModels.supportedModels).join(", ")}.',
         );
       }
     }
@@ -97,8 +131,21 @@ class GenerationSettingsService {
         'Unknown effort "$rawEffort". Use "medium" or "high".',
       );
     }
-    final targetModel =
-        resolvedModel ?? _ref.read(generationParamsNotifierProvider).model;
+    final targetModel = resolvedModel ?? _currentId(params, available);
+    if (available != null &&
+        (effort != null || args.containsKey('model_mode'))) {
+      if (!available.contains(targetModel) ||
+          (effort != null &&
+              (ImageModels.effortOf(targetModel) == null ||
+                  !available.contains(
+                    ImageModels.withEffort(targetModel, effort),
+                  )))) {
+        return agentToolError(
+          'model_unavailable',
+          'Use only an available model and effort from get_generation_settings.',
+        );
+      }
+    }
     if (effort != null && ImageModels.effortOf(targetModel) == null) {
       return agentToolError(
         'effort_unavailable',
@@ -117,12 +164,27 @@ class GenerationSettingsService {
       );
     }
 
-    if (resolvedModel != null) {
+    if (available != null && (resolvedModel != null || effort != null)) {
+      // Commit the validated variant once; a second effort write would reset
+      // the billing tier or transiently expose a different model to listeners.
+      final id = effort == null
+          ? targetModel
+          : ImageModels.withEffort(targetModel, effort);
+      final limited = id.endsWith('-limit');
+      notifier.updateModel(
+        limited ? id.substring(0, id.length - 6) : id,
+        lfnLimitTier: limited,
+        followDefaults:
+            ImageModels.selectorModel(params.model) !=
+            ImageModels.selectorModel(id),
+      );
+      applied['model'] = id;
+    } else if (resolvedModel != null) {
       notifier.updateModel(resolvedModel);
       applied['model'] = resolvedModel;
     }
     if (effort != null) {
-      notifier.updateEffort(effort);
+      if (available == null) notifier.updateEffort(effort);
       applied['effort'] = effort.name;
     }
     if (modelMode != null) {

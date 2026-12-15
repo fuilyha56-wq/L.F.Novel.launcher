@@ -36,7 +36,10 @@ final class OnlineGalleryResourceIdentity {
         .where((value) => value.key == reference.source)
         .firstOrNull;
     final workId = AgentChatResourceIdentifier.decode(reference.resourceId);
-    if (source == null || workId == null) return null;
+    // A portable Agent reference carries no LFN identity or policy epoch.
+    if (source == null || source == GallerySourceId.lfn || workId == null) {
+      return null;
+    }
     final encodedMediaId = reference.mediaId;
     final mediaId = encodedMediaId == null
         ? null

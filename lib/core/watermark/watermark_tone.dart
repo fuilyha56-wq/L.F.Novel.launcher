@@ -127,6 +127,9 @@ class WatermarkLogoLuminance {
   final double darkest;
   final double brightest;
 
+  static Future<WatermarkLogoLuminance?> fromImage(ui.Image image) async =>
+      fromRaster(await WatermarkAnalysisRaster.fromImage(image));
+
   static Future<WatermarkLogoLuminance?> fromEncoded(Uint8List bytes) async =>
       fromRaster(await WatermarkAnalysisRaster.decode(bytes));
 

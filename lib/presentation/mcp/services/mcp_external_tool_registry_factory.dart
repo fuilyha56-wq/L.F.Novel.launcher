@@ -27,6 +27,7 @@ abstract final class McpExternalToolSurface {
   /// 排除需要就地追问用户的交互工具与外部客户端自带的检索和技能能力。
   static const Set<String> excludedToolNames = {
     'ask_user_question',
+    'tiled_upscale',
     'read',
     'read_skill',
     'read_skill_resource',

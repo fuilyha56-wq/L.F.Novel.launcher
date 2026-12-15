@@ -26,6 +26,20 @@ class AgentChatInputController extends TextEditingController {
     notifyListeners();
   }
 
+  // Session switches happen during the panel build. The matching text is
+  // synchronized by the panel itself; don't dispatch a stale composer change.
+  void resetImageCountForSession() => _imageCount = 0;
+
+  /// Publish token highlights and the text as one editing transaction.
+  void setDraft(TextEditingValue next, int count) {
+    if (value == next) {
+      imageCount = count;
+      return;
+    }
+    _imageCount = count;
+    value = next;
+  }
+
   /// 可高亮的命令名（小写）。未收录的名称按普通文本渲染。
   ///
   /// 不发通知：这份集合由 composer 在 build 里写入，通知会在构建期触发

@@ -15,6 +15,7 @@ import '../../watermark/watermark_editor_launcher.dart';
 import '../../../widgets/online_gallery/blacklist_settings_panel.dart';
 import '../widgets/settings_card.dart';
 import '../widgets/settings_page_layout.dart';
+import '../widgets/watermark/watermark_preset_selector.dart';
 
 /// 安全与分享设置板块
 ///
@@ -340,6 +341,35 @@ class _PrivacySettingsSectionState
                     : null,
               ),
               SwitchListTile(
+                secondary: const Icon(Icons.copy_all_outlined),
+                title: Text(context.l10n.lfnPresetsGenerated),
+                subtitle: Text(context.l10n.lfnPresetsGeneratedHint),
+                value: watermarkState.saveGeneratedCopy,
+                onChanged: watermarkControlsEnabled && watermarkSettings.enabled
+                    ? (value) => ref
+                          .read(watermarkSettingsProvider.notifier)
+                          .setSaveGeneratedCopy(value)
+                    : null,
+              ),
+              const WatermarkPresetSettings(),
+              ListTile(
+                leading: const Icon(Icons.layers_outlined),
+                title: Text(context.l10n.lfnPresetsManage),
+                subtitle: localLogoMissing
+                    ? Text(
+                        context.l10n.watermark_logoMissing,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      )
+                    : null,
+                trailing: const Icon(Icons.chevron_right),
+                onTap: watermarkControlsEnabled
+                    ? () =>
+                          WatermarkEditorLauncher.editDefaults(context: context)
+                    : null,
+              ),
+              SwitchListTile(
                 secondary: const Icon(Icons.screen_rotation_alt_outlined),
                 title: Text(context.l10n.settings_watermarkLayoutByOrientation),
                 subtitle: Text(
@@ -366,21 +396,6 @@ class _PrivacySettingsSectionState
                         context: context,
                       )
                     : null,
-              ),
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: Text(context.l10n.settings_watermarkEditDefault),
-                subtitle: localLogoMissing
-                    ? Text(
-                        context.l10n.watermark_logoMissing,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      )
-                    : null,
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () =>
-                    WatermarkEditorLauncher.editDefaults(context: context),
               ),
             ],
           ),

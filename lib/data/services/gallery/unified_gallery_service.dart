@@ -33,6 +33,12 @@ class GalleryService extends _$GalleryService {
   }) : _create = createService;
 
   final LocalGalleryService Function() _create;
+  void Function(List<LocalImageRecord>)? _onPreview;
+
+  void registerPreview(void Function(List<LocalImageRecord>) callback) {
+    _onPreview = callback;
+  }
+
   LocalGalleryService? _service;
   Future<void>? _initialization;
 
@@ -70,7 +76,11 @@ class GalleryService extends _$GalleryService {
     try {
       final service = _create();
       _service = service;
+      if (service is LocalGalleryServiceImpl && _create == _createService) {
+        service.configureStartupCache(_onPreview);
+      }
       await service.initialize();
+      _onPreview = null;
       if (!ref.mounted) {
         await service.dispose();
         if (identical(_service, service)) {

@@ -8,6 +8,8 @@ import '../../../data/models/user/user_subscription.dart';
 import '../../providers/cost_estimate_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../common/surface_ink_well.dart';
+import '../../../data/services/lfn/lfn_session.dart';
+import 'lfn_aff_chip.dart';
 
 /// Anlas 余额显示芯片
 ///
@@ -20,6 +22,9 @@ class AnlasBalanceChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(lfnSessionProvider) != null) {
+      return LfnAffChip(compact: compact);
+    }
     final subscriptionState = ref.watch(subscriptionNotifierProvider);
     final estimatedCost = ref.watch(estimatedCostProvider);
     final theme = Theme.of(context);

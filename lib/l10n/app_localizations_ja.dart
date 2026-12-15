@@ -9,6 +9,932 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get lfnPayPartial =>
+      '一部の画像のみが届きました。検証済みの原本を保持し、残りのバッチを停止しました。再試行の前に課金履歴をご確認ください。';
+
+  @override
+  String get lfnAuthLabel => 'LFN';
+
+  @override
+  String get lfnAuthOrigin => 'LFN サイト（HTTPS）';
+
+  @override
+  String get lfnAuthVerificationNotice =>
+      '画像の生成と公式署名の検証時に、元のファイルが選択した LFN サイトに送信されます。';
+
+  @override
+  String get lfnAuthLoad => 'ログイン方法を取得';
+
+  @override
+  String get lfnAuthRefresh => 'ログイン方法を更新';
+
+  @override
+  String get lfnAuthPassword => 'アカウント';
+
+  @override
+  String get lfnAuthUsername => 'ユーザー名';
+
+  @override
+  String get lfnAuthToken => 'システムトークン';
+
+  @override
+  String get lfnAuthTokenHelp =>
+      'Draw キーやブラウザーの Cookie ではなく、NewAPI のシステムアクセストークンを使用してください。';
+
+  @override
+  String get lfnAuthEmailRegistration => 'メール登録';
+
+  @override
+  String get lfnAuthInviteRegistration => '招待登録';
+
+  @override
+  String get lfnAuthRegister => 'アカウントを作成';
+
+  @override
+  String get lfnAuthInvite => '招待コード';
+
+  @override
+  String get lfnAuthAllowedDomains => '使用できるメールドメイン：';
+
+  @override
+  String get lfnAuthEmailCode => 'メール認証コード';
+
+  @override
+  String get lfnAuthSendCode => '認証コードをメールで送信';
+
+  @override
+  String get lfnAuthSent => 'コード送信済み。再送まで';
+
+  @override
+  String get lfnAuthSecondFactor => '2 段階認証：認証アプリのコードまたはリカバリーコードを入力';
+
+  @override
+  String get lfnAuthVerify => '認証';
+
+  @override
+  String get lfnAuthRemember => 'LFN のログイン状態を 30 日間保持する';
+
+  @override
+  String get lfnAuthAddOnly => '追加しても現在のアカウントは切り替わりません。';
+
+  @override
+  String get lfnAuthShow => '内容を表示';
+
+  @override
+  String get lfnAuthHide => '内容を隠す';
+
+  @override
+  String get lfnAuthCreated => 'アカウントを作成しました。新しいアカウントでログインしてください。';
+
+  @override
+  String get lfnAuthReward => '招待特典を獲得しました';
+
+  @override
+  String get lfnAuthRewardPending =>
+      'アカウントを作成しましたが、招待特典は付与されていません。サイト管理者にご確認ください。';
+
+  @override
+  String get lfnAuthInvalidOrigin =>
+      'パス、クエリ、アカウント情報を含まない HTTPS サイトのアドレスを入力してください。';
+
+  @override
+  String get lfnAuthPolicyError => 'ログイン方法を取得できませんでした。サイトのアドレスを確認して再試行してください。';
+
+  @override
+  String get lfnAuthDisabled => 'この方法は現在利用できません。ログイン方法を更新してください。';
+
+  @override
+  String get lfnAuthUsernameRequired => 'ユーザー名を入力してください。';
+
+  @override
+  String get lfnAuthLocalUsername => 'ユーザー名は半角英数字または _ - . で 3～32 文字にしてください。';
+
+  @override
+  String get lfnAuthNewApiUsername => 'ユーザー名は半角英数字または _ - . で 3～20 文字にしてください。';
+
+  @override
+  String get lfnAuthNewPassword => 'パスワードは 8～64 文字で入力してください。';
+
+  @override
+  String get lfnAuthInvalidToken => '有効な NewAPI システムアクセストークンを入力してください。';
+
+  @override
+  String get lfnAuthAlias => 'エイリアスではなく元のメールアドレスを入力してください。';
+
+  @override
+  String get lfnAuthDomain => 'このサイトで許可されたメールドメインを使用してください。';
+
+  @override
+  String get lfnAuthInvalidInvite => '有効な招待コードを 32 文字以内で入力してください。';
+
+  @override
+  String get lfnAuthInvalidEmailCode =>
+      '有効なメール認証コードを入力してください。期限切れの場合は再取得してください。';
+
+  @override
+  String get lfnAuthInvalidSecondFactor =>
+      '6 桁の認証コードを確認するか、英数字とハイフンで 6～32 文字のリカバリーコードを入力してください。';
+
+  @override
+  String get lfnAuthExpired => '2 段階認証の有効期限が切れました。再度ログインしてください。';
+
+  @override
+  String get lfnAuthRejected => 'ログインに失敗しました。アカウント情報を確認して再試行してください。';
+
+  @override
+  String get lfnAuthRegistrationError =>
+      '登録情報を確認してください。すでにアカウントをお持ちの場合はログインしてください。';
+
+  @override
+  String get lfnAuthSessionLimit =>
+      'ログインセッション数が上限に達しました。時間をおくか、管理者に古いセッションの削除を依頼してください。';
+
+  @override
+  String get lfnAuthRetry => 'リクエストが多すぎます。再試行まで';
+
+  @override
+  String get lfnAuthUnavailable => 'アカウントを確認できませんでした。接続を確認して再試行してください。';
+
+  @override
+  String get lfnAuthUnconfirmed => '登録結果を確認できませんでした。再送信する前にログインをお試しください。';
+
+  @override
+  String get lfnModelsRetry => '利用できる画像モデルがありません。再読み込み';
+
+  @override
+  String get lfnModelsSelect => 'このアカウントで利用できるモデルを選択してください。';
+
+  @override
+  String get lfnPayAmbiguous =>
+      'このサイトでは AFF から NewAPI 課金に切り替わる可能性があるため、送信を停止しました。管理者に AFF のみでの決済をご確認ください。';
+
+  @override
+  String get lfnPayTitle => 'LFN 画像生成の確認';
+
+  @override
+  String get lfnPayEstimate => '1 リクエストの見積もり';
+
+  @override
+  String get lfnPaySteps => 'ステップ';
+
+  @override
+  String get lfnPayPersonal => '個人残高';
+
+  @override
+  String get lfnPayPackage => 'パック残高';
+
+  @override
+  String get lfnPayNotice =>
+      'バッチごとに確認します。AFF の見積もりは確定額ではありません。最終料金はサーバーが決定します。送信後にキャンセルしても課金される場合があります。結果が不明なときは再試行前に履歴をご確認ください。';
+
+  @override
+  String get lfnPayUnavailable => 'AFF 見積もりを取得できません。モデル、設定、ウォレットをご確認ください。';
+
+  @override
+  String get lfnPayInsufficient => '利用可能な AFF が不足しています。他の残高は選択していません。';
+
+  @override
+  String get lfnPayChanged => '見積もりが変わりました。新しい料金をご確認ください。';
+
+  @override
+  String get lfnPayUnsupported =>
+      'この LFN モデルはこの組み合わせに対応していません。参照画像、効果、出力枚数をご確認ください。';
+
+  @override
+  String get lfnPayCrop => '署名付き原本を保つため、フォーカス切り抜きをオフにしてください。';
+
+  @override
+  String get lfnPayUnknown => '署名付き結果を確認できませんでした。自動再試行はしていません。先に課金履歴をご確認ください。';
+
+  @override
+  String get lfnPaySaveFailed => '原本を保存できませんでした。再生成せず、既存の画像を別名で保存してください。';
+
+  @override
+  String get lfnGallerySource => 'LFN ギャラリー (Love for NAI)';
+
+  @override
+  String get lfnGalleryGuest => 'LFN ゲスト · ログイン';
+
+  @override
+  String get lfnGalleryRating => 'LFN レーティング';
+
+  @override
+  String get lfnGalleryPolicy => '端末上の絞り込みです。サイトの公開範囲が優先されます。';
+
+  @override
+  String get lfnGallerySearch => 'タイトル・作者・タグ';
+
+  @override
+  String get lfnGalleryBoard => '開催中のランキング';
+
+  @override
+  String get lfnGalleryBrowse => 'ギャラリーに戻る';
+
+  @override
+  String get lfnGalleryNoEvents => '開催中のイベントはありません';
+
+  @override
+  String get lfnGalleryNoBoard => 'ランキングはありません';
+
+  @override
+  String get lfnGalleryPeriod => '期間';
+
+  @override
+  String get lfnGalleryEvent => 'イベント';
+
+  @override
+  String get lfnGalleryStandings => '部門';
+
+  @override
+  String get lfnGalleryEnds => '締切';
+
+  @override
+  String get lfnGalleryFrozen => '確定';
+
+  @override
+  String get lfnGallerySettled => '精算済み';
+
+  @override
+  String get lfnGalleryLegacy => '旧週間指標';
+
+  @override
+  String get lfnGalleryRules => '集計ルール';
+
+  @override
+  String get lfnGalleryReward => '報酬区分';
+
+  @override
+  String get lfnGalleryAward => '受賞順位';
+
+  @override
+  String get lfnGalleryConsolation => '参加賞';
+
+  @override
+  String get lfnGalleryUpdated => 'ランキング更新あり · 再読込';
+
+  @override
+  String get lfnGalleryUnavailable => '作品を表示できません';
+
+  @override
+  String get lfnGalleryMasked => '制限あり · 詳細で表示';
+
+  @override
+  String get lfnGalleryLocked => 'パラメータ非公開';
+
+  @override
+  String get lfnGalleryPartial => '公開されたプロンプトのみ表示';
+
+  @override
+  String get lfnGalleryLikes => 'いいね';
+
+  @override
+  String get lfnGalleryUses => 'インポート';
+
+  @override
+  String get lfnGalleryDownloads => 'ダウンロード';
+
+  @override
+  String get lfnGalleryLocal => 'ローカルのお気に入り · 現在のユーザーのみ';
+
+  @override
+  String get lfnArtifactsProtected =>
+      'この操作で LFN 署名が失われる可能性があります。検証済みの原本は「名前を付けて保存」をご利用ください。';
+
+  @override
+  String get lfnArtifactsNoDerivative =>
+      'この LFN 画像の派生証明がないため、メタデータを除去したコピーは作成されませんでした。';
+
+  @override
+  String get lfnArtifactsUnsupported =>
+      '各チャンネル 8 ビット以下の静止画（PNG、JPEG、WebP、最大 32 MiB・16,777,216 画素）を選択してください。';
+
+  @override
+  String get lfnArtifactsRetryPublish =>
+      'LFN アカウントを選択してから、原本を確認してもう一度アップロードを選んでください。';
+
+  @override
+  String get lfnArtifactsFailed => '画像の処理に失敗しました。元のファイルを確認して再試行してください。';
+
+  @override
+  String get lfnArtifactsVerify => 'LFN で原本を検証しますか？';
+
+  @override
+  String get lfnArtifactsSendOriginal =>
+      '署名検証のため、プロンプトとメタデータを含む元画像全体を下記サイトへ送信します。検証に成功した原本のみ保存します。';
+
+  @override
+  String get lfnArtifactsUnverified =>
+      '保存されませんでした。発行元の LFN サイトで検証し、読み戻し可能なデスクトップの保存先を選択してください。';
+
+  @override
+  String get lfnArtifactsBusy => 'この画像を処理中です。しばらくお待ちください。';
+
+  @override
+  String get lfnTiledTitle => 'タイル超解像';
+
+  @override
+  String get lfnTiledSignIn => 'ログイン済みの LFN アカウントに切り替えてください。';
+
+  @override
+  String get lfnTiledScale => '拡大倍率';
+
+  @override
+  String get lfnTiledGrid => 'タイル数';
+
+  @override
+  String get lfnTiledLayout =>
+      'LFN は各タイルを 1024 × 1024 で描画し、各辺の周囲を最大 32 px 参照します。結合には中央部分のみを使います。';
+
+  @override
+  String get lfnTiledSettings => 'タイルの生成';
+
+  @override
+  String get lfnTiledConcurrency => '最大同時処理数';
+
+  @override
+  String get lfnTiledSchedule => 'ノイズスケジュールは native 固定です。空き容量に応じて同時処理数が下がります。';
+
+  @override
+  String get lfnTiledSourceError => '読み取り可能な PNG、JPEG または WebP 画像を選択してください。';
+
+  @override
+  String get lfnTiledGeometryError => 'サーバーが認識した寸法が異なります。向きを確認して選び直してください。';
+
+  @override
+  String get lfnTiledSizeError =>
+      '原本が検証上限の 25 MiB を超える可能性があります。倍率を下げるか、小さな画像を選んでください。';
+
+  @override
+  String get lfnTiledModelError => '現在のアカウントで利用できる LFN 画像モデルを選択してください。';
+
+  @override
+  String get lfnTiledSeedError =>
+      '−9007199254740991～9007199254740991 の整数を入力するか、空欄にしてください。';
+
+  @override
+  String get lfnTiledCapacityError => 'このモデルとステップ数に空きがありません。後で再試行してください。';
+
+  @override
+  String get lfnTiledReview => '料金を確認';
+
+  @override
+  String get lfnTiledEstimate => '概算料金';
+
+  @override
+  String get lfnTiledConfirm => '確認して開始';
+
+  @override
+  String get lfnTiledApproval =>
+      '元画像とプロンプトを LFN に送信します。料金は現在の単価による概算で、固定されません。タイルごとに課金され、キャンセル後も完了分の料金は発生します。';
+
+  @override
+  String get lfnTiledPersonal => '個人残高';
+
+  @override
+  String get lfnTiledPackage => 'パッケージ利用分';
+
+  @override
+  String get lfnTiledBalanceError => 'AFF 残高が不足しています。ジョブは送信されていません。';
+
+  @override
+  String get lfnTiledPricingError => '単価または残高を確認できませんでした。料金を再確認してください。';
+
+  @override
+  String get lfnTiledPriceChanged => '送信前に見積もりが変わりました。もう一度ご確認ください。';
+
+  @override
+  String get lfnTiledUpload => '元画像を準備中';
+
+  @override
+  String get lfnTiledSubmitting => 'ジョブを送信中';
+
+  @override
+  String get lfnTiledQueued => 'LFN で待機中';
+
+  @override
+  String get lfnTiledRunning => 'タイルを生成中';
+
+  @override
+  String get lfnTiledFailedCount => '失敗';
+
+  @override
+  String get lfnTiledRetrying => '再試行中';
+
+  @override
+  String get lfnTiledCancelling => 'キャンセル結果を確認中';
+
+  @override
+  String get lfnTiledDownload => '原本をダウンロード中';
+
+  @override
+  String get lfnTiledSaving => '原本を検証して保存中';
+
+  @override
+  String get lfnTiledAck => '受け取りを確認中';
+
+  @override
+  String get lfnTiledSaved => '検証済み原本をローカルギャラリーに保存しました';
+
+  @override
+  String get lfnTiledInterrupted => '処理が中断されました。進捗を確認して再開してください。';
+
+  @override
+  String get lfnTiledCancelJob => 'ジョブをキャンセル';
+
+  @override
+  String get lfnTiledCancelled => 'キャンセルしました。完了分は課金される場合があります。';
+
+  @override
+  String get lfnTiledRecovery => '前回のジョブ';
+
+  @override
+  String get lfnTiledReattach => '再接続';
+
+  @override
+  String get lfnTiledResume => '残りを確認して再開';
+
+  @override
+  String get lfnTiledRetrySave => '受け取りのみ再試行';
+
+  @override
+  String get lfnTiledForget => 'ローカルの記録を削除';
+
+  @override
+  String get lfnTiledForgetWarning =>
+      '削除するとこの端末から再接続できなくなります。サーバー処理や課金は停止しません。新規ジョブは別料金です。';
+
+  @override
+  String get lfnTiledWindow => '復元期限は通常、送信から 3 分間です。再接続で新しいジョブは作成されません。';
+
+  @override
+  String get lfnTiledExpired => 'ジョブまたは元画像の期限が切れました。再実行前にギャラリーと請求履歴をご確認ください。';
+
+  @override
+  String get lfnTiledUncertain => 'ジョブの状態が不明です。重複課金を避けるため、再接続して確認してください。';
+
+  @override
+  String get lfnTiledSaveError => '原本の受け取りが未完了です。保存先を確認し、再生成せず受け取りを再試行してください。';
+
+  @override
+  String get lfnTiledBusy => '処理中のジョブがあります。更新して状態を確認してください。';
+
+  @override
+  String get lfnTiledError => '処理に失敗しました。接続を確認して再試行してください。';
+
+  @override
+  String get lfnAgentDraftLimit => '下書きの画像は合計 64 MiB までです。';
+
+  @override
+  String get lfnAgentPrepareFailed => '画像の準備に失敗しました。下書きは残っています。';
+
+  @override
+  String get lfnAgentModelSearch => 'モデル名または ID で検索';
+
+  @override
+  String get lfnAgentModelHelp => '「連携 → モデルサービス」で割り当てを管理できます。';
+
+  @override
+  String get lfnAgentRouting => 'タスクごとにモデルを選びます。割り当ては「モデルサービス」で管理します。';
+
+  @override
+  String get lfnAgentBindTasks => 'このサービスをタスクに割り当てる';
+
+  @override
+  String get lfnAgentBindHelp => 'タスクとモデルを選ぶと、そのタスクの割り当てだけが変わります。';
+
+  @override
+  String get lfnAgentBindModel => 'モデルを割り当てる';
+
+  @override
+  String get lfnAgentBindFailed => '割り当てを保存できませんでした。サービスを確認して再試行してください。';
+
+  @override
+  String get lfnAgentBindDone => 'タスクの割り当てを保存しました。';
+
+  @override
+  String get lfnAgentTiled => 'LFN タイル超解像';
+
+  @override
+  String get lfnAgentUpload =>
+      '元画像を LFN にアップロードしてタイル単位で再描画し、署名検証済みの原本をローカルギャラリーに保存しますか？キャンセル時も完了分の料金が発生する場合があります。';
+
+  @override
+  String get lfnAgentRequests => 'タイル要求数';
+
+  @override
+  String get lfnAgentCharge => '見積合計';
+
+  @override
+  String get lfnAgentPackage => 'パッケージ';
+
+  @override
+  String get lfnAgentPersonal => '個人';
+
+  @override
+  String get lfnAgentApprove => '今回のみ承認';
+
+  @override
+  String get lfnAgentNoBinding =>
+      '利用可能なモデルがありません。「モデルサービス」で有効なサービスを選び、「このサービスをタスクに割り当てる」を開いてください。';
+
+  @override
+  String get lfnCreatorTitle => 'LFN クリエイタースタジオ';
+
+  @override
+  String get lfnCreatorLogin => 'LFN にログインし、投稿時は元画像を開き直してください。';
+
+  @override
+  String get lfnCreatorMine => '自分の投稿';
+
+  @override
+  String get lfnCreatorEvents => 'イベント投稿';
+
+  @override
+  String get lfnCreatorAnalytics => 'データ分析';
+
+  @override
+  String get lfnCreatorCount => '投稿数';
+
+  @override
+  String get lfnCreatorLikes => 'いいね';
+
+  @override
+  String get lfnCreatorUses => '読み込み・参照';
+
+  @override
+  String get lfnCreatorDownloads => 'ダウンロード';
+
+  @override
+  String get lfnCreatorPending => '審査中';
+
+  @override
+  String get lfnCreatorApproved => '承認済み';
+
+  @override
+  String get lfnCreatorRejected => '却下';
+
+  @override
+  String get lfnCreatorWithdrawn => '取り下げ済み';
+
+  @override
+  String get lfnCreatorUnknown => 'データなし';
+
+  @override
+  String get lfnCreatorEmpty => '該当データなし';
+
+  @override
+  String get lfnCreatorRefresh => '投稿の更新日時';
+
+  @override
+  String get lfnCreatorWithdraw => '取り下げ';
+
+  @override
+  String get lfnCreatorWithdrawInfo => '審査を中止するか、ギャラリーからこの作品を取り下げます。';
+
+  @override
+  String get lfnCreatorResubmit => '再申請';
+
+  @override
+  String get lfnCreatorNote => '審査メモ（500 文字以内）';
+
+  @override
+  String get lfnCreatorEdit => '公開設定の変更';
+
+  @override
+  String get lfnCreatorEditInfo => '画像が再変換され再審査に入ります。過去のイベント成績は引き継がれません。';
+
+  @override
+  String get lfnCreatorPreserve => '公開設定の変更により元画像が再変換されるため、変更は無効です。';
+
+  @override
+  String get lfnCreatorMasked => 'ギャラリー設定により非表示';
+
+  @override
+  String get lfnCreatorMatch => '参加条件に合う可能性があります。掲載は審査とイベント規定に従います。';
+
+  @override
+  String get lfnCreatorRequirements => '投稿条件';
+
+  @override
+  String get lfnCreatorAllTags => 'すべて必須';
+
+  @override
+  String get lfnCreatorAnyTags => 'いずれか必須';
+
+  @override
+  String get lfnCreatorExclude => '除外タグ';
+
+  @override
+  String get lfnCreatorEnds => '終了';
+
+  @override
+  String get lfnCreatorRank => '自分の順位';
+
+  @override
+  String get lfnCreatorNotRanked => 'このページに該当する作品がありません。他のページと審査状況をご確認ください。';
+
+  @override
+  String get lfnCreatorUnconfirmed => '作品 ID は一致していますが、投稿バージョンは未確認です。';
+
+  @override
+  String get lfnCreatorScore => 'スコア';
+
+  @override
+  String get lfnCreatorAward => '受賞順位';
+
+  @override
+  String get lfnCreatorExpected => '表示報酬（入金額ではありません）';
+
+  @override
+  String get lfnCreatorFrozen => '集計確定';
+
+  @override
+  String get lfnCreatorClosed => '精算済み';
+
+  @override
+  String get lfnCreatorRunning => '開催中';
+
+  @override
+  String get lfnCreatorPaused => '停止中';
+
+  @override
+  String get lfnCreatorUpcoming => '開催前';
+
+  @override
+  String get lfnCreatorEnded => '終了';
+
+  @override
+  String get lfnCreatorSettlement => '精算待ち';
+
+  @override
+  String get lfnCreatorGranted => '付与済み';
+
+  @override
+  String get lfnCreatorGrantPending => '付与待ち';
+
+  @override
+  String get lfnCreatorGrantFailed => '付与失敗';
+
+  @override
+  String get lfnCreatorLegacy => '旧週間ランキング方式';
+
+  @override
+  String get lfnCreatorTop => '作品トップ 10';
+
+  @override
+  String get lfnCreatorUnavailable =>
+      '読み込み・参照は人数ではなく操作回数です。お気に入り人数、閲覧数、収益分配のデータはありません。';
+
+  @override
+  String get lfnCreatorAssets => '資産';
+
+  @override
+  String get lfnCreatorBalance => '個人残高';
+
+  @override
+  String get lfnCreatorPackage => '画像パック残高';
+
+  @override
+  String get lfnCreatorPackageRate => '画像パック 1 個あたり';
+
+  @override
+  String get lfnCreatorTotal => '合計残高';
+
+  @override
+  String get lfnCreatorNewApi => 'NewAPI 残高 / 使用済み';
+
+  @override
+  String get lfnCreatorRewards => '累計創作報酬';
+
+  @override
+  String get lfnCreatorRecent => '直近 100 件の AFF 取引に含まれる創作報酬';
+
+  @override
+  String get lfnCreatorUsage => '利用明細 · 過去 7 日間';
+
+  @override
+  String get lfnCreatorLimited => '上流サービスの記録が一部欠けている可能性があります。';
+
+  @override
+  String get lfnCreatorLocal => 'ローカル画像';
+
+  @override
+  String get lfnCreatorOther => 'その他の出典';
+
+  @override
+  String get lfnCreatorHistory => 'LFN の生成履歴';
+
+  @override
+  String get lfnCreatorWork => '作品情報';
+
+  @override
+  String get lfnCreatorName => '作品名';
+
+  @override
+  String get lfnCreatorAuthor => '作者名';
+
+  @override
+  String get lfnCreatorRating => 'レーティング';
+
+  @override
+  String get lfnCreatorGeneral => '全年齢';
+
+  @override
+  String get lfnCreatorTags => 'タグはカンマ区切りで 40 個まで。年齢制限はレーティングで指定してください。';
+
+  @override
+  String get lfnCreatorMode => 'プロンプト公開範囲';
+
+  @override
+  String get lfnCreatorHidden => '非公開';
+
+  @override
+  String get lfnCreatorNone => '元データなし';
+
+  @override
+  String get lfnCreatorFull => 'すべて公開';
+
+  @override
+  String get lfnCreatorPartial => '選択部分のみ';
+
+  @override
+  String get lfnCreatorLock => 'いいね後にパラメータを表示';
+
+  @override
+  String get lfnCreatorUpscaled => 'アップスケール済み';
+
+  @override
+  String get lfnCreatorProof => 'イベント確認用の非公開原本を添付';
+
+  @override
+  String get lfnCreatorProofInfo => '確認用の元画像は非公開で保存され、生成情報は選んだ範囲で公開されます。';
+
+  @override
+  String get lfnCreatorSigned =>
+      '再変換を防ぐため、署名付き・出典未確認の画像は読み取れる NAI 情報と全公開が必要です。いいね制限・確認画像の添付はできません。';
+
+  @override
+  String get lfnCreatorConfirm => '投稿内容の確認';
+
+  @override
+  String get lfnCreatorSubmit => '審査に提出';
+
+  @override
+  String get lfnCreatorSubmitted => '審査に提出しました';
+
+  @override
+  String get lfnCreatorConsent =>
+      '下記アカウントのサイトに埋め込みデータを含む原本を送信します。審査通過後、選択した範囲で情報が公開されます。';
+
+  @override
+  String get lfnCreatorVerify => '投稿前の署名検証でも元画像をこのサイトに送信します。';
+
+  @override
+  String get lfnCreatorHistoryConsent => 'このアカウントで選択した生成履歴から投稿します。';
+
+  @override
+  String get lfnCreatorFullWarn => 'ここに表示されていない元のパラメータも公開対象になります。';
+
+  @override
+  String get lfnCreatorClean => 'ギャラリー用コピーはサイトで再変換されます。ローカルの元画像は変更されません。';
+
+  @override
+  String get lfnCreatorInvalidTitle => '作品名を 1～500 文字で入力してください。';
+
+  @override
+  String get lfnCreatorInvalidAuthor => '作者名を 1～80 文字で入力してください。';
+
+  @override
+  String get lfnCreatorInvalidMedia =>
+      '20 MiB・8,000 万画素以下の PNG または JPEG 静止画を選択してください。';
+
+  @override
+  String get lfnCreatorInvalidRating => 'レーティングを選択してください。';
+
+  @override
+  String get lfnCreatorInvalidTags => 'タグ数を確認し、禁止タグと年齢区分タグを削除してください。';
+
+  @override
+  String get lfnCreatorInvalidProof => '確認画像には読み取り可能な NAI 情報と対象イベントへの適合が必要です。';
+
+  @override
+  String get lfnCreatorInvalidDisclosure => '公開する原文を選択するか、公開範囲を変更してください。';
+
+  @override
+  String get lfnCreatorTooLarge => '投稿サイズがサーバーの上限を超えています。';
+
+  @override
+  String get lfnCreatorPixelLimit => '再変換の上限は 16,777,216 画素です。';
+
+  @override
+  String get lfnCreatorFailed => '通信に失敗しました。接続を確認して再試行してください。';
+
+  @override
+  String get lfnCreatorStale => 'アカウントまたは作品が変わりました。更新して再確認してください。';
+
+  @override
+  String get lfnCreatorUnknownResult => '結果が不明です。再試行前に「自分の投稿」を更新し、結果を確認してください。';
+
+  @override
+  String get lfnCreatorVerifyFailed => '元画像の検証に失敗しました。未投稿です。';
+
+  @override
+  String get lfnCreatorBadRequest => '作品、レーティング、タグ、公開設定を確認してください。';
+
+  @override
+  String get lfnCreatorRate => 'リクエストが多いため、しばらくしてから再試行してください。';
+
+  @override
+  String get lfnPresetsTitle => '透かしプリセット';
+
+  @override
+  String get lfnPresetsManage => 'プリセットとレイヤーを管理';
+
+  @override
+  String get lfnPresetsActive => '適用中のプリセット';
+
+  @override
+  String get lfnPresetsLocal => 'プリセットとロゴはこの端末にのみ保存されます。クラウド同期の対象は従来の設定のみです。';
+
+  @override
+  String get lfnPresetsNew => '既定から新規作成';
+
+  @override
+  String get lfnPresetsName => 'プリセット名';
+
+  @override
+  String get lfnPresetsInvalidName => '空欄や重複のない名前を入力してください。';
+
+  @override
+  String get lfnPresetsSaveAs => '名前を付けて保存…';
+
+  @override
+  String get lfnPresetsSave => 'プリセットを保存';
+
+  @override
+  String get lfnPresetsDuplicate => '複製';
+
+  @override
+  String get lfnPresetsDirty => 'プリセットの切り替え前に変更を保存しますか？';
+
+  @override
+  String get lfnPresetsDiscard => '破棄';
+
+  @override
+  String get lfnPresetsError => '保存に失敗しました。エディターを開き直して再試行してください。';
+
+  @override
+  String get lfnPresetsResetLast => '最後のプリセットをリセットしてレイヤーを削除しますか？';
+
+  @override
+  String get lfnPresetsProtected =>
+      '保護された画像、または出所不明の画像です。別のサンプル画像で透かしを確認してください。';
+
+  @override
+  String get lfnPresetsLayers => 'レイヤー（背面から前面）';
+
+  @override
+  String get lfnPresetsAddText => 'テキストを追加';
+
+  @override
+  String get lfnPresetsAddLogo => 'ロゴを追加';
+
+  @override
+  String get lfnPresetsHide => 'レイヤーを隠す';
+
+  @override
+  String get lfnPresetsForward => '前面へ';
+
+  @override
+  String get lfnPresetsBackward => '背面へ';
+
+  @override
+  String get lfnPresetsReorder => 'ドラッグして並べ替え';
+
+  @override
+  String get lfnPresetsGroup => 'レイヤーをグループ化';
+
+  @override
+  String get lfnPresetsGroupAnchor =>
+      '選択したレイヤーを基準にします。いずれかのメンバーをドラッグするとグループ全体が移動します。';
+
+  @override
+  String get lfnPresetsGap => 'グループ内の間隔';
+
+  @override
+  String get lfnPresetsUngroup => 'グループ解除';
+
+  @override
+  String get lfnPresetsRedo => 'やり直す';
+
+  @override
+  String get lfnPresetsGenerated => '生成後に透かし付きコピーを保存';
+
+  @override
+  String get lfnPresetsGeneratedHint =>
+      'この端末のみ。原画を残し、適用中のプリセットでコピーを別に保存します。LFN と保護された画像は対象外です。';
+
+  @override
   String get sidebarSort_title => '並び順';
 
   @override
@@ -68,10 +994,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get generation_enhancementFinalizing => '画像を合成・エンコード中…';
 
   @override
-  String get app_title => 'NAI Launcher';
+  String get app_title => 'LFN（Love for NAI）公式ランチャー';
 
   @override
-  String get app_subtitle => 'NovelAI サードパーティ クライアント';
+  String get app_subtitle => 'LFN のネイティブ制作ツール · NovelAI のサードパーティ製クライアント';
+
+  @override
+  String get settings_lfnRoadmap =>
+      'LFN にログインすると、画像生成、タイル超解像、LFN クリエイタースタジオでの投稿管理ができます。オンラインギャラリーで「LFN ギャラリー (Love for NAI)」を選ぶと、開催中のイベントのランキングを確認できます。';
 
   @override
   String get desktopWindow_minimize => '最小化';
@@ -404,7 +1334,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get auth_loginTip =>
-      'NovelAI アカウントでサインインしてください\nすべてのデータはローカルにのみ保存されます';
+      'LFN と NovelAI のアカウントと残高は別々です。\nログインせずにローカルギャラリーを利用できます。';
 
   @override
   String get auth_emailRequired => 'メールアドレスを入力してください';
@@ -695,7 +1625,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_aboutApplicationSection => 'アプリ情報';
 
   @override
-  String get settings_aboutUpdatesSection => 'アップデート';
+  String get settings_aboutUpdatesSection => 'LFN のアップデート';
 
   @override
   String get settings_aboutResourcesSection => 'プロジェクト情報';
@@ -1023,7 +1953,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_openSource => 'オープンソース';
 
   @override
-  String get settings_openSourceSubtitle => 'ソース コードとドキュメントを表示する';
+  String get settings_openSourceSubtitle =>
+      'LFN ランチャーを GitHub で表示。Aaalice233 と貢献者による NAI Launcher（MIT）がベースです。';
 
   @override
   String get settings_fileLogging => 'アプリケーション ログを記録する';
@@ -8970,6 +9901,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shortcut_action_copy_image => '画像をコピー';
 
   @override
+  String get detail_exportCleanCopy => 'メタデータなしのコピーを作成';
+
+  @override
+  String get detail_publishLfn => 'LFN ギャラリーにアップロード';
+
+  @override
   String get shortcut_action_fullscreen_preview => '全画面プレビュー';
 
   @override
@@ -10839,7 +11776,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settings_copyDragWatermarkSubtitle =>
-      '保存済みの既定の透かしを使用します。透かしの追加ではメタデータは削除されません。削除するには、上の「コピーまたはドラッグするときにすべてのメタデータを削除します」を有効にしてください。';
+      '対象のコピーに現在の透かしを追加します。LFN 画像と出所不明の画像は対象外です。透かしを追加してもメタデータは消えません。削除するには上の設定を別途有効にしてください。';
 
   @override
   String get settings_stripMetadataTitle => 'コピーまたはドラッグするときにすべてのメタデータを削除します';
@@ -15342,7 +16279,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get watermark_systemGalleryExportFailed =>
-      'コピーは Aaalice に保存されましたが、システムギャラリーに追加できませんでした。';
+      'コピーはランチャーのローカルギャラリーに保存されましたが、システムギャラリーには追加されませんでした。';
 
   @override
   String get watermark_galleryRefreshFailed =>

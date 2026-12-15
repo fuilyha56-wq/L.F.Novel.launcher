@@ -5,7 +5,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/mosaic/mosaic_derivative_registry.dart';
+import '../lfn/lfn_image_outputs.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/image_share_sanitizer.dart';
@@ -128,6 +130,41 @@ class ImageCardActionCatalog {
         coordinator.createCopyImageAction(),
         menuLabel: l10n.shortcut_action_copy_image,
       );
+      final source = data.sourceFilePath;
+      final bytes = data.imageBytes;
+      final hasFile = source != null && source.isNotEmpty;
+      final primary =
+          bytes != null &&
+          bytes.isNotEmpty &&
+          LfnImageContainer.inspect(bytes).hasMarker;
+      // isPreviewActive marks the selected history tile, not a draft.
+      // Actual drafts have enableCopyAction == false (image.canSave).
+      if (!data.isGenerating &&
+          data.postprocessPhase == null &&
+          !capabilities.selectionMode &&
+          (hasFile || (bytes != null && bytes.isNotEmpty))) {
+        LfnImageOutputs.watchScope(coordinator.ref);
+        final outputs = LfnImageOutputs(
+          context: context,
+          ref: coordinator.ref,
+          media: hasFile && !primary ? source : bytes!,
+          fileName: hasFile && !primary ? source : 'image.png',
+          loadBytes: () => hasFile && !primary
+              ? LfnImageOutputs.readFile(source)
+              : Future<Uint8List>.value(bytes!),
+          isCurrent: () {
+            final now = coordinator.controller.data;
+            return !now.isGenerating &&
+                now.postprocessPhase == null &&
+                coordinator.controller.capabilities.enableCopyAction &&
+                !coordinator.controller.capabilities.selectionMode &&
+                now.imageIdentity == data.imageIdentity &&
+                now.sourceFilePath == source &&
+                identical(now.imageBytes, bytes);
+          },
+        );
+        actions.addAll(outputs.extraActions);
+      }
     }
     add(
       ImageCardActionId.addToAgent,
@@ -293,7 +330,17 @@ class ImageCardActionCoordinator {
   ImageCardViewData get _data => controller.data;
   ImageCardCapabilities get _capabilities => controller.capabilities;
 
+  bool _blocksDerivative() {
+    final bytes = _data.imageBytes;
+    if (bytes == null || !LfnImageContainer.inspect(bytes).hasMarker) {
+      return false;
+    }
+    AppToast.warning(context, context.l10n.lfnArtifactsProtected);
+    return true;
+  }
+
   Future<void> openDlss() async {
+    if (_blocksDerivative()) return;
     try {
       final path = _data.sourceFilePath;
       final bytes = path == null || path.isEmpty
@@ -324,6 +371,7 @@ class ImageCardActionCoordinator {
   }
 
   Future<void> openWatermarkEditor() async {
+    if (_blocksDerivative()) return;
     final bytes = _data.imageBytes;
     final sourcePath = _data.sourceFilePath;
     if (sourcePath != null && sourcePath.isNotEmpty) {
@@ -351,6 +399,7 @@ class ImageCardActionCoordinator {
   }
 
   Future<void> openMosaicEditor() async {
+    if (_blocksDerivative()) return;
     final bytes = _data.imageBytes;
     final sourcePath = _data.sourceFilePath;
     if (sourcePath != null && sourcePath.isNotEmpty) {
@@ -414,8 +463,10 @@ class ImageCardActionCoordinator {
       );
       await clipboardWriter(shareImage.bytes);
       AppToast.successOnOverlay(overlay, l10n.image_copiedToClipboard);
-    } catch (error) {
-      AppToast.errorOnOverlay(overlay, l10n.image_copyFailed(error.toString()));
+    } on LfnProtectedImageException {
+      AppToast.warningOnOverlay(overlay, l10n.lfnArtifactsProtected);
+    } on Object {
+      AppToast.errorOnOverlay(overlay, l10n.lfnArtifactsFailed);
     }
   }
 

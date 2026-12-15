@@ -293,7 +293,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
       InteractiveActivityObserver(child: widget.child);
 }
 
-/// NAI Launcher 主应用
+/// LFN（Love for NAI）官方启动器主应用
 /// 预加载已在 SplashScreen 完成
 class NAILauncherApp extends ConsumerWidget {
   const NAILauncherApp({super.key});
@@ -370,7 +370,7 @@ class NAILauncherApp extends ConsumerWidget {
       child: GlobalShortcuts(
         shortcuts: globalShortcuts,
         child: MaterialApp.router(
-          title: 'NAI Launcher',
+          onGenerateTitle: (context) => AppLocalizations.of(context)!.app_title,
           debugShowCheckedModeBanner: false,
           restorationScopeId: 'nai_launcher',
 

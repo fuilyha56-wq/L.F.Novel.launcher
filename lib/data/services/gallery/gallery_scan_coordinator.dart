@@ -37,10 +37,15 @@ class GalleryScanCoordinator {
   GalleryScanCoordinator({
     required GalleryDataSource dataSource,
     required Future<List<File>> Function([String? rootPath]) loadFiles,
+    this.takeFileStats,
   }) : _dataSource = dataSource,
        _loadFiles = loadFiles;
 
   final GalleryDataSource _dataSource;
+  Map<String, FileStat> Function()? takeFileStats;
+  bool Function(String root, Map<String, FileStat> stats)? isCompleteListing;
+  Future<bool> Function(String root, Map<String, FileStat> stats)?
+  needsMetadataScan;
   final Future<List<File>> Function([String? rootPath]) _loadFiles;
   Future<List<File>>? _initializing;
   bool _isRefreshing = false;
@@ -73,7 +78,11 @@ class GalleryScanCoordinator {
       'LocalGalleryService',
     );
     unawaited(
-      _initializeIndexInBackground(rootPath!, List<File>.unmodifiable(files)),
+      _initializeIndexInBackground(
+        rootPath!,
+        List<File>.unmodifiable(files),
+        takeFileStats?.call() ?? const {},
+      ),
     );
     return files;
   }
@@ -112,6 +121,7 @@ class GalleryScanCoordinator {
   Future<void> _refresh(_RefreshRequest request) async {
     final _RefreshRequest(:scan, :previousCount) = request;
     final files = await _loadFiles();
+    final stats = takeFileStats?.call() ?? const <String, FileStat>{};
     await request.onFilesLoaded(files);
     if (shouldRunRefreshIndexScan(
       scanRequested: scan,
@@ -124,9 +134,9 @@ class GalleryScanCoordinator {
               '($previousCount -> ${files.length}), performing full scan',
           'LocalGalleryService',
         );
-        await _performScan(files, full: true);
+        await _performScan(files, full: true, fileStats: stats);
       } else {
-        await _performScan(files, full: false);
+        await _performScan(files, full: false, fileStats: stats);
       }
     } else {
       AppLogger.d(
@@ -179,6 +189,7 @@ class GalleryScanCoordinator {
   Future<void> _initializeIndexInBackground(
     String rootPath,
     List<File> files,
+    Map<String, FileStat> fileStats,
   ) async {
     if (_isBackgroundScanning) {
       AppLogger.d(
@@ -194,9 +205,12 @@ class GalleryScanCoordinator {
     );
     try {
       final action = await startupIndexAction(rootPath, files.length);
-      if (action == GalleryStartupIndexAction.none) {
+      final changed =
+          action == GalleryStartupIndexAction.none &&
+          (await needsMetadataScan?.call(rootPath, fileStats) ?? false);
+      if (action == GalleryStartupIndexAction.none && !changed) {
         AppLogger.i(
-          'Skipping startup metadata scan: database and file system counts match',
+          'Skipping startup metadata scan: no outstanding changes',
           'LocalGalleryService',
         );
       } else {
@@ -204,7 +218,12 @@ class GalleryScanCoordinator {
           'Performing startup file index scan (${files.length} files)',
           'LocalGalleryService',
         );
-        await _performScan(files, full: true, rootPath: rootPath);
+        await _performScan(
+          files,
+          full: true,
+          rootPath: rootPath,
+          fileStats: fileStats,
+        );
       }
       AppLogger.i(
         'Background index initialization completed',
@@ -270,6 +289,7 @@ class GalleryScanCoordinator {
     List<File> files, {
     required bool full,
     String? rootPath,
+    Map<String, FileStat> fileStats = const {},
   }) async {
     rootPath ??= await GalleryFolderRepository.instance.getRootPath();
     if (rootPath == null) {
@@ -280,6 +300,7 @@ class GalleryScanCoordinator {
       );
       return;
     }
+    final activeRoot = rootPath;
     final scanManager = ScanStateManager.instance;
     if (scanManager.isScanning) {
       AppLogger.w(
@@ -294,6 +315,10 @@ class GalleryScanCoordinator {
       Directory(rootPath),
       retryMissingMetadata: true,
       fileSnapshot: files,
+      fileStats: fileStats,
+      isCompleteSnapshot: () =>
+          fileStats.length == files.length &&
+          (isCompleteListing?.call(activeRoot, fileStats) ?? false),
     );
     AppLogger.i('[UGS] ${full ? '全量' : ''}流式扫描完成', 'LocalGalleryService');
   }

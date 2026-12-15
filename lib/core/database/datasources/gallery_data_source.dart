@@ -15,6 +15,7 @@ import 'gallery_image_repository.dart';
 import 'gallery_metadata_repository.dart';
 import 'gallery_query.dart';
 import 'gallery_records.dart';
+import 'gallery_root_index.dart';
 import 'gallery_schema.dart';
 import 'gallery_store_context.dart';
 
@@ -87,6 +88,8 @@ class GalleryDataSource extends EnhancedBaseDataSource {
 
   @override
   Set<String> get dependencies => const {};
+
+  GalleryRootIndex get roots => GalleryRootIndex(_gateway);
 
   int get dataRevision => _context.dataRevision;
 
@@ -317,6 +320,8 @@ class GalleryDataSource extends EnhancedBaseDataSource {
     limit: limit,
   );
 
+  Future<List<String>> getImagePathsByIds(List<int> ids) =>
+      _query.getImagePathsByIds(ids);
   Future<List<GalleryImageRecord>> getAllImages() => _query.getAllImages();
   Future<List<Map<String, dynamic>>> getModelDistribution() =>
       _query.getModelDistribution();
@@ -331,6 +336,7 @@ class GalleryDataSource extends EnhancedBaseDataSource {
   @override
   Future<void> doInitialize() async {
     await _schema.initialize();
+    await SqliteGalleryMetadataRepository.installReplacementCleanup(_gateway);
     unawaited(_ftsIndex.resumePendingRebuild());
   }
 

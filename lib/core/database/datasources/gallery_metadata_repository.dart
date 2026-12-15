@@ -36,6 +36,26 @@ class SqliteGalleryMetadataRepository implements GalleryMetadataRepository {
   final GalleryStoreContext context;
   final GalleryImageRepository images;
   final GalleryFtsIndex ftsIndex;
+
+  // A replacement keeps its image ID (and album/favorite links), not the
+  // old file's prompt. Clear both derived rows in the image UPDATE itself:
+  // there is no metadata write to overwrite them when parsing returns none.
+  // INSERTs, renames and retries of the same signature need no extra writes.
+  static Future<void> installReplacementCleanup(
+    GalleryDatabaseGateway gateway,
+  ) => gateway.execute(
+    'installReplacementCleanup',
+    (db) => db.execute('''
+        CREATE TRIGGER IF NOT EXISTS gallery_invalidate_replaced_metadata
+        AFTER UPDATE OF modified_at,file_size ON ${GalleryTables.images}
+        WHEN OLD.modified_at != NEW.modified_at OR OLD.file_size != NEW.file_size
+        BEGIN
+          DELETE FROM ${GalleryTables.metadata} WHERE image_id=OLD.id;
+          DELETE FROM ${GalleryTables.ftsIndex} WHERE rowid=OLD.id;
+        END
+      '''),
+  );
+
   @override
   Future<void> upsertMetadata(int imageId, NaiImageMetadata metadata) async {
     try {
@@ -140,7 +160,7 @@ class SqliteGalleryMetadataRepository implements GalleryMetadataRepository {
     } catch (e) {
       AppLogger.w(
         'Failed to update FTS index for ${promptTexts.length} image(s): '
-        '${databaseErrorSummary(e)}',
+            '${databaseErrorSummary(e)}',
         'GalleryDS',
       );
     }

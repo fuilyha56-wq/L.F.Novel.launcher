@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/services/image_save_as_service.dart';
 import '../../../../core/services/system_gallery_publisher.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../../data/repositories/gallery_folder_repository.dart';
+import '../../../../data/services/lfn/lfn_client.dart';
 import '../../../providers/image_generation_provider.dart';
 import '../../../providers/image_save_settings_provider.dart';
 import '../../../providers/local_gallery_provider.dart';
@@ -12,6 +14,7 @@ import '../../../services/image_save_as_workflow.dart';
 import '../../../utils/asset_protection_guard.dart';
 import '../../../widgets/common/app_toast.dart';
 import '../../../widgets/common/gallery_save_feedback.dart';
+import '../../../widgets/common/image_detail/file_image_detail_data.dart';
 import '../../../widgets/common/image_detail/image_detail_data.dart';
 import 'generation_result_saver.dart';
 
@@ -90,17 +93,26 @@ class GenerationSaveService {
     final generated = ref
         .read(imageGenerationNotifierProvider)
         .findImageById(image.identifier);
+    final original = switch (image) {
+      GeneratedImageDetailData() => image.imageBytes,
+      FileImageDetailData() => image.protectedOriginal ?? generated?.bytes,
+      _ => null,
+    };
+    final source =
+        original != null && LfnImageContainer.inspect(original).hasMarker
+        ? ImageSaveAsSource(bytes: original, preserveOriginalBytes: true)
+        : ImageSaveAsSource.deferred(
+            loadBytes: image.getImageBytes,
+            filePath: image.fileInfo?.path ?? generated?.filePath,
+            metadata: image.metadata,
+            preserveOriginalBytes: image.preserveOriginalBytesOnSave,
+            createdAt: generated?.createdAt,
+            imageId: generated?.id,
+            fileNameSuffix: generated?.fileNameSuffix ?? image.fileNameSuffix,
+          );
     await ImageSaveAsWorkflow.saveOne(
       context,
-      ImageSaveAsSource.deferred(
-        loadBytes: image.getImageBytes,
-        filePath: image.fileInfo?.path ?? generated?.filePath,
-        metadata: image.metadata,
-        preserveOriginalBytes: image.preserveOriginalBytesOnSave,
-        createdAt: generated?.createdAt,
-        imageId: generated?.id,
-        fileNameSuffix: generated?.fileNameSuffix ?? image.fileNameSuffix,
-      ),
+      source,
       naming: ref.read(imageSaveSettingsNotifierProvider).naming,
       preventOverwrite: AssetProtectionGuard.shouldPreventOverwrite(ref),
     );
@@ -216,6 +228,10 @@ class GenerationSaveService {
   }
 
   static void _showFailure(BuildContext context, Object error) {
+    if (error is LfnException || error is LfnProtectedImageException) {
+      AppToast.warning(context, context.l10n.lfnArtifactsUnverified);
+      return;
+    }
     AppToast.error(context, context.l10n.image_saveFailed(error.toString()));
   }
 }

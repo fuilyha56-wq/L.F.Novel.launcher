@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nai_launcher/core/config/auth_feature_flags.dart';
 import 'package:nai_launcher/core/utils/localization_extension.dart';
 
 import '../../providers/auth_mode_provider.dart';
+import '../../themes/theme_extension.dart';
+import '../common/horizontal_segmented_control.dart';
 import '../common/surface_ink_well.dart';
 
 /// 登录模式切换组件
@@ -18,124 +22,141 @@ class AuthModeSwitcher extends ConsumerWidget {
         !credentialsEnabled && currentMode == AuthMode.credentials
         ? AuthMode.token
         : currentMode;
+    final l10n = context.l10n;
+    return LayoutBuilder(
+      builder: (context, constraints) => AuthChoiceStrip<AuthMode>(
+        key: const Key('auth_mode_switcher'),
+        value: effectiveMode,
+        onChanged: ref.read(authModeNotifierProvider.notifier).switchMode,
+        choices: [
+          AuthChoice(
+            AuthMode.token,
+            'auth_mode_token',
+            constraints.maxWidth < 480
+                ? l10n.auth_tokenLoginCompact
+                : l10n.auth_tokenLoginRecommended,
+            icon: Icons.key_outlined,
+          ),
+          AuthChoice(
+            AuthMode.credentials,
+            'auth_mode_credentials',
+            l10n.auth_credentialsLogin,
+            icon: Icons.email_outlined,
+            disabledReason: credentialsEnabled
+                ? null
+                : l10n.auth_credentialsLoginUnavailable,
+          ),
+          AuthChoice(
+            AuthMode.thirdParty,
+            'auth_mode_third_party',
+            l10n.auth_thirdPartyLogin,
+            icon: Icons.public_outlined,
+          ),
+          AuthChoice(
+            AuthMode.lfn,
+            'auth_mode_lfn',
+            l10n.lfnAuthLabel,
+            icon: Icons.account_circle_outlined,
+          ),
+        ],
+      ),
+    );
+  }
+}
 
+class AuthChoice<T> {
+  const AuthChoice(
+    this.value,
+    this.id,
+    this.label, {
+    this.icon,
+    this.disabledReason,
+  });
+
+  final T value;
+  final String id;
+  final String label;
+  final IconData? icon;
+  final String? disabledReason;
+}
+
+/// Shared by the backend selector and site-specific authentication methods.
+/// Preserve the equal-width, single-row layout without truncating translations.
+class AuthChoiceStrip<T> extends StatelessWidget {
+  const AuthChoiceStrip({
+    super.key,
+    required this.value,
+    required this.choices,
+    required this.onChanged,
+  });
+
+  final T value;
+  final List<AuthChoice<T>> choices;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 480;
-        final tokenLabel = compact
-            ? context.l10n.auth_tokenLoginCompact
-            : context.l10n.auth_tokenLoginRecommended;
-
-        return Row(
-          key: const Key('auth_mode_switcher'),
-          children: [
-            Expanded(
-              child: _buildModeButton(
-                key: const Key('auth_mode_token'),
-                context: context,
-                label: tokenLabel,
-                icon: Icons.key_outlined,
-                isSelected: effectiveMode == AuthMode.token,
-                maxLabelLines: compact ? 1 : 2,
-                onTap: () {
-                  ref
-                      .read(authModeNotifierProvider.notifier)
-                      .switchMode(AuthMode.token);
-                },
-              ),
+        final available = constraints.maxWidth - (choices.length - 1) * 8;
+        final width = math.max(84 * scale, available / choices.length);
+        return HorizontalSegmentedControl(
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final choice in choices) ...[
+                  if (choice != choices.first) const SizedBox(width: 8),
+                  SizedBox(width: width, child: _button(context, choice)),
+                ],
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildModeButton(
-                key: const Key('auth_mode_credentials'),
-                context: context,
-                label: context.l10n.auth_credentialsLogin,
-                icon: Icons.email_outlined,
-                isSelected: effectiveMode == AuthMode.credentials,
-                enabled: credentialsEnabled,
-                disabledTooltip: context.l10n.auth_credentialsLoginUnavailable,
-                onTap: () {
-                  ref
-                      .read(authModeNotifierProvider.notifier)
-                      .switchMode(AuthMode.credentials);
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildModeButton(
-                key: const Key('auth_mode_third_party'),
-                context: context,
-                label: context.l10n.auth_thirdPartyLogin,
-                icon: Icons.public_outlined,
-                isSelected: effectiveMode == AuthMode.thirdParty,
-                onTap: () {
-                  ref
-                      .read(authModeNotifierProvider.notifier)
-                      .switchMode(AuthMode.thirdParty);
-                },
-              ),
-            ),
-          ],
+          ),
         );
       },
     );
   }
 
-  Widget _buildModeButton({
-    Key? key,
-    required BuildContext context,
-    required String label,
-    required IconData icon,
-    required bool isSelected,
-    required VoidCallback onTap,
-    bool enabled = true,
-    String? disabledTooltip,
-    int maxLabelLines = 2,
-  }) {
+  Widget _button(BuildContext context, AuthChoice<T> choice) {
     final theme = Theme.of(context);
-    final foregroundColor = enabled
-        ? (isSelected
-              ? theme.colorScheme.primary
-              : theme.colorScheme.onSurfaceVariant)
-        : theme.disabledColor;
-
-    final button = Opacity(
-      opacity: enabled ? 1 : 0.55,
-      child: SizedBox(
-        width: double.infinity,
-        height: 76,
-        child: SurfaceInkWell(
-          key: key,
-          borderRadius: BorderRadius.circular(12),
-          color: isSelected
-              ? theme.colorScheme.primaryContainer
-              : theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.5,
-                ),
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          onTap: enabled ? onTap : null,
+    final selected = value == choice.value;
+    final enabled = choice.disabledReason == null && onChanged != null;
+    final foreground = !enabled
+        ? theme.disabledColor
+        : selected
+        ? theme.colorScheme.onPrimaryContainer
+        : theme.colorScheme.onSurfaceVariant;
+    final button = Semantics(
+      selected: selected,
+      enabled: enabled,
+      button: true,
+      child: SurfaceInkWell(
+        key: Key(choice.id),
+        borderRadius: BorderRadius.circular(theme.appTheme.controlRadius),
+        color: selected
+            ? theme.colorScheme.primaryContainer
+            : Colors.transparent,
+        duration: theme.appTheme.normalDuration,
+        curve: theme.appTheme.standardCurve,
+        onTap: enabled ? () => onChanged!(choice.value) : null,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: choice.icon == null ? 48 : 76),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.all(8),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 20, color: foregroundColor),
-                const SizedBox(height: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: maxLabelLines,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: foregroundColor,
-                      height: 1.1,
-                      fontWeight: enabled && isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                    ),
+                if (choice.icon != null) ...[
+                  Icon(choice.icon, size: 20, color: foreground),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  choice.label,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: foreground,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
                   ),
                 ),
               ],
@@ -144,10 +165,7 @@ class AuthModeSwitcher extends ConsumerWidget {
         ),
       ),
     );
-
-    if (enabled || disabledTooltip == null) {
-      return button;
-    }
-    return Tooltip(message: disabledTooltip, child: button);
+    final tooltip = choice.disabledReason;
+    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
   }
 }

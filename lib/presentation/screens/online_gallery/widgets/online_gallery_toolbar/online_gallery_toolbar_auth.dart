@@ -7,6 +7,8 @@ import '../../../../../data/datasources/remote/danbooru_api_service.dart';
 import '../../../../../data/models/online_gallery/danbooru_post.dart';
 import '../../../../../data/services/danbooru_auth_service.dart';
 import '../../../../../data/services/gelbooru_auth_service.dart';
+import '../../../../../data/services/lfn/lfn_session.dart';
+import '../../../../widgets/settings/lfn_account_entry.dart';
 import '../../../../adaptive/interaction_policy.dart';
 import '../../../../widgets/common/menu_action_label.dart';
 import '../../../../providers/online_gallery_provider.dart';
@@ -120,6 +122,27 @@ class OnlineGalleryToolbarAuthControls {
     }
 
     final sourceId = _activeSource(state);
+    if (sourceId == GallerySourceId.lfn) {
+      final session = ref.watch(lfnSessionProvider);
+      final label = session == null
+          ? context.l10n.lfnGalleryGuest
+          : 'LFN · ${session.displayName}';
+      return Tooltip(
+        message: label,
+        child: Semantics(
+          button: true,
+          label: label,
+          child: accountControl(
+            label: label,
+            icon: session == null ? Icons.person_outline : Icons.person,
+            backgroundColor: theme.colorScheme.primaryContainer,
+            foregroundColor: theme.colorScheme.onPrimaryContainer,
+            borderColor: theme.colorScheme.outlineVariant,
+            onTap: () => showLfnAccountEntry(context),
+          ),
+        ),
+      );
+    }
     if (sourceId == GallerySourceId.safebooru ||
         sourceId == GallerySourceId.aiTag ||
         sourceId == GallerySourceId.quickTagCloud) {

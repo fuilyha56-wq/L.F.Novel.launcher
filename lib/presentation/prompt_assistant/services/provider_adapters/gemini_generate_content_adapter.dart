@@ -25,11 +25,8 @@ class GeminiGenerateContentAdapter extends PromptAssistantProviderAdapter {
     required String? apiKey,
   }) => _guardUnauthorized(
     apiKey,
-    () => transport.fetchModels(
-      dio: dio,
-      provider: provider,
-      credential: apiKey,
-    ),
+    () =>
+        transport.fetchModels(dio: dio, provider: provider, credential: apiKey),
   );
 
   @override
@@ -328,10 +325,7 @@ class GeminiGenerateContentAdapter extends PromptAssistantProviderAdapter {
         appendTurn('user', {'text': _sanitizeSurrogates(message.text)});
         for (final image in inlineImagesOf(message)) {
           appendTurn('user', {
-            'inlineData': {
-              'mimeType': image.mimeType,
-              'data': base64Encode(image.bytes),
-            },
+            'inlineData': {'mimeType': image.mimeType, 'data': image.data},
           });
         }
       } else if (message is AssistantMessage) {

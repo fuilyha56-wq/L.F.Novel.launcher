@@ -9,10 +9,12 @@ import '../../../core/agent/permissions/permissions.dart';
 import '../../../core/utils/app_logger.dart';
 import '../providers/agent_chat_state.dart';
 import 'agent_tool_registry_builder.dart';
+import 'tiled_upscale_toolbox.dart';
 
 class AgentToolPermissionController {
   AgentToolPermissionController({
     required AgentAuditSink auditSink,
+    this.tiledUpscaleToolbox,
     required Future<int?> Function(String toolName, Map<String, dynamic> args)
     estimateAnlas,
     required List<String> Function(String toolName, Map<String, dynamic> args)
@@ -28,6 +30,7 @@ class AgentToolPermissionController {
        _isMounted = isMounted;
 
   final AgentAuditSink _auditSink;
+  final TiledUpscaleToolbox? tiledUpscaleToolbox;
   final Future<int?> Function(String, Map<String, dynamic>) _estimateAnlas;
   final List<String> Function(String, Map<String, dynamic>)
   _describeFileTargets;
@@ -42,6 +45,15 @@ class AgentToolPermissionController {
   Completer<bool>? _approvalCompleter;
 
   void configure(AgentToolRegistry registry) {
+    if (_policy != null &&
+        (!identical(_policy, registry.policy) ||
+            !identical(_catalog, registry.catalog))) {
+      // Invalidate an unused grant, not an already submitted paid job.
+      if (tiledUpscaleToolbox?.revokePending() == true) {
+        final id = _activeApprovalToolCallId;
+        if (id != null) resolveApproval(id, false);
+      }
+    }
     _catalog = registry.catalog;
     _policy = registry.policy;
   }
@@ -83,6 +95,9 @@ class AgentToolPermissionController {
     final args = context.args is Map<String, dynamic>
         ? Map<String, dynamic>.from(context.args as Map<String, dynamic>)
         : const <String, dynamic>{};
+    if (context.toolCall.name == TiledUpscaleToolbox.name) {
+      return _beforeTiled(context.toolCall.id, args, permissionPolicy, signal);
+    }
     final isNonBillingPreparation =
         (context.toolCall.name == 'generate_image' ||
             context.toolCall.name == 'queue_image_task') &&
@@ -172,6 +187,118 @@ class AgentToolPermissionController {
           );
   }
 
+  Future<BeforeToolCallResult?> _beforeTiled(
+    String id,
+    Map<String, dynamic> args,
+    AgentPermissionPolicy policy,
+    AbortSignal? signal,
+  ) async {
+    const blocked = BeforeToolCallResult(
+      block: true,
+      reason: 'A current, explicit upload and price confirmation is required.',
+    );
+    final tiled = tiledUpscaleToolbox;
+    if (tiled == null ||
+        _approvalCompleter != null ||
+        !_isMounted() ||
+        signal?.aborted == true ||
+        [AgentPermissionDomain.file, AgentPermissionDomain.localGallery].any(
+          (domain) =>
+              policy.decide(domain, AgentPermissionOperation.create) ==
+              AgentPermissionDecision.block,
+        )) {
+      await writeAudit(
+        id: '$id.decision',
+        summary: 'tiled_upscale file/gallery create',
+        result: AgentPermissionDecision.block,
+      );
+      return blocked;
+    }
+    final TiledApproval item;
+    try {
+      item = await tiled.prepare(id, args, signal);
+    } on Object catch (error) {
+      final code = tiledFailureCode(error);
+      await writeAudit(
+        id: '$id.decision',
+        summary: 'tiled_upscale $code',
+        result: AgentPermissionDecision.block,
+      );
+      return BeforeToolCallResult(
+        block: true,
+        reason:
+            '$code: No job submitted. Check the LFN session, source, delivery size and pricing.',
+      );
+    }
+    final completer = Completer<bool>();
+    void abort(String? _) {
+      if (!completer.isCompleted) completer.complete(false);
+    }
+
+    var accepted = false;
+    try {
+      await writeAudit(
+        id: '$id.decision',
+        summary: 'tiled_upscale upload, generation and gallery create',
+        result: AgentPermissionDecision.confirmCharge,
+      );
+      if (!_isMounted() ||
+          !identical(_policy, policy) ||
+          _approvalCompleter != null ||
+          signal?.aborted == true ||
+          !tiled.isPending(item)) {
+        return blocked;
+      }
+      _approvalCompleter = completer;
+      _activeApprovalToolCallId = id;
+      signal?.addListener(abort);
+      _onApprovalChanged(
+        AgentToolApprovalRequest(
+          toolCallId: id,
+          toolName: TiledUpscaleToolbox.name,
+          args: item.summary,
+          estimatedAnlas: item.quote.anlas,
+          tiledQuote: item.quote,
+        ),
+      );
+      final approved = await completer.future.timeout(
+        const Duration(minutes: 3),
+        onTimeout: () => false,
+      );
+      accepted =
+          approved &&
+          _isMounted() &&
+          identical(_policy, policy) &&
+          signal?.aborted != true &&
+          tiled.resolve(item, true);
+      await writeAudit(
+        id: '$id.approval',
+        summary: 'tiled_upscale upload and price confirmation',
+        result: accepted
+            ? AgentPermissionDecision.allow
+            : AgentPermissionDecision.block,
+      );
+      if (!accepted ||
+          !_isMounted() ||
+          signal?.aborted == true ||
+          !identical(_policy, policy) ||
+          !tiled.isPending(item)) {
+        accepted = false;
+        return blocked;
+      }
+      _toolDecisions[id] = AgentPermissionDecision.confirmCharge;
+      return null;
+    } finally {
+      signal?.removeListener(abort);
+      if (!accepted) tiled.resolve(item, false);
+      if (identical(_approvalCompleter, completer)) {
+        _approvalCompleter = null;
+        _activeApprovalToolCallId = null;
+        if (_isMounted()) _onApprovalChanged(null);
+      }
+    }
+  }
+
   /// 写盘目标来自 preparation，工具自身的 descriptor 覆盖不到它，必须并上 file/create。
   AgentPermissionDecision _decideWithFileTargets({
     required AgentToolPermissionCatalog catalog,
@@ -234,6 +361,7 @@ class AgentToolPermissionController {
   String? _activeApprovalToolCallId;
 
   void cancelApproval() {
+    tiledUpscaleToolbox?.cancel();
     final toolCallId = _activeApprovalToolCallId;
     if (toolCallId != null) resolveApproval(toolCallId, false);
   }

@@ -143,6 +143,17 @@ class _GalleryGridItemState extends State<GalleryGridItem> {
     required bool mediaRequestActive,
     GalleryDetail? detail,
   }) {
+    if (item.sourceId == GallerySourceId.lfn) {
+      return widget.buildCard(
+        context,
+        item,
+        widget.itemWidth,
+        layoutAspectRatio: layoutAspectRatio,
+        loadMedia: loadMedia,
+        mediaRequestActive: mediaRequestActive,
+        detail: detail,
+      );
+    }
     return AgentResourceDragSource(
       selectionId: item.stableKey,
       referenceForSelection: (id) {
@@ -202,6 +213,7 @@ class _GalleryGridItemState extends State<GalleryGridItem> {
         visibilityKey: (widget.viewportGeneration, post.stableKey),
         scrolling: widget.scrolling,
         initiallyLoadMedia: widget.initiallyLoadMedia,
+        releaseWhenHidden: post.sourceId == GallerySourceId.lfn,
         onVisibilityChanged: _handleVisibility,
         onGeometryMeasured: widget.onGeometryMeasured,
         onVisibilityTransition: widget.onVisibilityTransition,
@@ -217,7 +229,9 @@ class _GalleryGridItemState extends State<GalleryGridItem> {
               post,
               layoutAspectRatio,
               loadMedia: hasBeenVisible,
-              mediaRequestActive: hasBeenVisible,
+              mediaRequestActive: post.sourceId == GallerySourceId.lfn
+                  ? isVisible
+                  : hasBeenVisible,
             );
           }
           if (_detailFuture == null) {

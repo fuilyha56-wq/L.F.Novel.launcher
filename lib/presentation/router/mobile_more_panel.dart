@@ -139,6 +139,26 @@ Future<void> showMobileMorePanel({
                   ),
                   const Divider(indent: 16, endIndent: 16),
                   _MobileMoreDestination(
+                    key: const ValueKey('mobile-more-tiled-upscale'),
+                    icon: Icons.grid_view_rounded,
+                    label: panelContext.l10n.lfnTiledTitle,
+                    onTap: () => _selectBranch(
+                      panelContext,
+                      navigationShell,
+                      AppBranch.tiledUpscale,
+                    ),
+                  ),
+                  _MobileMoreDestination(
+                    key: const ValueKey('mobile-more-creator-studio'),
+                    icon: Icons.dashboard_customize_outlined,
+                    label: panelContext.l10n.lfnCreatorTitle,
+                    onTap: () => _selectBranch(
+                      panelContext,
+                      navigationShell,
+                      AppBranch.creatorStudio,
+                    ),
+                  ),
+                  _MobileMoreDestination(
                     icon: Icons.style_outlined,
                     label: panelContext.l10n.vibeLibrary_title,
                     onTap: () => _selectBranch(
@@ -180,9 +200,8 @@ Future<void> showMobileMorePanel({
                       final themeMode = consumerRef.watch(
                         themeNotifierProvider.select((s) => s.themeMode),
                       );
-                      final platformBrightness = MediaQuery.platformBrightnessOf(
-                        consumerContext,
-                      );
+                      final platformBrightness =
+                          MediaQuery.platformBrightnessOf(consumerContext);
                       final isDark =
                           themeMode == ThemeMode.dark ||
                           (themeMode == ThemeMode.system &&

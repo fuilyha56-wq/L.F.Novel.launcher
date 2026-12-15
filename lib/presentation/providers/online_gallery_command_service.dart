@@ -146,6 +146,8 @@ class OnlineGalleryCommandService {
     _cancelCurrentRequest();
     state = state.copyWith(
       sourceId: sourceId,
+      clearLfnActivity: true,
+      randomEnabled: sourceId == GallerySourceId.lfn ? false : null,
       searchQuery: normalizedQuery,
       promptQuery: normalizedPrompt,
       popularSourceId: sourceId.capabilities.supportsRanking
@@ -230,6 +232,8 @@ class OnlineGalleryCommandService {
           ? sourceId
           : state.popularSourceId,
       favoritesSourceId: sourceId,
+      clearLfnActivity: true,
+      randomEnabled: sourceId == GallerySourceId.lfn ? false : null,
       favoriteSearchQuery: normalizedQuery,
       quickTagCloudFilterKey: sourceId == GallerySourceId.quickTagCloud
           ? _ref.read(quickTagCloudFilterProvider).stableKey
@@ -399,6 +403,7 @@ class OnlineGalleryCommandService {
     state = state.copyWith(
       searchQuery: normalized,
       promptQuery: prompt.trim(),
+      clearLfnActivity: true,
       viewMode: GalleryViewMode.search,
       clearError: true,
     );
@@ -516,6 +521,11 @@ class OnlineGalleryCommandService {
   }
 
   Future<void> _loadIfMissing() async {
+    if (state.activeSourceId == GallerySourceId.lfn &&
+        state.viewMode == GalleryViewMode.favorites) {
+      await _loadPosts(refresh: true);
+      return;
+    }
     if (state.randomEnabled || state.currentCache.posts.isEmpty) {
       await _loadPosts(refresh: true);
     }

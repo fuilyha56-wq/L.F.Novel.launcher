@@ -20,6 +20,7 @@ import '../services/online_gallery/quick_tag_cloud_user_service.dart';
 class OnlineGalleryFavoriteQuery {
   const OnlineGalleryFavoriteQuery({
     this.sourceId,
+    this.lfnScope,
     this.searchText = '',
     this.ratings = const {},
     this.blacklistTags = const {},
@@ -32,6 +33,7 @@ class OnlineGalleryFavoriteQuery {
        assert(limit > 0);
 
   final GallerySourceId? sourceId;
+  final String? lfnScope;
   final String searchText;
   final Set<String> ratings;
   final Set<String> blacklistTags;
@@ -161,9 +163,20 @@ class OnlineGalleryLocalFavoritesRepository {
         .where((value) => value.isNotEmpty)
         .toSet();
     final terms = OnlineGalleryQuery.favoriteSearchTerms(query.searchText);
-    final candidateKeys = query.sourceId == null
+    final sourceKeys = query.sourceId == null
         ? _sortedKeys
         : (_sortedKeysBySource[query.sourceId!] ?? const <String>[]);
+    final candidateKeys =
+        query.sourceId == GallerySourceId.lfn || query.sourceId == null
+        ? sourceKeys
+              .where(
+                (key) =>
+                    !key.startsWith('lfn:') ||
+                    query.lfnScope != null &&
+                        key.startsWith('lfn:${query.lfnScope}:'),
+              )
+              .toList(growable: false)
+        : sourceKeys;
     final restrictsRatings =
         ratings.isNotEmpty && !ratings.containsAll(const {'g', 's', 'q', 'e'});
     final hasFilters =

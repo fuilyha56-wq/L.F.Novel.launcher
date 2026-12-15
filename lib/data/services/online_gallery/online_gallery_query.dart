@@ -45,6 +45,10 @@ class OnlineGalleryQuery {
       item.author,
       item.description,
       item.tagString,
+      if (item.sourceId == GallerySourceId.lfn) ...[
+        ...item.tags,
+        ...item.searchTerms,
+      ],
       item.tagStringGeneral,
       item.tagStringCharacter,
       item.tagStringCopyright,

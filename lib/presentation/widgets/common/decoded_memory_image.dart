@@ -87,45 +87,50 @@ class _DecodedMemoryImageState extends State<DecodedMemoryImage> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final pixelRatio =
-            MediaQuery.maybeDevicePixelRatioOf(context) ??
-            View.of(context).devicePixelRatio;
-        final cacheWidth = DecodedMemoryImage.resolveCacheDimension(
-          logicalSize: widget.maxLogicalWidth,
-          constrainedSize: constraints.hasBoundedWidth
-              ? constraints.maxWidth
-              : null,
-          pixelRatio: pixelRatio,
-          decodeScale: widget.decodeScale,
-        );
-        final cacheHeight = DecodedMemoryImage.resolveCacheDimension(
-          logicalSize: widget.maxLogicalHeight,
-          constrainedSize: constraints.hasBoundedHeight
-              ? constraints.maxHeight
-              : null,
-          pixelRatio: pixelRatio,
-          decodeScale: widget.decodeScale,
-        );
-        final provider = BoxFitResizeImage.resizeIfNeeded(
-          MemoryImage(widget.bytes),
-          fit: widget.fit,
-          width: cacheWidth,
-          height: cacheHeight,
-        );
-        if (widget.evictOnDispose) _usedProviders.add(provider);
+    // When the caller already knows both dimensions, avoid a speculative
+    // LayoutBuilder inside intrinsically sized surfaces such as chat bubbles.
+    if (widget.maxLogicalWidth != null && widget.maxLogicalHeight != null) {
+      return _buildImage(context, const BoxConstraints());
+    }
+    return LayoutBuilder(builder: _buildImage);
+  }
 
-        return Image(
-          image: provider,
-          fit: widget.fit,
-          alignment: widget.alignment,
-          filterQuality: widget.filterQuality,
-          gaplessPlayback: widget.gaplessPlayback,
-          errorBuilder: widget.errorBuilder,
-          frameBuilder: widget.frameBuilder,
-        );
-      },
+  Widget _buildImage(BuildContext context, BoxConstraints constraints) {
+    final pixelRatio =
+        MediaQuery.maybeDevicePixelRatioOf(context) ??
+        View.of(context).devicePixelRatio;
+    final cacheWidth = DecodedMemoryImage.resolveCacheDimension(
+      logicalSize: widget.maxLogicalWidth,
+      constrainedSize: constraints.hasBoundedWidth
+          ? constraints.maxWidth
+          : null,
+      pixelRatio: pixelRatio,
+      decodeScale: widget.decodeScale,
+    );
+    final cacheHeight = DecodedMemoryImage.resolveCacheDimension(
+      logicalSize: widget.maxLogicalHeight,
+      constrainedSize: constraints.hasBoundedHeight
+          ? constraints.maxHeight
+          : null,
+      pixelRatio: pixelRatio,
+      decodeScale: widget.decodeScale,
+    );
+    final provider = BoxFitResizeImage.resizeIfNeeded(
+      MemoryImage(widget.bytes),
+      fit: widget.fit,
+      width: cacheWidth,
+      height: cacheHeight,
+    );
+    if (widget.evictOnDispose) _usedProviders.add(provider);
+
+    return Image(
+      image: provider,
+      fit: widget.fit,
+      alignment: widget.alignment,
+      filterQuality: widget.filterQuality,
+      gaplessPlayback: widget.gaplessPlayback,
+      errorBuilder: widget.errorBuilder,
+      frameBuilder: widget.frameBuilder,
     );
   }
 }

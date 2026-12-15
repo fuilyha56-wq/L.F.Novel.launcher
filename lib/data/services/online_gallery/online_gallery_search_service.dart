@@ -88,7 +88,7 @@ class OnlineGallerySearchService {
       } catch (error) {
         AppLogger.w(
           'Tag metadata unavailable; using source-native query terms: '
-          '${databaseErrorSummary(error)}',
+              '${databaseErrorSummary(error)}',
           'OnlineGallery',
         );
       }
@@ -145,6 +145,20 @@ class OnlineGallerySearchService {
       return (items: candidates, detailFailures: 0, filterMicros: 0);
     }
     final stopwatch = Stopwatch()..start();
+    // LFN q already matched positive terms (including title and owner).
+    if (candidates.first.sourceId == GallerySourceId.lfn) {
+      return (
+        items: candidates
+            .where(
+              (item) => !plan.matchesAnyNegativeClause(
+                normalizeGalleryTagSet(item.tags),
+              ),
+            )
+            .toList(growable: false),
+        detailFailures: 0,
+        filterMicros: stopwatch.elapsedMicroseconds,
+      );
+    }
     final matched = <GalleryItem>[];
     var detailFailures = 0;
     const detailConcurrency = 6;

@@ -7,6 +7,7 @@ import '../../prompt_assistant/services/provider_adapters/prompt_assistant_adapt
 abstract final class AgentChatInlineImagePolicy {
   static const int maxMegabytes = 20;
   static const int maxBytes = maxMegabytes * 1024 * 1024;
+  static const int maxDraftBytes = 64 * 1024 * 1024;
 
   /// Formats [detectImageMime] recognises, offered to IMEs that insert images.
   static const List<String> mimeTypes = [

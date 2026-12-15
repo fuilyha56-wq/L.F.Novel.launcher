@@ -24,6 +24,12 @@ final generationHistoryStorageServiceProvider =
       ),
     );
 
+typedef GenerationHistoryPage = ({
+  List<GeneratedImage> images,
+  Set<String> visited,
+  int remaining,
+});
+
 /// Durable backing store for the bounded generation history.
 ///
 /// Records are stored independently so adding one result does not rewrite the
@@ -59,13 +65,41 @@ class GenerationHistoryStorageService {
     return images;
   });
 
-  Future<List<GeneratedImage>> _load() async {
-    if (!_canAccessBox) return const [];
+  Future<List<GeneratedImage>> _load() async =>
+      (await _readPage(const {}, maxEntries)).images;
 
+  /// Read the small v1 order again on each page, never a numeric offset: a
+  /// save may prepend entries between reads. Do not acknowledge an in-flight
+  /// page until the consumer accepts it (a concurrent clear may discard it).
+  Future<GenerationHistoryPage> readPage({
+    required Set<String> skipIds,
+    int limit = 6,
+  }) {
+    RangeError.checkValueInInterval(limit, 1, maxEntries, 'limit');
+    final skipped = Set<String>.of(skipIds);
+    return _serialized(() => _readPage(skipped, limit));
+  }
+
+  void acknowledgePage(Iterable<GeneratedImage> visible) {
+    _knownIds.addAll(visible.map((image) => image.id));
+  }
+
+  Future<GenerationHistoryPage> _readPage(
+    Set<String> skipped,
+    int limit,
+  ) async {
+    if (!_canAccessBox) {
+      return (images: <GeneratedImage>[], visited: <String>{}, remaining: 0);
+    }
+    final timer = Stopwatch()..start();
     final order = await _readOrRebuildOrder();
+    final candidates = order.toSet().take(maxEntries).toSet()
+      ..removeAll(skipped);
     final images = <GeneratedImage>[];
-
-    for (final id in order.take(maxEntries)) {
+    final visited = <String>{};
+    for (final id in candidates) {
+      if (images.length == limit) break;
+      visited.add(id);
       try {
         final raw = await _boxStorage.read('$_recordPrefix$id');
         if (raw is! Map) continue;
@@ -76,16 +110,30 @@ class GenerationHistoryStorageService {
       }
     }
 
-    final indexedKeys = order.map((id) => '$_recordPrefix$id').toSet();
-    final staleKeys = _boxStorage
-        .keysWithPrefix(_recordPrefix)
-        .where((key) => !indexedKeys.contains(key))
-        .toList();
-    if (staleKeys.isNotEmpty) {
-      await _boxStorage.deleteAll(staleKeys);
+    if (skipped.isEmpty) {
+      final indexedKeys = order.map((id) => '$_recordPrefix$id').toSet();
+      final staleKeys = _boxStorage
+          .keysWithPrefix(_recordPrefix)
+          .where((key) => !indexedKeys.contains(key))
+          .toList();
+      if (staleKeys.isNotEmpty) {
+        await _boxStorage.deleteAll(staleKeys);
+      }
     }
-
-    return images;
+    final bytes = images.fold<int>(
+      0,
+      (count, image) => count + image.bytes.length,
+    );
+    AppLogger.i(
+      'historyPage first=${skipped.isEmpty} rows=${images.length} '
+      'reads=${visited.length} bytes=$bytes ms=${timer.elapsedMilliseconds}',
+      _tag,
+    );
+    return (
+      images: images,
+      visited: visited,
+      remaining: candidates.length - visited.length,
+    );
   }
 
   Future<List<String>> _readOrRebuildOrder() async {

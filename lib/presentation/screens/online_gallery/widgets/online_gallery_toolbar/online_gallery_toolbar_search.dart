@@ -435,7 +435,9 @@ class OnlineGalleryToolbarSearch {
             style: theme.textTheme.bodyMedium,
             textAlignVertical: TextAlignVertical.center,
             decoration: InputDecoration(
-              hintText: context.l10n.onlineGallery_searchTags,
+              hintText: state.activeSourceId == GallerySourceId.lfn
+                  ? context.l10n.lfnGallerySearch
+                  : context.l10n.onlineGallery_searchTags,
               filled: false,
               hintStyle: TextStyle(
                 color: theme.colorScheme.onSurfaceVariant.withValues(

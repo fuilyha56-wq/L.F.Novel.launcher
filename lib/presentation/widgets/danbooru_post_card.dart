@@ -32,6 +32,8 @@ import 'common/image_card_hover_motion.dart';
 import 'common/image_hover_preview.dart';
 import 'common/image_hover_preview_controller.dart';
 import 'online_gallery/online_gallery_card_status_overlays.dart';
+import 'online_gallery/lfn_gallery_image.dart';
+import 'online_gallery/lfn_gallery_card_content.dart';
 import 'online_gallery/coordinated_gallery_image.dart';
 import 'online_gallery/gallery_generation_transfer_dialog.dart';
 import 'online_gallery/online_gallery_image_placeholder.dart';
@@ -162,6 +164,10 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
   }
 
   void _scheduleOverlay() {
+    if (widget.post.sourceId == GallerySourceId.lfn &&
+        widget.post.rawSourceMetadata['unavailable'] == true) {
+      return;
+    }
     final renderObject = context.findRenderObject();
     if (renderObject is! RenderBox || !renderObject.hasSize) return;
     final viewport = MediaQuery.sizeOf(context);
@@ -382,6 +388,7 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
   );
 
   List<ImageCardAction> _buildActions() {
+    if (widget.post.sourceId == GallerySourceId.lfn) return const [];
     final onAddToAgent = ImageCardActionScope.maybeOf(context)?.onAddToAgent;
     return [
       ImageCardAction(
@@ -663,217 +670,259 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
                     height: itemHeight,
                     radius: 8,
                     hoverScaleEnabled: false,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (!widget.loadMedia)
-                          const OnlineGalleryImagePlaceholder(loading: true)
-                        else if (gridImageRequest.url.isEmpty)
-                          _buildNoImageContent(theme)
-                        else if (widget.imageCoordinator != null)
-                          CoordinatedGalleryImage(
-                            request: gridImageRequest,
-                            coordinator: widget.imageCoordinator!,
-                            placeholder: const OnlineGalleryImagePlaceholder(
-                              loading: true,
-                            ),
-                            enabled: widget.mediaRequestActive,
-                            fadeIn: false,
-                            errorBuilder: (context, retry) =>
-                                OnlineGalleryImagePlaceholder(
-                                  failed: true,
-                                  onRetry: retry,
-                                ),
+                    child: widget.post.sourceId == GallerySourceId.lfn
+                        ? LfnGalleryCardContent(
+                            item: widget.post,
+                            active:
+                                widget.loadMedia && widget.mediaRequestActive,
+                            decodeWidth: gridImageRequest.targetDecodeWidth,
+                            favorite: widget.isFavorited,
+                            onFavorite:
+                                widget.isFavoriteLoading ||
+                                    !widget.showFavoriteAction
+                                ? null
+                                : widget.onFavoriteToggle,
+                            selection: widget.selectionMode && widget.canSelect
+                                ? widget.isSelected
+                                : null,
+                            onSelect: widget.onSelectionToggle,
                           )
-                        else
-                          CachedNetworkImage(
-                            imageUrl: gridImageRequest.url,
-                            httpHeaders: gridImageRequest.headers,
-                            cacheKey: gridImageRequest.cacheKey,
-                            fit: BoxFit.cover,
-                            memCacheWidth: gridImageRequest.targetDecodeWidth,
-                            cacheManager:
-                                OnlineGalleryImageCacheManager.instance,
-                            errorListener: (error) {
-                              // 静默处理图片加载错误，避免控制台警告
-                            },
-                            placeholder: (context, url) =>
+                        : Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (!widget.loadMedia)
                                 const OnlineGalleryImagePlaceholder(
                                   loading: true,
+                                )
+                              else if (gridImageRequest.url.isEmpty)
+                                _buildNoImageContent(theme)
+                              else if (widget.imageCoordinator != null)
+                                CoordinatedGalleryImage(
+                                  request: gridImageRequest,
+                                  coordinator: widget.imageCoordinator!,
+                                  placeholder:
+                                      const OnlineGalleryImagePlaceholder(
+                                        loading: true,
+                                      ),
+                                  enabled: widget.mediaRequestActive,
+                                  fadeIn: false,
+                                  errorBuilder: (context, retry) =>
+                                      OnlineGalleryImagePlaceholder(
+                                        failed: true,
+                                        onRetry: retry,
+                                      ),
+                                )
+                              else
+                                CachedNetworkImage(
+                                  imageUrl: gridImageRequest.url,
+                                  httpHeaders: gridImageRequest.headers,
+                                  cacheKey: gridImageRequest.cacheKey,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth:
+                                      gridImageRequest.targetDecodeWidth,
+                                  cacheManager:
+                                      OnlineGalleryImageCacheManager.instance,
+                                  errorListener: (error) {
+                                    // 静默处理图片加载错误，避免控制台警告
+                                  },
+                                  placeholder: (context, url) =>
+                                      const OnlineGalleryImagePlaceholder(
+                                        loading: true,
+                                      ),
+                                  errorWidget: (context, url, error) =>
+                                      const OnlineGalleryImagePlaceholder(
+                                        failed: true,
+                                      ),
                                 ),
-                            errorWidget: (context, url, error) =>
-                                const OnlineGalleryImagePlaceholder(
-                                  failed: true,
-                                ),
-                          ),
-                        if (widget.selectionMode) ...[
-                          // Selection Overlay
-                          if (widget.isSelected)
-                            Container(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.2,
-                              ),
-                            ),
-                          // Disabled Overlay
-                          if (!widget.canSelect)
-                            Container(
-                              color: Colors.grey.withValues(alpha: 0.7),
-                              child: const Center(
-                                child: Icon(Icons.block, color: Colors.white54),
-                              ),
-                            ),
-                          // Checkbox
-                          if (widget.canSelect)
-                            Positioned(
-                              top: 8,
-                              right: 8,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: widget.isSelected
-                                      ? theme.colorScheme.primary
-                                      : Colors.black.withValues(alpha: 0.4),
-                                  border: null,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: Icon(
-                                    Icons.check,
-                                    size: 16,
-                                    color: widget.isSelected
-                                        ? theme.colorScheme.onPrimary
-                                        : Colors.transparent,
+                              if (widget.selectionMode) ...[
+                                // Selection Overlay
+                                if (widget.isSelected)
+                                  Container(
+                                    color: theme.colorScheme.primary.withValues(
+                                      alpha: 0.2,
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ),
-                        ],
-                        if (!widget.selectionMode) ...[
-                          if (showStatusOverlays)
-                            Positioned(
-                              top: usesTouchActionMenu ? 56 : 4,
-                              right: 4,
-                              child: OnlineGalleryCardStatusOverlays(
-                                favoriteReadOnly: widget.favoriteReadOnly,
-                                favoriteReadOnlyTooltip:
-                                    context.l10n.onlineGallery_gelbooruReadOnly,
-                                secondaryFavoriteIcon:
-                                    widget.secondaryFavoriteIcon,
-                                secondaryFavoriteTooltip:
-                                    widget.secondaryFavoriteTooltip,
-                                badgeLabel: showsCodexBadgeOnLeft
-                                    ? null
-                                    : widget.badgeLabel,
-                                badgeUsesModelColor: widget.badgeUsesModelColor,
-                                mediaCount: widget.post.mediaCount,
-                              ),
-                            ),
-                          if (widget.post.rank != null ||
-                              showsCodexBadgeOnLeft ||
-                              showsRatingBadge ||
-                              widget.post.isVideo ||
-                              widget.post.isAnimated)
-                            Positioned(
-                              top: 4,
-                              left: 4,
-                              right: usesTouchActionMenu ? 56 : null,
-                              child: OnlineGalleryCardLeftStatusOverlays(
-                                rank: widget.post.rank,
-                                codexBadgeLabel: showsCodexBadgeOnLeft
-                                    ? widget.badgeLabel
-                                    : null,
-                                ratingLabel: showsRatingBadge
-                                    ? _getRatingLabel(
-                                        context,
-                                        widget.post.rating,
-                                      )
-                                    : null,
-                                ratingColor: showsRatingBadge
-                                    ? _getRatingColor(widget.post.rating)
-                                    : null,
-                                isVideo: widget.post.isVideo,
-                                isAnimated: widget.post.isAnimated,
-                                videoLabel: context.l10n.mediaType_video,
-                                animatedLabel: context.l10n.mediaType_gif,
-                              ),
-                            ),
-                          Positioned(
-                            bottom: 0,
-                            left: 0,
-                            right: 0,
-                            child: Container(
-                              padding: const EdgeInsets.fromLTRB(6, 16, 6, 4),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.bottomCenter,
-                                  end: Alignment.topCenter,
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.7),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (widget.post.title?.isNotEmpty == true)
-                                    Text(
-                                      widget.post.title!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
+                                // Disabled Overlay
+                                if (!widget.canSelect)
+                                  Container(
+                                    color: Colors.grey.withValues(alpha: 0.7),
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.block,
+                                        color: Colors.white54,
                                       ),
                                     ),
-                                  if (widget.post.author?.isNotEmpty == true)
-                                    Text(
-                                      widget.post.author!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 9,
+                                  ),
+                                // Checkbox
+                                if (widget.canSelect)
+                                  Positioned(
+                                    top: 8,
+                                    right: 8,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: widget.isSelected
+                                            ? theme.colorScheme.primary
+                                            : Colors.black.withValues(
+                                                alpha: 0.4,
+                                              ),
+                                        border: null,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(4),
+                                        child: Icon(
+                                          Icons.check,
+                                          size: 16,
+                                          color: widget.isSelected
+                                              ? theme.colorScheme.onPrimary
+                                              : Colors.transparent,
+                                        ),
                                       ),
                                     ),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.start,
-                                    children: [
-                                      if (widget.post.score != null)
-                                        _OverlayStatItem(
-                                          icon: Icons.arrow_upward,
-                                          value: '${widget.post.score}',
-                                        ),
-                                      if (widget.post.score != null &&
-                                          (widget.post.viewCount != null ||
-                                              widget.post.favCount != null))
-                                        const SizedBox(width: 12),
-                                      if (widget.post.viewCount != null)
-                                        _OverlayStatItem(
-                                          icon: Icons.visibility_outlined,
-                                          value: '${widget.post.viewCount}',
-                                        ),
-                                      if (widget.post.viewCount != null &&
-                                          widget.post.favCount != null)
-                                        const SizedBox(width: 12),
-                                      if (widget.post.favCount != null)
-                                        _OverlayStatItem(
-                                          icon: Icons.favorite,
-                                          value: '${widget.post.favCount}',
-                                        ),
-                                    ],
                                   ),
-                                ],
-                              ),
-                            ),
+                              ],
+                              if (!widget.selectionMode) ...[
+                                if (showStatusOverlays)
+                                  Positioned(
+                                    top: usesTouchActionMenu ? 56 : 4,
+                                    right: 4,
+                                    child: OnlineGalleryCardStatusOverlays(
+                                      favoriteReadOnly: widget.favoriteReadOnly,
+                                      favoriteReadOnlyTooltip: context
+                                          .l10n
+                                          .onlineGallery_gelbooruReadOnly,
+                                      secondaryFavoriteIcon:
+                                          widget.secondaryFavoriteIcon,
+                                      secondaryFavoriteTooltip:
+                                          widget.secondaryFavoriteTooltip,
+                                      badgeLabel: showsCodexBadgeOnLeft
+                                          ? null
+                                          : widget.badgeLabel,
+                                      badgeUsesModelColor:
+                                          widget.badgeUsesModelColor,
+                                      mediaCount: widget.post.mediaCount,
+                                    ),
+                                  ),
+                                if (widget.post.rank != null ||
+                                    showsCodexBadgeOnLeft ||
+                                    showsRatingBadge ||
+                                    widget.post.isVideo ||
+                                    widget.post.isAnimated)
+                                  Positioned(
+                                    top: 4,
+                                    left: 4,
+                                    right: usesTouchActionMenu ? 56 : null,
+                                    child: OnlineGalleryCardLeftStatusOverlays(
+                                      rank: widget.post.rank,
+                                      codexBadgeLabel: showsCodexBadgeOnLeft
+                                          ? widget.badgeLabel
+                                          : null,
+                                      ratingLabel: showsRatingBadge
+                                          ? _getRatingLabel(
+                                              context,
+                                              widget.post.rating,
+                                            )
+                                          : null,
+                                      ratingColor: showsRatingBadge
+                                          ? _getRatingColor(widget.post.rating)
+                                          : null,
+                                      isVideo: widget.post.isVideo,
+                                      isAnimated: widget.post.isAnimated,
+                                      videoLabel: context.l10n.mediaType_video,
+                                      animatedLabel: context.l10n.mediaType_gif,
+                                    ),
+                                  ),
+                                Positioned(
+                                  bottom: 0,
+                                  left: 0,
+                                  right: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      6,
+                                      16,
+                                      6,
+                                      4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.bottomCenter,
+                                        end: Alignment.topCenter,
+                                        colors: [
+                                          Colors.black.withValues(alpha: 0.7),
+                                          Colors.transparent,
+                                        ],
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (widget.post.title?.isNotEmpty ==
+                                            true)
+                                          Text(
+                                            widget.post.title!,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        if (widget.post.author?.isNotEmpty ==
+                                            true)
+                                          Text(
+                                            widget.post.author!,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white70,
+                                              fontSize: 9,
+                                            ),
+                                          ),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.start,
+                                          children: [
+                                            if (widget.post.score != null)
+                                              _OverlayStatItem(
+                                                icon: Icons.arrow_upward,
+                                                value: '${widget.post.score}',
+                                              ),
+                                            if (widget.post.score != null &&
+                                                (widget.post.viewCount !=
+                                                        null ||
+                                                    widget.post.favCount !=
+                                                        null))
+                                              const SizedBox(width: 12),
+                                            if (widget.post.viewCount != null)
+                                              _OverlayStatItem(
+                                                icon: Icons.visibility_outlined,
+                                                value:
+                                                    '${widget.post.viewCount}',
+                                              ),
+                                            if (widget.post.viewCount != null &&
+                                                widget.post.favCount != null)
+                                              const SizedBox(width: 12),
+                                            if (widget.post.favCount != null)
+                                              _OverlayStatItem(
+                                                icon: Icons.favorite,
+                                                value:
+                                                    '${widget.post.favCount}',
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
                   ),
-                  if (!widget.selectionMode)
+                  if (!widget.selectionMode &&
+                      widget.post.sourceId != GallerySourceId.lfn)
                     Positioned(
                       top: 4,
                       right: 4,
@@ -1012,7 +1061,13 @@ class _HoverPreviewCardInnerState
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (imageUrl.isEmpty)
+            if (post.sourceId == GallerySourceId.lfn)
+              LfnGalleryImage(
+                item: post,
+                decodeWidth: (maxWidth * MediaQuery.devicePixelRatioOf(context))
+                    .round(),
+              )
+            else if (imageUrl.isEmpty)
               Center(
                 child: Icon(
                   post.isVideo

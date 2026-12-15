@@ -11,6 +11,8 @@ enum AppBranch {
   tagLibrary,
   vibeLibrary,
   preciseRefLibrary,
+  tiledUpscale,
+  creatorStudio,
 }
 
 /// Branches whose widget state remains mounted while another branch is active.
@@ -24,6 +26,8 @@ const Set<AppBranch> keptAliveAppBranches = {
   AppBranch.tagLibrary,
   AppBranch.vibeLibrary,
   AppBranch.preciseRefLibrary,
+  AppBranch.tiledUpscale,
+  AppBranch.creatorStudio,
 };
 
 /// Global navigation shortcuts and their destination branches.

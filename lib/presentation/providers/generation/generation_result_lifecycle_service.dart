@@ -13,6 +13,8 @@ import '../../../data/models/image/image_params.dart';
 import '../../../data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
 import '../../../data/services/gallery/gallery_image_file_deleter.dart';
 import '../../../data/services/image_metadata_service.dart';
+import '../../../data/services/lfn/artifacts/lfn_artifacts.dart';
+import '../watermark_settings_provider.dart';
 import '../../services/generation_history_storage_service.dart';
 import 'generation_models.dart';
 
@@ -168,6 +170,8 @@ class GenerationResultLifecycleService {
     List<GeneratedImage> images, {
     String? directoryPath,
     bool syncToGalleryIndex = true,
+    WatermarkSettingsState? watermark,
+    bool Function()? isCurrent,
   }) async {
     String? rootPath;
     try {
@@ -187,8 +191,13 @@ class GenerationResultLifecycleService {
 
     final updated = <GeneratedImage>[];
     final paths = <String>[];
+    final copies = <String>[];
     var systemGalleryExportFailureCount = 0;
     for (final (index, image) in images.indexed) {
+      if (isCurrent?.call() == false) {
+        updated.addAll(images.skip(index));
+        break;
+      }
       try {
         final saved = await ImageSaveUtils.saveResultImage(
           rootPath: rootPath,
@@ -209,8 +218,43 @@ class GenerationResultLifecycleService {
         final path = saved.path;
         paths.add(path);
         updated.add(image.copyWithFilePath(path));
+        if (isCurrent?.call() == false) continue;
+        if (watermark != null &&
+            watermark.saveGeneratedCopy &&
+            watermark.loadIssue == null &&
+            watermark.configuration.enabled &&
+            !image.preserveOriginalBytesOnSave) {
+          try {
+            if (!await LfnArtifacts.isProtected(image.bytes)) {
+              final copy = await watermark.renderCopy(
+                saved.bytes,
+                fileName: p.basename(path),
+                preserveMetadata: watermark.configuration.preserveMetadata,
+              );
+              copies.add(
+                await ImageSaveUtils.saveBytesToGallery(
+                  rootPath: rootPath,
+                  bytes: copy.bytes,
+                  naming: dependencies.saveNaming,
+                  context: SaveNameContext(
+                    createdAt: image.createdAt,
+                    imageId: image.id,
+                    index: index,
+                    width: copy.width,
+                    height: copy.height,
+                    fileNameSuffix: '_watermark',
+                  ),
+                  preferredFileName: copy.fileName,
+                ),
+              );
+            }
+          } catch (error, stackTrace) {
+            // A failed optional derivative must never invalidate or replace the original.
+            AppLogger.e('水印副本未保存，保留原图', error.runtimeType, stackTrace);
+          }
+        }
         final publishToSystemGallery = dependencies.publishToSystemGallery;
-        if (publishToSystemGallery != null) {
+        if (publishToSystemGallery != null && isCurrent?.call() != false) {
           try {
             await publishToSystemGallery(path, p.basename(path));
           } catch (error, stackTrace) {
@@ -224,11 +268,11 @@ class GenerationResultLifecycleService {
       }
     }
 
-    if (paths.isNotEmpty) {
+    if (paths.isNotEmpty && isCurrent?.call() != false) {
       if (syncToGalleryIndex) {
         try {
           // 收录失败已由图库服务按单张重试并记录，全量重扫修不了单张写不进去的图
-          await dependencies.addGalleryImages(paths);
+          await dependencies.addGalleryImages([...paths, ...copies]);
         } catch (error, stackTrace) {
           AppLogger.e('自动保存图库索引更新失败', error, stackTrace);
         }

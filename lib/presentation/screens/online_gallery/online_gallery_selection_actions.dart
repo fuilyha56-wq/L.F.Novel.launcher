@@ -39,15 +39,16 @@ class OnlineGallerySelectionActions {
     final complete = posts.length == selectedIds.length && posts.isNotEmpty;
     final theme = Theme.of(context);
     return [
-      ImageCardAction(
-        id: ImageCardActionId.addToQueue,
-        icon: Icons.playlist_add,
-        label: context.l10n.onlineGallery_addToQueue,
-        iconColor: theme.colorScheme.primary,
-        supportsBatch: true,
-        enabled: complete,
-        invoke: () => addSelectedToQueue(posts),
-      ),
+      if (state.activeSourceId != GallerySourceId.lfn)
+        ImageCardAction(
+          id: ImageCardActionId.addToQueue,
+          icon: Icons.playlist_add,
+          label: context.l10n.onlineGallery_addToQueue,
+          iconColor: theme.colorScheme.primary,
+          supportsBatch: true,
+          enabled: complete,
+          invoke: () => addSelectedToQueue(posts),
+        ),
       if (posts.every(
         (post) =>
             post.sourceId.capabilities.supportsWritableFavorites ||
@@ -62,7 +63,8 @@ class OnlineGallerySelectionActions {
           enabled: complete,
           invoke: () => favoriteSelected(posts),
         ),
-      if (posts.every(canDownloadGalleryItem))
+      if (state.activeSourceId != GallerySourceId.lfn &&
+          posts.every(canDownloadGalleryItem))
         ImageCardAction(
           id: ImageCardActionId.save,
           icon: Icons.download,
@@ -109,6 +111,9 @@ class OnlineGallerySelectionActions {
     OnlineGalleryOutputFilterSettings outputFilter,
   ) async {
     try {
+      if (post.sourceId == GallerySourceId.lfn) {
+        return (task: null, failed: false);
+      }
       GalleryDetail? detail;
       if (post.sourceId == GallerySourceId.aiTag ||
           post.sourceId == GallerySourceId.quickTagCloud ||

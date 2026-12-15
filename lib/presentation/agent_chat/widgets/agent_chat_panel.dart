@@ -107,6 +107,11 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
   }
 
   void _syncComposerDraft() {
+    final live = ref.read(agentChatNotifierProvider);
+    if (live.sessionTransitioning ||
+        live.activeSessionId != _controller.draftSessionId) {
+      return;
+    }
     ref
         .read(agentChatNotifierProvider.notifier)
         .setComposerText(_controller.inputController.text);
@@ -181,7 +186,13 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
         final panel = AgentResourceDropRegion(
           onDrop: commands.addPendingResource,
           onDropImages: commands.attachImageFiles,
-          enabled: state.initialized,
+          enabled: state.initialized && !state.sessionTransitioning,
+          isCurrentSession: () {
+            if (!mounted) return false;
+            final live = ref.read(agentChatNotifierProvider);
+            return !live.sessionTransitioning &&
+                live.activeSessionId == state.activeSessionId;
+          },
           child: useStackedLayout
               ? _MobileAgentChatLayout(
                   viewData: viewData,
@@ -234,7 +245,14 @@ class _EmbeddedAgentChatLayout extends StatelessWidget {
           controller: controller,
         ),
       ),
-      AgentChatStatus(viewData: viewData, commands: commands),
+      if (viewData.state.approvalRequest?.tiledQuote != null)
+        _AgentChatStatusViewport(
+          maxHeight: (viewData.height * 0.42).clamp(0.0, 360.0),
+          viewData: viewData,
+          commands: commands,
+        )
+      else
+        AgentChatStatus(viewData: viewData, commands: commands),
       if (viewData.state.questionRequest case final request?)
         Expanded(
           flex: 2,

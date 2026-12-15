@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/online_gallery/online_gallery_load_coordinator.dart';
 import '../../core/utils/app_logger.dart';
 import '../../data/datasources/remote/gelbooru_api_service.dart';
+import '../../data/datasources/remote/online_gallery/lfn_gallery_source_adapter.dart';
+import 'online_gallery_dependencies.dart';
 import '../../data/models/online_gallery/chunked_gallery_items.dart';
 import '../../data/models/online_gallery/gallery_item.dart';
 import '../../data/models/online_gallery/gallery_source.dart';
@@ -97,7 +99,9 @@ class OnlineGalleryFavoritesLoaderService {
     final isAppend = !resetBranches && previousCache.posts.isNotEmpty;
     var cache = resetBranches
         ? ModeCache(
-            posts: previousCache.posts,
+            posts: sourceId == GallerySourceId.lfn
+                ? const []
+                : previousCache.posts,
             page: 1,
             localFavoritesOffset: 0,
             remoteFavoritesPage: 1,
@@ -148,6 +152,9 @@ class OnlineGalleryFavoritesLoaderService {
       clearError: true,
     );
 
+    if (resetBranches && sourceId == GallerySourceId.lfn) {
+      state = state.updateCurrentCache(cache);
+    }
     Object? localError;
     Object? remoteError;
     var blacklistDetailFailures = 0;
@@ -163,6 +170,11 @@ class OnlineGalleryFavoritesLoaderService {
           .read(onlineGalleryBlacklistNotifierProvider.notifier)
           .ensureInitialized();
       if (!_isCurrent(generation, cacheKey)) return;
+      if (sourceId == GallerySourceId.lfn) {
+        final access = _ref.read(lfnGalleryAccessProvider);
+        await access.refreshPolicy(generation.cancelToken);
+        if (!_isCurrent(generation, cacheKey)) return;
+      }
       final blacklist = _ref.read(onlineGalleryBlacklistNotifierProvider).tags;
       final quickTagFilter = sourceId == GallerySourceId.quickTagCloud
           ? _ref.read(quickTagCloudFilterProvider)
@@ -178,11 +190,18 @@ class OnlineGalleryFavoritesLoaderService {
           final localPage = localFavorites.query(
             OnlineGalleryFavoriteQuery(
               sourceId: sourceId,
-              searchText: state.favoriteSearchQuery,
+              lfnScope: sourceId == GallerySourceId.lfn
+                  ? _ref.read(lfnGalleryAccessProvider).favoriteScope
+                  : null,
+              searchText: sourceId == GallerySourceId.lfn
+                  ? ''
+                  : state.favoriteSearchQuery,
               ratings: sourceId.capabilities.supportsRatings
                   ? state.selectedRatings
                   : const {},
-              blacklistTags: blacklist,
+              blacklistTags: sourceId == GallerySourceId.lfn
+                  ? const {}
+                  : blacklist,
               codexId: quickTagFilter?.codexId,
               categoryPath: quickTagFilter?.categoryPath ?? const [],
               mediaFilter: quickTagFilter?.mediaFilter.name ?? 'all',
@@ -191,9 +210,27 @@ class OnlineGalleryFavoritesLoaderService {
             ),
           );
           rawItemCount += localPage.records.length;
-          final loadedLocalItemKeys = localPage.items
-              .map(onlineGalleryPostKey)
-              .toSet();
+          var visible = localPage.items;
+          if (sourceId == GallerySourceId.lfn) {
+            final adapter =
+                _repository().adapter(sourceId) as LfnGallerySourceAdapter;
+            final resolved = await adapter.resolveFavorites(
+              visible,
+              generation.cancelToken,
+            );
+            if (!_isCurrent(generation, cacheKey)) return;
+            visible = _query().filterLocal(
+              items: resolved.where(
+                (item) => _query().matchesFavoriteSearch(
+                  item,
+                  state.favoriteSearchQuery,
+                ),
+              ),
+              ratings: const {},
+              blacklist: blacklist,
+            );
+          }
+          final loadedLocalItemKeys = visible.map(onlineGalleryPostKey).toSet();
           if (resetBranches) {
             posts = _favorites.removeBranch(
               posts,
@@ -203,12 +240,12 @@ class OnlineGalleryFavoritesLoaderService {
               retainedByOtherBranch: cache.remoteFavoriteItemKeys,
             );
           }
-          mergePageItems(localPage.items);
+          mergePageItems(visible);
           final localItemKeys = resetBranches
               ? loadedLocalItemKeys
               : {
                   ...cache.localFavoriteItemKeys,
-                  ...localPage.items.map(onlineGalleryPostKey),
+                  ...visible.map(onlineGalleryPostKey),
                 };
           final latestViewCache = state.currentCache;
           cache = cache.copyWith(
@@ -225,6 +262,7 @@ class OnlineGalleryFavoritesLoaderService {
           );
           state = state.updateCurrentCache(cache);
         } catch (error, stack) {
+          if (!_isCurrent(generation, cacheKey)) return;
           localError = error;
           AppLogger.e(
             'Failed to load local favorites',

@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../../data/models/online_gallery/gallery_source.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/cache/gallery_image_request.dart';
@@ -89,6 +90,7 @@ class GalleryDetailController extends ChangeNotifier {
   }
 
   void prefetchAdjacent(BuildContext context, int index) {
+    if (_item.sourceId == GallerySourceId.lfn) return;
     for (final targetIndex in [index - 1, index + 1]) {
       if (targetIndex < 0 || targetIndex >= media.length) continue;
       final target = media[targetIndex];
@@ -114,6 +116,7 @@ class GalleryDetailController extends ChangeNotifier {
   }
 
   Future<void> retryMedia(GalleryMedia media) async {
+    if (_item.sourceId == GallerySourceId.lfn) return;
     final urls = <String>{media.previewUrl, media.displayUrl, media.downloadUrl}
       ..removeWhere((url) => url.isEmpty);
     for (final url in urls) {

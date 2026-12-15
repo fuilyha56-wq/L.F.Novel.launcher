@@ -7,6 +7,7 @@ import '../../data/datasources/remote/online_gallery/gallery_source_adapter.dart
 import '../../data/datasources/remote/online_gallery/quick_tag_cloud_gallery_query.dart';
 import '../../data/models/online_gallery/gallery_item.dart';
 import '../../data/models/online_gallery/gallery_source.dart';
+import '../../data/models/online_gallery/lfn_gallery.dart';
 import '../../data/models/online_gallery/gelbooru_post_parser.dart';
 import '../../data/services/online_gallery/online_gallery_query.dart';
 
@@ -66,6 +67,7 @@ enum OnlineGalleryErrorCode {
 }
 
 enum OnlineGalleryNotice {
+  lfnNoActivities,
   gelbooruCredentialsInvalid,
   tagDetailsIncomplete,
   randomDrawNoMatch,
@@ -362,6 +364,9 @@ class OnlineGalleryState {
     this.blacklistRevision = 0,
     this.danbooruAuthScope = 'anonymous',
     this.gelbooruAuthScope = 'anonymous',
+    this.lfnScope = '',
+    this.lfnActivity,
+    this.lfnActivityChanged = false,
   });
 
   final bool isLoading;
@@ -401,6 +406,26 @@ class OnlineGalleryState {
   final int blacklistRevision;
   final String danbooruAuthScope;
   final String gelbooruAuthScope;
+  final String lfnScope;
+  final LfnActivity? lfnActivity;
+  final bool lfnActivityChanged;
+  LfnActivity? get activeLfnActivity =>
+      activeSourceId == GallerySourceId.lfn &&
+          viewMode == GalleryViewMode.search
+      ? lfnActivity
+      : null;
+
+  OnlineGalleryState resetLfn(String scope) => copyWith(
+    lfnScope: scope,
+    clearLfnActivity: true,
+    lfnActivityChanged: false,
+    searchCache: const ModeCache(),
+    caches: {...caches}
+      ..removeWhere(
+        (key, _) =>
+            key.startsWith('search:lfn:') || key.startsWith('favorites:lfn|'),
+      ),
+  );
 
   GallerySourceId get activeSourceId => switch (viewMode) {
     GalleryViewMode.search => sourceId,
@@ -428,11 +453,14 @@ class OnlineGalleryState {
   String get currentCacheKey {
     switch (viewMode) {
       case GalleryViewMode.search:
+        if (activeLfnActivity case final activity?) {
+          return 'search:lfn:board:${activity.key}|blacklist:$blacklistRevision|auth:$lfnScope';
+        }
         return 'search:${sourceId.key}:${searchQuery.trim()}|${promptQuery.trim()}|$fuzzySearchEnabled|${_ratingsKey(selectedRatings)}|${dateRangeStart?.toIso8601String() ?? ''}|${dateRangeEnd?.toIso8601String() ?? ''}|$aiTagTimeRange|artistHunt:${sourceId == GallerySourceId.aiTag && artistHuntEnabled}|codex:${sourceId == GallerySourceId.quickTagCloud ? quickTagCloudFilterKey : ''}|blacklist:$blacklistRevision|auth:${_authScopeFor(sourceId)}';
       case GalleryViewMode.popular:
         return 'popular:${popularSourceId.key}:${popularScale.name}|${popularDate?.toIso8601String() ?? ''}|$aiTagPopularPeriod|${popularQuery.trim()}|${popularPromptQuery.trim()}|${_ratingsKey(selectedRatings)}|artistHunt:${popularSourceId == GallerySourceId.aiTag && artistHuntEnabled}|blacklist:$blacklistRevision|auth:${_authScopeFor(popularSourceId)}';
       case GalleryViewMode.favorites:
-        return 'favorites:${favoritesSourceId.key}|${favoriteSearchQuery.trim()}|${_ratingsKey(selectedRatings)}|codex:${favoritesSourceId == GallerySourceId.quickTagCloud ? quickTagCloudFilterKey : ''}|blacklist:$blacklistRevision';
+        return _favoritesKey(favoritesSourceId);
     }
   }
 
@@ -442,7 +470,7 @@ class OnlineGalleryState {
     // Legacy fields are only a constructor compatibility path. Once keyed
     // caches exist, a missing key must be empty rather than leaking the
     // previous source/filter result into the newly selected query.
-    if (caches.isEmpty) {
+    if (caches.isEmpty && activeSourceId != GallerySourceId.lfn) {
       switch (viewMode) {
         case GalleryViewMode.search:
           return searchCache;
@@ -456,8 +484,7 @@ class OnlineGalleryState {
   }
 
   ModeCache favoritesCacheFor(GallerySourceId sourceId) {
-    final key =
-        'favorites:${sourceId.key}|${favoriteSearchQuery.trim()}|${_ratingsKey(selectedRatings)}|codex:${sourceId == GallerySourceId.quickTagCloud ? quickTagCloudFilterKey : ''}|blacklist:$blacklistRevision';
+    final key = _favoritesKey(sourceId);
     return caches[key] ?? const ModeCache();
   }
 
@@ -520,8 +547,16 @@ class OnlineGalleryState {
     int? blacklistRevision,
     String? danbooruAuthScope,
     String? gelbooruAuthScope,
+    String? lfnScope,
+    LfnActivity? lfnActivity,
+    bool clearLfnActivity = false,
+    bool? lfnActivityChanged,
   }) {
     return OnlineGalleryState(
+      lfnScope: lfnScope ?? this.lfnScope,
+      lfnActivity: clearLfnActivity ? null : lfnActivity ?? this.lfnActivity,
+      lfnActivityChanged:
+          !clearLfnActivity && (lfnActivityChanged ?? this.lfnActivityChanged),
       isLoading: isLoading ?? this.isLoading,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       error: clearError ? null : (error ?? this.error),
@@ -595,15 +630,20 @@ class OnlineGalleryState {
     GallerySourceId sourceId,
     ModeCache cache,
   ) {
-    final key =
-        'favorites:${sourceId.key}|${favoriteSearchQuery.trim()}|${_ratingsKey(selectedRatings)}|codex:${sourceId == GallerySourceId.quickTagCloud ? quickTagCloudFilterKey : ''}|blacklist:$blacklistRevision';
+    final key = _favoritesKey(sourceId);
     final updated = LinkedHashMap<String, ModeCache>.of(caches)
       ..remove(key)
       ..[key] = cache;
     return copyWith(caches: updated);
   }
 
+  String _favoritesKey(GallerySourceId sourceId) =>
+      sourceId == GallerySourceId.lfn
+      ? 'favorites:lfn|${jsonEncode([lfnScope, favoriteSearchQuery.trim(), blacklistRevision])}'
+      : 'favorites:${sourceId.key}|${favoriteSearchQuery.trim()}|${_ratingsKey(selectedRatings)}|codex:${sourceId == GallerySourceId.quickTagCloud ? quickTagCloudFilterKey : ''}|blacklist:$blacklistRevision';
+
   String _authScopeFor(GallerySourceId sourceId) => switch (sourceId) {
+    GallerySourceId.lfn => lfnScope,
     GallerySourceId.danbooru => danbooruAuthScope,
     GallerySourceId.gelbooru => gelbooruAuthScope,
     _ => 'public',

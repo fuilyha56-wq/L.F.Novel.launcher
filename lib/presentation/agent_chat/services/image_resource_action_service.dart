@@ -7,6 +7,7 @@ import '../../../core/agent/harness/tools/image.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 import '../../../core/krita/krita_outbound_image.dart';
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../utils/clipboard_image.dart';
 import 'defined_agent_tool.dart';
@@ -321,9 +322,12 @@ final class ImageResourceActionService {
         ),
       );
     }
+    // This boundary has no verified desktop file lease, and both clipboard
+    // and Krita consume pixels. Check the original before any preparation.
+    if (LfnImageContainer.inspect(bytes).hasMarker) return _protectedImage();
     final loaded = _LoadedImage(
       reference: reference,
-      bytes: bytes,
+      bytes: Uint8List.fromList(bytes).asUnmodifiableView(),
       mimeType: mimeType,
       label: resolved.label,
     );
@@ -334,6 +338,13 @@ final class ImageResourceActionService {
         : loaded;
   }
 
+  static _LoadedImage _protectedImage() => _LoadedImage.error(
+    agentToolError(
+      'lfn_protected_image',
+      'This LFN original requires a verified Save As operation in the viewer.',
+    ),
+  );
+
   Future<_LoadedImage> _prepareLoadedExport(_LoadedImage loaded) async {
     try {
       final prepared = await _prepareExport!(
@@ -342,11 +353,15 @@ final class ImageResourceActionService {
           bytes: loaded.bytes!,
         ),
       );
-      final mimeType = detectSupportedImageMimeType(prepared.bytes);
+      final bytes = prepared.bytes;
+      if (LfnImageContainer.inspect(bytes).hasMarker) return _protectedImage();
+      final mimeType = detectSupportedImageMimeType(bytes);
       if (mimeType == null) throw StateError('Unsupported export format');
       return _LoadedImage(
         reference: loaded.reference,
-        bytes: prepared.bytes,
+        bytes: identical(bytes, loaded.bytes)
+            ? bytes
+            : Uint8List.fromList(bytes).asUnmodifiableView(),
         mimeType: mimeType,
         label: prepared.label,
         metadataStripped: prepared.metadataStripped,
@@ -376,7 +391,6 @@ final class ImageResourceActionService {
           : reference,
     );
   }
-
 }
 
 final class _LoadedImage {

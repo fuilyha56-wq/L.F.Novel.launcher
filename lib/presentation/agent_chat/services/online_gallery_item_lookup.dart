@@ -22,8 +22,12 @@ Future<GalleryItem?> locateOnlineGalleryItem(
   required GallerySourceAdapter adapter,
   CancelToken? cancelToken,
 }) async {
-  if (visibleItem != null) return visibleItem;
+  if (identity.source != GallerySourceId.lfn && visibleItem != null) {
+    return visibleItem;
+  }
   switch (identity.source) {
+    case GallerySourceId.lfn:
+      return null;
     case GallerySourceId.danbooru:
     case GallerySourceId.safebooru:
     case GallerySourceId.gelbooru:

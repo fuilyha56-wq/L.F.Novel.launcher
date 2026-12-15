@@ -131,7 +131,9 @@ class OnlineGalleryPaginationService {
           .ensureInitialized();
       if (!_isCurrent(generation, cacheKey)) return;
       final blacklist = _ref.read(onlineGalleryBlacklistNotifierProvider).tags;
-      final rawTagQuery = state.viewMode == GalleryViewMode.popular
+      final rawTagQuery = state.activeLfnActivity != null
+          ? ''
+          : state.viewMode == GalleryViewMode.popular
           ? state.popularQuery
           : state.searchQuery;
       final tagPlan = await _search.buildPlan(
@@ -208,6 +210,7 @@ class OnlineGalleryPaginationService {
             : await _repository().search(
                 sourceId,
                 GallerySearchRequest(
+                  activity: state.activeLfnActivity,
                   cursor: requestCursor,
                   pageSize: sourceId == GallerySourceId.aiTag
                       ? (aiTagConfig?.pageSize ?? 60)
@@ -367,7 +370,7 @@ class OnlineGalleryPaginationService {
             !stalledCursor;
         scanBudgetReached =
             shouldContinue &&
-            requiresLocalQueryValidation &&
+            (requiresLocalQueryValidation || sourceId == GallerySourceId.lfn) &&
             pagesFetched >= _residualScanPageBudget;
         if (!shouldContinue || scanBudgetReached) break;
         requestCursor = nextCursor;

@@ -312,8 +312,7 @@ class OpenAiResponsesAdapter extends PromptAssistantProviderAdapter {
             for (final image in images)
               {
                 'type': 'input_image',
-                'image_url':
-                    'data:${image.mimeType};base64,${base64Encode(image.bytes)}',
+                'image_url': 'data:${image.mimeType};base64,${image.data}',
                 'detail': 'auto',
               },
           ],

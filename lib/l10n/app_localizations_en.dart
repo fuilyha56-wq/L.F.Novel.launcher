@@ -9,6 +9,1001 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get lfnPayPartial =>
+      'Only some images arrived. Verified originals were kept and the remaining batches were stopped. Check billing before retrying.';
+
+  @override
+  String get lfnAuthLabel => 'LFN';
+
+  @override
+  String get lfnAuthOrigin => 'LFN site (HTTPS)';
+
+  @override
+  String get lfnAuthVerificationNotice =>
+      'When you generate images and verify official signatures, original files are sent back to the selected LFN site.';
+
+  @override
+  String get lfnAuthLoad => 'Get sign-in options';
+
+  @override
+  String get lfnAuthRefresh => 'Refresh sign-in options';
+
+  @override
+  String get lfnAuthPassword => 'Account';
+
+  @override
+  String get lfnAuthUsername => 'Username';
+
+  @override
+  String get lfnAuthToken => 'System token';
+
+  @override
+  String get lfnAuthTokenHelp =>
+      'Use your NewAPI system access token, not a Draw key or a browser cookie.';
+
+  @override
+  String get lfnAuthEmailRegistration => 'Sign up by email';
+
+  @override
+  String get lfnAuthInviteRegistration => 'Sign up by invitation';
+
+  @override
+  String get lfnAuthRegister => 'Create account';
+
+  @override
+  String get lfnAuthInvite => 'Invitation code';
+
+  @override
+  String get lfnAuthAllowedDomains => 'Allowed email domains:';
+
+  @override
+  String get lfnAuthEmailCode => 'Email verification code';
+
+  @override
+  String get lfnAuthSendCode => 'Email me a code';
+
+  @override
+  String get lfnAuthSent => 'Code sent. Resend in';
+
+  @override
+  String get lfnAuthSecondFactor =>
+      'Two-step verification: enter an authenticator code or a recovery code';
+
+  @override
+  String get lfnAuthVerify => 'Verify';
+
+  @override
+  String get lfnAuthRemember => 'Keep the LFN session for 30 days';
+
+  @override
+  String get lfnAuthAddOnly =>
+      'Adding an account does not switch the active account.';
+
+  @override
+  String get lfnAuthShow => 'Show value';
+
+  @override
+  String get lfnAuthHide => 'Hide value';
+
+  @override
+  String get lfnAuthCreated =>
+      'Account created. Sign in with your new account.';
+
+  @override
+  String get lfnAuthReward => 'Invitation reward received';
+
+  @override
+  String get lfnAuthRewardPending =>
+      'Account created, but the invitation reward was not applied. Contact the site administrator.';
+
+  @override
+  String get lfnAuthInvalidOrigin =>
+      'Enter the HTTPS site address without a path, query or account details.';
+
+  @override
+  String get lfnAuthPolicyError =>
+      'Could not load sign-in options. Check the site address and try again.';
+
+  @override
+  String get lfnAuthDisabled =>
+      'This option is unavailable. Refresh the sign-in options.';
+
+  @override
+  String get lfnAuthUsernameRequired => 'Enter your username.';
+
+  @override
+  String get lfnAuthLocalUsername =>
+      'Use 3–32 letters, digits or these symbols: _ - .';
+
+  @override
+  String get lfnAuthNewApiUsername =>
+      'Use 3–20 letters, digits or these symbols: _ - .';
+
+  @override
+  String get lfnAuthNewPassword => 'Use 8–64 characters for your password.';
+
+  @override
+  String get lfnAuthInvalidToken => 'Enter a valid NewAPI system access token.';
+
+  @override
+  String get lfnAuthAlias => 'Use your original email address, not an alias.';
+
+  @override
+  String get lfnAuthDomain => 'Select an email domain allowed by this site.';
+
+  @override
+  String get lfnAuthInvalidInvite =>
+      'Enter a valid invitation code of up to 32 characters.';
+
+  @override
+  String get lfnAuthInvalidEmailCode =>
+      'Enter a valid email code. Request a new code if it expired.';
+
+  @override
+  String get lfnAuthInvalidSecondFactor =>
+      'Check the 6-digit code or enter a recovery code (6–32 letters, digits or hyphens).';
+
+  @override
+  String get lfnAuthExpired => 'Two-step verification expired. Sign in again.';
+
+  @override
+  String get lfnAuthRejected =>
+      'Sign-in failed. Check your account details and try again.';
+
+  @override
+  String get lfnAuthRegistrationError =>
+      'Check the registration details or try signing in if the account already exists.';
+
+  @override
+  String get lfnAuthSessionLimit =>
+      'Session limit reached. Try later or ask the site administrator to clear old sessions.';
+
+  @override
+  String get lfnAuthRetry => 'Too many requests. Try again in';
+
+  @override
+  String get lfnAuthUnavailable =>
+      'The account could not be verified. Check your connection and try again.';
+
+  @override
+  String get lfnAuthUnconfirmed =>
+      'Registration status is unknown. Try signing in before submitting again.';
+
+  @override
+  String get lfnModelsRetry => 'No available image models. Reload';
+
+  @override
+  String get lfnModelsSelect => 'Choose an available model for this account.';
+
+  @override
+  String get lfnPayAmbiguous =>
+      'This site may switch from AFF to NewAPI billing. No request was submitted. The site must enforce AFF billing for this account.';
+
+  @override
+  String get lfnPayTitle => 'Confirm LFN generation';
+
+  @override
+  String get lfnPayEstimate => 'Estimate per request';
+
+  @override
+  String get lfnPaySteps => 'steps';
+
+  @override
+  String get lfnPayPersonal => 'Personal balance';
+
+  @override
+  String get lfnPayPackage => 'Package balance';
+
+  @override
+  String get lfnPayNotice =>
+      'Confirm each batch separately. This AFF estimate is not a locked price. The server determines the final charge. Cancelling after submission may not stop billing. If the result is uncertain, check your account before trying again.';
+
+  @override
+  String get lfnPayUnavailable =>
+      'AFF estimate unavailable. Check the model, settings and wallet.';
+
+  @override
+  String get lfnPayInsufficient =>
+      'Insufficient AFF. No other balance was selected.';
+
+  @override
+  String get lfnPayChanged =>
+      'The estimate changed. Review a new quote before submitting.';
+
+  @override
+  String get lfnPayUnsupported =>
+      'These settings are not supported by this LFN model. Check references, effects and samples per request.';
+
+  @override
+  String get lfnPayCrop =>
+      'Turn off focused cropping to preserve the signed original.';
+
+  @override
+  String get lfnPayUnknown =>
+      'The signed result could not be confirmed. No automatic retry was made. Check your billing history first.';
+
+  @override
+  String get lfnPaySaveFailed =>
+      'The original could not be saved. Use Save As on the existing image instead of generating again.';
+
+  @override
+  String get lfnGallerySource => 'LFN Gallery (Love for NAI)';
+
+  @override
+  String get lfnGalleryGuest => 'LFN guest · Sign in';
+
+  @override
+  String get lfnGalleryRating => 'LFN ratings';
+
+  @override
+  String get lfnGalleryPolicy =>
+      'Local filter only. Site visibility still applies.';
+
+  @override
+  String get lfnGallerySearch => 'Title, author or tags';
+
+  @override
+  String get lfnGalleryBoard => 'Current event rankings';
+
+  @override
+  String get lfnGalleryBrowse => 'Back to gallery';
+
+  @override
+  String get lfnGalleryNoEvents => 'No ongoing events';
+
+  @override
+  String get lfnGalleryNoBoard => 'No ranking for this event';
+
+  @override
+  String get lfnGalleryPeriod => 'Period';
+
+  @override
+  String get lfnGalleryEvent => 'Event';
+
+  @override
+  String get lfnGalleryStandings => 'Board';
+
+  @override
+  String get lfnGalleryEnds => 'Ends';
+
+  @override
+  String get lfnGalleryFrozen => 'Frozen';
+
+  @override
+  String get lfnGallerySettled => 'Settled';
+
+  @override
+  String get lfnGalleryLegacy => 'Weekly metric';
+
+  @override
+  String get lfnGalleryRules => 'Scoring rules';
+
+  @override
+  String get lfnGalleryReward => 'Reward tiers';
+
+  @override
+  String get lfnGalleryAward => 'Prize place';
+
+  @override
+  String get lfnGalleryConsolation => 'Consolation prize';
+
+  @override
+  String get lfnGalleryUpdated => 'Rankings changed · Refresh';
+
+  @override
+  String get lfnGalleryUnavailable => 'Unavailable';
+
+  @override
+  String get lfnGalleryMasked => 'Restricted · Open details to view';
+
+  @override
+  String get lfnGalleryLocked => 'Parameters not public';
+
+  @override
+  String get lfnGalleryPartial => 'Only public prompts are shown';
+
+  @override
+  String get lfnGalleryLikes => 'Likes';
+
+  @override
+  String get lfnGalleryUses => 'Imports';
+
+  @override
+  String get lfnGalleryDownloads => 'Downloads';
+
+  @override
+  String get lfnGalleryLocal => 'Local favorites · Current identity only';
+
+  @override
+  String get lfnArtifactsProtected =>
+      'This action could alter the LFN signature. Use Save As for a verified original.';
+
+  @override
+  String get lfnArtifactsNoDerivative =>
+      'No signed derivative is available for this LFN image. No copy was created.';
+
+  @override
+  String get lfnArtifactsUnsupported =>
+      'Choose a still PNG, JPEG or WebP image up to 8 bits per channel, 32 MiB and 16,777,216 pixels.';
+
+  @override
+  String get lfnArtifactsRetryPublish =>
+      'Select an LFN account, then review the original and choose Upload again.';
+
+  @override
+  String get lfnArtifactsFailed =>
+      'The image operation failed. Check the original file and try again.';
+
+  @override
+  String get lfnArtifactsVerify => 'Verify the original with LFN?';
+
+  @override
+  String get lfnArtifactsSendOriginal =>
+      'This sends the entire original, including embedded prompts and metadata, to the site below for signature verification. Only verified originals can be saved.';
+
+  @override
+  String get lfnArtifactsUnverified =>
+      'No file saved. Verify the original with the issuing LFN site and use a desktop location that supports readback.';
+
+  @override
+  String get lfnArtifactsBusy => 'This image is already being processed.';
+
+  @override
+  String get lfnTiledTitle => 'Tiled upscale';
+
+  @override
+  String get lfnTiledSignIn =>
+      'Switch to a signed-in LFN account to upscale images.';
+
+  @override
+  String get lfnTiledScale => 'Magnification';
+
+  @override
+  String get lfnTiledGrid => 'Tiles';
+
+  @override
+  String get lfnTiledLayout =>
+      'LFN renders each tile at 1024 × 1024, with up to 32 px of context on each side. Only the center is kept.';
+
+  @override
+  String get lfnTiledSettings => 'Tile generation';
+
+  @override
+  String get lfnTiledConcurrency => 'Max parallel tiles';
+
+  @override
+  String get lfnTiledSchedule =>
+      'Native noise schedule. LFN may lower concurrency based on available capacity.';
+
+  @override
+  String get lfnTiledSourceError =>
+      'Choose a readable PNG, JPEG or WebP image.';
+
+  @override
+  String get lfnTiledGeometryError =>
+      'The prepared image dimensions changed. Check the orientation and select the image again.';
+
+  @override
+  String get lfnTiledSizeError =>
+      'The original may exceed the 25 MiB verification limit. Reduce the scale or choose a smaller image.';
+
+  @override
+  String get lfnTiledModelError => 'Select an available LFN image model.';
+
+  @override
+  String get lfnTiledSeedError =>
+      'Enter an integer between −9007199254740991 and 9007199254740991, or leave blank.';
+
+  @override
+  String get lfnTiledCapacityError =>
+      'No slots are available for this model and step count. Try again later.';
+
+  @override
+  String get lfnTiledReview => 'Review cost';
+
+  @override
+  String get lfnTiledEstimate => 'Estimated charge';
+
+  @override
+  String get lfnTiledConfirm => 'Confirm and start';
+
+  @override
+  String get lfnTiledApproval =>
+      'The source and prompts will be sent to LFN. This estimate uses current rates, not a locked price. Each tile is billed separately. Cancelling does not refund completed tiles.';
+
+  @override
+  String get lfnTiledPersonal => 'Personal';
+
+  @override
+  String get lfnTiledPackage => 'Package';
+
+  @override
+  String get lfnTiledBalanceError => 'Not enough AFF. No job was submitted.';
+
+  @override
+  String get lfnTiledPricingError =>
+      'The rate or balance could not be verified. Check the estimate again.';
+
+  @override
+  String get lfnTiledPriceChanged =>
+      'The estimate changed before submission. Review it again.';
+
+  @override
+  String get lfnTiledUpload => 'Preparing source';
+
+  @override
+  String get lfnTiledSubmitting => 'Submitting job';
+
+  @override
+  String get lfnTiledQueued => 'Queued on LFN';
+
+  @override
+  String get lfnTiledRunning => 'Rendering tiles';
+
+  @override
+  String get lfnTiledFailedCount => 'Failed';
+
+  @override
+  String get lfnTiledRetrying => 'Retrying';
+
+  @override
+  String get lfnTiledCancelling => 'Checking cancellation';
+
+  @override
+  String get lfnTiledDownload => 'Downloading original';
+
+  @override
+  String get lfnTiledSaving => 'Verifying and saving original';
+
+  @override
+  String get lfnTiledAck => 'Confirming delivery';
+
+  @override
+  String get lfnTiledSaved => 'Verified original saved to your gallery';
+
+  @override
+  String get lfnTiledInterrupted =>
+      'The job stopped. Check the progress before continuing.';
+
+  @override
+  String get lfnTiledCancelJob => 'Cancel job';
+
+  @override
+  String get lfnTiledCancelled =>
+      'Cancelled. Completed tiles may still be billed.';
+
+  @override
+  String get lfnTiledRecovery => 'Previous job';
+
+  @override
+  String get lfnTiledReattach => 'Reconnect';
+
+  @override
+  String get lfnTiledResume => 'Review remaining tiles';
+
+  @override
+  String get lfnTiledRetrySave => 'Retry delivery only';
+
+  @override
+  String get lfnTiledForget => 'Remove local record';
+
+  @override
+  String get lfnTiledForgetWarning =>
+      'Removing this record ends local recovery. It does not stop the server or cancel charges. A new job will be billed separately.';
+
+  @override
+  String get lfnTiledWindow =>
+      'Recovery is time-limited, normally 3 minutes from submission. Reconnecting does not submit a new job.';
+
+  @override
+  String get lfnTiledExpired =>
+      'The server no longer has this job or source. Check the gallery and billing history before starting over.';
+
+  @override
+  String get lfnTiledUncertain =>
+      'Status unknown. Reconnect to check the same job before submitting another.';
+
+  @override
+  String get lfnTiledSaveError =>
+      'Delivery is incomplete. Check the gallery folder and retry delivery without regenerating.';
+
+  @override
+  String get lfnTiledBusy =>
+      'An LFN upscale is already active. Refresh to see its status.';
+
+  @override
+  String get lfnTiledError =>
+      'The operation failed. Check your connection and retry.';
+
+  @override
+  String get lfnAgentDraftLimit =>
+      'Images in a draft are limited to 64 MiB in total.';
+
+  @override
+  String get lfnAgentPrepareFailed =>
+      'Image preparation failed. Your draft is still here.';
+
+  @override
+  String get lfnAgentModelSearch => 'Search by model name or ID';
+
+  @override
+  String get lfnAgentModelHelp =>
+      'Manage bindings under Integrations → Model services.';
+
+  @override
+  String get lfnAgentRouting =>
+      'Pick a model for each task. Manage task bindings under Model services.';
+
+  @override
+  String get lfnAgentBindTasks => 'Assign this service to tasks';
+
+  @override
+  String get lfnAgentBindHelp =>
+      'Choose a task, then a model. Only that task’s binding changes.';
+
+  @override
+  String get lfnAgentBindModel => 'Assign model';
+
+  @override
+  String get lfnAgentBindFailed =>
+      'Could not save this binding. Check the current service and try again.';
+
+  @override
+  String get lfnAgentBindDone => 'Task binding saved.';
+
+  @override
+  String get lfnAgentTiled => 'LFN tiled upscale';
+
+  @override
+  String get lfnAgentUpload =>
+      'Upload this original to LFN for a tiled redraw and save the verified result in your local gallery? Cancellation may still incur charges for work already done.';
+
+  @override
+  String get lfnAgentRequests => 'Tile requests';
+
+  @override
+  String get lfnAgentCharge => 'Estimated total';
+
+  @override
+  String get lfnAgentPackage => 'Package';
+
+  @override
+  String get lfnAgentPersonal => 'Personal';
+
+  @override
+  String get lfnAgentApprove => 'Approve once';
+
+  @override
+  String get lfnAgentNoBinding =>
+      'No model is bound. Open Model services, select an enabled service and choose Assign this service to tasks.';
+
+  @override
+  String get lfnCreatorTitle => 'LFN Creator Studio';
+
+  @override
+  String get lfnCreatorLogin =>
+      'Sign in to LFN, then reopen the original to submit it.';
+
+  @override
+  String get lfnCreatorMine => 'My submissions';
+
+  @override
+  String get lfnCreatorEvents => 'Event entries';
+
+  @override
+  String get lfnCreatorAnalytics => 'Analytics';
+
+  @override
+  String get lfnCreatorCount => 'Submissions';
+
+  @override
+  String get lfnCreatorLikes => 'Likes';
+
+  @override
+  String get lfnCreatorUses => 'Imports and references';
+
+  @override
+  String get lfnCreatorDownloads => 'Downloads';
+
+  @override
+  String get lfnCreatorPending => 'In review';
+
+  @override
+  String get lfnCreatorApproved => 'Approved';
+
+  @override
+  String get lfnCreatorRejected => 'Rejected';
+
+  @override
+  String get lfnCreatorWithdrawn => 'Withdrawn';
+
+  @override
+  String get lfnCreatorUnknown => 'Not available';
+
+  @override
+  String get lfnCreatorEmpty => 'No matching records';
+
+  @override
+  String get lfnCreatorRefresh => 'Submissions updated';
+
+  @override
+  String get lfnCreatorWithdraw => 'Withdraw';
+
+  @override
+  String get lfnCreatorWithdrawInfo =>
+      'The work will leave review or be removed from the gallery.';
+
+  @override
+  String get lfnCreatorResubmit => 'Resubmit';
+
+  @override
+  String get lfnCreatorNote => 'Review note (up to 500 characters)';
+
+  @override
+  String get lfnCreatorEdit => 'Edit disclosure';
+
+  @override
+  String get lfnCreatorEditInfo =>
+      'The site will re-encode this image and review it again. Previous event scores will not carry over.';
+
+  @override
+  String get lfnCreatorPreserve =>
+      'Disclosure editing is disabled because the site would re-encode the original.';
+
+  @override
+  String get lfnCreatorMasked => 'Preview hidden by gallery settings';
+
+  @override
+  String get lfnCreatorMatch =>
+      'May qualify. Entry depends on review and event rules.';
+
+  @override
+  String get lfnCreatorRequirements => 'Submission requirements';
+
+  @override
+  String get lfnCreatorAllTags => 'All tags required';
+
+  @override
+  String get lfnCreatorAnyTags => 'At least one tag';
+
+  @override
+  String get lfnCreatorExclude => 'Excluded tags';
+
+  @override
+  String get lfnCreatorEnds => 'Ends';
+
+  @override
+  String get lfnCreatorRank => 'My ranking';
+
+  @override
+  String get lfnCreatorNotRanked =>
+      'No matching work on this page. Check other pages and the review status.';
+
+  @override
+  String get lfnCreatorUnconfirmed =>
+      'Work ID matches; publication version unconfirmed.';
+
+  @override
+  String get lfnCreatorScore => 'Score';
+
+  @override
+  String get lfnCreatorAward => 'Prize position';
+
+  @override
+  String get lfnCreatorExpected => 'Listed prize (not credited income)';
+
+  @override
+  String get lfnCreatorFrozen => 'Frozen';
+
+  @override
+  String get lfnCreatorClosed => 'Settled';
+
+  @override
+  String get lfnCreatorRunning => 'Active';
+
+  @override
+  String get lfnCreatorPaused => 'Paused';
+
+  @override
+  String get lfnCreatorUpcoming => 'Upcoming';
+
+  @override
+  String get lfnCreatorEnded => 'Ended';
+
+  @override
+  String get lfnCreatorSettlement => 'Awaiting settlement';
+
+  @override
+  String get lfnCreatorGranted => 'Granted';
+
+  @override
+  String get lfnCreatorGrantPending => 'Grant pending';
+
+  @override
+  String get lfnCreatorGrantFailed => 'Grant failed';
+
+  @override
+  String get lfnCreatorLegacy => 'Legacy weekly scoring';
+
+  @override
+  String get lfnCreatorTop => 'Top 10 works';
+
+  @override
+  String get lfnCreatorUnavailable =>
+      'Imports and references count actions, not people. Gallery favorites, views and revenue sharing are not reported.';
+
+  @override
+  String get lfnCreatorAssets => 'Assets';
+
+  @override
+  String get lfnCreatorBalance => 'Personal balance';
+
+  @override
+  String get lfnCreatorPackage => 'Image package balance';
+
+  @override
+  String get lfnCreatorPackageRate => 'Per image package';
+
+  @override
+  String get lfnCreatorTotal => 'Total balance';
+
+  @override
+  String get lfnCreatorNewApi => 'NewAPI balance / used';
+
+  @override
+  String get lfnCreatorRewards => 'Lifetime creator rewards';
+
+  @override
+  String get lfnCreatorRecent =>
+      'Creator rewards in the latest 100 AFF transactions';
+
+  @override
+  String get lfnCreatorUsage => 'Spending · Last 7 days';
+
+  @override
+  String get lfnCreatorLimited => 'Upstream records may be incomplete.';
+
+  @override
+  String get lfnCreatorLocal => 'Local image';
+
+  @override
+  String get lfnCreatorOther => 'Other source';
+
+  @override
+  String get lfnCreatorHistory => 'My LFN history';
+
+  @override
+  String get lfnCreatorWork => 'Work details';
+
+  @override
+  String get lfnCreatorName => 'Title';
+
+  @override
+  String get lfnCreatorAuthor => 'Author';
+
+  @override
+  String get lfnCreatorRating => 'Rating';
+
+  @override
+  String get lfnCreatorGeneral => 'General';
+
+  @override
+  String get lfnCreatorTags =>
+      'Separate up to 40 tags with commas. Use the rating control for age restrictions.';
+
+  @override
+  String get lfnCreatorMode => 'Prompt disclosure';
+
+  @override
+  String get lfnCreatorHidden => 'Hidden';
+
+  @override
+  String get lfnCreatorNone => 'No source data';
+
+  @override
+  String get lfnCreatorFull => 'All parameters';
+
+  @override
+  String get lfnCreatorPartial => 'Selected text';
+
+  @override
+  String get lfnCreatorLock => 'Require a like to see parameters';
+
+  @override
+  String get lfnCreatorUpscaled => 'This image was upscaled';
+
+  @override
+  String get lfnCreatorProof =>
+      'Attach a private original for event verification';
+
+  @override
+  String get lfnCreatorProofInfo =>
+      'The site stores this file privately and uses its generation data for the disclosure you select.';
+
+  @override
+  String get lfnCreatorSigned =>
+      'Signed or unverified originals require readable NAI data, full disclosure, no like restriction and no proof attachment to avoid re-encoding.';
+
+  @override
+  String get lfnCreatorConfirm => 'Review before submitting';
+
+  @override
+  String get lfnCreatorSubmit => 'Submit for review';
+
+  @override
+  String get lfnCreatorSubmitted => 'Submitted for review';
+
+  @override
+  String get lfnCreatorConsent =>
+      'This sends the original, including embedded data, to the account and site below. Only the selected disclosure is intended for the public gallery after approval.';
+
+  @override
+  String get lfnCreatorVerify =>
+      'Verification also sends the signed original to this site before submission.';
+
+  @override
+  String get lfnCreatorHistoryConsent =>
+      'The site will publish from this account’s selected generation record.';
+
+  @override
+  String get lfnCreatorFullWarn =>
+      'All original parameters may become public, including those not shown here.';
+
+  @override
+  String get lfnCreatorClean =>
+      'The site will re-encode the gallery copy. The local original stays unchanged.';
+
+  @override
+  String get lfnCreatorInvalidTitle => 'Enter a title of 1–500 characters.';
+
+  @override
+  String get lfnCreatorInvalidAuthor =>
+      'Enter an author name of 1–80 characters.';
+
+  @override
+  String get lfnCreatorInvalidMedia =>
+      'Select a still PNG or JPEG up to 20 MiB and 80 million pixels.';
+
+  @override
+  String get lfnCreatorInvalidRating => 'Select a content rating.';
+
+  @override
+  String get lfnCreatorInvalidTags =>
+      'Check the tag limit and remove prohibited or age-rating tags.';
+
+  @override
+  String get lfnCreatorInvalidProof =>
+      'The proof needs readable NAI data and a matching open event.';
+
+  @override
+  String get lfnCreatorInvalidDisclosure =>
+      'Select original text to disclose or choose another disclosure mode.';
+
+  @override
+  String get lfnCreatorTooLarge =>
+      'The submission exceeds the server size limit.';
+
+  @override
+  String get lfnCreatorPixelLimit =>
+      'Re-encoding is limited to 16,777,216 pixels.';
+
+  @override
+  String get lfnCreatorFailed =>
+      'Request failed. Check the connection and try again.';
+
+  @override
+  String get lfnCreatorStale =>
+      'The account or work changed. Refresh and review it again.';
+
+  @override
+  String get lfnCreatorUnknownResult =>
+      'Submission outcome unknown. Check My submissions before trying again.';
+
+  @override
+  String get lfnCreatorVerifyFailed =>
+      'Original verification failed. Nothing was submitted.';
+
+  @override
+  String get lfnCreatorBadRequest =>
+      'Check the work, rating, tags and disclosure settings.';
+
+  @override
+  String get lfnCreatorRate => 'Too many requests. Retry later.';
+
+  @override
+  String get lfnPresetsTitle => 'Watermark presets';
+
+  @override
+  String get lfnPresetsManage => 'Manage presets and layers';
+
+  @override
+  String get lfnPresetsActive => 'Active preset';
+
+  @override
+  String get lfnPresetsLocal =>
+      'Presets and logos stay on this device. Cloud sync keeps the legacy settings only.';
+
+  @override
+  String get lfnPresetsNew => 'New from default';
+
+  @override
+  String get lfnPresetsName => 'Preset name';
+
+  @override
+  String get lfnPresetsInvalidName => 'Enter a unique, non-empty name.';
+
+  @override
+  String get lfnPresetsSaveAs => 'Save as…';
+
+  @override
+  String get lfnPresetsSave => 'Save preset';
+
+  @override
+  String get lfnPresetsDuplicate => 'Duplicate';
+
+  @override
+  String get lfnPresetsDirty => 'Save changes before switching presets?';
+
+  @override
+  String get lfnPresetsDiscard => 'Discard';
+
+  @override
+  String get lfnPresetsError =>
+      'Could not save the preset. Reopen the editor and try again.';
+
+  @override
+  String get lfnPresetsResetLast =>
+      'Reset the last preset and discard its layers?';
+
+  @override
+  String get lfnPresetsProtected =>
+      'This image is protected or its source is uncertain. Watermarks can only be previewed on a separate sample.';
+
+  @override
+  String get lfnPresetsLayers => 'Layers · back to front';
+
+  @override
+  String get lfnPresetsAddText => 'Add text';
+
+  @override
+  String get lfnPresetsAddLogo => 'Add logo';
+
+  @override
+  String get lfnPresetsHide => 'Hide layer';
+
+  @override
+  String get lfnPresetsForward => 'Move forward';
+
+  @override
+  String get lfnPresetsBackward => 'Move backward';
+
+  @override
+  String get lfnPresetsReorder => 'Drag to reorder';
+
+  @override
+  String get lfnPresetsGroup => 'Group layers';
+
+  @override
+  String get lfnPresetsGroupAnchor =>
+      'The selected layer anchors the group. Drag any member to move the group.';
+
+  @override
+  String get lfnPresetsGap => 'Group spacing';
+
+  @override
+  String get lfnPresetsUngroup => 'Ungroup';
+
+  @override
+  String get lfnPresetsRedo => 'Redo';
+
+  @override
+  String get lfnPresetsGenerated => 'Save a watermarked copy after generation';
+
+  @override
+  String get lfnPresetsGeneratedHint =>
+      'On this device only. Keep the original and save a separate copy with the active preset. Excludes LFN and protected images.';
+
+  @override
   String get sidebarSort_title => 'Sort by';
 
   @override
@@ -71,10 +1066,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Compositing and encoding image…';
 
   @override
-  String get app_title => 'NAI Launcher';
+  String get app_title => 'LFN (Love for NAI) Official Launcher';
 
   @override
-  String get app_subtitle => 'NovelAI Third-party Client';
+  String get app_subtitle => 'Native LFN tools · Third-party NovelAI client';
+
+  @override
+  String get settings_lfnRoadmap =>
+      'Sign in to LFN to generate images, upscale them in tiles, and manage submissions in LFN Creator Studio. Select LFN Gallery (Love for NAI) in Online Gallery for current event rankings.';
 
   @override
   String get desktopWindow_minimize => 'Minimize';
@@ -411,7 +1410,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auth_loginTip =>
-      'Sign in with your NovelAI account\nAll data is stored locally only';
+      'LFN and NovelAI use separate accounts and balances.\nSkip sign-in to use the local gallery.';
 
   @override
   String get auth_emailRequired => 'Please enter email';
@@ -709,7 +1708,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_aboutApplicationSection => 'Application';
 
   @override
-  String get settings_aboutUpdatesSection => 'Updates';
+  String get settings_aboutUpdatesSection => 'LFN updates';
 
   @override
   String get settings_aboutResourcesSection => 'Project resources';
@@ -1053,7 +2052,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_openSourceSubtitle =>
-      'View source code and documentation';
+      'View the LFN launcher on GitHub. Based on NAI Launcher by Aaalice233 and contributors (MIT).';
 
   @override
   String get settings_fileLogging => 'Record application logs';
@@ -9197,6 +10196,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcut_action_copy_image => 'Copy Image';
 
   @override
+  String get detail_exportCleanCopy => 'Create a copy without metadata';
+
+  @override
+  String get detail_publishLfn => 'Upload to LFN Gallery';
+
+  @override
   String get shortcut_action_fullscreen_preview => 'Fullscreen Preview';
 
   @override
@@ -11111,7 +12116,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_copyDragWatermarkSubtitle =>
-      'Use the saved default watermark. Adding a watermark does not remove metadata. To remove it, enable \"Remove all metadata when copying or dragging\" above.';
+      'Use the active watermark on eligible copies only. LFN images and images of uncertain origin are excluded. Adding a watermark does not remove metadata. Enable metadata removal separately above.';
 
   @override
   String get settings_stripMetadataTitle =>
@@ -15753,7 +16758,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watermark_systemGalleryExportFailed =>
-      'The copy was saved in Aaalice, but could not be added to the system gallery.';
+      'The copy is in the launcher\'s local gallery, but was not added to the system gallery.';
 
   @override
   String get watermark_galleryRefreshFailed =>

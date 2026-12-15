@@ -6,6 +6,9 @@ import '../../../widgets/common/image_viewport_surface.dart';
 import '../../../../core/comfyui/comfyui_models.dart';
 import '../../../../core/comfyui/seedvr2_support.dart';
 import '../../../../core/utils/localization_extension.dart';
+import '../../../../data/services/lfn/lfn_session.dart';
+import '../../../router/app_routes.dart';
+import 'package:go_router/go_router.dart';
 import '../../../providers/comfyui/comfyui_provider.dart';
 import '../../../providers/generation/image_upscale_coordinator.dart';
 import '../../../providers/generation/image_workflow_controller.dart';
@@ -114,6 +117,7 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
       ),
     );
     final isNai = settings.backend == UpscaleBackend.novelai;
+    final useLfn = ref.watch(lfnSessionProvider) != null && isNai;
     final capabilities = ref
         .read(comfyUISeedvr2ModelsProvider.notifier)
         .capabilities;
@@ -368,21 +372,28 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
             ),
           ],
           const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: canStart ? _run : null,
-            icon: const Icon(Icons.play_arrow, size: 20),
-            label: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(context.l10n.img2img_startUpscale),
-                if (isNai)
-                  AnlasCostBadge(
-                    key: const ValueKey('upscale_anlas_cost_badge'),
-                    isGenerating: naiTask.isRunning,
-                  ),
-              ],
+          if (useLfn)
+            FilledButton.icon(
+              onPressed: () => context.go(AppRoutes.tiledUpscale),
+              icon: const Icon(Icons.grid_view_rounded),
+              label: Text(context.l10n.lfnTiledTitle),
+            )
+          else
+            FilledButton.icon(
+              onPressed: canStart ? _run : null,
+              icon: const Icon(Icons.play_arrow, size: 20),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.l10n.img2img_startUpscale),
+                  if (isNai)
+                    AnlasCostBadge(
+                      key: const ValueKey('upscale_anlas_cost_badge'),
+                      isGenerating: naiTask.isRunning,
+                    ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -416,6 +427,9 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
       AppToast.success(context, message);
     } else if (result case ImageUpscaleRejected(:final reason)) {
       final message = switch (reason) {
+        ImageUpscaleFailure.requestFailed
+            when result.detail == 'LFN: protected_input' =>
+          context.l10n.lfnArtifactsProtected,
         ImageUpscaleFailure.engineUnavailable ||
         ImageUpscaleFailure.nativeVaeUnavailable =>
           context.l10n.img2img_seedvr2EngineUnavailable,

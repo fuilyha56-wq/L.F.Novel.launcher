@@ -9,6 +9,8 @@ import '../adaptive/adaptive_layout.dart';
 import '../../data/services/auth_provider.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/generation/generation_screen.dart';
+import '../screens/creator_studio/creator_studio_screen.dart';
+import '../screens/tiled_upscale/tiled_upscale_screen.dart';
 import '../screens/image_comparison_screen.dart';
 import '../screens/local_gallery/local_gallery_screen.dart';
 import '../screens/online_gallery/online_gallery_screen.dart';
@@ -252,6 +254,24 @@ GoRouter appRouter(Ref ref) {
                 path: AppRoutes.preciseRefLibrary,
                 name: AppRouteNames.preciseRefLibrary,
                 builder: (context, state) => const PreciseRefLibraryScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.tiledUpscale,
+                name: AppRouteNames.tiledUpscale,
+                builder: (context, state) => const TiledUpscaleScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.creatorStudio,
+                name: AppRouteNames.creatorStudio,
+                builder: (context, state) => const CreatorStudioScreen(),
               ),
             ],
           ),

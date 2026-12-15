@@ -169,8 +169,13 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
         .where((image) => selection.isSelected(image.id))
         .toList();
     final hasItems = state.history.isNotEmpty || state.currentImages.isNotEmpty;
+    final remaining = ref
+        .read(imageGenerationNotifierProvider.notifier)
+        .remainingHistory;
     final allSelected =
-        hasItems && _selectedIds.length == allSelectableImages.length;
+        hasItems &&
+        remaining == 0 &&
+        _selectedIds.length == allSelectableImages.length;
 
     return ImageCardBatchScope(
       runner: _selection.actionRunner,
@@ -196,7 +201,7 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
               HistoryPanelHeader(
                 embedded: widget.embedded,
                 hasItems: hasItems,
-                totalCount: allSelectableImages.length,
+                totalCount: allSelectableImages.length + remaining,
                 allSelected: allSelected,
                 onToggleSelectAll: () => _toggleSelectAll(allSelectableImages),
                 onClear: () => showClearHistoryConfirmDialog(
@@ -235,9 +240,18 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
     );
   }
 
-  void _toggleSelectAll(List<GeneratedImage> allImages) {
+  Future<void> _toggleSelectAll(List<GeneratedImage> allImages) async {
+    final generation = ref.read(imageGenerationNotifierProvider.notifier);
+    final selectingMore = generation.remainingHistory > 0;
+    if (selectingMore) {
+      await generation.ensureGenerationHistoryRestored();
+      if (!mounted || generation.remainingHistory > 0) return;
+      allImages = ref
+          .read(imageGenerationNotifierProvider)
+          .selectableMergedImages;
+    }
     setState(() {
-      if (_selectedIds.length == allImages.length) {
+      if (!selectingMore && _selectedIds.length == allImages.length) {
         _selection.clearSelection();
       } else {
         _selection.clearSelection();
@@ -271,6 +285,13 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
       sharePreparationService: _sharePreparationService,
       pinnedHoverActions: _pinnedHoverActions,
       onDescriptorsUpdated: (descriptors) {
+        // A tall viewport can contain the entire first page without ever
+        // emitting scroll events. Check after layout, not during build.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollController.hasClients) {
+            _loadHistoryNearEnd(_scrollController.position);
+          }
+        });
         _rowDescriptors = descriptors;
         final retainedIds = descriptors
             .map((row) => row.imageId)
@@ -278,8 +299,13 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
             .toSet();
         _imageKeys.removeWhere((id, _) => !retainedIds.contains(id));
       },
-      onScrollNotification: (notification) => _preheatController
-          .handleScrollNotification(notification, stripMetadata),
+      onScrollNotification: (notification) {
+        if (notification.depth == 0) _loadHistoryNearEnd(notification.metrics);
+        return _preheatController.handleScrollNotification(
+          notification,
+          stripMetadata,
+        );
+      },
       imageKeyFor: _imageKeyFor,
       favoriteStateFor: _favoriteStateFor,
       onHoverEnter: (image) =>
@@ -430,6 +456,14 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
     _showLinkedDetail(context, image);
   }
 
+  void _loadHistoryNearEnd(ScrollMetrics metrics) {
+    if (!metrics.hasContentDimensions || metrics.extentAfter > 180) return;
+    final notifier = ref.read(imageGenerationNotifierProvider.notifier);
+    if (notifier.remainingHistory > 0) {
+      unawaited(notifier.loadNextHistoryPage());
+    }
+  }
+
   bool _favoriteStateFor(GeneratedImage image) {
     _ensureFavoriteStateLoaded(image);
     return _favoriteStates[image.id] ?? false;
@@ -466,17 +500,17 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
         () async {
           final isFavorite = await ref
               .read(localGalleryNotifierProvider.notifier)
-              .isFavorite(filePath);
-          if (!mounted || _favoriteStatePaths[image.id] != filePath) return;
-          setState(() {
-            _favoriteStates[image.id] = isFavorite;
-            _favoriteStatusLoadingIds.remove(image.id);
-          });
+              .historyFavorite(filePath);
+          if (!mounted ||
+              _favoriteStatePaths[image.id] != filePath ||
+              !_favoriteStatusLoadingIds.remove(image.id)) {
+            return;
+          }
+          setState(() => _favoriteStates[image.id] = isFavorite);
         }().catchError((Object error, StackTrace stack) {
-          if (!mounted) return;
-          setState(() {
-            _favoriteStatusLoadingIds.remove(image.id);
-          });
+          if (!mounted || _favoriteStatePaths[image.id] != filePath) return;
+          // Retry on the next ordinary build, not an endless frame loop.
+          _favoriteStatusLoadingIds.remove(image.id);
         }),
       );
     });
@@ -501,6 +535,7 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
       if (!mounted) return;
       setState(() {
         _favoriteStatePaths[image.id] = filePath;
+        _favoriteStatusLoadingIds.remove(image.id);
         _favoriteStates[image.id] = isFavorite;
       });
 

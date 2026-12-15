@@ -14,6 +14,7 @@ import '../image_detail_data.dart';
 class DetailImagePage extends StatefulWidget {
   final ImageDetailData data;
   final String? heroTag;
+  final EdgeInsets contentPadding;
   final Future<void> Function()? onDelete;
 
   /// 外部传入的 TransformationController，用于快捷键控制缩放
@@ -26,6 +27,7 @@ class DetailImagePage extends StatefulWidget {
     super.key,
     required this.data,
     this.heroTag,
+    this.contentPadding = EdgeInsets.zero,
     this.onDelete,
     this.transformationController,
     this.onSecondaryTap,
@@ -200,16 +202,19 @@ class _DetailImagePageState extends State<DetailImagePage>
         // 加载失败也要隐藏加载指示器
         _markLoadingComplete();
         return Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.broken_image, size: 64, color: Colors.grey),
-              const SizedBox(height: 16),
-              Text(
-                context.l10n.detail_imageLoadFailed,
-                style: const TextStyle(color: Colors.grey),
-              ),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.broken_image, size: 64, color: Colors.grey),
+                const SizedBox(height: 16),
+                Text(
+                  context.l10n.detail_imageLoadFailed,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.grey),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -255,7 +260,10 @@ class _DetailImagePageState extends State<DetailImagePage>
               transformationController: _transformController,
               minScale: _minScale,
               maxScale: _maxScale,
-              child: Center(child: imageWidget),
+              child: Padding(
+                padding: widget.contentPadding,
+                child: Center(child: imageWidget),
+              ),
             ),
           ),
         ),

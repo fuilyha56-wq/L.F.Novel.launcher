@@ -9,6 +9,8 @@ import '../../../data/models/image/image_stream_chunk.dart';
 import 'generation_models.dart';
 import 'generation_settings_notifiers.dart';
 import 'image_generation_service.dart';
+import '../../../data/services/lfn/lfn_session.dart';
+import '../lfn_generation_billing.dart';
 import 'stream_preview_decode.dart';
 import 'stream_preview_publication.dart';
 import '../dlss_provider.dart';
@@ -106,6 +108,7 @@ class StreamGenerationNotifier extends _$StreamGenerationNotifier {
       resolve: ref.read(streamPreviewImageResolverProvider),
       lifecycle: ref.read(streamPreviewLifecycleReaderProvider),
     );
+    ref.listen(lfnSessionProvider, (_, _) => cancel());
     ref.onDispose(_cleanup);
     return const StreamGenerationState();
   }
@@ -123,8 +126,10 @@ class StreamGenerationNotifier extends _$StreamGenerationNotifier {
     }
     final dlss = ref.read(dlssProvider);
     _previewPublication.clear();
+    final session = ref.read(lfnSessionProvider);
     final service = ImageGenerationService(
       apiService: ref.read(naiImageGenerationApiServiceProvider),
+      paidRequest: session == null ? null : bindLfnGeneration(ref, session),
       postprocess: dlss.automaticSnapshot(),
       onPostprocessError: dlss.reportEnhancementError,
       streamPreviewEnabled: ref.read(generationStreamPreviewSettingsProvider),

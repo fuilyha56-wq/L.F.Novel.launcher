@@ -8,7 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/derivatives/derivative_registry.dart';
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/storage/local_storage_service.dart';
+import '../../widgets/common/app_toast.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/picture_png_encoder.dart';
 import '../../adaptive/adaptive_presenter.dart';
@@ -96,16 +98,22 @@ class DerivativeEditorLauncher {
     required Uint8List sourceBytes,
     required String sourceFileName,
     String? sourcePath,
-  }) => _present(
-    context: context,
-    config: config,
-    page: DerivativeEditorPage(
-      sourceBytes: sourceBytes,
-      sourceFileName: sourceFileName,
-      sourcePath: sourcePath,
-      defaultsOnly: false,
-    ),
-  );
+  }) async {
+    if (LfnImageContainer.inspect(sourceBytes).hasMarker) {
+      AppToast.warning(context, context.l10n.lfnArtifactsProtected);
+      return null;
+    }
+    return _present(
+      context: context,
+      config: config,
+      page: DerivativeEditorPage(
+        sourceBytes: sourceBytes,
+        sourceFileName: sourceFileName,
+        sourcePath: sourcePath,
+        defaultsOnly: false,
+      ),
+    );
+  }
 
   static Future<String?> openForLocalPath({
     required BuildContext context,

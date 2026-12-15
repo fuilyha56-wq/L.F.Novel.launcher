@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderSubscription;
+import '../../data/services/online_gallery/lfn_gallery_access.dart';
+import 'online_gallery_lfn_activity_service.dart';
 
 import '../../core/cache/online_gallery_detail_coordinator.dart';
 import '../../core/online_gallery/online_gallery_load_coordinator.dart';
@@ -17,6 +21,7 @@ import '../../data/services/online_gallery/online_gallery_blacklist_filter_servi
 import '../../data/services/online_gallery/online_gallery_error_mapper.dart';
 import '../../data/services/online_gallery/online_gallery_query.dart';
 import '../../data/services/online_gallery/online_gallery_search_service.dart';
+import 'online_gallery_blacklist_provider.dart';
 import 'online_gallery_command_service.dart';
 import 'online_gallery_dependencies.dart';
 import 'online_gallery_detail_favorite_service.dart';
@@ -136,6 +141,7 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
     String reason = 'Gallery request cancelled',
     bool cancelDetails = false,
   }) {
+    lfnActivities.cancel();
     _loadCoordinator.cancel(reason);
     _loadMoreClaimRevision++;
     _loadMoreClaimed = false;
@@ -146,11 +152,20 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
     if (state.isLoading || state.isLoadingMore) {
       state = state.copyWith(isLoading: false, isLoadingMore: false);
     }
+    lfnActivities.onState(state);
   }
 
   void setBackgroundNetworkPaused(bool paused) {
     if (_backgroundNetworkPaused == paused) return;
     _backgroundNetworkPaused = paused;
+    if (paused) {
+      lfnActivities.cancel();
+      if (state.activeSourceId == GallerySourceId.lfn) {
+        ref.read(lfnGalleryAccessProvider).cancelImages();
+      }
+    } else {
+      lfnActivities.onState(state);
+    }
     if (paused && _explicitNetworkAccessCount == 0) {
       _resumeInitialLoadAfterBackgroundPause = state.isLoading;
       _resumeAppendAfterBackgroundPause = state.isLoadingMore;
@@ -167,11 +182,11 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
       if (resumeInitial || resumeAppend) {
         unawaited(
           Future<void>(() async {
-            if (_networkRequestsPaused) return;
+            if (!ref.mounted || _networkRequestsPaused) return;
             if (resumeAppend) {
               await loadMore();
             } else {
-              await loadPosts();
+              await loadPosts(refresh: state.activeLfnActivity != null);
             }
           }),
         );
@@ -278,17 +293,105 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
       _commandService ??= OnlineGalleryCommandService(
         ref: ref,
         readState: () => state,
-        reduce: (next) => state = next,
+        reduce: _applyGalleryCommand,
         cancelCurrentRequest: _cancelCurrentRequest,
         loadPosts: loadPosts,
         loadRandom: _loadRandom,
         clearDetailCache: () => _detailCoordinator?.clear(),
       );
 
+  ProviderSubscription<LfnGalleryAccess>? _lfnSubscription;
+  late final lfnActivities = OnlineGalleryLfnActivityService(
+    read: () => state,
+    reduce: (next) => state = next,
+    access: () => ref.read(lfnGalleryAccessProvider),
+    paused: () => _networkRequestsPaused,
+    cancelPage: _cancelCurrentRequest,
+    loadNormal: () => loadPosts(refresh: true),
+    prepareFilter: () => ref
+        .read(onlineGalleryBlacklistNotifierProvider.notifier)
+        .ensureInitialized(),
+    filter: (items) => _query.filterLocal(
+      items: items,
+      ratings: const {},
+      blacklist: ref.read(onlineGalleryBlacklistNotifierProvider).tags,
+    ),
+  );
+
+  OnlineGalleryState _attachLfn(OnlineGalleryState next) {
+    _lfnSubscription?.close();
+    _lfnSubscription = ref.listen<LfnGalleryAccess>(lfnGalleryAccessProvider, (
+      _,
+      access,
+    ) {
+      access.onPolicyChanged = () => _resetLfn(access);
+      _resetLfn(access);
+    });
+    final access = ref.read(lfnGalleryAccessProvider);
+    access.onPolicyChanged = () => _resetLfn(access);
+    return next.resetLfn(access.scope);
+  }
+
+  void _applyGalleryCommand(OnlineGalleryState next) {
+    if (state.activeSourceId != next.activeSourceId) {
+      if (next.activeSourceId == GallerySourceId.lfn) {
+        _commands.invalidateRandomSnapshot();
+        next = _attachLfn(
+          next.copyWith(
+            randomEnabled: false,
+            randomSession: const RandomGallerySession(),
+          ),
+        );
+      } else if (state.activeSourceId == GallerySourceId.lfn) {
+        _lfnSubscription?.close();
+        _lfnSubscription = null;
+        ref.invalidate(lfnGalleryAccessProvider);
+        _detailCoordinator?.clear();
+        _search.clearSource(GallerySourceId.lfn);
+        next = next.resetLfn('');
+      }
+    }
+    state = next;
+  }
+
+  void _resetLfn(LfnGalleryAccess access) {
+    if (!ref.mounted || state.activeSourceId != GallerySourceId.lfn) return;
+    _cancelCurrentRequest();
+    _detailCoordinator?.clear();
+    _search.clearSource(GallerySourceId.lfn);
+    final activity = state.lfnScope.startsWith('${access.favoriteScope}:')
+        ? state.activeLfnActivity
+        : null;
+    state = state
+        .resetLfn(access.scope)
+        .copyWith(clearError: true, lfnActivity: activity);
+    if (_networkRequestsPaused) {
+      _resumeInitialLoadAfterBackgroundPause = true;
+    } else {
+      unawaited(
+        Future.microtask(() async {
+          if (ref.mounted &&
+              access.isCurrent &&
+              state.lfnScope == access.scope &&
+              !state.isLoading) {
+            await loadPosts(refresh: true);
+          }
+        }),
+      );
+    }
+  }
+
+  void toggleLfnRating(String rating) {
+    if (state.activeSourceId != GallerySourceId.lfn) return;
+    final access = ref.read(lfnGalleryAccessProvider);
+    access.toggleRating(rating);
+  }
+
   @override
   OnlineGalleryState build() {
     ref.keepAlive();
     ref.onDispose(() {
+      lfnActivities.cancel();
       _commandService?.dispose();
       _lifecycle.dispose();
       _loadCoordinator.dispose();
@@ -305,9 +408,13 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
       danbooruAuthScope: _lifecycle.currentDanbooruAuthScope,
       gelbooruAuthScope: _lifecycle.currentGelbooruAuthScope,
     );
+    if (restored.activeSourceId == GallerySourceId.lfn) {
+      restored = _attachLfn(restored.copyWith(randomEnabled: false));
+    }
     sessionRepository.seed(encodeOnlineGalleryBrowsingSession(restored));
     _commands.restoreRandomSnapshot(restored);
     listenSelf((previous, next) {
+      lfnActivities.onState(next);
       sessionRepository.save(encodeOnlineGalleryBrowsingSession(next));
       final wasLoading =
           previous?.isLoading == true || previous?.isLoadingMore == true;
@@ -331,6 +438,7 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
       _loadCoordinator.begin(cacheKey: cacheKey);
 
   void _cancelCurrentRequest() {
+    lfnActivities.cancel();
     _loadCoordinator.cancel('Superseded by a gallery state change');
     _loadMoreClaimRevision++;
     _pageJumpRevision++;
@@ -427,7 +535,11 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
   Future<void> refreshWithDraft({
     required String query,
     required String prompt,
-  }) => _commands.refreshWithDraft(query: query, prompt: prompt);
+  }) =>
+      state.activeLfnActivity != null &&
+          query.trim() == state.searchQuery.trim()
+      ? lfnActivities.open()
+      : _commands.refreshWithDraft(query: query, prompt: prompt);
 
   Future<void> search(String query) => _commands.search(query);
 
@@ -473,6 +585,7 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
 
   Future<void> loadPosts({bool refresh = false}) async {
     if (_networkRequestsPaused || _deferredLoadCount > 0) return;
+    if (refresh && state.activeLfnActivity != null) return lfnActivities.open();
     if (state.randomEnabled) {
       await _loadRandom(replace: refresh);
       return;
@@ -514,6 +627,7 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
 
   Future<void> refresh() async {
     if (_networkRequestsPaused) return;
+    if (state.activeLfnActivity != null) return lfnActivities.open();
     _cancelCurrentRequest();
     await loadPosts(refresh: true);
   }

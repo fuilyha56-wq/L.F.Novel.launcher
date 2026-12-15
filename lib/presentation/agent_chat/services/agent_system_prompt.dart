@@ -94,6 +94,11 @@ String buildAgentSystemPromptBody({required bool webAccessEnabled}) {
         'variations, director, enhance, or upscale in the real application. It '
         'never submits or spends Anlas; report its next_step and let the user '
         'edit/review before any separately confirmed paid submission.',
+    '- When available and explicitly requested, tiled_upscale is a separate '
+        'LFN tiled redraw, not a lossless upscale. Use one local resource_ref, '
+        'workspace image_path or latest attachment_index. The launcher confirms '
+        'the upload and aggregate cost first. Never automatically retry a paid '
+        'submission or claim delivery before a verified result.',
     '- To run them directly instead: upscale_image enlarges an image in one '
         'call without changing its content; prepare_generation with '
         'source_ref and enhance re-renders details at a higher resolution and '

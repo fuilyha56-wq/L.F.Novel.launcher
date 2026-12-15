@@ -322,12 +322,21 @@ class _NavRailAccountButtonState extends State<NavRailAccountButton> {
     final accounts = widget.ref.read(accountManagerNotifierProvider).accounts;
     final account = accounts.firstWhere((a) => a.id == accountId);
 
+    if (account.isLfn) {
+      final ok = await widget.ref
+          .read(authNotifierProvider.notifier)
+          .switchLfn(account);
+      if (!ok && mounted) {
+        AppToast.error(context, context.l10n.auth_loginFailed);
+      }
+      return;
+    }
     final token = await readSavedAccountTokenForSwitch(
       context: context,
       ref: widget.ref,
       account: account,
     );
-    if (token == null) return;
+    if (!mounted || token == null) return;
 
     // 使用 switchAccount（根据账号类型选择验证方式）
     final success = await widget.ref
@@ -339,12 +348,7 @@ class _NavRailAccountButtonState extends State<NavRailAccountButton> {
           accountType: account.accountType,
         );
 
-    if (success) {
-      // 更新最后使用时间
-      widget.ref
-          .read(accountManagerNotifierProvider.notifier)
-          .updateLastUsed(account.id);
-    } else {
+    if (!success) {
       // 切换失败，显示错误提示并停留在当前账号
       if (mounted) {
         final authState = widget.ref.read(authNotifierProvider);
@@ -399,7 +403,10 @@ class _NavRailAccountButtonState extends State<NavRailAccountButton> {
         scrollController: scrollController,
         padding: const EdgeInsets.fromLTRB(8, 16, 8, 32),
         content: [
-          LoginFormContainer(onLoginSuccess: () => Navigator.pop(panelContext)),
+          LoginFormContainer(
+            addOnly: true,
+            onLoginSuccess: () => Navigator.pop(panelContext),
+          ),
         ],
       ),
     );

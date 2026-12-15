@@ -47,6 +47,8 @@ enum ImageCardActionId {
   enable,
   replace,
   markEncodingModel,
+  saveClean,
+  publishLfn,
 }
 
 /// One business action, independent of its button, menu or batch presentation.
@@ -103,6 +105,8 @@ class ImageCardAction {
       switch (id) {
         ImageCardActionId.viewDetail ||
         ImageCardActionId.copy ||
+        ImageCardActionId.saveClean ||
+        ImageCardActionId.publishLfn ||
         ImageCardActionId.copyPrompt ||
         ImageCardActionId.copyPath ||
         ImageCardActionId.copySeed ||

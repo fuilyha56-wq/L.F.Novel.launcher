@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:super_clipboard/super_clipboard.dart';
 
+import '../../core/lfn/lfn_image_container.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/dib_bitmap_codec.dart';
 import '../../core/utils/exif_orientation.dart';
@@ -97,6 +98,7 @@ const String _clipboardBitmapFileName = 'clipboard_image.png';
 /// 无法解码时抛出 [FormatException]，由调用方走「复制失败」提示，而不是把
 /// 损坏字节塞进剪贴板。当前平台无系统剪贴板时抛出 [UnsupportedError]。
 Future<void> writeImageBytesToClipboardAsPng(Uint8List bytes) async {
+  LfnImageContainer.guardLegacyOutput(bytes);
   final clipboard = SystemClipboard.instance;
   if (clipboard == null) {
     throw UnsupportedError('当前平台不支持系统剪贴板');

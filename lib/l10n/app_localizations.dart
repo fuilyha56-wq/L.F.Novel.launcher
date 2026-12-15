@@ -101,6 +101,1794 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
+  /// No description provided for @lfnPayPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Only some images arrived. Verified originals were kept and the remaining batches were stopped. Check billing before retrying.'**
+  String get lfnPayPartial;
+
+  /// No description provided for @lfnAuthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN'**
+  String get lfnAuthLabel;
+
+  /// No description provided for @lfnAuthOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN site (HTTPS)'**
+  String get lfnAuthOrigin;
+
+  /// No description provided for @lfnAuthVerificationNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'When you generate images and verify official signatures, original files are sent back to the selected LFN site.'**
+  String get lfnAuthVerificationNotice;
+
+  /// No description provided for @lfnAuthLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Get sign-in options'**
+  String get lfnAuthLoad;
+
+  /// No description provided for @lfnAuthRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh sign-in options'**
+  String get lfnAuthRefresh;
+
+  /// No description provided for @lfnAuthPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get lfnAuthPassword;
+
+  /// No description provided for @lfnAuthUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get lfnAuthUsername;
+
+  /// No description provided for @lfnAuthToken.
+  ///
+  /// In en, this message translates to:
+  /// **'System token'**
+  String get lfnAuthToken;
+
+  /// No description provided for @lfnAuthTokenHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your NewAPI system access token, not a Draw key or a browser cookie.'**
+  String get lfnAuthTokenHelp;
+
+  /// No description provided for @lfnAuthEmailRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign up by email'**
+  String get lfnAuthEmailRegistration;
+
+  /// No description provided for @lfnAuthInviteRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign up by invitation'**
+  String get lfnAuthInviteRegistration;
+
+  /// No description provided for @lfnAuthRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get lfnAuthRegister;
+
+  /// No description provided for @lfnAuthInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation code'**
+  String get lfnAuthInvite;
+
+  /// No description provided for @lfnAuthAllowedDomains.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed email domains:'**
+  String get lfnAuthAllowedDomains;
+
+  /// No description provided for @lfnAuthEmailCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Email verification code'**
+  String get lfnAuthEmailCode;
+
+  /// No description provided for @lfnAuthSendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Email me a code'**
+  String get lfnAuthSendCode;
+
+  /// No description provided for @lfnAuthSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Code sent. Resend in'**
+  String get lfnAuthSent;
+
+  /// No description provided for @lfnAuthSecondFactor.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification: enter an authenticator code or a recovery code'**
+  String get lfnAuthSecondFactor;
+
+  /// No description provided for @lfnAuthVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get lfnAuthVerify;
+
+  /// No description provided for @lfnAuthRemember.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the LFN session for 30 days'**
+  String get lfnAuthRemember;
+
+  /// No description provided for @lfnAuthAddOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding an account does not switch the active account.'**
+  String get lfnAuthAddOnly;
+
+  /// No description provided for @lfnAuthShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show value'**
+  String get lfnAuthShow;
+
+  /// No description provided for @lfnAuthHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide value'**
+  String get lfnAuthHide;
+
+  /// No description provided for @lfnAuthCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Account created. Sign in with your new account.'**
+  String get lfnAuthCreated;
+
+  /// No description provided for @lfnAuthReward.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation reward received'**
+  String get lfnAuthReward;
+
+  /// No description provided for @lfnAuthRewardPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Account created, but the invitation reward was not applied. Contact the site administrator.'**
+  String get lfnAuthRewardPending;
+
+  /// No description provided for @lfnAuthInvalidOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the HTTPS site address without a path, query or account details.'**
+  String get lfnAuthInvalidOrigin;
+
+  /// No description provided for @lfnAuthPolicyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load sign-in options. Check the site address and try again.'**
+  String get lfnAuthPolicyError;
+
+  /// No description provided for @lfnAuthDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This option is unavailable. Refresh the sign-in options.'**
+  String get lfnAuthDisabled;
+
+  /// No description provided for @lfnAuthUsernameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your username.'**
+  String get lfnAuthUsernameRequired;
+
+  /// No description provided for @lfnAuthLocalUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 3–32 letters, digits or these symbols: _ - .'**
+  String get lfnAuthLocalUsername;
+
+  /// No description provided for @lfnAuthNewApiUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 3–20 letters, digits or these symbols: _ - .'**
+  String get lfnAuthNewApiUsername;
+
+  /// No description provided for @lfnAuthNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 8–64 characters for your password.'**
+  String get lfnAuthNewPassword;
+
+  /// No description provided for @lfnAuthInvalidToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid NewAPI system access token.'**
+  String get lfnAuthInvalidToken;
+
+  /// No description provided for @lfnAuthAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your original email address, not an alias.'**
+  String get lfnAuthAlias;
+
+  /// No description provided for @lfnAuthDomain.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an email domain allowed by this site.'**
+  String get lfnAuthDomain;
+
+  /// No description provided for @lfnAuthInvalidInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid invitation code of up to 32 characters.'**
+  String get lfnAuthInvalidInvite;
+
+  /// No description provided for @lfnAuthInvalidEmailCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email code. Request a new code if it expired.'**
+  String get lfnAuthInvalidEmailCode;
+
+  /// No description provided for @lfnAuthInvalidSecondFactor.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the 6-digit code or enter a recovery code (6–32 letters, digits or hyphens).'**
+  String get lfnAuthInvalidSecondFactor;
+
+  /// No description provided for @lfnAuthExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification expired. Sign in again.'**
+  String get lfnAuthExpired;
+
+  /// No description provided for @lfnAuthRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in failed. Check your account details and try again.'**
+  String get lfnAuthRejected;
+
+  /// No description provided for @lfnAuthRegistrationError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the registration details or try signing in if the account already exists.'**
+  String get lfnAuthRegistrationError;
+
+  /// No description provided for @lfnAuthSessionLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Session limit reached. Try later or ask the site administrator to clear old sessions.'**
+  String get lfnAuthSessionLimit;
+
+  /// No description provided for @lfnAuthRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many requests. Try again in'**
+  String get lfnAuthRetry;
+
+  /// No description provided for @lfnAuthUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The account could not be verified. Check your connection and try again.'**
+  String get lfnAuthUnavailable;
+
+  /// No description provided for @lfnAuthUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration status is unknown. Try signing in before submitting again.'**
+  String get lfnAuthUnconfirmed;
+
+  /// No description provided for @lfnModelsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'No available image models. Reload'**
+  String get lfnModelsRetry;
+
+  /// No description provided for @lfnModelsSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an available model for this account.'**
+  String get lfnModelsSelect;
+
+  /// No description provided for @lfnPayAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'This site may switch from AFF to NewAPI billing. No request was submitted. The site must enforce AFF billing for this account.'**
+  String get lfnPayAmbiguous;
+
+  /// No description provided for @lfnPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm LFN generation'**
+  String get lfnPayTitle;
+
+  /// No description provided for @lfnPayEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate per request'**
+  String get lfnPayEstimate;
+
+  /// No description provided for @lfnPaySteps.
+  ///
+  /// In en, this message translates to:
+  /// **'steps'**
+  String get lfnPaySteps;
+
+  /// No description provided for @lfnPayPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal balance'**
+  String get lfnPayPersonal;
+
+  /// No description provided for @lfnPayPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Package balance'**
+  String get lfnPayPackage;
+
+  /// No description provided for @lfnPayNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm each batch separately. This AFF estimate is not a locked price. The server determines the final charge. Cancelling after submission may not stop billing. If the result is uncertain, check your account before trying again.'**
+  String get lfnPayNotice;
+
+  /// No description provided for @lfnPayUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'AFF estimate unavailable. Check the model, settings and wallet.'**
+  String get lfnPayUnavailable;
+
+  /// No description provided for @lfnPayInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient AFF. No other balance was selected.'**
+  String get lfnPayInsufficient;
+
+  /// No description provided for @lfnPayChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The estimate changed. Review a new quote before submitting.'**
+  String get lfnPayChanged;
+
+  /// No description provided for @lfnPayUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings are not supported by this LFN model. Check references, effects and samples per request.'**
+  String get lfnPayUnsupported;
+
+  /// No description provided for @lfnPayCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off focused cropping to preserve the signed original.'**
+  String get lfnPayCrop;
+
+  /// No description provided for @lfnPayUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The signed result could not be confirmed. No automatic retry was made. Check your billing history first.'**
+  String get lfnPayUnknown;
+
+  /// No description provided for @lfnPaySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The original could not be saved. Use Save As on the existing image instead of generating again.'**
+  String get lfnPaySaveFailed;
+
+  /// No description provided for @lfnGallerySource.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN Gallery (Love for NAI)'**
+  String get lfnGallerySource;
+
+  /// No description provided for @lfnGalleryGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN guest · Sign in'**
+  String get lfnGalleryGuest;
+
+  /// No description provided for @lfnGalleryRating.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN ratings'**
+  String get lfnGalleryRating;
+
+  /// No description provided for @lfnGalleryPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Local filter only. Site visibility still applies.'**
+  String get lfnGalleryPolicy;
+
+  /// No description provided for @lfnGallerySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Title, author or tags'**
+  String get lfnGallerySearch;
+
+  /// No description provided for @lfnGalleryBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Current event rankings'**
+  String get lfnGalleryBoard;
+
+  /// No description provided for @lfnGalleryBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to gallery'**
+  String get lfnGalleryBrowse;
+
+  /// No description provided for @lfnGalleryNoEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'No ongoing events'**
+  String get lfnGalleryNoEvents;
+
+  /// No description provided for @lfnGalleryNoBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'No ranking for this event'**
+  String get lfnGalleryNoBoard;
+
+  /// No description provided for @lfnGalleryPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Period'**
+  String get lfnGalleryPeriod;
+
+  /// No description provided for @lfnGalleryEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Event'**
+  String get lfnGalleryEvent;
+
+  /// No description provided for @lfnGalleryStandings.
+  ///
+  /// In en, this message translates to:
+  /// **'Board'**
+  String get lfnGalleryStandings;
+
+  /// No description provided for @lfnGalleryEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get lfnGalleryEnds;
+
+  /// No description provided for @lfnGalleryFrozen.
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen'**
+  String get lfnGalleryFrozen;
+
+  /// No description provided for @lfnGallerySettled.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled'**
+  String get lfnGallerySettled;
+
+  /// No description provided for @lfnGalleryLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly metric'**
+  String get lfnGalleryLegacy;
+
+  /// No description provided for @lfnGalleryRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Scoring rules'**
+  String get lfnGalleryRules;
+
+  /// No description provided for @lfnGalleryReward.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward tiers'**
+  String get lfnGalleryReward;
+
+  /// No description provided for @lfnGalleryAward.
+  ///
+  /// In en, this message translates to:
+  /// **'Prize place'**
+  String get lfnGalleryAward;
+
+  /// No description provided for @lfnGalleryConsolation.
+  ///
+  /// In en, this message translates to:
+  /// **'Consolation prize'**
+  String get lfnGalleryConsolation;
+
+  /// No description provided for @lfnGalleryUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Rankings changed · Refresh'**
+  String get lfnGalleryUpdated;
+
+  /// No description provided for @lfnGalleryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get lfnGalleryUnavailable;
+
+  /// No description provided for @lfnGalleryMasked.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted · Open details to view'**
+  String get lfnGalleryMasked;
+
+  /// No description provided for @lfnGalleryLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Parameters not public'**
+  String get lfnGalleryLocked;
+
+  /// No description provided for @lfnGalleryPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Only public prompts are shown'**
+  String get lfnGalleryPartial;
+
+  /// No description provided for @lfnGalleryLikes.
+  ///
+  /// In en, this message translates to:
+  /// **'Likes'**
+  String get lfnGalleryLikes;
+
+  /// No description provided for @lfnGalleryUses.
+  ///
+  /// In en, this message translates to:
+  /// **'Imports'**
+  String get lfnGalleryUses;
+
+  /// No description provided for @lfnGalleryDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get lfnGalleryDownloads;
+
+  /// No description provided for @lfnGalleryLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local favorites · Current identity only'**
+  String get lfnGalleryLocal;
+
+  /// No description provided for @lfnArtifactsProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'This action could alter the LFN signature. Use Save As for a verified original.'**
+  String get lfnArtifactsProtected;
+
+  /// No description provided for @lfnArtifactsNoDerivative.
+  ///
+  /// In en, this message translates to:
+  /// **'No signed derivative is available for this LFN image. No copy was created.'**
+  String get lfnArtifactsNoDerivative;
+
+  /// No description provided for @lfnArtifactsUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a still PNG, JPEG or WebP image up to 8 bits per channel, 32 MiB and 16,777,216 pixels.'**
+  String get lfnArtifactsUnsupported;
+
+  /// No description provided for @lfnArtifactsRetryPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an LFN account, then review the original and choose Upload again.'**
+  String get lfnArtifactsRetryPublish;
+
+  /// No description provided for @lfnArtifactsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The image operation failed. Check the original file and try again.'**
+  String get lfnArtifactsFailed;
+
+  /// No description provided for @lfnArtifactsVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify the original with LFN?'**
+  String get lfnArtifactsVerify;
+
+  /// No description provided for @lfnArtifactsSendOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'This sends the entire original, including embedded prompts and metadata, to the site below for signature verification. Only verified originals can be saved.'**
+  String get lfnArtifactsSendOriginal;
+
+  /// No description provided for @lfnArtifactsUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'No file saved. Verify the original with the issuing LFN site and use a desktop location that supports readback.'**
+  String get lfnArtifactsUnverified;
+
+  /// No description provided for @lfnArtifactsBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'This image is already being processed.'**
+  String get lfnArtifactsBusy;
+
+  /// No description provided for @lfnTiledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiled upscale'**
+  String get lfnTiledTitle;
+
+  /// No description provided for @lfnTiledSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to a signed-in LFN account to upscale images.'**
+  String get lfnTiledSignIn;
+
+  /// No description provided for @lfnTiledScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnification'**
+  String get lfnTiledScale;
+
+  /// No description provided for @lfnTiledGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiles'**
+  String get lfnTiledGrid;
+
+  /// No description provided for @lfnTiledLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN renders each tile at 1024 × 1024, with up to 32 px of context on each side. Only the center is kept.'**
+  String get lfnTiledLayout;
+
+  /// No description provided for @lfnTiledSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Tile generation'**
+  String get lfnTiledSettings;
+
+  /// No description provided for @lfnTiledConcurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Max parallel tiles'**
+  String get lfnTiledConcurrency;
+
+  /// No description provided for @lfnTiledSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Native noise schedule. LFN may lower concurrency based on available capacity.'**
+  String get lfnTiledSchedule;
+
+  /// No description provided for @lfnTiledSourceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a readable PNG, JPEG or WebP image.'**
+  String get lfnTiledSourceError;
+
+  /// No description provided for @lfnTiledGeometryError.
+  ///
+  /// In en, this message translates to:
+  /// **'The prepared image dimensions changed. Check the orientation and select the image again.'**
+  String get lfnTiledGeometryError;
+
+  /// No description provided for @lfnTiledSizeError.
+  ///
+  /// In en, this message translates to:
+  /// **'The original may exceed the 25 MiB verification limit. Reduce the scale or choose a smaller image.'**
+  String get lfnTiledSizeError;
+
+  /// No description provided for @lfnTiledModelError.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an available LFN image model.'**
+  String get lfnTiledModelError;
+
+  /// No description provided for @lfnTiledSeedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an integer between −9007199254740991 and 9007199254740991, or leave blank.'**
+  String get lfnTiledSeedError;
+
+  /// No description provided for @lfnTiledCapacityError.
+  ///
+  /// In en, this message translates to:
+  /// **'No slots are available for this model and step count. Try again later.'**
+  String get lfnTiledCapacityError;
+
+  /// No description provided for @lfnTiledReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review cost'**
+  String get lfnTiledReview;
+
+  /// No description provided for @lfnTiledEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated charge'**
+  String get lfnTiledEstimate;
+
+  /// No description provided for @lfnTiledConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm and start'**
+  String get lfnTiledConfirm;
+
+  /// No description provided for @lfnTiledApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'The source and prompts will be sent to LFN. This estimate uses current rates, not a locked price. Each tile is billed separately. Cancelling does not refund completed tiles.'**
+  String get lfnTiledApproval;
+
+  /// No description provided for @lfnTiledPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get lfnTiledPersonal;
+
+  /// No description provided for @lfnTiledPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Package'**
+  String get lfnTiledPackage;
+
+  /// No description provided for @lfnTiledBalanceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough AFF. No job was submitted.'**
+  String get lfnTiledBalanceError;
+
+  /// No description provided for @lfnTiledPricingError.
+  ///
+  /// In en, this message translates to:
+  /// **'The rate or balance could not be verified. Check the estimate again.'**
+  String get lfnTiledPricingError;
+
+  /// No description provided for @lfnTiledPriceChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The estimate changed before submission. Review it again.'**
+  String get lfnTiledPriceChanged;
+
+  /// No description provided for @lfnTiledUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing source'**
+  String get lfnTiledUpload;
+
+  /// No description provided for @lfnTiledSubmitting.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitting job'**
+  String get lfnTiledSubmitting;
+
+  /// No description provided for @lfnTiledQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued on LFN'**
+  String get lfnTiledQueued;
+
+  /// No description provided for @lfnTiledRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Rendering tiles'**
+  String get lfnTiledRunning;
+
+  /// No description provided for @lfnTiledFailedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get lfnTiledFailedCount;
+
+  /// No description provided for @lfnTiledRetrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying'**
+  String get lfnTiledRetrying;
+
+  /// No description provided for @lfnTiledCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking cancellation'**
+  String get lfnTiledCancelling;
+
+  /// No description provided for @lfnTiledDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading original'**
+  String get lfnTiledDownload;
+
+  /// No description provided for @lfnTiledSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying and saving original'**
+  String get lfnTiledSaving;
+
+  /// No description provided for @lfnTiledAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming delivery'**
+  String get lfnTiledAck;
+
+  /// No description provided for @lfnTiledSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified original saved to your gallery'**
+  String get lfnTiledSaved;
+
+  /// No description provided for @lfnTiledInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The job stopped. Check the progress before continuing.'**
+  String get lfnTiledInterrupted;
+
+  /// No description provided for @lfnTiledCancelJob.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel job'**
+  String get lfnTiledCancelJob;
+
+  /// No description provided for @lfnTiledCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled. Completed tiles may still be billed.'**
+  String get lfnTiledCancelled;
+
+  /// No description provided for @lfnTiledRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous job'**
+  String get lfnTiledRecovery;
+
+  /// No description provided for @lfnTiledReattach.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get lfnTiledReattach;
+
+  /// No description provided for @lfnTiledResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Review remaining tiles'**
+  String get lfnTiledResume;
+
+  /// No description provided for @lfnTiledRetrySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry delivery only'**
+  String get lfnTiledRetrySave;
+
+  /// No description provided for @lfnTiledForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove local record'**
+  String get lfnTiledForget;
+
+  /// No description provided for @lfnTiledForgetWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing this record ends local recovery. It does not stop the server or cancel charges. A new job will be billed separately.'**
+  String get lfnTiledForgetWarning;
+
+  /// No description provided for @lfnTiledWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery is time-limited, normally 3 minutes from submission. Reconnecting does not submit a new job.'**
+  String get lfnTiledWindow;
+
+  /// No description provided for @lfnTiledExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The server no longer has this job or source. Check the gallery and billing history before starting over.'**
+  String get lfnTiledExpired;
+
+  /// No description provided for @lfnTiledUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Status unknown. Reconnect to check the same job before submitting another.'**
+  String get lfnTiledUncertain;
+
+  /// No description provided for @lfnTiledSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery is incomplete. Check the gallery folder and retry delivery without regenerating.'**
+  String get lfnTiledSaveError;
+
+  /// No description provided for @lfnTiledBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'An LFN upscale is already active. Refresh to see its status.'**
+  String get lfnTiledBusy;
+
+  /// No description provided for @lfnTiledError.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation failed. Check your connection and retry.'**
+  String get lfnTiledError;
+
+  /// No description provided for @lfnAgentDraftLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Images in a draft are limited to 64 MiB in total.'**
+  String get lfnAgentDraftLimit;
+
+  /// No description provided for @lfnAgentPrepareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Image preparation failed. Your draft is still here.'**
+  String get lfnAgentPrepareFailed;
+
+  /// No description provided for @lfnAgentModelSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by model name or ID'**
+  String get lfnAgentModelSearch;
+
+  /// No description provided for @lfnAgentModelHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage bindings under Integrations → Model services.'**
+  String get lfnAgentModelHelp;
+
+  /// No description provided for @lfnAgentRouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a model for each task. Manage task bindings under Model services.'**
+  String get lfnAgentRouting;
+
+  /// No description provided for @lfnAgentBindTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign this service to tasks'**
+  String get lfnAgentBindTasks;
+
+  /// No description provided for @lfnAgentBindHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a task, then a model. Only that task’s binding changes.'**
+  String get lfnAgentBindHelp;
+
+  /// No description provided for @lfnAgentBindModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign model'**
+  String get lfnAgentBindModel;
+
+  /// No description provided for @lfnAgentBindFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this binding. Check the current service and try again.'**
+  String get lfnAgentBindFailed;
+
+  /// No description provided for @lfnAgentBindDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Task binding saved.'**
+  String get lfnAgentBindDone;
+
+  /// No description provided for @lfnAgentTiled.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN tiled upscale'**
+  String get lfnAgentTiled;
+
+  /// No description provided for @lfnAgentUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload this original to LFN for a tiled redraw and save the verified result in your local gallery? Cancellation may still incur charges for work already done.'**
+  String get lfnAgentUpload;
+
+  /// No description provided for @lfnAgentRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Tile requests'**
+  String get lfnAgentRequests;
+
+  /// No description provided for @lfnAgentCharge.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated total'**
+  String get lfnAgentCharge;
+
+  /// No description provided for @lfnAgentPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Package'**
+  String get lfnAgentPackage;
+
+  /// No description provided for @lfnAgentPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get lfnAgentPersonal;
+
+  /// No description provided for @lfnAgentApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve once'**
+  String get lfnAgentApprove;
+
+  /// No description provided for @lfnAgentNoBinding.
+  ///
+  /// In en, this message translates to:
+  /// **'No model is bound. Open Model services, select an enabled service and choose Assign this service to tasks.'**
+  String get lfnAgentNoBinding;
+
+  /// No description provided for @lfnCreatorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN Creator Studio'**
+  String get lfnCreatorTitle;
+
+  /// No description provided for @lfnCreatorLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to LFN, then reopen the original to submit it.'**
+  String get lfnCreatorLogin;
+
+  /// No description provided for @lfnCreatorMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My submissions'**
+  String get lfnCreatorMine;
+
+  /// No description provided for @lfnCreatorEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Event entries'**
+  String get lfnCreatorEvents;
+
+  /// No description provided for @lfnCreatorAnalytics.
+  ///
+  /// In en, this message translates to:
+  /// **'Analytics'**
+  String get lfnCreatorAnalytics;
+
+  /// No description provided for @lfnCreatorCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Submissions'**
+  String get lfnCreatorCount;
+
+  /// No description provided for @lfnCreatorLikes.
+  ///
+  /// In en, this message translates to:
+  /// **'Likes'**
+  String get lfnCreatorLikes;
+
+  /// No description provided for @lfnCreatorUses.
+  ///
+  /// In en, this message translates to:
+  /// **'Imports and references'**
+  String get lfnCreatorUses;
+
+  /// No description provided for @lfnCreatorDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get lfnCreatorDownloads;
+
+  /// No description provided for @lfnCreatorPending.
+  ///
+  /// In en, this message translates to:
+  /// **'In review'**
+  String get lfnCreatorPending;
+
+  /// No description provided for @lfnCreatorApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get lfnCreatorApproved;
+
+  /// No description provided for @lfnCreatorRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get lfnCreatorRejected;
+
+  /// No description provided for @lfnCreatorWithdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn'**
+  String get lfnCreatorWithdrawn;
+
+  /// No description provided for @lfnCreatorUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get lfnCreatorUnknown;
+
+  /// No description provided for @lfnCreatorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching records'**
+  String get lfnCreatorEmpty;
+
+  /// No description provided for @lfnCreatorRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Submissions updated'**
+  String get lfnCreatorRefresh;
+
+  /// No description provided for @lfnCreatorWithdraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get lfnCreatorWithdraw;
+
+  /// No description provided for @lfnCreatorWithdrawInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'The work will leave review or be removed from the gallery.'**
+  String get lfnCreatorWithdrawInfo;
+
+  /// No description provided for @lfnCreatorResubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Resubmit'**
+  String get lfnCreatorResubmit;
+
+  /// No description provided for @lfnCreatorNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Review note (up to 500 characters)'**
+  String get lfnCreatorNote;
+
+  /// No description provided for @lfnCreatorEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit disclosure'**
+  String get lfnCreatorEdit;
+
+  /// No description provided for @lfnCreatorEditInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'The site will re-encode this image and review it again. Previous event scores will not carry over.'**
+  String get lfnCreatorEditInfo;
+
+  /// No description provided for @lfnCreatorPreserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Disclosure editing is disabled because the site would re-encode the original.'**
+  String get lfnCreatorPreserve;
+
+  /// No description provided for @lfnCreatorMasked.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview hidden by gallery settings'**
+  String get lfnCreatorMasked;
+
+  /// No description provided for @lfnCreatorMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'May qualify. Entry depends on review and event rules.'**
+  String get lfnCreatorMatch;
+
+  /// No description provided for @lfnCreatorRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission requirements'**
+  String get lfnCreatorRequirements;
+
+  /// No description provided for @lfnCreatorAllTags.
+  ///
+  /// In en, this message translates to:
+  /// **'All tags required'**
+  String get lfnCreatorAllTags;
+
+  /// No description provided for @lfnCreatorAnyTags.
+  ///
+  /// In en, this message translates to:
+  /// **'At least one tag'**
+  String get lfnCreatorAnyTags;
+
+  /// No description provided for @lfnCreatorExclude.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded tags'**
+  String get lfnCreatorExclude;
+
+  /// No description provided for @lfnCreatorEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get lfnCreatorEnds;
+
+  /// No description provided for @lfnCreatorRank.
+  ///
+  /// In en, this message translates to:
+  /// **'My ranking'**
+  String get lfnCreatorRank;
+
+  /// No description provided for @lfnCreatorNotRanked.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching work on this page. Check other pages and the review status.'**
+  String get lfnCreatorNotRanked;
+
+  /// No description provided for @lfnCreatorUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Work ID matches; publication version unconfirmed.'**
+  String get lfnCreatorUnconfirmed;
+
+  /// No description provided for @lfnCreatorScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get lfnCreatorScore;
+
+  /// No description provided for @lfnCreatorAward.
+  ///
+  /// In en, this message translates to:
+  /// **'Prize position'**
+  String get lfnCreatorAward;
+
+  /// No description provided for @lfnCreatorExpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Listed prize (not credited income)'**
+  String get lfnCreatorExpected;
+
+  /// No description provided for @lfnCreatorFrozen.
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen'**
+  String get lfnCreatorFrozen;
+
+  /// No description provided for @lfnCreatorClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled'**
+  String get lfnCreatorClosed;
+
+  /// No description provided for @lfnCreatorRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get lfnCreatorRunning;
+
+  /// No description provided for @lfnCreatorPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get lfnCreatorPaused;
+
+  /// No description provided for @lfnCreatorUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get lfnCreatorUpcoming;
+
+  /// No description provided for @lfnCreatorEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get lfnCreatorEnded;
+
+  /// No description provided for @lfnCreatorSettlement.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting settlement'**
+  String get lfnCreatorSettlement;
+
+  /// No description provided for @lfnCreatorGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get lfnCreatorGranted;
+
+  /// No description provided for @lfnCreatorGrantPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant pending'**
+  String get lfnCreatorGrantPending;
+
+  /// No description provided for @lfnCreatorGrantFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant failed'**
+  String get lfnCreatorGrantFailed;
+
+  /// No description provided for @lfnCreatorLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy weekly scoring'**
+  String get lfnCreatorLegacy;
+
+  /// No description provided for @lfnCreatorTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top 10 works'**
+  String get lfnCreatorTop;
+
+  /// No description provided for @lfnCreatorUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Imports and references count actions, not people. Gallery favorites, views and revenue sharing are not reported.'**
+  String get lfnCreatorUnavailable;
+
+  /// No description provided for @lfnCreatorAssets.
+  ///
+  /// In en, this message translates to:
+  /// **'Assets'**
+  String get lfnCreatorAssets;
+
+  /// No description provided for @lfnCreatorBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal balance'**
+  String get lfnCreatorBalance;
+
+  /// No description provided for @lfnCreatorPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image package balance'**
+  String get lfnCreatorPackage;
+
+  /// No description provided for @lfnCreatorPackageRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Per image package'**
+  String get lfnCreatorPackageRate;
+
+  /// No description provided for @lfnCreatorTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total balance'**
+  String get lfnCreatorTotal;
+
+  /// No description provided for @lfnCreatorNewApi.
+  ///
+  /// In en, this message translates to:
+  /// **'NewAPI balance / used'**
+  String get lfnCreatorNewApi;
+
+  /// No description provided for @lfnCreatorRewards.
+  ///
+  /// In en, this message translates to:
+  /// **'Lifetime creator rewards'**
+  String get lfnCreatorRewards;
+
+  /// No description provided for @lfnCreatorRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Creator rewards in the latest 100 AFF transactions'**
+  String get lfnCreatorRecent;
+
+  /// No description provided for @lfnCreatorUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending · Last 7 days'**
+  String get lfnCreatorUsage;
+
+  /// No description provided for @lfnCreatorLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream records may be incomplete.'**
+  String get lfnCreatorLimited;
+
+  /// No description provided for @lfnCreatorLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local image'**
+  String get lfnCreatorLocal;
+
+  /// No description provided for @lfnCreatorOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other source'**
+  String get lfnCreatorOther;
+
+  /// No description provided for @lfnCreatorHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'My LFN history'**
+  String get lfnCreatorHistory;
+
+  /// No description provided for @lfnCreatorWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work details'**
+  String get lfnCreatorWork;
+
+  /// No description provided for @lfnCreatorName.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get lfnCreatorName;
+
+  /// No description provided for @lfnCreatorAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Author'**
+  String get lfnCreatorAuthor;
+
+  /// No description provided for @lfnCreatorRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get lfnCreatorRating;
+
+  /// No description provided for @lfnCreatorGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get lfnCreatorGeneral;
+
+  /// No description provided for @lfnCreatorTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate up to 40 tags with commas. Use the rating control for age restrictions.'**
+  String get lfnCreatorTags;
+
+  /// No description provided for @lfnCreatorMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt disclosure'**
+  String get lfnCreatorMode;
+
+  /// No description provided for @lfnCreatorHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get lfnCreatorHidden;
+
+  /// No description provided for @lfnCreatorNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No source data'**
+  String get lfnCreatorNone;
+
+  /// No description provided for @lfnCreatorFull.
+  ///
+  /// In en, this message translates to:
+  /// **'All parameters'**
+  String get lfnCreatorFull;
+
+  /// No description provided for @lfnCreatorPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected text'**
+  String get lfnCreatorPartial;
+
+  /// No description provided for @lfnCreatorLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Require a like to see parameters'**
+  String get lfnCreatorLock;
+
+  /// No description provided for @lfnCreatorUpscaled.
+  ///
+  /// In en, this message translates to:
+  /// **'This image was upscaled'**
+  String get lfnCreatorUpscaled;
+
+  /// No description provided for @lfnCreatorProof.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a private original for event verification'**
+  String get lfnCreatorProof;
+
+  /// No description provided for @lfnCreatorProofInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'The site stores this file privately and uses its generation data for the disclosure you select.'**
+  String get lfnCreatorProofInfo;
+
+  /// No description provided for @lfnCreatorSigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed or unverified originals require readable NAI data, full disclosure, no like restriction and no proof attachment to avoid re-encoding.'**
+  String get lfnCreatorSigned;
+
+  /// No description provided for @lfnCreatorConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Review before submitting'**
+  String get lfnCreatorConfirm;
+
+  /// No description provided for @lfnCreatorSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for review'**
+  String get lfnCreatorSubmit;
+
+  /// No description provided for @lfnCreatorSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted for review'**
+  String get lfnCreatorSubmitted;
+
+  /// No description provided for @lfnCreatorConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'This sends the original, including embedded data, to the account and site below. Only the selected disclosure is intended for the public gallery after approval.'**
+  String get lfnCreatorConsent;
+
+  /// No description provided for @lfnCreatorVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification also sends the signed original to this site before submission.'**
+  String get lfnCreatorVerify;
+
+  /// No description provided for @lfnCreatorHistoryConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'The site will publish from this account’s selected generation record.'**
+  String get lfnCreatorHistoryConsent;
+
+  /// No description provided for @lfnCreatorFullWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'All original parameters may become public, including those not shown here.'**
+  String get lfnCreatorFullWarn;
+
+  /// No description provided for @lfnCreatorClean.
+  ///
+  /// In en, this message translates to:
+  /// **'The site will re-encode the gallery copy. The local original stays unchanged.'**
+  String get lfnCreatorClean;
+
+  /// No description provided for @lfnCreatorInvalidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a title of 1–500 characters.'**
+  String get lfnCreatorInvalidTitle;
+
+  /// No description provided for @lfnCreatorInvalidAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an author name of 1–80 characters.'**
+  String get lfnCreatorInvalidAuthor;
+
+  /// No description provided for @lfnCreatorInvalidMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a still PNG or JPEG up to 20 MiB and 80 million pixels.'**
+  String get lfnCreatorInvalidMedia;
+
+  /// No description provided for @lfnCreatorInvalidRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a content rating.'**
+  String get lfnCreatorInvalidRating;
+
+  /// No description provided for @lfnCreatorInvalidTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the tag limit and remove prohibited or age-rating tags.'**
+  String get lfnCreatorInvalidTags;
+
+  /// No description provided for @lfnCreatorInvalidProof.
+  ///
+  /// In en, this message translates to:
+  /// **'The proof needs readable NAI data and a matching open event.'**
+  String get lfnCreatorInvalidProof;
+
+  /// No description provided for @lfnCreatorInvalidDisclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Select original text to disclose or choose another disclosure mode.'**
+  String get lfnCreatorInvalidDisclosure;
+
+  /// No description provided for @lfnCreatorTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The submission exceeds the server size limit.'**
+  String get lfnCreatorTooLarge;
+
+  /// No description provided for @lfnCreatorPixelLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-encoding is limited to 16,777,216 pixels.'**
+  String get lfnCreatorPixelLimit;
+
+  /// No description provided for @lfnCreatorFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Request failed. Check the connection and try again.'**
+  String get lfnCreatorFailed;
+
+  /// No description provided for @lfnCreatorStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The account or work changed. Refresh and review it again.'**
+  String get lfnCreatorStale;
+
+  /// No description provided for @lfnCreatorUnknownResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission outcome unknown. Check My submissions before trying again.'**
+  String get lfnCreatorUnknownResult;
+
+  /// No description provided for @lfnCreatorVerifyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Original verification failed. Nothing was submitted.'**
+  String get lfnCreatorVerifyFailed;
+
+  /// No description provided for @lfnCreatorBadRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the work, rating, tags and disclosure settings.'**
+  String get lfnCreatorBadRequest;
+
+  /// No description provided for @lfnCreatorRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many requests. Retry later.'**
+  String get lfnCreatorRate;
+
+  /// No description provided for @lfnPresetsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark presets'**
+  String get lfnPresetsTitle;
+
+  /// No description provided for @lfnPresetsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage presets and layers'**
+  String get lfnPresetsManage;
+
+  /// No description provided for @lfnPresetsActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active preset'**
+  String get lfnPresetsActive;
+
+  /// No description provided for @lfnPresetsLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets and logos stay on this device. Cloud sync keeps the legacy settings only.'**
+  String get lfnPresetsLocal;
+
+  /// No description provided for @lfnPresetsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New from default'**
+  String get lfnPresetsNew;
+
+  /// No description provided for @lfnPresetsName.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset name'**
+  String get lfnPresetsName;
+
+  /// No description provided for @lfnPresetsInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a unique, non-empty name.'**
+  String get lfnPresetsInvalidName;
+
+  /// No description provided for @lfnPresetsSaveAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as…'**
+  String get lfnPresetsSaveAs;
+
+  /// No description provided for @lfnPresetsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save preset'**
+  String get lfnPresetsSave;
+
+  /// No description provided for @lfnPresetsDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get lfnPresetsDuplicate;
+
+  /// No description provided for @lfnPresetsDirty.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes before switching presets?'**
+  String get lfnPresetsDirty;
+
+  /// No description provided for @lfnPresetsDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get lfnPresetsDiscard;
+
+  /// No description provided for @lfnPresetsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the preset. Reopen the editor and try again.'**
+  String get lfnPresetsError;
+
+  /// No description provided for @lfnPresetsResetLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset the last preset and discard its layers?'**
+  String get lfnPresetsResetLast;
+
+  /// No description provided for @lfnPresetsProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'This image is protected or its source is uncertain. Watermarks can only be previewed on a separate sample.'**
+  String get lfnPresetsProtected;
+
+  /// No description provided for @lfnPresetsLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Layers · back to front'**
+  String get lfnPresetsLayers;
+
+  /// No description provided for @lfnPresetsAddText.
+  ///
+  /// In en, this message translates to:
+  /// **'Add text'**
+  String get lfnPresetsAddText;
+
+  /// No description provided for @lfnPresetsAddLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add logo'**
+  String get lfnPresetsAddLogo;
+
+  /// No description provided for @lfnPresetsHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide layer'**
+  String get lfnPresetsHide;
+
+  /// No description provided for @lfnPresetsForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Move forward'**
+  String get lfnPresetsForward;
+
+  /// No description provided for @lfnPresetsBackward.
+  ///
+  /// In en, this message translates to:
+  /// **'Move backward'**
+  String get lfnPresetsBackward;
+
+  /// No description provided for @lfnPresetsReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder'**
+  String get lfnPresetsReorder;
+
+  /// No description provided for @lfnPresetsGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group layers'**
+  String get lfnPresetsGroup;
+
+  /// No description provided for @lfnPresetsGroupAnchor.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected layer anchors the group. Drag any member to move the group.'**
+  String get lfnPresetsGroupAnchor;
+
+  /// No description provided for @lfnPresetsGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Group spacing'**
+  String get lfnPresetsGap;
+
+  /// No description provided for @lfnPresetsUngroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Ungroup'**
+  String get lfnPresetsUngroup;
+
+  /// No description provided for @lfnPresetsRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get lfnPresetsRedo;
+
+  /// No description provided for @lfnPresetsGenerated.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a watermarked copy after generation'**
+  String get lfnPresetsGenerated;
+
+  /// No description provided for @lfnPresetsGeneratedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device only. Keep the original and save a separate copy with the active preset. Excludes LFN and protected images.'**
+  String get lfnPresetsGeneratedHint;
+
   /// No description provided for @sidebarSort_title.
   ///
   /// In en, this message translates to:
@@ -206,14 +1994,20 @@ abstract class AppLocalizations {
   /// No description provided for @app_title.
   ///
   /// In en, this message translates to:
-  /// **'NAI Launcher'**
+  /// **'LFN (Love for NAI) Official Launcher'**
   String get app_title;
 
   /// No description provided for @app_subtitle.
   ///
   /// In en, this message translates to:
-  /// **'NovelAI Third-party Client'**
+  /// **'Native LFN tools · Third-party NovelAI client'**
   String get app_subtitle;
+
+  /// No description provided for @settings_lfnRoadmap.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to LFN to generate images, upscale them in tiles, and manage submissions in LFN Creator Studio. Select LFN Gallery (Love for NAI) in Online Gallery for current event rankings.'**
+  String get settings_lfnRoadmap;
 
   /// No description provided for @desktopWindow_minimize.
   ///
@@ -842,7 +2636,7 @@ abstract class AppLocalizations {
   /// No description provided for @auth_loginTip.
   ///
   /// In en, this message translates to:
-  /// **'Sign in with your NovelAI account\nAll data is stored locally only'**
+  /// **'LFN and NovelAI use separate accounts and balances.\nSkip sign-in to use the local gallery.'**
   String get auth_loginTip;
 
   /// No description provided for @auth_emailRequired.
@@ -1388,7 +3182,7 @@ abstract class AppLocalizations {
   /// No description provided for @settings_aboutUpdatesSection.
   ///
   /// In en, this message translates to:
-  /// **'Updates'**
+  /// **'LFN updates'**
   String get settings_aboutUpdatesSection;
 
   /// No description provided for @settings_aboutResourcesSection.
@@ -1976,7 +3770,7 @@ abstract class AppLocalizations {
   /// No description provided for @settings_openSourceSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'View source code and documentation'**
+  /// **'View the LFN launcher on GitHub. Based on NAI Launcher by Aaalice233 and contributors (MIT).'**
   String get settings_openSourceSubtitle;
 
   /// No description provided for @settings_fileLogging.
@@ -16114,6 +17908,18 @@ abstract class AppLocalizations {
   /// **'Copy Image'**
   String get shortcut_action_copy_image;
 
+  /// No description provided for @detail_exportCleanCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a copy without metadata'**
+  String get detail_exportCleanCopy;
+
+  /// No description provided for @detail_publishLfn.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to LFN Gallery'**
+  String get detail_publishLfn;
+
   /// No description provided for @shortcut_action_fullscreen_preview.
   ///
   /// In en, this message translates to:
@@ -19393,7 +21199,7 @@ abstract class AppLocalizations {
   /// No description provided for @settings_copyDragWatermarkSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Use the saved default watermark. Adding a watermark does not remove metadata. To remove it, enable \"Remove all metadata when copying or dragging\" above.'**
+  /// **'Use the active watermark on eligible copies only. LFN images and images of uncertain origin are excluded. Adding a watermark does not remove metadata. Enable metadata removal separately above.'**
   String get settings_copyDragWatermarkSubtitle;
 
   /// No description provided for @settings_stripMetadataTitle.
@@ -27233,7 +29039,7 @@ abstract class AppLocalizations {
   /// No description provided for @watermark_systemGalleryExportFailed.
   ///
   /// In en, this message translates to:
-  /// **'The copy was saved in Aaalice, but could not be added to the system gallery.'**
+  /// **'The copy is in the launcher\'s local gallery, but was not added to the system gallery.'**
   String get watermark_systemGalleryExportFailed;
 
   /// No description provided for @watermark_galleryRefreshFailed.

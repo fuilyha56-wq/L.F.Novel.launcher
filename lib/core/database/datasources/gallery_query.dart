@@ -45,6 +45,7 @@ abstract interface class GalleryQuery {
     String? resolution,
     int limit = 100,
   });
+  Future<List<String>> getImagePathsByIds(List<int> ids);
   Future<List<GalleryImageRecord>> getAllImages();
   Future<List<Map<String, dynamic>>> getModelDistribution();
   Future<List<Map<String, dynamic>>> getSamplerDistribution();
@@ -121,12 +122,7 @@ class SqliteGalleryQuery implements GalleryQuery {
 
         return results;
       } catch (e, stack) {
-        AppLogger.e(
-          'Failed to search full text',
-          e,
-          stack,
-          'GalleryDS',
-        );
+        AppLogger.e('Failed to search full text', e, stack, 'GalleryDS');
         return [];
       }
     }, details: 'query="$query"');
@@ -179,12 +175,7 @@ class SqliteGalleryQuery implements GalleryQuery {
         context.putQuery(cacheKey, results);
         return results;
       } catch (e, stack) {
-        AppLogger.e(
-          'Failed to search by file name',
-          e,
-          stack,
-          'GalleryDS',
-        );
+        AppLogger.e('Failed to search by file name', e, stack, 'GalleryDS');
         return [];
       }
     }, details: 'query="$query"');
@@ -264,12 +255,7 @@ class SqliteGalleryQuery implements GalleryQuery {
         context.putQuery(cacheKey, results);
         return results;
       } catch (e, stack) {
-        AppLogger.e(
-          'Failed to search by metadata text',
-          e,
-          stack,
-          'GalleryDS',
-        );
+        AppLogger.e('Failed to search by metadata text', e, stack, 'GalleryDS');
         return [];
       }
     }, details: 'query="$query"');
@@ -307,11 +293,9 @@ class SqliteGalleryQuery implements GalleryQuery {
       return cached.cast<int>();
     }
 
-    return context.trackQuery(
-      'searchByDelimitedTextSegments',
-      () async {
-        try {
-          const searchableTextExpression = '''
+    return context.trackQuery('searchByDelimitedTextSegments', () async {
+      try {
+        const searchableTextExpression = '''
             LOWER(
               COALESCE(i.file_name, '') || ' ' ||
               COALESCE(i.file_path, '') || ' ' ||
@@ -326,35 +310,35 @@ class SqliteGalleryQuery implements GalleryQuery {
             )
           ''';
 
-          final segmentConditions = <String>[];
-          final args = <String>[];
+        final segmentConditions = <String>[];
+        final args = <String>[];
 
-          for (final segment in searchSegments) {
-            final variants = _buildDelimitedSearchVariants(segment);
-            final variantConditions = <String>[];
+        for (final segment in searchSegments) {
+          final variants = _buildDelimitedSearchVariants(segment);
+          final variantConditions = <String>[];
 
-            for (final variant in variants) {
-              final pattern = '%${_escapeLikePattern(variant)}%';
-              variantConditions.add(
-                "$searchableTextExpression LIKE ? ESCAPE '\\'",
-              );
-              args.add(pattern);
-            }
-
-            segmentConditions.add('(${variantConditions.join(' OR ')})');
+          for (final variant in variants) {
+            final pattern = '%${_escapeLikePattern(variant)}%';
+            variantConditions.add(
+              "$searchableTextExpression LIKE ? ESCAPE '\\'",
+            );
+            args.add(pattern);
           }
 
-          final whereClause = segmentConditions.join(' AND ');
+          segmentConditions.add('(${variantConditions.join(' OR ')})');
+        }
 
-          final results = await gateway.execute(
-            'searchByDelimitedTextSegments',
-            (db) async {
-              final dbResults = <Map<String, Object?>>[];
+        final whereClause = segmentConditions.join(' AND ');
 
-              if (candidatePathList == null) {
-                dbResults.addAll(
-                  await db.rawQuery(
-                    '''
+        final results = await gateway.execute(
+          'searchByDelimitedTextSegments',
+          (db) async {
+            final dbResults = <Map<String, Object?>>[];
+
+            if (candidatePathList == null) {
+              dbResults.addAll(
+                await db.rawQuery(
+                  '''
                     SELECT i.id, i.modified_at
                     FROM ${GalleryTables.images} i
                     LEFT JOIN ${GalleryTables.metadata} m ON m.image_id = i.id
@@ -362,26 +346,26 @@ class SqliteGalleryQuery implements GalleryQuery {
                     ORDER BY i.modified_at DESC
                     LIMIT ?
                     ''',
-                    [...args, limit],
-                  ),
-                );
-              } else {
-                const pathChunkSize = 800;
-                for (
-                  var i = 0;
-                  i < candidatePathList.length;
-                  i += pathChunkSize
-                ) {
-                  final end = min(i + pathChunkSize, candidatePathList.length);
-                  final pathChunk = candidatePathList.sublist(i, end);
-                  final pathPlaceholders = List.filled(
-                    pathChunk.length,
-                    '?',
-                  ).join(',');
+                  [...args, limit],
+                ),
+              );
+            } else {
+              const pathChunkSize = 800;
+              for (
+                var i = 0;
+                i < candidatePathList.length;
+                i += pathChunkSize
+              ) {
+                final end = min(i + pathChunkSize, candidatePathList.length);
+                final pathChunk = candidatePathList.sublist(i, end);
+                final pathPlaceholders = List.filled(
+                  pathChunk.length,
+                  '?',
+                ).join(',');
 
-                  dbResults.addAll(
-                    await db.rawQuery(
-                      '''
+                dbResults.addAll(
+                  await db.rawQuery(
+                    '''
                       SELECT i.id, i.modified_at
                       FROM ${GalleryTables.images} i
                       LEFT JOIN ${GalleryTables.metadata} m ON m.image_id = i.id
@@ -390,41 +374,39 @@ class SqliteGalleryQuery implements GalleryQuery {
                         AND $whereClause
                       ORDER BY i.modified_at DESC
                       ''',
-                      [...pathChunk, ...args],
-                    ),
-                  );
-                }
+                    [...pathChunk, ...args],
+                  ),
+                );
               }
+            }
 
-              dbResults.sort((a, b) {
-                final aModified = (a['modified_at'] as num?)?.toInt() ?? 0;
-                final bModified = (b['modified_at'] as num?)?.toInt() ?? 0;
-                return bModified.compareTo(aModified);
-              });
+            dbResults.sort((a, b) {
+              final aModified = (a['modified_at'] as num?)?.toInt() ?? 0;
+              final bModified = (b['modified_at'] as num?)?.toInt() ?? 0;
+              return bModified.compareTo(aModified);
+            });
 
-              return dbResults
-                  .take(limit)
-                  .map((row) => (row['id'] as num).toInt())
-                  .toList();
-            },
-            timeout: const Duration(seconds: 10),
-            maxRetries: 3,
-          );
+            return dbResults
+                .take(limit)
+                .map((row) => (row['id'] as num).toInt())
+                .toList();
+          },
+          timeout: const Duration(seconds: 10),
+          maxRetries: 3,
+        );
 
-          context.putQuery(cacheKey, results);
-          return results;
-        } catch (e, stack) {
-          AppLogger.e(
-            'Failed to search by delimited text segments',
-            e,
-            stack,
-            'GalleryDS',
-          );
-          return [];
-        }
-      },
-      details: 'segments="${searchSegments.join(",")}"',
-    );
+        context.putQuery(cacheKey, results);
+        return results;
+      } catch (e, stack) {
+        AppLogger.e(
+          'Failed to search by delimited text segments',
+          e,
+          stack,
+          'GalleryDS',
+        );
+        return [];
+      }
+    }, details: 'segments="${searchSegments.join(",")}"');
   }
 
   String _normalizeDelimitedSearchSegment(String value) {
@@ -504,52 +486,61 @@ class SqliteGalleryQuery implements GalleryQuery {
       return cached.cast<int>();
     }
 
-    return context.trackQuery(
-      'advancedSearch',
-      () async {
-        // 1. 预取搜索候选，兼容 prompt 与文件名两条搜索链路
-        List<int>? textSearchIds;
-        if (textQuery != null && textQuery.trim().isNotEmpty) {
-          final fullTextIds = await searchFullText(textQuery, limit: limit * 2);
-          final fileNameIds = await searchByFileName(
-            textQuery,
-            limit: limit * 2,
-          );
-          final metadataTextIds = await searchByMetadataText(
-            textQuery,
-            limit: limit * 2,
-          );
-          textSearchIds = {
-            ...fullTextIds,
-            ...fileNameIds,
-            ...metadataTextIds,
-          }.toList();
-          if (textSearchIds.isEmpty) {
-            return <int>[];
-          }
+    return context.trackQuery('advancedSearch', () async {
+      // LIMIT belongs after all predicates. Newer non-favorites (or images
+      // from other roots) can crowd out every valid text hit otherwise.
+      final textIds = <int>{};
+      if (textQuery != null && textQuery.trim().isNotEmpty) {
+        textIds.addAll(await searchFullText(textQuery, limit: -1));
+        textIds.addAll(await searchByFileName(textQuery, limit: -1));
+        textIds.addAll(await searchByMetadataText(textQuery, limit: -1));
+        if (textIds.isEmpty) return <int>[];
+      }
+
+      return await gateway.execute('advancedSearch', (db) async {
+        // Leave room for criteria on SQLite builds limited to 999 binds.
+        // For broad searches intersect ordered IDs, not hydrated images.
+        final broad = textIds.length > 800;
+        final statement = criteria.buildStatement(
+          textSearchIds: broad ? null : textIds.toList(),
+          limit: broad ? -1 : limit,
+        );
+        final results = await db.rawQuery(statement.sql, statement.arguments);
+        var matches = results.map((row) => (row['id'] as num).toInt());
+        if (broad) {
+          matches = matches.where(textIds.contains);
+          if (limit >= 0) matches = matches.take(limit);
         }
+        final ids = matches.toList();
 
-        return await gateway.execute('advancedSearch', (db) async {
-          final statement = criteria.buildStatement(
-            textSearchIds: textSearchIds,
-            limit: limit,
-          );
+        // 更新缓存
+        context.putQuery(cacheKey, ids);
 
-          final results = await db.rawQuery(
-            statement.sql,
-            statement.arguments,
-          );
+        return ids;
+      });
+    }, details: 'text=${textQuery != null}, favorites=$favoritesOnly');
+  }
 
-          final ids = results.map((row) => (row['id'] as num).toInt()).toList();
-
-          // 更新缓存
-          context.putQuery(cacheKey, ids);
-
-          return ids;
-        });
-      },
-      details: 'text=${textQuery != null}, favorites=$favoritesOnly',
-    );
+  /// Filter membership only needs paths. Avoid transferring every image
+  /// column (and evicting the visible page from the record cache).
+  @override
+  Future<List<String>> getImagePathsByIds(List<int> ids) async {
+    final paths = <String>[];
+    const chunk = 900;
+    for (var start = 0; start < ids.length; start += chunk) {
+      final batch = ids.sublist(start, min(start + chunk, ids.length));
+      final placeholders = List.filled(batch.length, '?').join(',');
+      final rows = await gateway.execute(
+        'getImagePathsByIds',
+        (db) => db.rawQuery(
+          'SELECT file_path FROM ${GalleryTables.images} '
+          'WHERE is_deleted=0 AND id IN ($placeholders)',
+          batch,
+        ),
+      );
+      paths.addAll(rows.map((row) => row['file_path']! as String));
+    }
+    return paths;
   }
 
   @override
@@ -723,9 +714,7 @@ class SqliteGalleryQuery implements GalleryQuery {
     final weekdayCounts = <int, int>{};
     for (final row in weekdayRows) {
       final sqliteWeekday = _statisticsInt(row['bucket']);
-      final dartWeekday = sqliteWeekday == 0
-          ? DateTime.sunday
-          : sqliteWeekday;
+      final dartWeekday = sqliteWeekday == 0 ? DateTime.sunday : sqliteWeekday;
       weekdayCounts[dartWeekday] = _statisticsInt(row['item_count']);
     }
 
@@ -752,7 +741,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     );
   }
 
-  static const _dashboardOverviewSql = '''
+  static const _dashboardOverviewSql =
+      '''
     SELECT
       COUNT(*) AS total_images,
       COALESCE(SUM(i.file_size), 0) AS total_size,
@@ -781,7 +771,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     WHERE i.is_deleted = 0
   ''';
 
-  static const _dashboardResolutionSql = '''
+  static const _dashboardResolutionSql =
+      '''
     SELECT
       COALESCE(NULLIF(m.width, 0), NULLIF(i.width, 0)) AS width,
       COALESCE(NULLIF(m.height, 0), NULLIF(i.height, 0)) AS height,
@@ -796,7 +787,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     ORDER BY item_count DESC
   ''';
 
-  static const _dashboardModelSql = '''
+  static const _dashboardModelSql =
+      '''
     SELECT m.model AS label, COUNT(*) AS item_count
     FROM ${GalleryTables.metadata} m
     INNER JOIN ${GalleryTables.images} i
@@ -808,7 +800,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     ORDER BY item_count DESC
   ''';
 
-  static const _dashboardSizeSql = '''
+  static const _dashboardSizeSql =
+      '''
     SELECT
       CASE
         WHEN file_size < 1048576 THEN '< 1 MB'
@@ -831,7 +824,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     ORDER BY sort_order
   ''';
 
-  static const _dashboardTopTagsSql = '''
+  static const _dashboardTopTagsSql =
+      '''
     SELECT t.name AS label, COUNT(DISTINCT it.image_id) AS item_count
     FROM ${GalleryTables.tags} t
     INNER JOIN ${GalleryTables.imageTags} it
@@ -844,7 +838,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     LIMIT 20
   ''';
 
-  static const _dashboardDailySql = '''
+  static const _dashboardDailySql =
+      '''
     SELECT
       CASE
         WHEN date_ymd IS NOT NULL AND date_ymd > 0 THEN date_ymd
@@ -864,7 +859,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     ORDER BY bucket
   ''';
 
-  static const _dashboardHourlySql = '''
+  static const _dashboardHourlySql =
+      '''
     SELECT
       CAST(
         strftime(
@@ -881,7 +877,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     ORDER BY bucket
   ''';
 
-  static const _dashboardWeekdaySql = '''
+  static const _dashboardWeekdaySql =
+      '''
     SELECT
       CAST(
         strftime(
@@ -898,7 +895,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     ORDER BY bucket
   ''';
 
-  static const _dashboardRecentImagesSql = '''
+  static const _dashboardRecentImagesSql =
+      '''
     SELECT
       i.id AS id,
       i.file_path AS file_path,
@@ -923,7 +921,8 @@ class SqliteGalleryQuery implements GalleryQuery {
     ORDER BY i.modified_at DESC, i.id DESC
   ''';
 
-  static const _dashboardRecentTagsSql = '''
+  static const _dashboardRecentTagsSql =
+      '''
     SELECT it.image_id AS image_id, t.name AS name
     FROM ${GalleryTables.imageTags} it
     INNER JOIN ${GalleryTables.tags} t
@@ -1167,7 +1166,9 @@ class _AdvancedSearchCriteria {
     if (statuses == null || statuses.isEmpty) return;
 
     final statusIndices = statuses
-        .map((status) => MetadataStatus.values.indexWhere((v) => v.name == status))
+        .map(
+          (status) => MetadataStatus.values.indexWhere((v) => v.name == status),
+        )
         .where((index) => index >= 0)
         .toList();
     if (statusIndices.isEmpty) return;

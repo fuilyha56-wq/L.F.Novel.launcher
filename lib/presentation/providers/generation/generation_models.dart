@@ -352,8 +352,12 @@ class ImageGenerationState {
       batchWidth: batchWidth ?? this.batchWidth,
       batchHeight: batchHeight ?? this.batchHeight,
       displayImages: displayImages ?? this.displayImages,
-      displayWidth: displayWidth ?? this.displayWidth,
-      displayHeight: displayHeight ?? this.displayHeight,
+      displayWidth: displayImages?.isEmpty == true
+          ? null
+          : displayWidth ?? this.displayWidth,
+      displayHeight: displayImages?.isEmpty == true
+          ? null
+          : displayHeight ?? this.displayHeight,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       preparationCancelled: preparationCancelled,
     );

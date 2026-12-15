@@ -8,6 +8,7 @@ import '../../data/models/gallery/gallery_category.dart';
 import '../../data/models/gallery/gallery_tree_drop_slot.dart';
 import '../../data/models/gallery/library_tree_order.dart';
 import '../../data/repositories/gallery_category_repository.dart';
+import '../../data/services/gallery/gallery_image_files.dart';
 import 'category_operation_error.dart';
 import 'local_gallery_provider.dart';
 
@@ -123,6 +124,15 @@ class GalleryCategoryNotifier extends _$GalleryCategoryNotifier {
 
   /// 与文件系统同步
   Future<void> syncWithFileSystem() => _withTree<void>(null, _syncFolders);
+
+  Future<void> syncListing(GalleryDirectorySnapshot snapshot) =>
+      _withTree<void>(null, (root) async {
+        if (root != snapshot.root) return;
+        await _updateFolderCounts(
+          root,
+          () => _repository.syncFromSnapshot(snapshot, state.categories),
+        );
+      });
 
   Future<void> _syncFolders(String root) {
     state = state.copyWith(isSyncing: true, error: null);

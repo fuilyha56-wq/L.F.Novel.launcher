@@ -348,7 +348,9 @@ class OnlineGalleryScrollPrefetchCoordinator {
       crossAxisSpacing: spacing,
     );
     final estimatedOffset =
-        12 + masonryLayout.placementFor(target.itemIndex).scrollOffset;
+        controller.activityHeaderHeight +
+        12 +
+        masonryLayout.placementFor(target.itemIndex).scrollOffset;
     estimateStopwatch?.stop();
     final position = controller.scrollController.position;
     final clampedOffset = estimatedOffset.clamp(
@@ -436,7 +438,9 @@ class OnlineGalleryScrollPrefetchCoordinator {
       _scheduleVisiblePageUpdate();
       return;
     }
-    final thumbnailRequest = !item.mediaCapability.canPrefetchPreview
+    final thumbnailRequest =
+        item.sourceId == GallerySourceId.lfn ||
+            !item.mediaCapability.canPrefetchPreview
         ? null
         : imageRequest(
             item,
@@ -555,6 +559,7 @@ class OnlineGalleryScrollPrefetchCoordinator {
       final index = edge + step * controller.scrollDirection;
       if (index < 0 || index >= state.posts.length) continue;
       final item = state.posts[index];
+      if (item.sourceId == GallerySourceId.lfn) continue;
       if (item.mediaCapability.canPrefetchPreview) {
         final request = imageRequest(
           item,
@@ -590,6 +595,7 @@ class OnlineGalleryScrollPrefetchCoordinator {
           item.sourceId == GallerySourceId.aiTag) {
         continue;
       }
+      if (item.sourceId == GallerySourceId.lfn) continue;
       final sampleUrl = item.sampleUrl ?? item.largeFileUrl;
       if (sampleUrl == null ||
           sampleUrl.isEmpty ||

@@ -33,6 +33,7 @@ class GalleryDetailDialog extends ConsumerStatefulWidget {
     required this.onDownloadCurrentOriginal,
     required this.onTagSearch,
     this.onDownloadAndWatermark,
+    this.imageOutputs,
     required this.onBlacklistChanged,
     this.onDownloadAll,
     this.onSendToReverse,
@@ -55,6 +56,7 @@ class GalleryDetailDialog extends ConsumerStatefulWidget {
   final Future<void> Function(GalleryMedia? media) onAddToQueue;
   final Future<void> Function(GalleryMedia media) onDownloadCurrentOriginal;
   final Future<void> Function(GalleryMedia media)? onDownloadAndWatermark;
+  final GalleryImageOutputs? imageOutputs;
   final ValueChanged<String> onTagSearch;
   final VoidCallback onBlacklistChanged;
   final Future<void> Function(List<GalleryMedia> media)? onDownloadAll;
@@ -156,6 +158,7 @@ class _GalleryDetailDialogState extends ConsumerState<GalleryDetailDialog> {
       toggleFavorite: () => _controller.toggleFavorite(widget.onToggleFavorite),
       openSource: widget.onOpenSource,
       copyPrompt: widget.onCopyPrompt,
+      imageOutputs: widget.imageOutputs,
       sendToGenerate: widget.onSendToGenerate,
       addToQueue: (media) =>
           _controller.addToQueue(() => widget.onAddToQueue(media)),

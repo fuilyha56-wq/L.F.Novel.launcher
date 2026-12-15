@@ -7,8 +7,8 @@ import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 
 List<Uint8List> extractToolResultInlineImages(ToolResultMessage result) => [
   for (final content in result.content)
-    if (content is ToolResultImageContent && content.image.source.bytes != null)
-      content.image.source.bytes!,
+    if (content is ToolResultImageContent)
+      if (content.image.source.bytes case final bytes?) bytes,
 ];
 
 List<String> extractToolResultRemoteImages(ToolResultMessage result) => [
@@ -21,7 +21,10 @@ List<AgentChatResourceReference> extractToolResultResourceReferences(
   ToolResultMessage result,
 ) {
   final references = <AgentChatResourceReference>[];
+  // Preserve intentionally repeated output slots, but don't duplicate the
+  // details array when the model-facing JSON repeats the same resource list.
   final seen = <String>{};
+  bool details = true;
 
   void collect(Object? value) {
     if (value is Map) {
@@ -29,12 +32,9 @@ List<AgentChatResourceReference> extractToolResultResourceReferences(
       if (resource is Map) {
         try {
           final encoded = Map<String, dynamic>.from(resource);
-          final key = jsonEncode(encoded);
-          if (seen.add(key)) {
-            references.add(
-              AgentChatResourceReferenceCodec.decodeJsonMap(encoded),
-            );
-          }
+          final item = AgentChatResourceReferenceCodec.decodeJsonMap(encoded);
+          if (details || !seen.contains(item.identityKey)) references.add(item);
+          if (details) seen.add(item.identityKey);
         } on FormatException {
           // Ignore malformed resource metadata from external tools.
         }
@@ -50,6 +50,7 @@ List<AgentChatResourceReference> extractToolResultResourceReferences(
   }
 
   collect(result.details);
+  details = false;
   for (final content in result.content.whereType<ToolResultTextContent>()) {
     try {
       collect(jsonDecode(content.text));

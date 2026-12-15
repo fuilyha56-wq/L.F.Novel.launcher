@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../widgets/common/image_viewport_surface.dart';
 import '../../../core/agent/agent_types.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
@@ -10,9 +9,9 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../core/windowing/agent_chat_layout_contract.dart';
 import 'agent_chat_shared_widgets.dart';
 import '../../adaptive/interaction_policy.dart';
-import '../../widgets/common/draggable_memory_image.dart';
 import '../models/agent_chat_prompt_envelope.dart';
 import '../providers/agent_chat_notifier.dart';
+import 'agent_chat_message_images.dart';
 import 'agent_chat_panel_controller.dart';
 import 'agent_chat_panel_view_data.dart';
 import 'agent_chat_history.dart';
@@ -397,7 +396,9 @@ class AgentChatMessages extends StatelessWidget {
       );
     }
     if (message is UserMessage) {
-      final hasText = message.text.trim().isNotEmpty;
+      final text = message.text;
+      final images = message.images;
+      final hasText = text.trim().isNotEmpty;
       final hovered = controller.hoveredUserMessageIndex == messageIndex;
       final actionsFocused = controller.focusedUserMessageIndex == messageIndex;
       final sentAt = MaterialLocalizations.of(context).formatTimeOfDay(
@@ -406,7 +407,7 @@ class AgentChatMessages extends StatelessWidget {
         ),
         alwaysUse24HourFormat: true,
       );
-      final hasBubbleContent = hasText || message.images.isNotEmpty;
+      final hasBubbleContent = hasText || images.isNotEmpty;
       Widget deliveryStatus(Color color) => Row(
         key: ValueKey('agent-user-message-delivery-$messageIndex'),
         mainAxisAlignment: MainAxisAlignment.end,
@@ -500,27 +501,18 @@ class AgentChatMessages extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (message.images.isNotEmpty)
+                          if (images.isNotEmpty)
                             Padding(
                               padding: EdgeInsets.only(bottom: hasText ? 6 : 0),
-                              child: Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                alignment: WrapAlignment.end,
-                                children: [
-                                  for (final image in message.images)
-                                    _userImage(
-                                      theme,
-                                      image,
-                                      maxWidth:
-                                          viewData.userBubbleMaxWidth - 24,
-                                    ),
-                                ],
+                              child: AgentChatMessageImages(
+                                images: images,
+                                controller: controller,
+                                maxWidth: viewData.userBubbleMaxWidth - 24,
                               ),
                             ),
                           if (hasText)
                             Text(
-                              message.text,
+                              text,
                               key: ValueKey(
                                 'agent-user-message-text-$messageIndex',
                               ),
@@ -709,61 +701,6 @@ class AgentChatMessages extends StatelessWidget {
     return references;
   }
 
-  Widget _userImage(
-    ThemeData theme,
-    ImageContent image, {
-    required double maxWidth,
-  }) {
-    final source = image.source;
-    final bytes = controller.bytesForMessageImage(source);
-    final Size size;
-    final Widget imageWidget;
-    if (bytes != null) {
-      size = controller.displaySizeForMessageImage(source, bytes);
-      imageWidget = Image.memory(
-        bytes,
-        width: size.width,
-        height: size.height,
-        fit: BoxFit.contain,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => _brokenImage(theme),
-      );
-    } else if (source.url case final url?) {
-      size = const Size(180, 140);
-      imageWidget = Image.network(
-        url,
-        width: size.width,
-        height: size.height,
-        fit: BoxFit.contain,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => _brokenImage(theme),
-      );
-    } else {
-      size = const Size(160, 120);
-      imageWidget = _brokenImage(theme);
-    }
-    final scale = size.width > maxWidth ? maxWidth / size.width : 1.0;
-    final displaySize = Size(size.width * scale, size.height * scale);
-    final content = SizedBox(
-      width: displaySize.width,
-      height: displaySize.height,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: ImageViewportSurface(child: imageWidget),
-      ),
-    );
-    if (bytes == null) return content;
-    return DraggableMemoryImage(
-      imageBytes: bytes,
-      fileName: _agentChatImageFileName(source.mimeType, 'attachment'),
-      localData: _agentChatImageDragLocalData,
-      feedbackWidth: 200,
-      child: content,
-    );
-  }
-
   Widget _markdownImage(Uri uri, String? alt) {
     Uint8List? dataBytes;
     if (uri.scheme.toLowerCase() == 'data') {
@@ -784,17 +721,6 @@ class AgentChatMessages extends StatelessWidget {
         touchOptimized: context.interactionPolicy.shouldExposeTouchAlternatives,
         imageBuilder: (uri, _, alt) => _markdownImage(uri, alt),
       );
-
-  Widget _brokenImage(ThemeData theme) => const ColoredBox(
-    color: ImageViewportSurface.background,
-    child: Center(
-      child: Icon(
-        Icons.broken_image_outlined,
-        size: 20,
-        color: ImageViewportSurface.mutedForeground,
-      ),
-    ),
-  );
 
   Widget _streamingFinalTile(
     BuildContext context,
@@ -900,21 +826,6 @@ class _AssistantActionBar extends StatelessWidget {
       ],
     );
   }
-}
-
-const Map<String, Object> _agentChatImageDragLocalData = {
-  'source': 'agent_chat_internal',
-};
-
-String _agentChatImageFileName(String? mimeType, String stem) {
-  final extension = switch (mimeType) {
-    'image/jpeg' => 'jpg',
-    'image/webp' => 'webp',
-    'image/gif' => 'gif',
-    'image/bmp' => 'bmp',
-    _ => 'png',
-  };
-  return '$stem.$extension';
 }
 
 class _MessageActionButton extends StatelessWidget {

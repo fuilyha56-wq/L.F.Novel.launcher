@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/cache/local_file_image.dart';
+import '../../../core/cache/box_fit_resize_image.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/gallery/local_image_record.dart';
 import '../../../data/models/tag_library/tag_library_entry.dart';
@@ -22,6 +23,7 @@ import '../../providers/precise_ref_library_provider.dart';
 import '../../providers/tag_library_page_provider.dart';
 import '../../providers/vibe_library_provider.dart';
 import '../../widgets/common/app_toast.dart';
+import '../../widgets/common/decoded_memory_image.dart';
 import '../../widgets/common/translated_tag_text.dart';
 import '../services/agent_resource_resolver.dart';
 import 'agent_chat_panel_controller.dart';
@@ -92,17 +94,17 @@ class AgentChatPendingImageCard extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.max,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(7),
-            child: Image.memory(
-              image.bytes,
-              width: compactLayout ? 42 : 34,
-              height: compactLayout ? 42 : 34,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => SizedBox.square(
-                dimension: compactLayout ? 42 : 34,
-                child: const Icon(Icons.broken_image_outlined, size: 18),
-              ),
+          SizedBox.square(
+            dimension: compactLayout ? 42 : 34,
+            child: DecodedMemoryImage(
+              key: ObjectKey(image.bytes),
+              bytes: image.bytes,
+              evictOnDispose: true,
+              fit: BoxFit.contain,
+              gaplessPlayback: false,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) =>
+                  const Icon(Icons.broken_image_outlined, size: 18),
             ),
           ),
           const SizedBox(width: 8),
@@ -208,14 +210,17 @@ class _AgentChatPendingResourceCardState
               if (bytes != null && bytes.isNotEmpty) {
                 return ClipRRect(
                   borderRadius: BorderRadius.circular(7),
-                  child: Image.memory(
-                    bytes,
-                    width: widget.compactLayout ? 42 : 34,
-                    height: widget.compactLayout ? 42 : 34,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => SizedBox.square(
-                      dimension: widget.compactLayout ? 42 : 34,
-                      child: const Icon(Icons.broken_image_outlined, size: 18),
+                  child: SizedBox.square(
+                    dimension: widget.compactLayout ? 42 : 34,
+                    child: DecodedMemoryImage(
+                      key: ObjectKey(bytes),
+                      bytes: bytes,
+                      fit: BoxFit.contain,
+                      gaplessPlayback: false,
+                      evictOnDispose: true,
+                      filterQuality: FilterQuality.medium,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.broken_image_outlined, size: 18),
                     ),
                   ),
                 );
@@ -335,17 +340,17 @@ class _AgentChatSentResourceCardState extends State<AgentChatSentResourceCard> {
                   if (bytes != null && bytes.isNotEmpty)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(5),
-                      child: Image.memory(
-                        bytes,
-                        width: dimension,
-                        height: dimension,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => SizedBox.square(
-                          dimension: dimension,
-                          child: const Icon(
-                            Icons.broken_image_outlined,
-                            size: 14,
-                          ),
+                      child: SizedBox.square(
+                        dimension: dimension,
+                        child: DecodedMemoryImage(
+                          key: ObjectKey(bytes),
+                          bytes: bytes,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: false,
+                          evictOnDispose: true,
+                          filterQuality: FilterQuality.medium,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.broken_image_outlined, size: 14),
                         ),
                       ),
                     )
@@ -972,12 +977,30 @@ class _PickerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const fallbackPreview = Icon(Icons.bookmark_outline_rounded);
+    final pixels = DecodedMemoryImage.resolveCacheDimension(
+      logicalSize: 44,
+      constrainedSize: null,
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+    );
     final preview = imageBytes != null
-        ? Image.memory(imageBytes!, fit: BoxFit.cover)
+        ? DecodedMemoryImage(
+            key: ObjectKey(imageBytes),
+            bytes: imageBytes!,
+            fit: BoxFit.contain,
+            evictOnDispose: true,
+            gaplessPlayback: false,
+            filterQuality: FilterQuality.medium,
+          )
         : imageFile != null
         ? Image(
-            image: LocalFileImage(imageFile!.path),
-            fit: BoxFit.cover,
+            image: BoxFitResizeImage.resizeIfNeeded(
+              LocalFileImage(imageFile!.path),
+              width: pixels,
+              height: pixels,
+              fit: BoxFit.contain,
+            ),
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
             errorBuilder: (_, __, ___) => fallbackPreview,
           )
         : fallbackPreview;

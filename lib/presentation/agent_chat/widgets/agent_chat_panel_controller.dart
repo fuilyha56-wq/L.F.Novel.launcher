@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -9,6 +10,10 @@ import 'package:flutter/services.dart'
     show KeyDownEvent, KeyEvent, KeyRepeatEvent, KeyUpEvent, LogicalKeyboardKey;
 
 import '../../widgets/common/image_viewport_surface.dart';
+import '../../widgets/common/decoded_memory_image.dart';
+import '../../prompt_assistant/models/agent_protocol.dart'
+    show encodedAgentImage;
+import '../services/agent_chat_image_codec.dart';
 import '../../../core/agent/agent_types.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
@@ -48,6 +53,7 @@ class AgentChatPanelController extends ChangeNotifier {
       onImageEnter: showInlineImagePreview,
       onImageExit: hideInlineImagePreview,
     );
+    inputController.addListener(_trackDraft);
     scrollController = _AgentChatScrollController(
       initialScrollOffset: savedViewport?.offset ?? 0,
       onAttachPosition: _handleScrollPositionAttached,
@@ -72,8 +78,18 @@ class AgentChatPanelController extends ChangeNotifier {
   late final ScrollController scrollController;
   final FocusNode inputFocus = FocusNode();
   final List<PendingAgentChatImage> _pendingImages = [];
-  final Map<ImageSource, Uint8List> messageImageBytes = {};
-  final Map<ImageSource, Size> messageImageSizes = {};
+  final messageImages = AgentChatImageCache();
+  var messageImageSizes = Expando<Size>();
+  int _revision = 0;
+  String _lastText = '';
+  int get draftRevision => _revision;
+  String get draftSessionId => _lastScrollSessionId;
+  void _trackDraft() {
+    if (_lastText == inputController.text) return;
+    _lastText = inputController.text;
+    _revision++;
+  }
+
   final Map<String, Uint8List> markdownDataImageBytes = {};
   final AgentChatViewportStore _viewportStore;
   final Map<ScrollPosition, String> _positionSessionIds = {};
@@ -104,8 +120,9 @@ class AgentChatPanelController extends ChangeNotifier {
   String? _composerTextBeforeEdit;
   List<PendingAgentChatImage>? _composerImagesBeforeEdit;
 
+  List<PendingAgentChatImage>? _snapshot;
   List<PendingAgentChatImage> get pendingImages =>
-      List.unmodifiable(_pendingImages);
+      _snapshot ??= List.unmodifiable(_pendingImages);
   int? get hoveredUserMessageIndex => _hoveredUserMessageIndex;
   int? get focusedUserMessageIndex => _focusedUserMessageIndex;
   String? get editingUserMessageEntryId => _editingUserMessageEntryId;
@@ -165,8 +182,15 @@ class AgentChatPanelController extends ChangeNotifier {
     _lastStreamingMessage = state.streamingMessage;
     _lastActivities = state.activities;
     if (sessionChanged) {
-      messageImageBytes.clear();
-      messageImageSizes.clear();
+      _revision++;
+      if (previousSessionId.isNotEmpty) {
+        _snapshot = null;
+        _pendingImages.clear();
+        hideInlineImagePreview();
+        inputController.resetImageCountForSession();
+      }
+      messageImages.clear();
+      messageImageSizes = Expando<Size>();
       markdownDataImageBytes.clear();
       _editingUserMessageEntryId = null;
       _composerTextBeforeEdit = null;
@@ -191,45 +215,73 @@ class AgentChatPanelController extends ChangeNotifier {
     );
   }
 
-  void addPendingImage(PendingAgentChatImage image) {
-    _pendingImages.add(image);
-    inputController.imageCount = _pendingImages.length;
-    insertImageToken(_pendingImages.length);
+  void addPendingImage(PendingAgentChatImage image) =>
+      addPendingImages([image]);
+
+  int get pendingImageBytes =>
+      _pendingImages.fold(0, (sum, image) => sum + image.bytes.length);
+
+  void addPendingImages(
+    List<PendingAgentChatImage> images, {
+    int? capturedRevision,
+  }) {
+    if (images.isEmpty ||
+        (capturedRevision != null && _revision != capturedRevision)) {
+      return;
+    }
+    final first = _pendingImages.length + 1;
+    _snapshot = null;
+    _pendingImages.addAll(images);
+    _revision++;
+    _insertImageTokens(
+      [
+        for (var n = first; n <= _pendingImages.length; n++) '[image$n]',
+      ].join(' '),
+    );
     notifyListeners();
   }
 
   void removePendingImage(int index) {
     if (index < 0 || index >= _pendingImages.length) return;
     hideInlineImagePreview();
+    _snapshot = null;
     _pendingImages.removeAt(index);
-    inputController.value = removeAgentChatImageToken(
-      inputController.value,
-      index + 1,
+    _revision++;
+    inputController.setDraft(
+      removeAgentChatImageToken(inputController.value, index + 1),
+      _pendingImages.length,
     );
-    inputController.imageCount = _pendingImages.length;
     notifyListeners();
   }
 
   List<PendingAgentChatImage> takePendingImages() {
     final images = List<PendingAgentChatImage>.of(_pendingImages);
     hideInlineImagePreview();
+    _snapshot = null;
     _pendingImages.clear();
-    inputController.imageCount = 0;
-    inputController.clear();
+    _revision++;
+    inputController.setDraft(
+      const TextEditingValue(selection: TextSelection.collapsed(offset: 0)),
+      0,
+    );
     notifyListeners();
     return images;
   }
 
   void restoreDraft(String text, List<PendingAgentChatImage> images) {
     hideInlineImagePreview();
+    _snapshot = null;
     _pendingImages
       ..clear()
       ..addAll(images);
-    inputController.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+    _revision++;
+    inputController.setDraft(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      ),
+      images.length,
     );
-    inputController.imageCount = images.length;
     _hoveredUserMessageIndex = null;
     notifyListeners();
   }
@@ -263,11 +315,37 @@ class AgentChatPanelController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Unreferenced attachments are still in the strip, so they are still sent.
+  Future<List<UserContent>> prepareInlineUserContent(
+    String text,
+    List<PendingAgentChatImage> images, {
+    required bool Function() isCurrent,
+  }) async {
+    final encoded = await encodeChatImages(
+      images.map((image) => image.bytes),
+      isCurrent: isCurrent,
+    );
+    if (!isCurrent()) return const [];
+    return _buildContent(text, images, encoded);
+  }
+
   List<UserContent> buildInlineUserContent(
     String text,
     List<PendingAgentChatImage> images,
+  ) => _buildContent(text, images, Map<Uint8List, String>.identity());
+
+  // Unreferenced attachments are still in the strip, so they are still sent.
+  List<UserContent> _buildContent(
+    String text,
+    List<PendingAgentChatImage> images,
+    Map<Uint8List, String> encoded,
   ) {
+    final blocks = [
+      for (final image in images)
+        _userImageContent(
+          image,
+          encoded[image.bytes] ??= base64Encode(image.bytes),
+        ),
+    ];
     final content = <UserContent>[];
     final referenced = <int>{};
     var textStart = 0;
@@ -284,7 +362,7 @@ class AgentChatPanelController extends ChangeNotifier {
       if (leadingText.trim().isNotEmpty) {
         content.add(UserTextContent(leadingText));
       }
-      content.add(_userImageContent(images[imageNumber - 1]));
+      content.add(blocks[imageNumber - 1]);
       referenced.add(imageNumber);
       textStart = match.end;
     }
@@ -294,23 +372,23 @@ class AgentChatPanelController extends ChangeNotifier {
     }
     for (var index = 0; index < images.length; index++) {
       if (!referenced.contains(index + 1)) {
-        content.add(_userImageContent(images[index]));
+        content.add(blocks[index]);
       }
     }
     return content;
   }
 
-  UserImageContent _userImageContent(PendingAgentChatImage image) =>
-      UserImageContent(
-        ImageContent(
-          source: ImageSource.base64(
-            mimeType: image.mimeType,
-            base64Data: base64Encode(image.bytes),
-          ),
-        ),
-      );
+  UserImageContent _userImageContent(PendingAgentChatImage image, String data) {
+    final source = encodedAgentImage(mimeType: image.mimeType, data: data);
+    messageImages.remember(source, image.bytes);
+    displaySizeForMessageImage(source, image.bytes);
+    return UserImageContent(ImageContent(source: source));
+  }
 
-  void insertImageToken(int imageNumber) {
+  void insertImageToken(int imageNumber) =>
+      _insertImageTokens('[image$imageNumber]');
+
+  void _insertImageTokens(String tokens) {
     final value = inputController.value;
     final (start, end) = _replacementRange(value);
     final needsLeadingSpace =
@@ -318,11 +396,24 @@ class AgentChatPanelController extends ChangeNotifier {
     final needsTrailingSpace =
         end < value.text.length && !RegExp(r'\s').hasMatch(value.text[end]);
     final insertion =
-        '${needsLeadingSpace ? ' ' : ''}[image$imageNumber]'
+        '${needsLeadingSpace ? ' ' : ''}$tokens'
         '${needsTrailingSpace || end == value.text.length ? ' ' : ''}';
-    inputController.value = TextEditingValue(
-      text: value.text.replaceRange(start, end, insertion),
-      selection: TextSelection.collapsed(offset: start + insertion.length),
+    final composing = value.composing;
+    final delta = insertion.length - (end - start);
+    final nextRange = !value.isComposingRangeValid || composing.isCollapsed
+        ? TextRange.empty
+        : end <= composing.start
+        ? TextRange(start: composing.start + delta, end: composing.end + delta)
+        : start >= composing.end
+        ? composing
+        : TextRange.empty;
+    inputController.setDraft(
+      TextEditingValue(
+        text: value.text.replaceRange(start, end, insertion),
+        selection: TextSelection.collapsed(offset: start + insertion.length),
+        composing: nextRange,
+      ),
+      _pendingImages.length,
     );
   }
 
@@ -373,18 +464,25 @@ class AgentChatPanelController extends ChangeNotifier {
     inputFocus.requestFocus();
   }
 
-  Uint8List? bytesForMessageImage(ImageSource source) {
-    final cached = messageImageBytes[source];
-    if (cached != null) return cached;
+  // Probe at most 12 KiB for layout. Do not decode the whole history on build.
+  Size estimateMessageImageSize(ImageSource source) {
+    final known = messageImageSizes[source];
+    if (known != null) return known;
     final encoded = source.base64Data;
-    if (encoded == null) return null;
-    try {
-      final bytes = base64Decode(encoded);
-      messageImageBytes[source] = bytes;
-      return bytes;
-    } catch (_) {
-      return null;
+    if (encoded != null) {
+      try {
+        final prefix = base64Decode(
+          encoded.length <= 16384 ? encoded : encoded.substring(0, 16384),
+        );
+        if (encoded.length <= 16384) messageImages.remember(source, prefix);
+        if (NaiResolutionAdapter.readImageSize(prefix) != null) {
+          return displaySizeForMessageImage(source, prefix);
+        }
+      } on FormatException {
+        // Resolve the full original separately, including the invalid-image path.
+      }
     }
+    return const Size(160, 120);
   }
 
   Size displaySizeForMessageImage(ImageSource source, Uint8List bytes) {
@@ -416,27 +514,32 @@ class AgentChatPanelController extends ChangeNotifier {
     }
     final image = _pendingImages[imageNumber - 1];
     final dimensions = NaiResolutionAdapter.readImageSize(image.bytes);
-    const maxSize = 240.0;
+    final viewport = MediaQuery.sizeOf(context);
+    final maxSize = math.min(240.0, viewport.shortestSide - 24);
+    if (maxSize <= 0) return;
     final Size previewSize;
     if (dimensions == null || dimensions.$1 <= 0 || dimensions.$2 <= 0) {
-      previewSize = const Size(maxSize, maxSize);
+      previewSize = Size(maxSize, maxSize);
     } else {
       final widthScale = maxSize / dimensions.$1;
       final heightScale = maxSize / dimensions.$2;
       final scale = widthScale < heightScale ? widthScale : heightScale;
       previewSize = Size(dimensions.$1 * scale, dimensions.$2 * scale);
     }
-    final viewport = MediaQuery.sizeOf(context);
     var left = pointerPosition.dx + 12;
     if (left + previewSize.width > viewport.width - 12) {
       left = pointerPosition.dx - previewSize.width - 12;
     }
-    left = left.clamp(12.0, viewport.width - previewSize.width - 12).toDouble();
+    left = left
+        .clamp(12.0, math.max(12.0, viewport.width - previewSize.width - 12))
+        .toDouble();
     var top = pointerPosition.dy + 16;
     if (top + previewSize.height > viewport.height - 12) {
       top = pointerPosition.dy - previewSize.height - 16;
     }
-    top = top.clamp(12.0, viewport.height - previewSize.height - 12).toDouble();
+    top = top
+        .clamp(12.0, math.max(12.0, viewport.height - previewSize.height - 12))
+        .toDouble();
     final entry = OverlayEntry(
       builder: (overlayContext) => Positioned(
         left: left,
@@ -449,10 +552,11 @@ class AgentChatPanelController extends ChangeNotifier {
             borderRadius: BorderRadius.circular(6),
             clipBehavior: Clip.antiAlias,
             color: ImageViewportSurface.background,
-            child: Image.memory(
-              image.bytes,
+            child: DecodedMemoryImage(
+              bytes: image.bytes,
+              evictOnDispose: true,
               fit: BoxFit.contain,
-              gaplessPlayback: true,
+              gaplessPlayback: false,
               filterQuality: FilterQuality.medium,
               errorBuilder: (_, __, ___) => Center(
                 child: Icon(
@@ -875,6 +979,7 @@ class AgentChatPanelController extends ChangeNotifier {
   @override
   void dispose() {
     hideInlineImagePreview();
+    messageImages.clear();
     inputController.dispose();
     scrollController.dispose();
     inputFocus.dispose();

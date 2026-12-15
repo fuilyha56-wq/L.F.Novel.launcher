@@ -5,9 +5,11 @@ import '../../../widgets/common/model_family_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:nai_launcher/core/utils/localization_extension.dart';
-import '../../../../core/constants/api_constants.dart';
+import '../../../../data/models/image/image_params.dart';
 import '../../../providers/generation/generation_panel_expansion_provider.dart';
 import '../../../providers/image_generation_provider.dart';
+import '../../../providers/lfn_models.dart';
+import '../../../../data/services/lfn/lfn_session.dart';
 import '../../../providers/layout_state_provider.dart';
 import '../../../widgets/character/inline_character_section.dart';
 import '../../../widgets/raster_cache/raster_cache_boundary.dart';
@@ -180,11 +182,25 @@ class _WebLeftPanelState extends ConsumerState<WebLeftPanel>
   }
 
   Widget _buildExpanded(BuildContext context, ThemeData theme) {
-    final modelName = ref.watch(
+    final session = ref.watch(lfnSessionProvider);
+    final selected = ref.watch(
       generationParamsNotifierProvider.select(
-        (params) => ImageModels.modelDisplayNames[params.model] ?? params.model,
+        (p) => session != null && p.lfnLimitTier ? '${p.model}-limit' : p.model,
       ),
     );
+    final available =
+        session == null ||
+        bindLfnModels(
+              session,
+              ref.watch(lfnModelsProvider).asData?.value ?? const [],
+              infill: ref.watch(
+                generationParamsNotifierProvider.select(
+                  (p) => p.action == ImageGenerationAction.infill,
+                ),
+              ),
+            ).groupFor(selected) !=
+            null;
+    final modelName = generationModelLabel(selected);
 
     return Column(
       children: [
@@ -341,18 +357,16 @@ class _WebLeftPanelState extends ConsumerState<WebLeftPanel>
                   Expanded(
                     child: Align(
                       alignment: AlignmentDirectional.centerEnd,
-                      child: ModelNameLabel(
-                        modelId: ref.watch(
-                          generationParamsNotifierProvider.select(
-                            (params) => params.model,
-                          ),
-                        ),
-                        displayName: modelName,
-                        iconSize: 16,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
+                      child: !available
+                          ? Text(context.l10n.generation_model)
+                          : ModelNameLabel(
+                              modelId: selected,
+                              displayName: modelName,
+                              iconSize: 16,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
                     ),
                   ),
                   const SizedBox(width: 4),

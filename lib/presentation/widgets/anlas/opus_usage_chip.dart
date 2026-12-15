@@ -5,6 +5,7 @@ import '../../../core/services/anlas_calculator.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/models/user/user_subscription.dart';
+import '../../../data/services/lfn/lfn_session.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/image_generation_provider.dart';
 import '../../providers/subscription_provider.dart';
@@ -43,6 +44,7 @@ class OpusUsageChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(lfnSessionProvider) != null) return const SizedBox.shrink();
     final usage = ref.watch(
       subscriptionNotifierProvider.select(
         (state) => state.subscription?.isOpus == true

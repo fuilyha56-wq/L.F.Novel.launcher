@@ -48,10 +48,15 @@ final class GenerationImageReadContract {
   }) async {
     final report = <Map<String, dynamic>>[];
     final savedFiles = <String>[];
+    final savedSlots = <int>[];
+    final thumbnailSlots = <int>[];
     for (final image in images) {
       final descriptor = await describe(image, export: exports[image.id]);
       if (descriptor.saved) {
-        if (image.filePath case final path?) savedFiles.add(path);
+        if (image.filePath case final path?) {
+          savedSlots.add(report.length);
+          savedFiles.add(path);
+        }
       }
       report.add(descriptor.toModelJson());
     }
@@ -60,12 +65,13 @@ final class GenerationImageReadContract {
         jsonEncode({'ok': true, ...extra, 'images': report}),
       ),
     ];
-    for (final image in images) {
+    for (final (slot, image) in images.indexed) {
       final thumbnail = await DisplayThumbnailUtils.normalize(image.bytes);
       final mime = thumbnail == null
           ? null
           : detectSupportedImageMimeType(thumbnail);
       if (thumbnail != null && mime != null) {
+        thumbnailSlots.add(slot);
         content.add(
           ToolResultImageContent(
             ImageContent(
@@ -83,7 +89,9 @@ final class GenerationImageReadContract {
       details: <String, dynamic>{
         ...extra,
         'images': report,
+        'thumbnailSlots': thumbnailSlots,
         if (savedFiles.isNotEmpty) ...{
+          'savedSlots': savedSlots,
           'files': savedFiles,
           'preferFileImages': true,
         },

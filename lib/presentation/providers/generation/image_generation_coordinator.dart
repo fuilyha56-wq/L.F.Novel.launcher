@@ -12,6 +12,12 @@ import '../../../data/models/image/image_postprocess_phase.dart';
 import 'generation_command.dart';
 import 'generation_error_classifier.dart';
 
+typedef PaidImageRequest =
+    Future<List<Uint8List>> Function(
+      ImageParams params,
+      CancelToken cancellation,
+    );
+
 /// Owns the single generation algorithm. It has no Riverpod dependency and
 /// reports effects as immutable events for the notifier to reduce.
 class ImageGenerationCoordinator {
@@ -26,6 +32,7 @@ class ImageGenerationCoordinator {
     this.concurrencyRetryBudget = const Duration(seconds: 90),
     Future<void> Function(Duration) delay = Future<void>.delayed,
     Random? random,
+    this.paidRequest,
     this.postprocess,
     this.onPostprocessError,
   }) : _apiService = apiService,
@@ -41,6 +48,11 @@ class ImageGenerationCoordinator {
   final Duration concurrencyRetryInterval;
   final Duration concurrencyRetryBudget;
   final Random _random;
+
+  /// A signed provider has its own billing and cancellation contract. It is
+  /// never replayed through stream/fallback or passed to a pixel processor.
+  final PaidImageRequest? paidRequest;
+  CancelToken? _paidCancellation;
   final ImagePostprocessor? postprocess;
   final void Function(Object)? onPostprocessError;
 
@@ -65,11 +77,17 @@ class ImageGenerationCoordinator {
   void cancel(GenerationRunHandle handle) {
     if (!identical(_activeRun, handle)) return;
     handle.cancellation.cancel();
-    _apiService.cancelGeneration(handle.requestLease);
+    if (paidRequest != null) {
+      _paidCancellation?.cancel();
+    } else {
+      _apiService.cancelGeneration(handle.requestLease);
+    }
   }
 
   bool skipCurrentRequest(GenerationRunHandle handle) {
-    if (!identical(_activeRun, handle) || !_hasRemainingImages) {
+    if (!identical(_activeRun, handle) ||
+        !_hasRemainingImages ||
+        paidRequest != null) {
       cancel(handle);
       return false;
     }
@@ -110,7 +128,8 @@ class ImageGenerationCoordinator {
         final batchSeed = command.materializeRandomSeed
             ? command.totalImages == 1 && currentParams.seed != -1
                   ? currentParams.seed
-                  : _random.nextInt(randomSeedExclusiveUpperBound)
+                  : _random.nextInt(randomSeedExclusiveUpperBound) +
+                        (paidRequest == null ? 0 : 1)
             : currentParams.seed == -1
             ? -1
             : currentParams.seed + batch;
@@ -138,7 +157,7 @@ class ImageGenerationCoordinator {
           Object? batchError;
           var nonStreamOnly = false;
 
-          if (!command.requestEachImage) {
+          if (paidRequest != null || !command.requestEachImage) {
             final requestParams = currentParams.copyWith(
               nSamples: command.batchSize,
               seed: batchSeed,
@@ -226,7 +245,7 @@ class ImageGenerationCoordinator {
             continue;
           }
           if (batchImages.isNotEmpty) {
-            final processor = postprocess;
+            final processor = paidRequest == null ? postprocess : null;
             if (processor != null && !_aborted(handle)) {
               _postprocessing = true;
               try {
@@ -281,6 +300,12 @@ class ImageGenerationCoordinator {
               vibeEncodings: batchEncodings,
               indexedVibeEncodings: batchIndexedEncodings,
             );
+            if (paidRequest != null && batchImages.length < command.batchSize) {
+              // Already verified outputs belong to this run. Stop only after
+              // the consumer has persisted them; never order replacements.
+              lastError = 'LFN: partial_generation';
+              break;
+            }
           } else if (batchError != null) {
             lastError = batchError;
             yield GenerationRequestFailed(
@@ -288,8 +313,9 @@ class ImageGenerationCoordinator {
               startImage: startImage,
               requestSize: command.batchSize,
               error: batchError,
-              isTerminal: command.batchCount == 1,
+              isTerminal: paidRequest != null || command.batchCount == 1,
             );
+            if (paidRequest != null) break;
           }
           consumedImages += command.batchSize;
         } finally {
@@ -299,7 +325,9 @@ class ImageGenerationCoordinator {
       }
 
       if (_aborted(handle)) {
-        if (allImages.isNotEmpty) {
+        // Paid batches were committed individually. A cancelled run must not
+        // transiently signal completion to the queue or trigger a second save.
+        if (paidRequest == null && allImages.isNotEmpty) {
           yield GenerationCompleted(
             runId: command.runId,
             params: currentParams,
@@ -307,7 +335,8 @@ class ImageGenerationCoordinator {
           );
         }
         yield GenerationCancelled(command.runId);
-      } else if (allImages.isEmpty) {
+      } else if (allImages.isEmpty ||
+          (paidRequest != null && lastError != null)) {
         yield GenerationFailed(
           command.runId,
           lastError ?? StateError('No images returned from generation'),
@@ -322,7 +351,9 @@ class ImageGenerationCoordinator {
 
       if (identical(_activeRun, handle)) _activeRun = null;
     } finally {
-      _apiService.releaseCancellationLease(handle.requestLease);
+      if (paidRequest == null) {
+        _apiService.releaseCancellationLease(handle.requestLease);
+      }
     }
   }
 
@@ -360,6 +391,28 @@ class ImageGenerationCoordinator {
     required bool nonStreamOnly,
     required bool retryStreamFailures,
   }) async* {
+    final paid = paidRequest;
+    if (paid != null) {
+      if (_aborted(handle)) return;
+      final cancellation = CancelToken();
+      _paidCancellation = cancellation;
+      try {
+        final images = await paid(params, cancellation);
+        if (_aborted(handle)) return;
+        if (images.isEmpty || images.length > params.nSamples) {
+          throw StateError('Invalid paid generation result count');
+        }
+        yield _RequestSignal.result(_RequestResult(images: images));
+      } catch (_) {
+        if (!cancellation.isCancelled) rethrow;
+        handle.cancellation.cancel();
+      } finally {
+        if (identical(_paidCancellation, cancellation)) {
+          _paidCancellation = null;
+        }
+      }
+      return;
+    }
     DateTime? concurrencyDeadline;
     final startWithFallback = nonStreamOnly || !command.streamPreviewEnabled;
     var mode = startWithFallback ? _RequestMode.fallback : _RequestMode.stream;

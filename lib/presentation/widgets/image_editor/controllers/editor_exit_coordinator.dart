@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../common/app_toast.dart';
@@ -110,13 +111,19 @@ class EditorExitCoordinator {
         );
       }
     } catch (e, stack) {
-      AppLogger.e('Failed to export editor result', e, stack, 'ImageEditor');
+      if (e is! LfnProtectedImageException) {
+        AppLogger.e('Failed to export editor result', e, stack, 'ImageEditor');
+      }
       if (isMounted() && context.mounted && loadingDialogShown) {
         Navigator.of(context, rootNavigator: true).pop();
       }
 
       if (isMounted() && context.mounted) {
-        AppToast.error(context, context.l10n.editor_exportFailed(e));
+        if (e is LfnProtectedImageException) {
+          AppToast.warning(context, context.l10n.lfnArtifactsProtected);
+        } else {
+          AppToast.error(context, context.l10n.editor_exportFailed(e));
+        }
       }
     }
   }

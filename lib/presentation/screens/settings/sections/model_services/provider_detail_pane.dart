@@ -6,6 +6,7 @@ import '../../../../../data/models/prompt_assistant/prompt_assistant_models.dart
 import '../../../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../../../widgets/common/heading_semantics.dart';
 import '../../../../widgets/common/provider_icon.dart';
+import '../../../../agent_chat/widgets/agent_text_service_binding.dart';
 import 'provider_connection_card.dart';
 import 'provider_editing.dart';
 import 'provider_models_card.dart';
@@ -26,6 +27,7 @@ class ProviderDetailPane extends StatelessWidget {
         const SizedBox(height: 12),
         ProviderConnectionCard(provider: provider),
         const SizedBox(height: 16),
+        AgentTextServiceBinding(provider: provider),
         ProviderModelsCard(provider: provider),
       ],
     );

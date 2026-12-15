@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_driver/driver_extension.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:tray_manager/tray_manager.dart';
@@ -431,7 +430,10 @@ Future<_DesktopWindowConfiguration?> _prepareDesktopWindow() async {
             ? TitleBarStyle.hidden
             : TitleBarStyle.normal,
         windowButtonVisibility: !Platform.isWindows,
-        title: 'NAI Launcher',
+        // Windows 原生单实例唤醒按此标题查找窗口；可见标题由 Flutter 绘制。
+        title: Platform.isWindows
+            ? 'Love for NAI'
+            : _getLocalizedStrings().app_title,
       ),
       restorePlan: restorePlan,
       stateController: stateController,
@@ -451,8 +453,8 @@ Future<bool> _initializeSystemTray() async {
           ? 'assets/icons/app_icon.ico'
           : 'assets/icons/tray_icon.png',
     );
-    await trayManager.setToolTip('NAI Launcher');
     final l10n = _getLocalizedStrings();
+    await trayManager.setToolTip(l10n.app_title);
     await trayManager.setContextMenu(
       Menu(
         items: [
@@ -536,34 +538,38 @@ Future<void> _runDeferredStartup(
   await _runNonFatalStartupStep('Share temp files cleanup', () async {
     final removed = await ShareTempDirectories.sweepPreviousRuns(launchedAt);
     if (removed > 0) {
-      AppLogger.i('Removed $removed share temp entries from earlier runs', 'Main');
+      AppLogger.i(
+        'Removed $removed share temp entries from earlier runs',
+        'Main',
+      );
     }
   });
 }
 
-void main() {
-  final bootstrap = runZonedGuarded<Future<void>>(_bootstrapApplication, (
-    error,
-    stackTrace,
-  ) {
-    AppErrorReporter.reportError(
-      error,
-      stackTrace,
-      source: 'runZonedGuarded',
-      fatal: true,
-    );
-  });
+void main() => runLauncher();
+
+/// Initialize the binding and call runApp inside the same guarded zone.
+void runLauncher({VoidCallback? beforeBinding}) {
+  final bootstrap = runZonedGuarded<Future<void>>(
+    () => _bootstrapApplication(beforeBinding),
+    (error, stackTrace) {
+      AppErrorReporter.reportError(
+        error,
+        stackTrace,
+        source: 'runZonedGuarded',
+        fatal: true,
+      );
+    },
+  );
   if (bootstrap != null) {
     unawaited(bootstrap);
   }
 }
 
-Future<void> _bootstrapApplication() async {
+Future<void> _bootstrapApplication(VoidCallback? beforeBinding) async {
   // 单实例运行，早于此刻的分享临时文件都属于之前异常退出的进程。
   final launchedAt = DateTime.now();
-  if (const bool.fromEnvironment('ENABLE_FLUTTER_DRIVER')) {
-    enableFlutterDriverExtension(enableTextEntryEmulation: false);
-  }
+  beforeBinding?.call();
   WidgetsFlutterBinding.ensureInitialized();
   if (Platform.isWindows) LauncherWindowsSecureStorage.register();
   WindowsClipboardHistoryKeyFix.instance.install();

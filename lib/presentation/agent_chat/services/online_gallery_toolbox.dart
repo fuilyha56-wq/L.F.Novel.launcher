@@ -16,6 +16,12 @@ import 'online_gallery_resource_identity.dart';
 import 'online_gallery_view_json.dart';
 import 'toolbox_json.dart';
 
+// LFN is a scoped, no-store gallery. Portable Agent attachments cannot
+// represent its account and publication scope, so never advertise or accept it.
+final _agentGallerySources = GallerySourceId.values.where(
+  (source) => source != GallerySourceId.lfn,
+);
+
 /// Source-capability-aware tools for browsing and resolving online gallery works.
 class OnlineGalleryToolbox {
   OnlineGalleryToolbox(this._ref);
@@ -39,7 +45,7 @@ class OnlineGalleryToolbox {
     executeFn: (_, __) async => agentToolJsonResult({
       'ok': true,
       'sources': [
-        for (final source in GallerySourceId.values) _capabilitiesJson(source),
+        for (final source in _agentGallerySources) _capabilitiesJson(source),
       ],
     }),
   );
@@ -60,7 +66,7 @@ class OnlineGalleryToolbox {
       properties: {
         'source': {
           'type': 'string',
-          'enum': GallerySourceId.values.map((value) => value.key).toList(),
+          'enum': _agentGallerySources.map((value) => value.key).toList(),
           'description':
               'Defaults to danbooru when omitted; explicit valid values select their matching adapter.',
         },
@@ -193,6 +199,12 @@ class OnlineGalleryToolbox {
         }
         throwIfAborted(signal);
         var state = _ref.read(onlineGalleryNotifierProvider);
+        if (state.activeSourceId != source) {
+          return agentToolError(
+            'pagination_scope_changed',
+            'The gallery source has changed.',
+          );
+        }
         if (state.errorCode != null || state.error != null) {
           return agentToolError(
             state.errorCode?.name ?? 'gallery_error',
@@ -205,6 +217,12 @@ class OnlineGalleryToolbox {
             await notifier.loadMore();
             throwIfAborted(signal);
             state = _ref.read(onlineGalleryNotifierProvider);
+            if (state.activeSourceId != source) {
+              return agentToolError(
+                'pagination_scope_changed',
+                'The gallery source has changed.',
+              );
+            }
             if (state.errorCode != null || state.error != null) {
               return agentToolError(
                 state.errorCode?.name ?? 'gallery_error',
@@ -226,6 +244,14 @@ class OnlineGalleryToolbox {
           }
         }
         throwIfAborted(signal);
+        if (state.posts
+            .take(limit)
+            .any((item) => item.sourceId == GallerySourceId.lfn)) {
+          return agentToolError(
+            'pagination_scope_changed',
+            'The gallery source has changed.',
+          );
+        }
         return agentToolJsonResult({
           'ok': true,
           'source': source.key,
@@ -256,7 +282,7 @@ class OnlineGalleryToolbox {
       properties: {
         'source': {
           'type': 'string',
-          'enum': GallerySourceId.values.map((value) => value.key).toList(),
+          'enum': _agentGallerySources.map((value) => value.key).toList(),
           'description':
               'Defaults to danbooru when omitted; explicit valid values select their matching adapter.',
         },
@@ -491,7 +517,7 @@ GallerySourceId? _browseSource(dynamic value) =>
     value == null ? GallerySourceId.danbooru : _source(value);
 
 GallerySourceId? _source(dynamic value) =>
-    GallerySourceId.values.where((source) => source.key == value).firstOrNull;
+    _agentGallerySources.where((source) => source.key == value).firstOrNull;
 
 Map<String, dynamic> _capabilitiesJson(GallerySourceId source) {
   final value = source.capabilities;
@@ -637,7 +663,7 @@ Map<String, dynamic> _rawMetadataJson(String? raw) {
 final _identityProperties = <String, dynamic>{
   'source': {
     'type': 'string',
-    'enum': GallerySourceId.values.map((value) => value.key).toList(),
+    'enum': _agentGallerySources.map((value) => value.key).toList(),
   },
   'work_id': {'type': 'string'},
 };

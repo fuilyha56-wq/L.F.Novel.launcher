@@ -5,24 +5,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/image_share_sanitizer.dart';
 import '../../core/watermark/watermark_render_service.dart';
+import '../../data/services/lfn/artifacts/lfn_artifacts.dart';
 import 'share_image_settings_provider.dart';
 import 'watermark_settings_provider.dart';
 
-/// A snapshot of the saved watermark, independent of the metadata policy.
+/// Source identity and actual strip/raw mode are part of the transfer cache's
+/// outer key. This component identifies the saved non-LFN rendering snapshot.
 final copyDragWatermarkProvider = Provider<ShareImageTransform?>((ref) {
   final enabled = ref.watch(
     shareImageSettingsProvider.select((s) => s.watermarkForCopyAndDrag),
   );
   if (!enabled) return null;
-
   final state = ref.watch(watermarkSettingsProvider);
-  final logoService = ref.watch(watermarkLogoServiceProvider);
+  final library = state.library;
   final cacheKey = sha256
       .convert(
         utf8.encode(
           jsonEncode([
-            state.configuration.encode(),
-            state.localLogoPath,
+            'watermark:local-non-lfn:v2',
+            library?.revision,
+            library?.active.toJson() ?? state.configuration.toJson(),
+            if (library == null) state.localLogoPath,
             state.loadIssue?.name,
           ]),
         ),
@@ -32,24 +35,14 @@ final copyDragWatermarkProvider = Provider<ShareImageTransform?>((ref) {
   return ShareImageTransform(
     cacheKey: cacheKey,
     apply: (image, {required stripMetadata}) async {
-      if (state.loadIssue != null) {
-        throw const WatermarkRenderException(
-          'The saved watermark settings cannot be loaded. Save the defaults again.',
-        );
+      if (await LfnArtifacts.isProtected(image.bytes)) {
+        throw const WatermarkRenderException('Protected or unknown source.');
       }
-      final logoPath = state.localLogoPath;
-      final logo = state.configuration.logoStyle.enabled
-          ? await logoService.readValidated(logoPath ?? '')
-          : null;
-      final result = await WatermarkRenderService.render(
-        WatermarkRenderRequest(
-          sourceBytes: image.bytes,
-          sourceFileName: image.fileName,
-          settings: state.configuration,
-          logoBytes: logo,
-          // The editor's own preservation setting must not override sharing.
-          preserveMetadata: !stripMetadata,
-        ),
+      final result = await state.renderCopy(
+        image.bytes,
+        fileName: image.fileName,
+        // The editor's own preservation setting must not override sharing.
+        preserveMetadata: !stripMetadata,
       );
       return SanitizedShareImage(
         bytes: result.bytes,

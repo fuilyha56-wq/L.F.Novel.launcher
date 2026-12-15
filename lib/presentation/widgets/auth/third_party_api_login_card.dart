@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/nai_api_endpoint.dart';
 import '../../../core/utils/localization_extension.dart';
-import '../../../data/services/account_manager_provider.dart';
 import '../../../data/services/auth_provider.dart';
 import '../../../core/services/auth_error_service.dart';
 import '../common/floating_label_input.dart';
@@ -253,34 +252,13 @@ class _ThirdPartyApiLoginCardState
     final nickname = _nicknameController.text.trim();
 
     final authNotifier = ref.read(authNotifierProvider.notifier);
-    final accountNotifier = ref.read(accountManagerNotifierProvider.notifier);
-
     final success = await authNotifier.loginWithThirdPartyToken(
       token,
       apiEndpoint: endpoint,
       displayName: nickname,
+      saveAccount: true,
     );
-
-    if (!success) return;
-
-    final account = await accountNotifier.addAccount(
-      identifier: endpoint.mainBaseUrl,
-      token: token,
-      nickname: nickname,
-      setAsDefault: true,
-      apiEndpoint: endpoint,
-    );
-
-    await authNotifier.loginWithThirdPartyToken(
-      token,
-      apiEndpoint: endpoint,
-      accountId: account.id,
-      displayName: account.displayName,
-    );
-
-    if (mounted) {
-      widget.onLoginSuccess?.call();
-    }
+    if (success && mounted) widget.onLoginSuccess?.call();
   }
 
   String _getErrorMessage(AuthErrorCode? errorCode) {

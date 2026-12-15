@@ -41,6 +41,26 @@ String detailGenerationError(BuildContext context, String message) {
   String message,
 ) {
   final l10n = context.l10n;
+  if (message.startsWith('LFN: ')) {
+    final code = message.substring(5).split(' ').first;
+    final hint = switch (code) {
+      'original' || 'protected_input' => l10n.lfnArtifactsProtected,
+      'focused_crop' => l10n.lfnPayCrop,
+      'model_unavailable' => l10n.lfnModelsSelect,
+      'tiled_pricing' => l10n.lfnPayUnavailable,
+      'ambiguous_billing' => l10n.lfnPayAmbiguous,
+      'tiled_balance' => l10n.lfnPayInsufficient,
+      'quote_changed' => l10n.lfnPayChanged,
+      'unsupported_parameters' => l10n.lfnPayUnsupported,
+      'save_failed' => l10n.lfnPaySaveFailed,
+      'partial_generation' => l10n.lfnPayPartial,
+      'unauthenticated' ||
+      'expired' ||
+      'session_changed' => l10n.settings_goToLoginPage,
+      _ => l10n.lfnPayUnknown,
+    };
+    return (l10n.generation_generationFailed, hint);
+  }
   if (PreciseReferenceLimitException.matches(message)) {
     return (
       l10n.preciseRef_limitExceeded(

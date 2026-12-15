@@ -401,6 +401,11 @@ class _OnlineGalleryScreenState extends ConsumerState<OnlineGalleryScreen>
             value.dateRangeEnd,
           ),
           cache: value.currentCache,
+          lfn: (
+            value.lfnScope,
+            value.activeLfnActivity,
+            value.lfnActivityChanged,
+          ),
           aiTagConfig: value.aiTagConfig,
           random: (value.randomEnabled, value.randomSession),
           artistHunt: value.artistHuntEnabled,
@@ -420,7 +425,9 @@ class _OnlineGalleryScreenState extends ConsumerState<OnlineGalleryScreen>
       onlineGalleryNotifierProvider.select((value) => value.notice),
       (previous, next) {
         if (next == null || next == previous) return;
-        if (next == OnlineGalleryNotice.gelbooruCredentialsInvalid) {
+        if (next == OnlineGalleryNotice.lfnNoActivities) {
+          AppToast.info(context, context.l10n.lfnGalleryNoEvents);
+        } else if (next == OnlineGalleryNotice.gelbooruCredentialsInvalid) {
           AppToast.warning(
             context,
             context.l10n.onlineGallery_gelbooruCredentialsInvalid,

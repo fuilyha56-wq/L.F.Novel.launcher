@@ -17,6 +17,8 @@ abstract final class AppRoutes {
   static const String tagLibraryPage = '/tag-library';
   static const String vibeLibrary = '/vibe-library';
   static const String preciseRefLibrary = '/precise-ref-library';
+  static const String tiledUpscale = '/tiled-upscale';
+  static const String creatorStudio = '/creator-studio';
 }
 
 /// 应用路由名称。
@@ -34,6 +36,8 @@ abstract final class AppRouteNames {
   static const String tagLibraryPage = 'tagLibraryPage';
   static const String vibeLibrary = 'vibeLibrary';
   static const String preciseRefLibrary = 'preciseRefLibrary';
+  static const String tiledUpscale = 'tiledUpscale';
+  static const String creatorStudio = 'creatorStudio';
 }
 
 String? resolveAuthRedirect({

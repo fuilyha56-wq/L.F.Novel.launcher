@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/services/dlss/dlss_options.dart';
 import '../../adaptive/adaptive_presenter.dart';
@@ -18,18 +19,21 @@ import '../settings/settings_screen.dart';
 import '../settings/settings_section.dart';
 import 'dlss_environment_card.dart';
 
-Future<void> showDlssEnhancement(BuildContext context, Uint8List bytes) =>
-    AdaptivePresenter.showForm<void>(
-      context: context,
-      title: context.l10n.dlss_title,
-      dialogWidth: 1200,
-      expandCompact: true,
-      barrierDismissible: false,
-      builder: (context, scrollController) => DlssEnhancementPanel(
-        source: bytes,
-        scrollController: scrollController,
-      ),
-    );
+Future<void> showDlssEnhancement(BuildContext context, Uint8List bytes) async {
+  if (LfnImageContainer.inspect(bytes).hasMarker) {
+    AppToast.warning(context, context.l10n.lfnArtifactsProtected);
+    return;
+  }
+  await AdaptivePresenter.showForm<void>(
+    context: context,
+    title: context.l10n.dlss_title,
+    dialogWidth: 1200,
+    expandCompact: true,
+    barrierDismissible: false,
+    builder: (context, scrollController) =>
+        DlssEnhancementPanel(source: bytes, scrollController: scrollController),
+  );
+}
 
 class DlssEnhancementPanel extends ConsumerStatefulWidget {
   const DlssEnhancementPanel({

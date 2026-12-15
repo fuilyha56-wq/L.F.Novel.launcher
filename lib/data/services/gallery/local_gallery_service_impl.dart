@@ -71,6 +71,25 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
   Future<List<File>>? _initializing;
   bool _isInitialized = false;
 
+  bool _cachedStartup = false;
+
+  void configureStartupCache(void Function(List<LocalImageRecord>)? onPreview) {
+    _cachedStartup = true;
+    _repository.cacheRootIndex = true;
+    _repository.onPreview = onPreview;
+    _scanCoordinator.takeFileStats = _repository.takeStats;
+    _scanCoordinator.isCompleteListing = _repository.isCompleteListing;
+    _scanCoordinator.needsMetadataScan = _repository.needsMetadataScan;
+  }
+
+  GalleryDirectorySnapshot? get lastListing =>
+      _cachedStartup ? _repository.lastListing : null;
+
+  int? pageContaining(String path, int size) {
+    final index = _query.allFiles.indexWhere((file) => file.path == path);
+    return index < 0 ? null : index ~/ size;
+  }
+
   @override
   bool get isInitialized => _isInitialized;
   @override
@@ -223,14 +242,8 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     final favorites = await _repository.queryFavoriteImages(
       limit: totalFavorites,
     );
-    final visiblePaths = {
-      for (final file in _query.allFiles) galleryFilePathKey(file.path),
-    };
     return favorites
-        .where(
-          (record) =>
-              visiblePaths.contains(galleryFilePathKey(record.filePath)),
-        )
+        .where((record) => _query.containsPath(record.filePath))
         .length;
   }
 
@@ -351,6 +364,7 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
 
   @override
   Future<void> dispose() async {
+    if (_cachedStartup) _repository.invalidateListing();
     _isInitialized = false;
     _query.clear();
   }

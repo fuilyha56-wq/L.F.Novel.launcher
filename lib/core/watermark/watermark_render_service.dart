@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../../data/models/watermark/watermark_preset.dart';
 import '../../data/models/watermark/watermark_settings.dart';
+import '../../data/services/lfn/artifacts/lfn_artifacts.dart';
 import '../derivatives/derivative_metadata_transfer.dart';
 import '../derivatives/derivative_registry.dart';
 import '../derivatives/derivative_render.dart';
@@ -28,11 +30,15 @@ class WatermarkRenderRequest {
     required this.settings,
     required this.preserveMetadata,
     this.logoBytes,
+    this.preset,
+    this.assets = const {},
     this.sourceFileName = 'image.png',
   });
 
   final Uint8List sourceBytes;
   final Uint8List? logoBytes;
+  final WatermarkPreset? preset;
+  final Map<String, Uint8List> assets;
   final WatermarkSettings settings;
   final bool preserveMetadata;
   final String sourceFileName;
@@ -110,19 +116,30 @@ class WatermarkRenderService {
   }) async {
     final token = cancellationToken ?? DerivativeRenderCancellationToken();
     token.throwIfCancelled();
-    if (!request.settings.textStyle.enabled &&
-        !request.settings.logoStyle.enabled) {
+    // This must precede decoding, sanitizing, and metadata transfer, even for
+    // callers that bypass the UI. No trusted visible-mark region exists yet.
+    if (await LfnArtifacts.isProtected(request.sourceBytes)) {
+      throw const WatermarkRenderException('Protected or unknown source.');
+    }
+    token.throwIfCancelled();
+    final preset =
+        request.preset ??
+        WatermarkPreset.fromV1(request.settings, assetId: 'logo');
+    if (!preset.layers.any((l) => l.visible)) {
       throw const WatermarkRenderException(
         'Enable at least one watermark layer before saving.',
       );
     }
-
+    final assets = request.preset == null
+        ? <String, Uint8List>{
+            if (request.logoBytes case final bytes?) 'logo': bytes,
+          }
+        : Map<String, Uint8List>.unmodifiable(request.assets);
     ui.ImmutableBuffer? sourceBuffer;
     ui.ImageDescriptor? sourceDescriptor;
     ui.Codec? sourceCodec;
-    ui.Codec? logoCodec;
+    final logos = <String, ui.Image>{};
     ui.Image? sourceImage;
-    ui.Image? logoImage;
     ui.Image? outputImage;
     try {
       sourceBuffer = await ui.ImmutableBuffer.fromUint8List(
@@ -151,23 +168,27 @@ class WatermarkRenderService {
       sourceImage = (await sourceCodec.getNextFrame()).image;
       token.throwIfCancelled();
 
-      final logoBytes = request.logoBytes;
-      if (request.settings.logoStyle.enabled) {
-        if (logoBytes == null || logoBytes.isEmpty) {
+      final luminance = <String, WatermarkLogoLuminance?>{};
+      var pixelsLeft = 32000000;
+      for (final layer in preset.visibleLogos) {
+        final id = layer.assetId;
+        final bytes = assets[id];
+        if (id == null || bytes == null || bytes.isEmpty) {
           throw const WatermarkRenderException(
             'The selected logo is missing. Choose the logo again.',
           );
         }
-        logoCodec = await ui.instantiateImageCodec(logoBytes);
-        if (logoCodec.frameCount != 1) {
-          throw const WatermarkRenderException(
-            'Animated logos are not supported. Choose a static image.',
-          );
+        if (!logos.containsKey(id)) {
+          final logo = await _decodeLogo(bytes, pixelsLeft);
+          logos[id] = logo;
+          pixelsLeft -= logo.width * logo.height;
+          token.throwIfCancelled();
         }
-        logoImage = (await logoCodec.getNextFrame()).image;
-        token.throwIfCancelled();
+        if (layer.autoTone && !luminance.containsKey(id)) {
+          luminance[id] = await WatermarkLogoLuminance.fromImage(logos[id]!);
+          token.throwIfCancelled();
+        }
       }
-
       final width = sourceImage.width;
       final height = sourceImage.height;
       if (width <= 0 || height <= 0) {
@@ -176,36 +197,47 @@ class WatermarkRenderService {
         );
       }
       final canvasSize = ui.Size(width.toDouble(), height.toDouble());
-      final decision = await _decideAutoAdjust(
-        request,
-        canvasSize: canvasSize,
-        logo: logoImage,
-      );
+      final decision = preset.usesSourceAnalysis
+          ? WatermarkScene.decidePreset(
+              canvasSize: canvasSize,
+              preset: preset,
+              logos: logos,
+              luminance: luminance,
+              analysis: await WatermarkSourceAnalysis.fromEncoded(
+                request.sourceBytes,
+              ),
+            )
+          : WatermarkAutoDecision.none;
       token.throwIfCancelled();
       final recorder = ui.PictureRecorder();
-      final canvas = ui.Canvas(recorder);
-      canvas.drawImage(sourceImage, ui.Offset.zero, ui.Paint());
-      WatermarkScene.paint(
-        canvas: canvas,
-        canvasSize: canvasSize,
-        settings: request.settings,
-        logo: logoImage,
-        decision: decision,
-      );
-      final picture = recorder.endRecording();
       try {
-        outputImage = await picture.toImage(width, height);
+        final canvas = ui.Canvas(recorder);
+        canvas.drawImage(sourceImage, ui.Offset.zero, ui.Paint());
+        WatermarkScene.paintPreset(
+          canvas: canvas,
+          canvasSize: canvasSize,
+          preset: preset,
+          logos: logos,
+          decision: decision,
+        );
+        final picture = recorder.endRecording();
+        try {
+          token.throwIfCancelled();
+          outputImage = await picture.toImage(width, height);
+        } finally {
+          picture.dispose();
+        }
       } finally {
-        picture.dispose();
+        if (recorder.isRecording) recorder.endRecording().dispose();
       }
       sourceImage.dispose();
       sourceImage = null;
-      logoImage?.dispose();
-      logoImage = null;
+      for (final image in logos.values) {
+        image.dispose();
+      }
+      logos.clear();
       sourceCodec.dispose();
       sourceCodec = null;
-      logoCodec?.dispose();
-      logoCodec = null;
       token.throwIfCancelled();
       final byteData = await outputImage.toByteData(
         format: ui.ImageByteFormat.png,
@@ -255,39 +287,45 @@ class WatermarkRenderService {
       );
     } finally {
       outputImage?.dispose();
-      logoImage?.dispose();
+      for (final image in logos.values) {
+        image.dispose();
+      }
       sourceImage?.dispose();
-      logoCodec?.dispose();
       sourceCodec?.dispose();
       sourceDescriptor?.dispose();
       sourceBuffer?.dispose();
     }
   }
 
-  static Future<WatermarkAutoDecision> _decideAutoAdjust(
-    WatermarkRenderRequest request, {
-    required ui.Size canvasSize,
-    ui.Image? logo,
-  }) async {
-    final settings = request.settings;
-    if (!settings.usesSourceAnalysis) return WatermarkAutoDecision.none;
-    final analysis = await WatermarkSourceAnalysis.fromEncoded(
-      request.sourceBytes,
-    );
-    final logoBytes = request.logoBytes;
-    final logoLuminance =
-        settings.logoStyle.enabled &&
-            settings.logoStyle.autoTone &&
-            logoBytes != null
-        ? await WatermarkLogoLuminance.fromEncoded(logoBytes)
-        : null;
-    return WatermarkScene.decide(
-      canvasSize: canvasSize,
-      settings: settings,
-      analysis: analysis,
-      logo: logo,
-      logoLuminance: logoLuminance,
-    );
+  static Future<ui.Image> _decodeLogo(Uint8List bytes, int pixelsLeft) async {
+    if (bytes.length > 32 * 1024 * 1024 ||
+        await LfnArtifacts.isProtected(bytes)) {
+      throw const WatermarkRenderException('Invalid or protected logo.');
+    }
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
+    try {
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      if (descriptor.width > 8192 ||
+          descriptor.height > 8192 ||
+          descriptor.width * descriptor.height > pixelsLeft) {
+        throw const WatermarkRenderException(
+          'The combined logo size exceeds the rendering limit.',
+        );
+      }
+      codec = await descriptor.instantiateCodec();
+      if (codec.frameCount != 1) {
+        throw const WatermarkRenderException(
+          'Animated logos are not supported.',
+        );
+      }
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer.dispose();
+    }
   }
 
   static Future<DerivativeMetadataTransfer> _preserveMetadata(

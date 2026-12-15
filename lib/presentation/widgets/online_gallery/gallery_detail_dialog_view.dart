@@ -267,8 +267,17 @@ class _GalleryDetailHeader extends StatelessWidget {
           ),
       ],
     );
+    final media = viewModel.currentMedia;
+    final outputs = media != null &&
+            media.mediaType == 'image' &&
+            media.downloadUrl.isNotEmpty &&
+            galleryMediaHasOriginal(media) &&
+            !viewModel.downloadActionPending
+        ? actions.imageOutputs?.call(media)
+        : null;
     final headerActions = [
       _favoriteButton(context),
+      if (outputs != null && !outputs.isEmpty) outputs.button(context),
       IconButton(
         onPressed: viewModel.hasSourceUrl ? actions.openSource : null,
         icon: const Icon(Icons.open_in_new),

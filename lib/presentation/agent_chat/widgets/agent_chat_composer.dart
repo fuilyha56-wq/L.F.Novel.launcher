@@ -822,7 +822,8 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
   }
 
   Widget _attachmentCards() {
-    final imageCount = controller.pendingImages.length;
+    final images = controller.pendingImages;
+    final imageCount = images.length;
     return SizedBox(
       key: const ValueKey('agent-chat-attachment-strip'),
       height: viewData.compactWidth ? 66 : 58,
@@ -834,7 +835,7 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
         itemBuilder: (context, index) {
           if (index < imageCount) {
             return AgentChatPendingImageCard(
-              image: controller.pendingImages[index],
+              image: images[index],
               compactLayout: viewData.compactWidth,
               onRemove: () => controller.removePendingImage(index),
             );

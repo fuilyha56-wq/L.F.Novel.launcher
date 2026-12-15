@@ -11,6 +11,7 @@ import '../../../../providers/mosaic_settings_provider.dart';
 import '../../../../providers/watermark_settings_provider.dart';
 import '../../animated_favorite_button.dart';
 import '../../card_action_buttons.dart';
+import '../../image_output_actions.dart';
 import '../../menu_action_label.dart';
 import '../image_detail_data.dart';
 
@@ -29,6 +30,8 @@ class DetailTopBar extends StatelessWidget {
   final VoidCallback? onSave;
   final VoidCallback? onSaveAs;
   final VoidCallback? onCopyImage;
+  final VoidCallback? onSaveClean;
+  final VoidCallback? onPublishLfn;
   final VoidCallback? onShare;
   final VoidCallback? onWatermark;
   final VoidCallback? onMosaic;
@@ -53,6 +56,8 @@ class DetailTopBar extends StatelessWidget {
     this.onSave,
     this.onSaveAs,
     this.onCopyImage,
+    this.onSaveClean,
+    this.onPublishLfn,
     this.onShare,
     this.onWatermark,
     this.onMosaic,
@@ -102,13 +107,16 @@ class DetailTopBar extends StatelessWidget {
                 children: [
                   Text(
                     '${currentIndex + 1} / $totalImages',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  if (metadata?.model != null)
+                  if (metadata?.model != null &&
+                      MediaQuery.textScalerOf(context).scale(1) <= 1.1)
                     Text(
                       metadata!.model!,
                       maxLines: 1,
@@ -134,6 +142,8 @@ class DetailTopBar extends StatelessWidget {
                 onSave: onSave,
                 onSaveAs: onSaveAs,
                 onCopyImage: onCopyImage,
+                onSaveClean: onSaveClean,
+                onPublishLfn: onPublishLfn,
                 onShare: onShare,
                 onWatermark: onWatermark,
                 onMosaic: onMosaic,
@@ -159,7 +169,6 @@ enum _DetailOverflowAction {
   reuse,
   imageToImage,
   reversePrompt,
-  copy,
   watermark,
   mosaic,
   addToAlbum,
@@ -177,6 +186,8 @@ class _DetailTopBarActions extends ConsumerWidget {
     this.onSave,
     this.onSaveAs,
     this.onCopyImage,
+    this.onSaveClean,
+    this.onPublishLfn,
     this.onShare,
     this.onWatermark,
     this.onMosaic,
@@ -196,6 +207,8 @@ class _DetailTopBarActions extends ConsumerWidget {
   final VoidCallback? onSave;
   final VoidCallback? onSaveAs;
   final VoidCallback? onCopyImage;
+  final VoidCallback? onSaveClean;
+  final VoidCallback? onPublishLfn;
   final VoidCallback? onShare;
   final VoidCallback? onWatermark;
   final VoidCallback? onMosaic;
@@ -255,6 +268,11 @@ class _DetailTopBarActions extends ConsumerWidget {
         : null;
     final canSaveAs = currentImage.showSaveAsButton && onSaveAs != null;
 
+    final outputs = ImageOutputActions(
+      copy: onCopyImage,
+      saveClean: onSaveClean,
+      publishLfn: onPublishLfn,
+    );
     if (compact) {
       final overflowActions = <PopupMenuEntry<_DetailOverflowAction>>[
         if (veryCompact && currentImage.showSaveButton && onSave != null)
@@ -321,14 +339,7 @@ class _DetailTopBarActions extends ConsumerWidget {
               title: Text(l10n.detail_sendToReversePrompt),
             ),
           ),
-        if (onCopyImage != null)
-          PopupMenuItem(
-            value: _DetailOverflowAction.copy,
-            child: ListTile(
-              leading: const Icon(Icons.copy),
-              title: Text(l10n.shortcut_action_copy_image),
-            ),
-          ),
+        ...outputs.entries<_DetailOverflowAction>(context),
         if (onToggleZoomLock != null)
           PopupMenuItem(
             value: _DetailOverflowAction.toggleZoomLock,
@@ -428,9 +439,6 @@ class _DetailTopBarActions extends ConsumerWidget {
                   case _DetailOverflowAction.reversePrompt:
                     onSendToReversePrompt?.call();
                     break;
-                  case _DetailOverflowAction.copy:
-                    onCopyImage?.call();
-                    break;
                   case _DetailOverflowAction.watermark:
                     onWatermark?.call();
                     break;
@@ -515,7 +523,12 @@ class _DetailTopBarActions extends ConsumerWidget {
             onPressed: onSendToReversePrompt,
             tooltip: l10n.detail_sendToReversePrompt,
           ),
-        if (onCopyImage != null)
+        if (outputs.hasExtra)
+          outputs.button(
+            context,
+            foreground: ImageOverlayControlStyle.foreground,
+          )
+        else if (onCopyImage != null)
           IconButton(
             icon: const Icon(Icons.copy, color: Colors.white),
             onPressed: onCopyImage,

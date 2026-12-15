@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/models/online_gallery/gallery_source.dart';
 import 'gallery_detail_models.dart';
 
 class GalleryDetailActionRail extends StatefulWidget {
@@ -87,8 +88,11 @@ class _GalleryDetailActionRailState extends State<GalleryDetailActionRail> {
         id: 'copy',
         icon: Icons.copy_all_outlined,
         label: viewModel.labels.copyPrompt,
-        onPressed:
-            viewModel.hasCopyableContent || viewModel.item.tags.isNotEmpty
+        onPressed: viewModel.item.sourceId == GallerySourceId.lfn
+            ? viewModel.canUseGenerationActions
+                  ? () => actions.copyPrompt(media)
+                  : null
+            : viewModel.hasCopyableContent || viewModel.item.tags.isNotEmpty
             ? () => actions.copyPrompt(media)
             : null,
       ),

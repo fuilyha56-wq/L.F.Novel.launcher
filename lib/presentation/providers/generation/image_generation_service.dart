@@ -55,11 +55,13 @@ class ImageGenerationService {
     ],
     Future<void> Function(Duration) delay = Future<void>.delayed,
     this.streamPreviewEnabled = true,
+    PaidImageRequest? paidRequest,
     ImagePostprocessor? postprocess,
     void Function(Object)? onPostprocessError,
   }) : _apiService = apiService,
        _coordinator = ImageGenerationCoordinator(
          apiService: apiService,
+         paidRequest: paidRequest,
          retryDelays: retryDelays,
          delay: delay,
          postprocess: postprocess,
@@ -81,7 +83,7 @@ class ImageGenerationService {
     final run = _activeRun;
     if (run != null) {
       _coordinator.cancel(run);
-    } else {
+    } else if (_coordinator.paidRequest == null) {
       _apiService.cancelGeneration();
     }
   }
@@ -200,6 +202,8 @@ class ImageGenerationService {
                 .map(
                   (image) => GeneratedImage.create(
                     image,
+                    preserveOriginalBytesOnSave:
+                        _coordinator.paidRequest != null,
                     width: params.width,
                     height: params.height,
                   ),
@@ -231,6 +235,9 @@ class ImageGenerationService {
           vibeEncodings: encodings,
           isCancelled: true,
         );
+      }
+      if (error != null && _coordinator.paidRequest != null) {
+        return ImageGenerationResult(images: images, error: error.toString());
       }
       if (images.isEmpty && error != null) {
         return ImageGenerationResult.error(error.toString());

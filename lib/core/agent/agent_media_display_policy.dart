@@ -5,6 +5,7 @@ const Map<String, AgentToolMediaPresentation> agentToolMediaPresentation = {
   'inspect_images': AgentToolMediaPresentation.modelOnly,
   'display_images': AgentToolMediaPresentation.conversation,
   'generate_image': AgentToolMediaPresentation.conversation,
+  'tiled_upscale': AgentToolMediaPresentation.conversation,
   'submit_generation': AgentToolMediaPresentation.conversation,
 
   // Historical conversations used this tool as an explicit display action.

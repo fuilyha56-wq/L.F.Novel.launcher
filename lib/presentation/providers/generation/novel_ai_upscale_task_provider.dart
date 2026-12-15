@@ -64,7 +64,8 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
     if (state.isRunning) {
       return const NovelAiUpscaleSkipped(NovelAiUpscaleSkipReason.busy);
     }
-    if (!requireAuthenticatedAction(ref, AuthPromptReason.novelAiUpscale)) {
+    if (ref.read(authNotifierProvider).lfnSession != null ||
+        !requireAuthenticatedAction(ref, AuthPromptReason.novelAiUpscale)) {
       return const NovelAiUpscaleSkipped(
         NovelAiUpscaleSkipReason.unauthenticated,
       );

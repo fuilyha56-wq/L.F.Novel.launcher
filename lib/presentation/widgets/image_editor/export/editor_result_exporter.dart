@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui';
 
+import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/editor_compression_utils.dart';
 import '../../../../core/utils/inpaint_mask_utils.dart';
@@ -63,7 +64,30 @@ class EditorResultExporter {
     return false;
   }
 
+  // Use the pre-decoding session inputs: editor layers may already have been
+  // resized and re-encoded. Mask-only inpainting must keep the exact source
+  // for the generation provider, even when the account changes after editing.
+  Uint8List? _protectedOriginal({required bool focusOutpaint}) {
+    final mask = config.existingMask;
+    if (mask != null) LfnImageContainer.guardLegacyOutput(mask);
+    final original = config.initialImage;
+    if (original == null) return null;
+    final container = LfnImageContainer.inspect(original);
+    if (!container.hasMarker) return null;
+    if (container != LfnImageContainer.carrier ||
+        !_isInpaintMode ||
+        focusOutpaint ||
+        session.sourceWasNormalized ||
+        imageSource.hasChanges ||
+        frameController.hasOutpaintChanges ||
+        compressionController.compressionApplied) {
+      throw const LfnProtectedImageException();
+    }
+    return original.asUnmodifiableView();
+  }
+
   Future<ImageEditorResult> buildEditorResult() async {
+    final original = _protectedOriginal(focusOutpaint: false);
     final target = compressionController.activeTarget;
     final compressionApplied = compressionController.compressionApplied;
     final hasCanvasImageChanges =
@@ -112,7 +136,7 @@ class EditorResultExporter {
     );
 
     final inpaintSource = _isInpaintMode
-        ? await _prepareInpaintSourceAtCompressionTarget()
+        ? original ?? await _prepareInpaintSourceAtCompressionTarget()
         : null;
     final hasOutpaintChanges = frameController.hasOutpaintChanges;
 
@@ -182,6 +206,7 @@ class EditorResultExporter {
 
   /// 不裁切时交出整张画布：生成页只送取景框，结果按蒙版贴回
   Future<ImageEditorResult> buildFocusOutpaintResult() async {
+    _protectedOriginal(focusOutpaint: true);
     final target = compressionController.activeTarget;
     final compressionApplied = compressionController.compressionApplied;
     final canvas = frameController.pasteBackCanvas;

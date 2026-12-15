@@ -19,6 +19,8 @@ import '../constants/api_constants.dart';
 import '../constants/nai_model_source_fingerprints.dart';
 import '../enums/image_model_mode.dart';
 import '../enums/precise_ref_type.dart';
+import '../lfn/lfn_image_container.dart';
+import '../lfn/lfn_original_store.dart';
 import '../save_naming/image_save_naming.dart';
 import '../save_naming/save_name_context.dart';
 import 'app_logger.dart';
@@ -200,6 +202,7 @@ class ImageSaveUtils {
     bool useStealth = false,
     bool preserveExistingNovelAiMetadata = false,
   }) async {
+    LfnImageContainer.guardLegacyOutput(imageBytes);
     final existingMetadata = _extractEmbeddedPngMetadata(imageBytes);
     if (preserveExistingNovelAiMetadata &&
         await _hasReadableNovelAiMetadataOffUi(imageBytes, existingMetadata)) {
@@ -425,6 +428,11 @@ class ImageSaveUtils {
     String? preferredFileName,
     int? maxPathLength,
   }) async {
+    if (LfnImageContainer.inspect(bytes).hasMarker) {
+      final lease = await LfnOriginalLease.require(bytes);
+      final snapshot = Uint8List.fromList(bytes).asUnmodifiableView();
+      return lease.saveInGallery(snapshot, rootPath);
+    }
     final resolved = await resolveNamingContext(
       naming: naming,
       context: context,
@@ -553,6 +561,9 @@ class ImageSaveUtils {
     required bool preserveOriginalBytes,
     NaiImageMetadata? metadata,
   }) async {
+    if (LfnImageContainer.inspect(imageBytes).hasMarker) {
+      return PreparedResultImage._(imageBytes, null);
+    }
     final rebuilt =
         !preserveOriginalBytes &&
         metadata != null &&
@@ -598,7 +609,9 @@ class ImageSaveUtils {
       bytes,
     );
     final snapshot = fixedTagUsageSnapshot ?? metadata?.fixedTagUsageSnapshot;
-    if (!preserveOriginalBytes && snapshot != null) {
+    if (!preserveOriginalBytes &&
+        snapshot != null &&
+        !LfnImageContainer.inspect(bytes).hasMarker) {
       try {
         await FixedTagUsageRecordStore().record(
           contentHash: contentHash,

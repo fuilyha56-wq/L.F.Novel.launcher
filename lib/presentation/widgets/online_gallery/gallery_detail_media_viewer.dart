@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../../data/models/online_gallery/gallery_source.dart';
+import 'lfn_gallery_image.dart';
 import 'package:flutter/material.dart';
 
 import '../common/image_viewport_surface.dart';
@@ -195,27 +197,36 @@ class GalleryDetailMediaViewer extends StatelessWidget {
       maxScale: 5,
       boundaryMargin: const EdgeInsets.all(40),
       child: Center(
-        child: CachedNetworkImage(
-          key: ValueKey('$imageUrl:$index:${viewModel.imageRevision}'),
-          imageUrl: imageUrl,
-          cacheManager: OnlineGalleryImageCacheManager.instance,
-          cacheKey: onlineGalleryImageCacheKeyForUrl(imageUrl),
-          httpHeaders: onlineGalleryImageHeadersForUrl(imageUrl),
-          memCacheWidth: GalleryImageSizing.detailViewportTargetWidth(
-            MediaQuery.devicePixelRatioOf(context),
-            availableWidth,
-          ),
-          fit: BoxFit.contain,
-          placeholder: (_, __) => const SizedBox(
-            width: 36,
-            height: 36,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              color: Colors.white,
-            ),
-          ),
-          errorWidget: (_, __, ___) => _imageError(theme, media),
-        ),
+        child: viewModel.item.sourceId == GallerySourceId.lfn
+            ? LfnGalleryImage(
+                item: viewModel.item,
+                large: true,
+                decodeWidth: GalleryImageSizing.detailViewportTargetWidth(
+                  MediaQuery.devicePixelRatioOf(context),
+                  availableWidth,
+                ),
+              )
+            : CachedNetworkImage(
+                key: ValueKey('$imageUrl:$index:${viewModel.imageRevision}'),
+                imageUrl: imageUrl,
+                cacheManager: OnlineGalleryImageCacheManager.instance,
+                cacheKey: onlineGalleryImageCacheKeyForUrl(imageUrl),
+                httpHeaders: onlineGalleryImageHeadersForUrl(imageUrl),
+                memCacheWidth: GalleryImageSizing.detailViewportTargetWidth(
+                  MediaQuery.devicePixelRatioOf(context),
+                  availableWidth,
+                ),
+                fit: BoxFit.contain,
+                placeholder: (_, __) => const SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: Colors.white,
+                  ),
+                ),
+                errorWidget: (_, __, ___) => _imageError(theme, media),
+              ),
       ),
     );
   }
@@ -364,7 +375,9 @@ class GalleryDetailMediaViewer extends StatelessWidget {
                   inkAboveChild: true,
                   duration: const Duration(milliseconds: 140),
                   onTap: () => actions.moveToMedia(index),
-                  child: previewUrl.isEmpty
+                  child: viewModel.item.sourceId == GallerySourceId.lfn
+                      ? LfnGalleryImage(item: viewModel.item, decodeWidth: 128)
+                      : previewUrl.isEmpty
                       ? Icon(
                           capability.isVideo
                               ? Icons.play_circle_outline

@@ -98,6 +98,9 @@ abstract class ImageParams with _$ImageParams {
     /// 模型
     @Default(ImageModels.animeDiffusionV5Full) String model,
 
+    /// LFN billing tier; this is never part of a native NovelAI model ID.
+    @Default(false) bool lfnLimitTier,
+
     /// 图像宽度 (必须是64的倍数)
     @Default(832) int width,
 

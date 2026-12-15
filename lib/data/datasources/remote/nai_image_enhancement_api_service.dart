@@ -15,6 +15,7 @@ import '../../../core/utils/decoded_image_size.dart';
 import '../../../core/utils/exif_orientation.dart';
 import '../../../core/utils/zip_utils.dart';
 import '../../models/director/director_tool_output.dart';
+import '../../services/lfn/generation/lfn_generation_input.dart';
 
 part 'nai_image_enhancement_api_service.g.dart';
 
@@ -62,7 +63,9 @@ class NAIImageEnhancementApiService {
     int scale = 2,
     void Function(int, int)? onProgress,
   }) async {
-    final upload = await ExifOrientation.bakeToPngAsync(image);
+    final upload = await ExifOrientation.bakeToPngAsync(
+      LfnGenerationInput.snapshot(image),
+    );
     final activity = _networkActivity.acquire(
       CriticalNetworkActivityType.cloudUpscale,
     );
@@ -179,7 +182,9 @@ class NAIImageEnhancementApiService {
     required String model,
     double informationExtracted = 1.0,
   }) async {
-    final upload = await ExifOrientation.bakeToPngAsync(image);
+    final upload = await ExifOrientation.bakeToPngAsync(
+      LfnGenerationInput.snapshot(image),
+    );
     final activity = _networkActivity.acquire(
       CriticalNetworkActivityType.vibeEncoding,
     );
@@ -226,7 +231,9 @@ class NAIImageEnhancementApiService {
     String? prompt,
     int defry = 0,
   }) async {
-    final upload = await ExifOrientation.bakeToPngAsync(image);
+    final upload = await ExifOrientation.bakeToPngAsync(
+      LfnGenerationInput.snapshot(image),
+    );
     final activity = _networkActivity.acquire(
       CriticalNetworkActivityType.directorTool,
     );
@@ -320,10 +327,14 @@ class NAIImageEnhancementApiService {
     Uint8List image, {
     required String annotateType,
   }) async {
+    // WD tags are text only. Edge, pose and depth endpoints return images.
+    final input = annotateType == _annotateTypeWd
+        ? image
+        : LfnGenerationInput.snapshot(image);
     try {
       final response = await _dio.post(
         _endpointService.imageUrl(ApiConstants.annotateImageEndpoint),
-        data: {'image': base64Encode(image), 'req_type': annotateType},
+        data: {'image': base64Encode(input), 'req_type': annotateType},
         options: Options(
           responseType: annotateType == _annotateTypeWd
               ? ResponseType.json

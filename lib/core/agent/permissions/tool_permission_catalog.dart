@@ -61,6 +61,11 @@ class AgentToolPermissionCatalog {
     if (estimatedAnlas != null && estimatedAnlas < 0) {
       return AgentPermissionDecision.block;
     }
+    // This service also charges package/personal credits and uploads a local
+    // original. A zero Anlas estimate is not authority for either operation.
+    if (toolName == 'tiled_upscale') {
+      return AgentPermissionDecision.confirmCharge;
+    }
     if (estimatedAnlas == 0) return ordinaryDecision;
     return _decideCharge(
       chargeApproval: policy.chargeApproval,
@@ -183,6 +188,7 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     'start_generation_queue',
     'resume_generation_queue',
     'upscale_image',
+    'tiled_upscale',
   };
   const destructive = {
     'delete_fixed_tag',
@@ -231,7 +237,7 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     String() when toolName.contains('precise_ref') =>
       AgentPermissionDomain.preciseRefLibrary,
     String() when toolName.contains('inpaint') => AgentPermissionDomain.inpaint,
-    'upscale_image' => AgentPermissionDomain.generation,
+    'upscale_image' || 'tiled_upscale' => AgentPermissionDomain.generation,
     'queue_image_task' ||
     'get_generation_status' => AgentPermissionDomain.generationQueue,
     String() when toolName.contains('generation_queue') =>

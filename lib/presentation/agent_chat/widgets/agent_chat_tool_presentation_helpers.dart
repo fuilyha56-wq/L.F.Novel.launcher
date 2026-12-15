@@ -54,6 +54,7 @@ String agentToolLabel(BuildContext context, String toolName) {
     'update_generation_preparation' => l10n.agentChat_toolUpdateGeneration,
     'cancel_generation_preparation' => l10n.agentChat_toolCancelGeneration,
     'submit_generation' => l10n.agentChat_toolSubmitGeneration,
+    'tiled_upscale' => l10n.lfnAgentTiled,
     'upscale_image' => l10n.agentChat_toolUpscaleImage,
     'create_manual_inpaint_draft' => l10n.agentChat_toolCreateInpaint,
     'list_manual_inpaint_drafts' => l10n.agentChat_toolListInpaint,
@@ -85,6 +86,7 @@ String agentToolLabel(BuildContext context, String toolName) {
 IconData agentToolIcon(String toolName) => switch (toolName) {
   'generate_image' || 'submit_generation' => Icons.auto_awesome_outlined,
   'queue_image_task' => Icons.schedule_send_outlined,
+  'tiled_upscale' => Icons.grid_view_rounded,
   'upscale_image' => Icons.zoom_out_map_rounded,
   'interrogate_image' ||
   'get_recent_images' ||

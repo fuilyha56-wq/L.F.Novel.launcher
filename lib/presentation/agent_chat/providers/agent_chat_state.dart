@@ -1,4 +1,5 @@
 import '../../../core/agent/agent.dart';
+import '../../../data/services/lfn/tiled/lfn_tile_quote.dart';
 import '../../../core/agent/context_usage.dart';
 import '../../../core/agent/harness/harness_types.dart';
 import '../../../core/agent/harness/harness_messages.dart';
@@ -154,8 +155,7 @@ class AgentChatState {
       error: error ?? this.error,
       // 新错误默认不继承上一条错误的重试次数。
       errorRetryAttempts:
-          errorRetryAttempts ??
-          (error == null ? this.errorRetryAttempts : 0),
+          errorRetryAttempts ?? (error == null ? this.errorRetryAttempts : 0),
       retryStatus: clearRetryStatus ? null : retryStatus ?? this.retryStatus,
       compacting: compacting ?? this.compacting,
       sessionTransitioning: sessionTransitioning ?? this.sessionTransitioning,
@@ -328,6 +328,7 @@ class AgentToolApprovalRequest {
     required this.toolName,
     required this.args,
     this.estimatedAnlas,
+    this.tiledQuote,
     this.fileTargets = const [],
     this.turnId,
     this.itemId,
@@ -337,6 +338,7 @@ class AgentToolApprovalRequest {
   final String toolName;
   final Map<String, dynamic> args;
   final int? estimatedAnlas;
+  final LfnTileQuote? tiledQuote;
   final List<String> fileTargets;
   final String? turnId;
   final String? itemId;
@@ -347,6 +349,7 @@ class AgentToolApprovalRequest {
         toolName: toolName,
         args: args,
         estimatedAnlas: estimatedAnlas,
+        tiledQuote: tiledQuote,
         fileTargets: fileTargets,
         turnId: turnId ?? this.turnId,
         itemId: itemId ?? this.itemId,

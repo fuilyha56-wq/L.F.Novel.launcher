@@ -367,7 +367,10 @@ class OnlineGalleryScreenController extends ChangeNotifier {
     _viewportAnchorLocalOffset = position.pixels - anchor.leadingScrollOffset;
   }
 
+  double activityHeaderHeight = 0;
+
   void prepareGridViewport({
+    double headerHeight = 0,
     required String scope,
     required ModeCache cache,
     required List<GalleryItem> posts,
@@ -376,6 +379,8 @@ class OnlineGalleryScreenController extends ChangeNotifier {
     required double itemWidth,
   }) {
     final scopeChanged = _viewportScope != scope;
+    final headerChanged = activityHeaderHeight != headerHeight;
+    activityHeaderHeight = headerHeight;
     if (scopeChanged) {
       _viewportScope = scope;
       _viewportOffset.replace(cache.scrollOffset);
@@ -384,7 +389,8 @@ class OnlineGalleryScreenController extends ChangeNotifier {
     }
     final geometryChanged =
         _viewportColumnCount != null &&
-        (_viewportColumnCount != columnCount ||
+        (headerChanged ||
+            _viewportColumnCount != columnCount ||
             (_viewportItemWidth! - itemWidth).abs() >= 0.5);
     if (geometryChanged && !scopeChanged) {
       captureViewport(scope: scope, posts: posts);
@@ -407,6 +413,7 @@ class OnlineGalleryScreenController extends ChangeNotifier {
       final index = viewportTracker.indexOfStableKey(posts, stableKey);
       if (index != null && index < layout.childCount) {
         target =
+            activityHeaderHeight +
             12 +
             layout.placementFor(index).scrollOffset +
             _viewportAnchorLocalOffset;

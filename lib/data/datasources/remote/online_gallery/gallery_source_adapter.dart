@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../../../models/online_gallery/gallery_item.dart';
 import '../../../models/online_gallery/gallery_source.dart';
+import '../../../models/online_gallery/lfn_gallery.dart';
 import 'gallery_random_sampler.dart';
 
 enum GallerySourceErrorCode {
@@ -46,6 +47,7 @@ class GallerySearchRequest {
     required this.cursor,
     required this.pageSize,
     this.query = '',
+    this.activity,
     this.prompt = '',
     this.timeRange = 'all',
     this.ratings = const {'g', 's', 'q', 'e'},
@@ -63,6 +65,7 @@ class GallerySearchRequest {
   final DateTime? dateStart;
   final DateTime? dateEnd;
   final Set<String> blacklistTags;
+  final LfnActivity? activity;
 }
 
 class GalleryRankingRequest {

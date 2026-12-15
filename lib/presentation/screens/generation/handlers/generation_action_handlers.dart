@@ -37,7 +37,7 @@ Future<void> submitGenerationWithProtection(
   final request = readGenerationPageRequest(container);
   var accountChanged = false;
   final account = container.listen(
-    authNotifierProvider.select((auth) => auth.accountId),
+    authNotifierProvider.select((auth) => (auth.accountId, auth.lfnSession)),
     (_, __) => accountChanged = true,
   );
   try {
@@ -46,14 +46,17 @@ Future<void> submitGenerationWithProtection(
       await Future<void>.delayed(Duration.zero);
     }
     if (!context.mounted || accountChanged) return;
-    final confirmed = await AssetProtectionGuard.confirmHighAnlasCost(
-      context: context,
-      ref: ref,
-      estimateCost: () async {
-        final cost = await readSettledEstimatedCost(container, request);
-        return accountChanged ? null : cost;
-      },
-    );
+    // LFN confirms the live AFF quote for the prepared request at dispatch.
+    final confirmed =
+        ref.read(authNotifierProvider).lfnSession != null ||
+        await AssetProtectionGuard.confirmHighAnlasCost(
+          context: context,
+          ref: ref,
+          estimateCost: () async {
+            final cost = await readSettledEstimatedCost(container, request);
+            return accountChanged ? null : cost;
+          },
+        );
     if (!confirmed || !context.mounted || accountChanged) return;
     final (params, workflow, batchSize) = request;
     final generation = ref.read(imageGenerationNotifierProvider.notifier);

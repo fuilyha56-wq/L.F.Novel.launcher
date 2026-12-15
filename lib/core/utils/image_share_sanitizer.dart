@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:nai_png_codec/nai_png_codec.dart';
 import 'package:path/path.dart' as p;
 
+import '../lfn/lfn_image_container.dart';
 import 'exif_orientation.dart';
 import 'file_name_sanitizer.dart';
 import 'isolate_pool.dart';
@@ -86,33 +87,56 @@ class ShareImageTransferCache {
     required bool stripMetadata,
     ShareImageTransform? transform,
   }) {
-    return _preparedImages.putIfAbsent(
-      _shareVariantKey(stripMetadata, transform),
-      () async {
-        final image = await _prepareImage(
-          imageBytes,
-          fileName: fileName,
-          stripMetadata: stripMetadata,
-        );
-        return transform == null
-            ? image
-            : transform.apply(image, stripMetadata: stripMetadata);
-      },
-    );
+    if (LfnImageContainer.blocksOutput(
+      imageBytes,
+      transform: transform != null,
+    )) {
+      return Future.error(const LfnProtectedImageException());
+    }
+    final key = _shareVariantKey(stripMetadata, transform);
+    final cached = _preparedImages[key];
+    if (cached != null) {
+      return _checkCached(cached, transform: transform != null);
+    }
+    return _preparedImages.putIfAbsent(key, () async {
+      // The memory representation may be an unsigned thumbnail.
+      final source = _resolveSourceFile(stripMetadata: false);
+      if (source != null) {
+        await LfnImageContainer.guardFile(source, transform: transform != null);
+      }
+      final image = await _prepareImage(
+        imageBytes,
+        fileName: fileName,
+        stripMetadata: stripMetadata,
+      );
+      return transform == null
+          ? image
+          : transform.apply(image, stripMetadata: stripMetadata);
+    });
   }
 
   Future<File> prepareFile({
     required bool stripMetadata,
     ShareImageTransform? transform,
   }) {
+    if (LfnImageContainer.blocksOutput(
+      imageBytes,
+      transform: transform != null,
+    )) {
+      return Future.error(const LfnProtectedImageException());
+    }
     final sourceFile = transform == null
         ? _resolveSourceFile(stripMetadata: stripMetadata)
         : null;
     if (sourceFile != null) {
-      return Future.value(sourceFile);
+      return LfnImageContainer.guardFile(sourceFile).then((_) => sourceFile);
     }
 
     final key = _shareVariantKey(stripMetadata, transform);
+    final cached = _preparedFiles[key];
+    if (cached != null) {
+      return _checkCached(cached, transform: transform != null);
+    }
     return _preparedFiles.putIfAbsent(key, () async {
       final prepared = await prepareImage(
         stripMetadata: stripMetadata,
@@ -122,6 +146,22 @@ class ShareImageTransferCache {
       _temporaryFiles[key] = file;
       return file;
     });
+  }
+
+  // A path can be rebound after hover preheating. Complete the shared work
+  // first, then re-check disk state before handing an existing variant out.
+  Future<T> _checkCached<T>(Future<T> cached, {required bool transform}) async {
+    final value = await cached;
+    final source = _resolveSourceFile(stripMetadata: false);
+    if (source != null) {
+      await LfnImageContainer.guardFile(source, transform: transform);
+    }
+    if (value is File) {
+      await LfnImageContainer.guardFile(value);
+    } else if (value is SanitizedShareImage) {
+      LfnImageContainer.guardLegacyOutput(value.bytes);
+    }
+    return value;
   }
 
   void warmUp({required bool stripMetadata, ShareImageTransform? transform}) {
@@ -254,6 +294,27 @@ class ShareImagePreparationService extends ChangeNotifier {
       _SharePreparedVariant.new,
     );
 
+    if (LfnImageContainer.blocksOutput(
+      imageBytes,
+      transform: transform != null,
+    )) {
+      if (variant.status == ShareImagePreparationStatus.failed &&
+          variant.error is LfnProtectedImageException) {
+        return;
+      }
+      // A stable history id may have been rebound to different source bytes.
+      // Invalidate even an in-flight or already prepared unprotected variant.
+      unawaited(_removeImage(imageId));
+      _entries[imageId] = _SharePreparedImageEntry(imageId)
+        ..variants[_shareVariantKey(
+          stripMetadata,
+          transform,
+        )] = (_SharePreparedVariant()
+          ..status = ShareImagePreparationStatus.failed
+          ..error = const LfnProtectedImageException());
+      notifyListeners();
+      return;
+    }
     if (variant.status == ShareImagePreparationStatus.ready ||
         variant.status == ShareImagePreparationStatus.preparing) {
       return;
@@ -267,6 +328,7 @@ class ShareImagePreparationService extends ChangeNotifier {
 
     _queue.add(
       _SharePreparationRequest(
+        owner: variant,
         imageId: imageId,
         imageBytes: imageBytes,
         fileName: fileName,
@@ -342,6 +404,7 @@ class ShareImagePreparationService extends ChangeNotifier {
       final request = _queue.removeFirst();
       final variant = _entries[request.imageId]?.variants[request.variantKey];
       if (variant == null ||
+          !identical(request.owner, variant) ||
           variant.status != ShareImagePreparationStatus.preparing) {
         continue;
       }
@@ -356,11 +419,12 @@ class ShareImagePreparationService extends ChangeNotifier {
     try {
       prepared = await _prepareRequest(request);
       final variant = _entries[request.imageId]?.variants[request.variantKey];
-      if (variant == null) {
-        if (prepared.ownsFile) {
+      if (variant == null ||
+          !identical(variant, request.owner) ||
+          variant.status != ShareImagePreparationStatus.preparing) {
+        if (prepared.ownsFile && prepared.file.path != variant?.file?.path) {
           await _deleteFileIfExists(prepared.file);
         }
-        _completeWaiters(request.imageId, request.variantKey, null);
         return;
       }
 
@@ -372,6 +436,7 @@ class ShareImagePreparationService extends ChangeNotifier {
       _completeWaiters(request.imageId, request.variantKey, prepared.file);
     } catch (error) {
       final variant = _entries[request.imageId]?.variants[request.variantKey];
+      if (!identical(variant, request.owner)) return;
       if (variant != null) {
         variant
           ..status = ShareImagePreparationStatus.failed
@@ -390,14 +455,21 @@ class ShareImagePreparationService extends ChangeNotifier {
   Future<_PreparedShareFile> _prepareRequest(
     _SharePreparationRequest request,
   ) async {
+    LfnImageContainer.guardLegacyOutput(
+      request.imageBytes,
+      transform: request.transform != null,
+    );
     final sourceFilePath = request.sourceFilePath?.trim();
-    if (!request.stripMetadata &&
-        request.transform == null &&
-        sourceFilePath != null &&
-        sourceFilePath.isNotEmpty) {
+    if (sourceFilePath != null && sourceFilePath.isNotEmpty) {
       final sourceFile = File(sourceFilePath);
       if (await sourceFile.exists()) {
-        return _PreparedShareFile(file: sourceFile, ownsFile: false);
+        await LfnImageContainer.guardFile(
+          sourceFile,
+          transform: request.transform != null,
+        );
+        if (!request.stripMetadata && request.transform == null) {
+          return _PreparedShareFile(file: sourceFile, ownsFile: false);
+        }
       }
     }
 
@@ -423,13 +495,13 @@ class ShareImagePreparationService extends ChangeNotifier {
       return;
     }
 
-    for (final mapEntry in entry.variants.entries) {
-      final stripMetadata = mapEntry.key;
-      final variant = mapEntry.value;
+    for (final key in entry.variants.keys) {
+      _completeWaiters(imageId, key, null);
+    }
+    for (final variant in entry.variants.values) {
       if (variant.ownsFile && variant.file != null) {
         await _deleteFileIfExists(variant.file!);
       }
-      _completeWaiters(imageId, stripMetadata, null);
     }
   }
 
@@ -496,7 +568,10 @@ class _SharePreparedVariant {
 }
 
 class _SharePreparationRequest {
+  final _SharePreparedVariant owner;
+
   const _SharePreparationRequest({
+    required this.owner,
     required this.imageId,
     required this.imageBytes,
     required this.fileName,
@@ -538,6 +613,7 @@ class ImageShareSanitizer {
     Uint8List bytes, {
     required String fileName,
   }) async {
+    LfnImageContainer.guardLegacyOutput(bytes);
     final extension = p.extension(fileName).toLowerCase();
     if (extension == '.png') {
       return SanitizedShareImage(
@@ -572,6 +648,7 @@ class ImageShareSanitizer {
     required bool stripMetadata,
     ShareImageTransform? transform,
   }) async {
+    LfnImageContainer.guardLegacyOutput(bytes, transform: transform != null);
     if (transform != null) {
       final image = await prepareForCopyOrDrag(
         bytes,
@@ -603,6 +680,7 @@ class ImageShareSanitizer {
     required bool stripMetadata,
     ShareImageTransform? transform,
   }) async {
+    LfnImageContainer.guardLegacyOutput(bytes, transform: transform != null);
     // Watermark rendering uses dart:ui and must stay on the root isolate.
     if (transform != null) {
       final image = await prepareForCopyOrDragInBackground(
@@ -640,6 +718,7 @@ class ImageShareSanitizer {
   }) => transform == null && !stripMetadata && _isClipboardFriendly(fileName);
 
   static Future<File> writeTempShareFile(SanitizedShareImage image) async {
+    LfnImageContainer.guardLegacyOutput(image.bytes);
     final shareDir = await ShareTempDirectories.resolve(
       ShareTempDirectories.share,
     );
@@ -659,6 +738,7 @@ class ImageShareSanitizer {
     String cacheKey,
     SanitizedShareImage image,
   ) async {
+    LfnImageContainer.guardLegacyOutput(image.bytes);
     final shareDir = await ShareTempDirectories.resolve(
       ShareTempDirectories.shareCache,
     );

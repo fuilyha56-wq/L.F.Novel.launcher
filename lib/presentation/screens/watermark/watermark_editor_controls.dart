@@ -6,7 +6,9 @@ import '../../../core/watermark/watermark_font_catalog.dart';
 import '../../../data/models/watermark/watermark_settings.dart';
 import '../../adaptive/adaptive_presenter.dart';
 import '../../adaptive/content_sized_adaptive_form.dart';
+import '../../themes/core/layered_surface_style.dart';
 import '../../widgets/common/labeled_slider_rows.dart';
+import '../settings/widgets/settings_card.dart';
 import '../../widgets/image_editor/widgets/color_picker.dart';
 
 class WatermarkEditorControls extends StatelessWidget {
@@ -22,6 +24,9 @@ class WatermarkEditorControls extends StatelessWidget {
     required this.onLayoutChanged,
     required this.onSelectedLayerChanged,
     required this.onChooseLogo,
+    this.layerId,
+    this.panels = const [],
+    this.controller,
   });
 
   final WatermarkSettings settings;
@@ -34,6 +39,9 @@ class WatermarkEditorControls extends StatelessWidget {
   final ValueChanged<WatermarkLayout> onLayoutChanged;
   final ValueChanged<WatermarkEditableLayer> onSelectedLayerChanged;
   final VoidCallback onChooseLogo;
+  final String? layerId;
+  final List<Widget> panels;
+  final ScrollController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -42,27 +50,26 @@ class WatermarkEditorControls extends StatelessWidget {
     final selectedPlacement = selectedLayer == WatermarkEditableLayer.text
         ? layout.textPlacement
         : layout.logoPlacement;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(
-            preserveMetadata
-                ? Icons.data_object_outlined
-                : Icons.remove_circle_outline,
-          ),
-          title: Text(
-            preserveMetadata
-                ? context.l10n.watermark_metadataPreserved
-                : context.l10n.watermark_metadataRemoved,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: const Icon(Icons.settings_outlined),
-          onTap: onOpenMetadataSettings,
+    final controls = <Widget>[
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(
+          preserveMetadata
+              ? Icons.data_object_outlined
+              : Icons.remove_circle_outline,
         ),
-        const SizedBox(height: 8),
+        title: Text(
+          preserveMetadata
+              ? context.l10n.watermark_metadataPreserved
+              : context.l10n.watermark_metadataRemoved,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: const Icon(Icons.settings_outlined),
+        onTap: onOpenMetadataSettings,
+      ),
+      const SizedBox(height: 8),
+      if (layerId == null)
         HorizontalActionStrip(
           child: SegmentedButton<WatermarkEditableLayer>(
             segments: [
@@ -81,323 +88,318 @@ class WatermarkEditorControls extends StatelessWidget {
             onSelectionChanged: (value) => onSelectedLayerChanged(value.first),
           ),
         ),
-        const SizedBox(height: 12),
-        if (selectedLayer == WatermarkEditableLayer.text) ...[
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.l10n.watermark_enableLayer),
-            value: text.enabled,
-            onChanged: (value) => onSettingsChanged(
-              settings.copyWith(textStyle: text.copyWith(enabled: value)),
-            ),
+      const SizedBox(height: 12),
+      if (selectedLayer == WatermarkEditableLayer.text) ...[
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(context.l10n.watermark_enableLayer),
+          value: text.enabled,
+          onChanged: (value) => onSettingsChanged(
+            settings.copyWith(textStyle: text.copyWith(enabled: value)),
           ),
-          _WatermarkTextField(
-            value: text.text,
-            label: context.l10n.watermark_text,
-            onChanged: (value) => onSettingsChanged(
-              settings.copyWith(textStyle: text.copyWith(text: value)),
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: WatermarkFontCatalog.contains(text.fontFamily)
-                ? text.fontFamily
-                : WatermarkFontCatalog.options.first.family,
-            isExpanded: true,
-            selectedItemBuilder: (context) => [
-              for (final option in WatermarkFontCatalog.options)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    option.family,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            decoration: _controlDecoration(
-              context,
-              context.l10n.watermark_font,
-            ),
-            items: [
-              for (final option in WatermarkFontCatalog.options)
-                DropdownMenuItem(
-                  value: option.family,
-                  child: Semantics(
-                    label: '${context.l10n.watermark_font}: ${option.family}',
-                    child: ExcludeSemantics(
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 112,
-                            child: Text(
-                              option.family,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          SizedBox(
-                            width: 132,
-                            child: Text(
-                              text.text.trim().isEmpty
-                                  ? option.sample
-                                  : text.text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: option.family,
-                                fontFamilyFallback:
-                                    WatermarkFontCatalog.fallbackFamilies,
-                                fontSize: 20,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                onSettingsChanged(
-                  settings.copyWith(
-                    textStyle: text.copyWith(fontFamily: value),
-                  ),
-                );
-              }
-            },
-          ),
-          const SizedBox(height: 12),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            enabled: !text.autoTone,
-            leading: CircleAvatar(
-              backgroundColor: Color(text.colorArgb),
-              child: const Icon(Icons.palette_outlined),
-            ),
-            title: Text(context.l10n.editor_toolColorPicker),
-            subtitle: text.autoTone
-                ? Text(context.l10n.watermark_colorFromAutoTone)
-                : null,
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _pickColor(context, Color(text.colorArgb), (color) {
-              onSettingsChanged(
-                settings.copyWith(
-                  textStyle: text.copyWith(colorArgb: color.toARGB32()),
-                ),
-              );
-            }),
-          ),
-          _AutoToneControls(
-            enabled: text.autoTone,
-            contrast: text.toneContrast,
-            hint: context.l10n.watermark_autoToneTextHint,
-            onEnabledChanged: (value) => onSettingsChanged(
-              settings.copyWith(textStyle: text.copyWith(autoTone: value)),
-            ),
-            onContrastChanged: (value) => onSettingsChanged(
-              settings.copyWith(textStyle: text.copyWith(toneContrast: value)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.l10n.watermark_alignment,
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          const SizedBox(height: 8),
-          HorizontalActionStrip(
-            child: SegmentedButton<WatermarkTextAlignment>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: WatermarkTextAlignment.left,
-                  icon: const Icon(Icons.format_align_left),
-                  label: Text(context.l10n.watermark_alignLeft),
-                  tooltip: context.l10n.watermark_alignLeft,
-                ),
-                ButtonSegment(
-                  value: WatermarkTextAlignment.center,
-                  icon: const Icon(Icons.format_align_center),
-                  label: Text(context.l10n.watermark_alignCenter),
-                  tooltip: context.l10n.watermark_alignCenter,
-                ),
-                ButtonSegment(
-                  value: WatermarkTextAlignment.right,
-                  icon: const Icon(Icons.format_align_right),
-                  label: Text(context.l10n.watermark_alignRight),
-                  tooltip: context.l10n.watermark_alignRight,
-                ),
-              ],
-              selected: {text.alignment},
-              onSelectionChanged: (value) => onSettingsChanged(
-                settings.copyWith(
-                  textStyle: text.copyWith(alignment: value.first),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          LabeledSliderRows(
-            sliders: [
-              _ratioSlider(
-                label: context.l10n.watermark_letterSpacing,
-                value: text.letterSpacingRatio,
-                min: -0.02,
-                max: 0.08,
-                onChanged: (value) => onSettingsChanged(
-                  settings.copyWith(
-                    textStyle: text.copyWith(letterSpacingRatio: value),
-                  ),
-                ),
-              ),
-              _ratioSlider(
-                label: context.l10n.watermark_stroke,
-                value: text.strokeWidthRatio,
-                min: 0,
-                max: 0.012,
-                onChanged: (value) => onSettingsChanged(
-                  settings.copyWith(
-                    textStyle: text.copyWith(strokeWidthRatio: value),
-                  ),
-                ),
-              ),
-              _ratioSlider(
-                label: context.l10n.watermark_shadow,
-                value: text.shadowBlurRatio,
-                min: 0,
-                max: 0.04,
-                onChanged: (value) => onSettingsChanged(
-                  settings.copyWith(
-                    textStyle: text.copyWith(shadowBlurRatio: value),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ] else ...[
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.l10n.watermark_enableLayer),
-            subtitle: !logoAvailable && logo.enabled
-                ? Text(
-                    context.l10n.watermark_logoMissing,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  )
-                : null,
-            value: logo.enabled,
-            onChanged: (value) => onSettingsChanged(
-              settings.copyWith(logoStyle: logo.copyWith(enabled: value)),
-            ),
-          ),
-          FilledButton.tonalIcon(
-            onPressed: onChooseLogo,
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-            label: Text(
-              logoAvailable
-                  ? context.l10n.watermark_replaceLogo
-                  : context.l10n.watermark_chooseLogo,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _AutoToneControls(
-            enabled: logo.autoTone,
-            contrast: logo.toneContrast,
-            hint: context.l10n.watermark_autoToneLogoHint,
-            onEnabledChanged: (value) => onSettingsChanged(
-              settings.copyWith(logoStyle: logo.copyWith(autoTone: value)),
-            ),
-            onContrastChanged: (value) => onSettingsChanged(
-              settings.copyWith(logoStyle: logo.copyWith(toneContrast: value)),
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        LabeledSliderRows(
-          sliders: [
-            _ratioSlider(
-              label: context.l10n.watermark_opacity,
-              value: selectedLayer == WatermarkEditableLayer.text
-                  ? text.opacity
-                  : logo.opacity,
-              min: 0.05,
-              max: 1,
-              onChanged: (value) => onSettingsChanged(
-                selectedLayer == WatermarkEditableLayer.text
-                    ? settings.copyWith(
-                        textStyle: text.copyWith(opacity: value),
-                      )
-                    : settings.copyWith(
-                        logoStyle: logo.copyWith(opacity: value),
-                      ),
-              ),
-            ),
-            _ratioSlider(
-              label: context.l10n.watermark_size,
-              value: selectedPlacement.sizeRatio,
-              min: 0.02,
-              max: selectedLayer == WatermarkEditableLayer.text ? 0.25 : 0.6,
-              onChanged: (value) => _updatePlacement(
-                selectedPlacement.copyWith(sizeRatio: value),
-              ),
-            ),
-            _ratioSlider(
-              label: context.l10n.watermark_margin,
-              value: selectedPlacement.marginRatio,
-              min: 0,
-              max: 0.2,
-              onChanged: (value) => _updatePlacement(
-                selectedPlacement.copyWith(marginRatio: value),
-              ),
-            ),
-          ],
         ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<WatermarkAnchor>(
-          initialValue: selectedPlacement.anchor,
-          decoration: _controlDecoration(
-            context,
-            context.l10n.watermark_anchor,
+        _WatermarkTextField(
+          value: text.text,
+          label: context.l10n.watermark_text,
+          onChanged: (value) => onSettingsChanged(
+            settings.copyWith(textStyle: text.copyWith(text: value)),
           ),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          key: ValueKey(text.fontFamily),
+          itemHeight: null,
+          initialValue: WatermarkFontCatalog.contains(text.fontFamily)
+              ? text.fontFamily
+              : WatermarkFontCatalog.options.first.family,
+          isExpanded: true,
+          selectedItemBuilder: (context) => [
+            for (final option in WatermarkFontCatalog.options)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  option.family,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          decoration: _controlDecoration(context, context.l10n.watermark_font),
           items: [
-            for (final anchor in WatermarkAnchor.values)
+            for (final option in WatermarkFontCatalog.options)
               DropdownMenuItem(
-                value: anchor,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(_anchorIcon(anchor), size: 20),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text(_anchorName(context, anchor))),
-                  ],
+                value: option.family,
+                child: Semantics(
+                  label: '${context.l10n.watermark_font}: ${option.family}',
+                  child: ExcludeSemantics(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            option.family,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            text.text.trim().isEmpty
+                                ? option.sample
+                                : text.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: option.family,
+                              fontFamilyFallback:
+                                  WatermarkFontCatalog.fallbackFamilies,
+                              fontSize: 20,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
           ],
           onChanged: (value) {
             if (value != null) {
-              _updatePlacement(
-                selectedPlacement.copyWith(
-                  anchor: value,
-                  offsetXRatio: 0,
-                  offsetYRatio: 0,
-                ),
+              onSettingsChanged(
+                settings.copyWith(textStyle: text.copyWith(fontFamily: value)),
               );
             }
           },
         ),
+        const SizedBox(height: 12),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          enabled: !text.autoTone,
+          leading: CircleAvatar(
+            backgroundColor: Color(text.colorArgb),
+            child: const Icon(Icons.palette_outlined),
+          ),
+          title: Text(context.l10n.editor_toolColorPicker),
+          subtitle: text.autoTone
+              ? Text(context.l10n.watermark_colorFromAutoTone)
+              : null,
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _pickColor(context, Color(text.colorArgb), (color) {
+            onSettingsChanged(
+              settings.copyWith(
+                textStyle: text.copyWith(colorArgb: color.toARGB32()),
+              ),
+            );
+          }),
+        ),
+        _AutoToneControls(
+          enabled: text.autoTone,
+          contrast: text.toneContrast,
+          hint: context.l10n.watermark_autoToneTextHint,
+          onEnabledChanged: (value) => onSettingsChanged(
+            settings.copyWith(textStyle: text.copyWith(autoTone: value)),
+          ),
+          onContrastChanged: (value) => onSettingsChanged(
+            settings.copyWith(textStyle: text.copyWith(toneContrast: value)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.l10n.watermark_alignment,
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        const SizedBox(height: 8),
+        HorizontalActionStrip(
+          child: SegmentedButton<WatermarkTextAlignment>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(
+                value: WatermarkTextAlignment.left,
+                icon: const Icon(Icons.format_align_left),
+                label: Text(context.l10n.watermark_alignLeft),
+                tooltip: context.l10n.watermark_alignLeft,
+              ),
+              ButtonSegment(
+                value: WatermarkTextAlignment.center,
+                icon: const Icon(Icons.format_align_center),
+                label: Text(context.l10n.watermark_alignCenter),
+                tooltip: context.l10n.watermark_alignCenter,
+              ),
+              ButtonSegment(
+                value: WatermarkTextAlignment.right,
+                icon: const Icon(Icons.format_align_right),
+                label: Text(context.l10n.watermark_alignRight),
+                tooltip: context.l10n.watermark_alignRight,
+              ),
+            ],
+            selected: {text.alignment},
+            onSelectionChanged: (value) => onSettingsChanged(
+              settings.copyWith(
+                textStyle: text.copyWith(alignment: value.first),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        LabeledSliderRows(
+          sliders: [
+            _ratioSlider(
+              label: context.l10n.watermark_letterSpacing,
+              value: text.letterSpacingRatio,
+              min: -0.02,
+              max: 0.08,
+              onChanged: (value) => onSettingsChanged(
+                settings.copyWith(
+                  textStyle: text.copyWith(letterSpacingRatio: value),
+                ),
+              ),
+            ),
+            _ratioSlider(
+              label: context.l10n.watermark_stroke,
+              value: text.strokeWidthRatio,
+              min: 0,
+              max: 0.012,
+              onChanged: (value) => onSettingsChanged(
+                settings.copyWith(
+                  textStyle: text.copyWith(strokeWidthRatio: value),
+                ),
+              ),
+            ),
+            _ratioSlider(
+              label: context.l10n.watermark_shadow,
+              value: text.shadowBlurRatio,
+              min: 0,
+              max: 0.04,
+              onChanged: (value) => onSettingsChanged(
+                settings.copyWith(
+                  textStyle: text.copyWith(shadowBlurRatio: value),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ] else ...[
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(context.l10n.watermark_autoPlacement),
-          subtitle: Text(context.l10n.watermark_autoPlacementHint),
-          value: settings.autoPlacement,
-          onChanged: (value) =>
-              onSettingsChanged(settings.copyWith(autoPlacement: value)),
+          title: Text(context.l10n.watermark_enableLayer),
+          subtitle: !logoAvailable && logo.enabled
+              ? Text(
+                  context.l10n.watermark_logoMissing,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                )
+              : null,
+          value: logo.enabled,
+          onChanged: (value) => onSettingsChanged(
+            settings.copyWith(logoStyle: logo.copyWith(enabled: value)),
+          ),
         ),
-        const SizedBox(height: 4),
+        FilledButton.tonalIcon(
+          onPressed: onChooseLogo,
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: Text(
+            logoAvailable
+                ? context.l10n.watermark_replaceLogo
+                : context.l10n.watermark_chooseLogo,
+          ),
+        ),
+        const SizedBox(height: 8),
+        _AutoToneControls(
+          enabled: logo.autoTone,
+          contrast: logo.toneContrast,
+          hint: context.l10n.watermark_autoToneLogoHint,
+          onEnabledChanged: (value) => onSettingsChanged(
+            settings.copyWith(logoStyle: logo.copyWith(autoTone: value)),
+          ),
+          onContrastChanged: (value) => onSettingsChanged(
+            settings.copyWith(logoStyle: logo.copyWith(toneContrast: value)),
+          ),
+        ),
+      ],
+      const SizedBox(height: 12),
+      LabeledSliderRows(
+        sliders: [
+          _ratioSlider(
+            label: context.l10n.watermark_opacity,
+            value: selectedLayer == WatermarkEditableLayer.text
+                ? text.opacity
+                : logo.opacity,
+            min: 0.05,
+            max: 1,
+            onChanged: (value) => onSettingsChanged(
+              selectedLayer == WatermarkEditableLayer.text
+                  ? settings.copyWith(textStyle: text.copyWith(opacity: value))
+                  : settings.copyWith(logoStyle: logo.copyWith(opacity: value)),
+            ),
+          ),
+          _ratioSlider(
+            label: context.l10n.watermark_size,
+            value: selectedPlacement.sizeRatio,
+            min: 0.02,
+            max: selectedLayer == WatermarkEditableLayer.text ? 0.25 : 0.6,
+            onChanged: (value) =>
+                _updatePlacement(selectedPlacement.copyWith(sizeRatio: value)),
+          ),
+          _ratioSlider(
+            label: context.l10n.watermark_margin,
+            value: selectedPlacement.marginRatio,
+            min: 0,
+            max: 0.2,
+            onChanged: (value) => _updatePlacement(
+              selectedPlacement.copyWith(marginRatio: value),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      DropdownButtonFormField<WatermarkAnchor>(
+        key: ValueKey(selectedPlacement.anchor),
+        itemHeight: null,
+        isExpanded: true,
+        initialValue: selectedPlacement.anchor,
+        decoration: _controlDecoration(context, context.l10n.watermark_anchor),
+        items: [
+          for (final anchor in WatermarkAnchor.values)
+            DropdownMenuItem(
+              value: anchor,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(_anchorIcon(anchor), size: 20),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      _anchorName(context, anchor),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        onChanged: (value) {
+          if (value != null) {
+            _updatePlacement(
+              selectedPlacement.copyWith(
+                anchor: value,
+                offsetXRatio: 0,
+                offsetYRatio: 0,
+              ),
+            );
+          }
+        },
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(context.l10n.watermark_autoPlacement),
+        subtitle: Text(context.l10n.watermark_autoPlacementHint),
+        value: settings.autoPlacement,
+        onChanged: (value) =>
+            onSettingsChanged(settings.copyWith(autoPlacement: value)),
+      ),
+      const SizedBox(height: 4),
+      if (layerId == null)
         DropdownButtonFormField<WatermarkLayerArrangement>(
           initialValue: settings.composition.arrangement,
           decoration: _controlDecoration(
@@ -430,7 +432,8 @@ class WatermarkEditorControls extends StatelessWidget {
             }
           },
         ),
-        const SizedBox(height: 8),
+      const SizedBox(height: 8),
+      if (layerId == null)
         TextButton.icon(
           onPressed: () {
             final other = selectedLayer == WatermarkEditableLayer.text
@@ -443,6 +446,28 @@ class WatermarkEditorControls extends StatelessWidget {
           icon: const Icon(Icons.flip_to_front_outlined),
           label: Text(context.l10n.watermark_zOrder),
         ),
+    ];
+    return ListView(
+      controller: controller,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        for (final panel in panels) ...[panel, const SizedBox(height: 12)],
+        if (layerId == null)
+          ...controls
+        else
+          SettingsCard(
+            key: ValueKey(layerId),
+            title: selectedLayer == WatermarkEditableLayer.text
+                ? context.l10n.watermark_textLayer
+                : context.l10n.watermark_logoLayer,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: controls,
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -451,7 +476,7 @@ class WatermarkEditorControls extends StatelessWidget {
       InputDecoration(
         labelText: label,
         filled: true,
-        fillColor: Theme.of(context).colorScheme.surfaceContainer,
+        fillColor: controlSurfaceColor(Theme.of(context).colorScheme),
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
         focusedBorder: InputBorder.none,
@@ -480,7 +505,7 @@ class WatermarkEditorControls extends StatelessWidget {
         scrollController: scrollController,
       ),
     );
-    if (result != null) onChanged(result);
+    if (context.mounted && result != null) onChanged(result);
   }
 
   static IconData _anchorIcon(WatermarkAnchor anchor) => switch (anchor) {
@@ -615,7 +640,7 @@ LabeledSlider _ratioSlider({
   required ValueChanged<double> onChanged,
 }) => LabeledSlider(
   label: label,
-  value: value,
+  value: value.clamp(min, max),
   min: min,
   max: max,
   valueText: _percentText,
@@ -669,7 +694,7 @@ class _WatermarkTextFieldState extends State<_WatermarkTextField> {
     decoration: InputDecoration(
       labelText: widget.label,
       filled: true,
-      fillColor: Theme.of(context).colorScheme.surfaceContainer,
+      fillColor: controlSurfaceColor(Theme.of(context).colorScheme),
       border: InputBorder.none,
       enabledBorder: InputBorder.none,
       focusedBorder: InputBorder.none,

@@ -531,15 +531,15 @@ class GalleryFilterService {
         minCfgScale: criteria.filterMinCfg,
         maxCfgScale: criteria.filterMaxCfg,
         resolution: criteria.filterResolution,
-        limit: max(1, allFiles.length),
+        // Global index: intersect with the active listing before limiting.
+        limit: -1,
       );
 
       if (cancelToken.isCancelled) return [];
 
-      final images = await _dataSource.getImagesByIds(imageIds);
-      final matchedKeys = {
-        for (final image in images) galleryFilePathKey(image.filePath),
-      };
+      final paths = await _dataSource.getImagePathsByIds(imageIds);
+      if (cancelToken.isCancelled) return [];
+      final matchedKeys = paths.map(galleryFilePathKey).toSet();
 
       // 未入库的图片无法满足索引条件，这里一并排除。
       return allFiles
@@ -640,10 +640,9 @@ class GalleryFilterService {
 
       if (cancelToken.isCancelled) return [];
 
-      final images = await _dataSource.getImagesByIds(imageIds);
-      final matchedKeys = {
-        for (final image in images) galleryFilePathKey(image.filePath),
-      };
+      final paths = await _dataSource.getImagePathsByIds(imageIds);
+      if (cancelToken.isCancelled) return [];
+      final matchedKeys = paths.map(galleryFilePathKey).toSet();
 
       return files.where((file) {
         if (cancelToken.isCancelled) return false;
@@ -753,10 +752,10 @@ class GalleryFilterService {
     CancelToken cancelToken,
   ) async {
     try {
+      if (files.isEmpty) return files;
       if (albumId == 'favorites') {
-        final records = await _dataSource.queryFavoriteImages(
-          limit: max(1, files.length),
-        );
+        // The database also holds favorites outside these candidates.
+        final records = await _dataSource.queryFavoriteImages(limit: -1);
         final favoriteKeys = {
           for (final record in records) galleryFilePathKey(record.filePath),
         };

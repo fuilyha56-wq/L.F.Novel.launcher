@@ -22,6 +22,47 @@ class WatermarkAnalysisRaster {
   /// 已按 EXIF 方向摆正的原图尺寸
   final ui.Size sourceSize;
 
+  /// Reuse an already-decoded image for logo analysis. Only the thumbnail is
+  /// copied to CPU memory; neither the codec nor the full RGBA buffer is duplicated.
+  static Future<WatermarkAnalysisRaster> fromImage(ui.Image image) async {
+    final scale = math.min(
+      1.0,
+      _longEdge / math.max(image.width, image.height),
+    );
+    final width = math.max(1, (image.width * scale).round());
+    final height = math.max(1, (image.height * scale).round());
+    final source = ui.Size(image.width.toDouble(), image.height.toDouble());
+    final recorder = ui.PictureRecorder();
+    ui.Picture? picture;
+    ui.Image? thumbnail;
+    try {
+      ui.Canvas(recorder).drawImageRect(
+        image,
+        ui.Offset.zero & source,
+        ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        ui.Paint()..filterQuality = ui.FilterQuality.medium,
+      );
+      picture = recorder.endRecording();
+      thumbnail = await picture.toImage(width, height);
+      final data = await thumbnail.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      );
+      if (data == null) {
+        throw const FormatException('The image pixels could not be read.');
+      }
+      return WatermarkAnalysisRaster(
+        width: width,
+        height: height,
+        sourceSize: source,
+        rgba: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      );
+    } finally {
+      if (recorder.isRecording) recorder.endRecording().dispose();
+      thumbnail?.dispose();
+      picture?.dispose();
+    }
+  }
+
   static Future<WatermarkAnalysisRaster> decode(Uint8List bytes) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     ui.ImageDescriptor? descriptor;

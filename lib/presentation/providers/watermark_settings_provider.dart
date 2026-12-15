@@ -1,39 +1,104 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/storage_keys.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../core/watermark/watermark_logo_service.dart';
+import '../../core/watermark/watermark_render_service.dart';
+import '../../data/models/watermark/watermark_library.dart';
 import '../../data/models/watermark/watermark_settings.dart';
+import '../../data/services/lfn/artifacts/lfn_artifacts.dart';
+import '../../data/services/watermark/watermark_assets.dart';
 
 class WatermarkSettingsState {
   const WatermarkSettingsState({
     required this.configuration,
     this.localLogoPath,
     this.loadIssue,
+    this.library,
+    this.assets,
+    this.saveGeneratedCopy = false,
   });
+
+  /// Device-only opt-in. Never reuse the copy/drag privacy preference.
+  static const generatedCopyKey = 'watermark_save_generated_copy';
+  final bool saveGeneratedCopy;
 
   final WatermarkSettings configuration;
   final String? localLogoPath;
   final WatermarkSettingsLoadIssue? loadIssue;
+  final WatermarkLibraryV2? library;
+  final WatermarkAssets? assets;
+
+  /// Captured immutable settings, independent of the copy/drag privacy policy.
+  Future<WatermarkRenderResult> renderCopy(
+    Uint8List bytes, {
+    required String fileName,
+    required bool preserveMetadata,
+  }) async {
+    if (loadIssue != null) {
+      throw const WatermarkRenderException(
+        'Review the saved watermark settings first.',
+      );
+    }
+    final active = library?.active;
+    final lease = assets?.retain(library?.assetIds ?? const <String>{});
+    try {
+      if (await LfnArtifacts.isProtected(bytes)) {
+        throw const WatermarkRenderException('Protected or unknown source.');
+      }
+      final legacyLogo = active == null && configuration.logoStyle.enabled
+          ? await (assets?.logos ?? const WatermarkLogoService()).readValidated(
+              localLogoPath ?? '',
+            )
+          : null;
+      final snapshot = active == null
+          ? const <String, Uint8List>{}
+          : await assets!.snapshot(active);
+      return await WatermarkRenderService.render(
+        WatermarkRenderRequest(
+          sourceBytes: bytes,
+          sourceFileName: fileName,
+          settings: configuration,
+          preset: active,
+          assets: snapshot,
+          logoBytes: legacyLogo,
+          preserveMetadata: preserveMetadata,
+        ),
+      );
+    } finally {
+      await lease?.close();
+    }
+  }
 }
 
 final watermarkLogoServiceProvider = Provider<WatermarkLogoService>(
   (ref) => const WatermarkLogoService(),
 );
+final watermarkAssetsProvider = Provider<WatermarkAssets>(
+  (ref) => WatermarkAssets(
+    ref.watch(localStorageServiceProvider),
+    ref.watch(watermarkLogoServiceProvider),
+  ),
+);
 
-/// 默认水印 logo 是否已丢失；随启用状态与路径变化重新探测，不在 build 内做文件 IO。
 final watermarkLocalLogoMissingProvider = FutureProvider<bool>((ref) async {
-  final (enabled, path) = ref.watch(
-    watermarkSettingsProvider.select(
-      (state) => (state.configuration.logoStyle.enabled, state.localLogoPath),
-    ),
-  );
-  if (!enabled) return false;
-  if (path == null || path.isEmpty) return true;
+  final state = ref.watch(watermarkSettingsProvider);
+  final library = state.library;
   try {
-    return !await File(path).exists();
+    if (library != null) {
+      for (final logo in library.active.visibleLogos) {
+        final id = logo.assetId;
+        if (id == null || !await state.assets!.exists(id)) return true;
+      }
+      return false;
+    }
+    if (!state.configuration.logoStyle.enabled) return false;
+    final path = state.localLogoPath;
+    return path == null || path.isEmpty || !await File(path).exists();
   } on FileSystemException {
     return true;
   }
@@ -45,70 +110,220 @@ final watermarkSettingsProvider =
     );
 
 class WatermarkSettingsNotifier extends Notifier<WatermarkSettingsState> {
-  LocalStorageService get _storage => ref.read(localStorageServiceProvider);
+  late LocalStorageService _storage;
+  late WatermarkAssets _assets;
+  Future<void>? _opening;
+  int _generation = 0;
 
   @override
   WatermarkSettingsState build() {
+    _storage = ref.watch(localStorageServiceProvider);
+    _assets = ref.watch(watermarkAssetsProvider);
+    final generation = ++_generation;
+    _opening = null;
+    final initial = _read();
+    // Avoid any disk mutation for users who never set up watermarks. Existing
+    // portable V1 values are migrated exactly once, not on every cloud restore.
+    if (initial.library == null &&
+        initial.loadIssue == null &&
+        (_storage.getSetting<Object?>(StorageKeys.watermarkConfigV1) != null ||
+            initial.localLogoPath != null)) {
+      _opening = Future.microtask(() => _migrate(generation));
+    }
+    return initial;
+  }
+
+  WatermarkSettingsState _read() {
+    final raw = _storage.getSetting<Object?>(WatermarkLibraryV2.key);
     final encoded = _storage.getSetting<Object?>(StorageKeys.watermarkConfigV1);
-    final result = WatermarkSettings.decode(encoded is String ? encoded : null);
-    final storedLogoPath = _storage.getSetting<Object?>(
-      StorageKeys.watermarkLogoPathV1,
+    final decoded = WatermarkSettings.decode(
+      encoded is String ? encoded : null,
     );
+    final path = _storage.getSetting<Object?>(StorageKeys.watermarkLogoPathV1);
+    var issue = encoded == null || encoded is String
+        ? decoded.issue
+        : WatermarkSettingsLoadIssue.corrupted;
+    WatermarkLibraryV2? library;
+    if (raw != null) {
+      try {
+        if (raw is! String) throw const FormatException();
+        library = WatermarkLibraryV2.decode(raw);
+      } on FormatException {
+        issue = WatermarkSettingsLoadIssue.corrupted;
+      }
+    }
     return WatermarkSettingsState(
-      configuration: result.settings,
-      localLogoPath: storedLogoPath is String && storedLogoPath.isNotEmpty
-          ? storedLogoPath
-          : null,
-      loadIssue: encoded == null || encoded is String
-          ? result.issue
-          : WatermarkSettingsLoadIssue.corrupted,
+      configuration:
+          library?.active.project(decoded.settings) ?? decoded.settings,
+      localLogoPath: path is String && path.isNotEmpty ? path : null,
+      loadIssue: issue,
+      library: library,
+      assets: _assets,
+      saveGeneratedCopy:
+          _storage.getSetting<Object?>(
+            WatermarkSettingsState.generatedCopyKey,
+          ) ==
+          true,
     );
   }
 
-  Future<void> saveDefaults([WatermarkSettings? configuration]) =>
-      _persistConfiguration(configuration ?? state.configuration);
+  Future<void> setSaveGeneratedCopy(bool value) async {
+    if (_opening case final opening?) await opening;
+    if (!ref.mounted || state.loadIssue != null) return;
+    final generation = _generation;
+    await _storage.setSetting(WatermarkSettingsState.generatedCopyKey, value);
+    if (ref.mounted && generation == _generation) state = _read();
+  }
 
+  Future<void> _migrate(int generation) async {
+    if (!ref.mounted || generation != _generation) return;
+    final previous = state;
+    final lease = _assets.retain(const []);
+    try {
+      String? asset;
+      if (previous.localLogoPath case final path?) {
+        try {
+          asset = await _assets.importLogo(path, lease);
+        } on WatermarkLogoException {
+          // Preserve even a disabled or broken slot for later rebinding.
+        } on FileSystemException {
+          if (await File(path).exists()) rethrow;
+        }
+      }
+      if (!ref.mounted || generation != _generation || state != previous) {
+        return;
+      }
+      await _assets.commit(
+        WatermarkLibraryV2.migrate(previous.configuration, assetId: asset),
+        expected: null,
+      );
+      if (ref.mounted && generation == _generation) state = _read();
+    } on Object {
+      if (!ref.mounted || generation != _generation) return;
+      final current = _read();
+      state = current.library != null
+          ? current
+          : WatermarkSettingsState(
+              configuration: previous.configuration,
+              localLogoPath: previous.localLogoPath,
+              loadIssue: WatermarkSettingsLoadIssue.migrated,
+              assets: _assets,
+            );
+    } finally {
+      await lease.close();
+    }
+  }
+
+  Future<WatermarkLibraryV2> openLibrary() async {
+    if (_opening case final opening?) await opening;
+    if (!ref.mounted || state.loadIssue != null) {
+      throw StateError('Review watermark settings first');
+    }
+    if (state.library == null &&
+        (state.localLogoPath != null ||
+            _storage.getSetting<Object?>(StorageKeys.watermarkConfigV1) !=
+                null)) {
+      await _migrate(_generation);
+    }
+    if (!ref.mounted || state.loadIssue != null) {
+      throw StateError('Watermark migration failed');
+    }
+    return state.library ?? WatermarkLibraryV2.migrate(state.configuration);
+  }
+
+  Future<void> saveLibrary(WatermarkLibraryV2 value) async {
+    final generation = _generation;
+    final previous = state.library;
+    if (state.loadIssue != null ||
+        value.revision != (previous?.revision ?? 0) + 1) {
+      throw StateError('Stale watermark draft');
+    }
+    await _assets.commit(value, expected: previous?.encode());
+    if (ref.mounted && generation == _generation) state = _read();
+  }
+
+  /// Old global switches retain their portable V1 representation. Do not
+  /// flatten a layered preset or copy paths into the cloud whitelist.
   Future<void> updateConfiguration(WatermarkSettings configuration) async {
-    if (state.loadIssue != null) return;
+    if (_opening case final opening?) await opening;
+    if (!ref.mounted || state.loadIssue != null) return;
     await _persistConfiguration(configuration);
   }
 
-  Future<void> _persistConfiguration(WatermarkSettings configuration) async {
-    final normalized = WatermarkSettings.decode(
-      configuration.encode(),
-    ).settings;
-    await _storage.setSetting(
-      StorageKeys.watermarkConfigV1,
-      normalized.encode(),
-    );
-    state = WatermarkSettingsState(
-      configuration: normalized,
-      localLogoPath: state.localLogoPath,
-    );
+  Future<void> saveDefaults([WatermarkSettings? configuration]) async {
+    if (_opening case final opening?) await opening;
+    if (!ref.mounted) return;
+    final raw = _storage.getSetting<Object?>(WatermarkLibraryV2.key);
+    if (state.loadIssue != null) {
+      final original = _storage.getSetting<Object?>(
+        StorageKeys.watermarkConfigV1,
+      );
+      if (original != null) {
+        await _storage.setSetting('watermark_config_v1_recovery', original);
+      }
+      if (!ref.mounted) return;
+      if (raw != null && state.library == null) {
+        await _assets.commit(
+          WatermarkLibraryV2.migrate(state.configuration),
+          expected: raw,
+          repair: true,
+        );
+        if (!ref.mounted) return;
+        state = _read();
+      }
+    }
+    await _persistConfiguration(configuration ?? state.configuration);
   }
 
-  Future<void> updateLocalLogoPath(String path) async {
-    if (path.isEmpty) {
-      await clearLocalLogoPath();
-      return;
+  Future<void> _persistConfiguration(WatermarkSettings value) async {
+    final previous = state.library;
+    final generation = _generation;
+    final legacy = _storage.getSetting<Object?>(StorageKeys.watermarkConfigV1);
+    final globals = WatermarkSettings.decode(
+      legacy is String ? legacy : null,
+    ).settings;
+    final normalized = previous == null
+        ? WatermarkSettings.decode(value.encode()).settings
+        : globals.copyWith(
+            enabled: value.enabled,
+            preserveMetadata: value.preserveMetadata,
+          );
+    if (legacy != normalized.encode()) {
+      await _storage.setSetting(
+        StorageKeys.watermarkConfigV1,
+        normalized.encode(),
+      );
     }
+    if (!ref.mounted || generation != _generation) return;
+    if (previous != null &&
+        previous.active.rememberLayoutsByOrientation !=
+            value.rememberLayoutsByOrientation) {
+      await saveLibrary(
+        previous.save(
+          previous.active.copyWith(
+            rememberLayoutsByOrientation: value.rememberLayoutsByOrientation,
+          ),
+        ),
+      );
+    } else {
+      state = _read();
+    }
+  }
+
+  // Legacy callers only. V2 imports a separate immutable copy and never uses
+  // this pointer for editing, replacing, or collecting assets.
+  Future<void> updateLocalLogoPath(String path) async {
+    if (path.isEmpty) return clearLocalLogoPath();
     await _storage.setSetting(StorageKeys.watermarkLogoPathV1, path);
-    state = WatermarkSettingsState(
-      configuration: state.configuration,
-      localLogoPath: path,
-      loadIssue: state.loadIssue,
-    );
+    if (ref.mounted) state = _read();
   }
 
   Future<void> clearLocalLogoPath() async {
-    final previousPath = state.localLogoPath;
-    if (previousPath != null) {
-      await ref.read(watermarkLogoServiceProvider).deleteManaged(previousPath);
+    final path = state.localLogoPath;
+    if (path != null && state.library == null) {
+      await _assets.logos.deleteManaged(path);
     }
     await _storage.deleteSetting(StorageKeys.watermarkLogoPathV1);
-    state = WatermarkSettingsState(
-      configuration: state.configuration,
-      loadIssue: state.loadIssue,
-    );
+    if (ref.mounted) state = _read();
   }
 }

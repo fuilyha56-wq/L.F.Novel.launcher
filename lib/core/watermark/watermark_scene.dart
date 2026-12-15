@@ -3,19 +3,23 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../data/models/watermark/watermark_preset.dart';
 import '../../data/models/watermark/watermark_settings.dart';
 import 'watermark_auto_placement.dart';
 import 'watermark_font_catalog.dart';
 import 'watermark_source_analysis.dart';
 import 'watermark_tone.dart';
 
-enum WatermarkLayoutKind { universal, portrait, square, landscape }
-
-enum WatermarkLayerKind { text, logo }
+export '../../data/models/watermark/watermark_settings.dart'
+    show WatermarkLayoutKind, WatermarkLayerKind;
 
 class WatermarkResolvedLayer {
-  const WatermarkResolvedLayer({required this.kind, required this.bounds});
-
+  const WatermarkResolvedLayer({
+    required this.id,
+    required this.kind,
+    required this.bounds,
+  });
+  final String id;
   final WatermarkLayerKind kind;
   final Rect bounds;
 }
@@ -23,39 +27,28 @@ class WatermarkResolvedLayer {
 class WatermarkSceneResult {
   const WatermarkSceneResult(this.layers);
 
+  /// Back to front; hit testing deliberately reverses the paint order.
   final List<WatermarkResolvedLayer> layers;
-
-  Rect? boundsFor(WatermarkLayerKind kind) {
-    for (final layer in layers) {
-      if (layer.kind == kind) return layer.bounds;
-    }
-    return null;
-  }
+  Rect? boundsFor(WatermarkLayerKind kind) =>
+      layers.where((l) => l.kind == kind).firstOrNull?.bounds;
+  Rect? boundsById(String id) =>
+      layers.where((l) => l.id == id).firstOrNull?.bounds;
+  String? hitTest(Offset point) =>
+      layers.reversed.where((l) => l.bounds.contains(point)).firstOrNull?.id;
 }
 
-/// 按原图内容得出的自动调整；与画布缩放无关，在原尺寸上判定后可用于任意尺寸的预览
 class WatermarkAutoDecision {
   const WatermarkAutoDecision({
     this.mirror = WatermarkMirror.none,
-    this.textTone,
-    this.logoFilter,
+    this.tones = const {},
+    this.filters = const {},
   });
-
   static const none = WatermarkAutoDecision();
-
   final WatermarkMirror mirror;
-  final WatermarkTextTone? textTone;
-  final ColorFilter? logoFilter;
-
-  @override
-  bool operator ==(Object other) =>
-      other is WatermarkAutoDecision &&
-      other.mirror == mirror &&
-      other.textTone == textTone &&
-      other.logoFilter == logoFilter;
-
-  @override
-  int get hashCode => Object.hash(mirror, textTone, logoFilter);
+  final Map<String, WatermarkTextTone> tones;
+  final Map<String, ColorFilter> filters;
+  WatermarkTextTone? get textTone => tones['text'];
+  ColorFilter? get logoFilter => filters['logo'];
 }
 
 class WatermarkScene {
@@ -107,9 +100,26 @@ class WatermarkScene {
     required WatermarkSourceAnalysis analysis,
     ui.Image? logo,
     WatermarkLogoLuminance? logoLuminance,
+  }) => decidePreset(
+    canvasSize: canvasSize,
+    preset: WatermarkPreset.fromV1(settings, assetId: 'logo'),
+    analysis: analysis,
+    logos: {if (logo != null) 'logo': logo},
+    luminance: {if (logoLuminance != null) 'logo': logoLuminance},
+  );
+
+  static WatermarkAutoDecision decidePreset({
+    required Size canvasSize,
+    required WatermarkPreset preset,
+    required WatermarkSourceAnalysis analysis,
+    required Map<String, ui.Image> logos,
+    required Map<String, WatermarkLogoLuminance?> luminance,
+    WatermarkLayoutKind? direction,
+    WatermarkMirror? fixedMirror,
   }) {
-    if (!settings.usesSourceAnalysis) return WatermarkAutoDecision.none;
-    final layers = _measure(settings, canvasSize, logo);
+    if (!preset.usesSourceAnalysis) return WatermarkAutoDecision.none;
+    final kind = preset.direction(direction ?? classify(canvasSize));
+    final layers = _measure(preset, canvasSize, kind, logos);
     if (layers.isEmpty) return WatermarkAutoDecision.none;
     WatermarkRegionStats regionOf(Rect bounds) => analysis.regionStats(
       Rect.fromLTRB(
@@ -119,49 +129,56 @@ class WatermarkScene {
         bounds.bottom / canvasSize.height,
       ),
     );
-
-    final mirror = settings.autoPlacement
-        ? WatermarkAutoPlacement.choose({
-            for (final candidate in WatermarkMirror.values)
-              candidate: _resolveBounds(layers, settings, canvasSize, candidate)
-                  .fold(
-                    0.0,
-                    (cost, bounds) =>
-                        cost +
-                        WatermarkAutoPlacement.placementCost(regionOf(bounds)),
-                  ),
-          })
-        : WatermarkMirror.none;
-    final bounds = _resolveBounds(layers, settings, canvasSize, mirror);
-    WatermarkTextTone? textTone;
-    ColorFilter? logoFilter;
-    for (var index = 0; index < layers.length; index++) {
-      // 背景完全透明时无从取亮度，保留用户设定的颜色
-      final background = regionOf(bounds[index]).meanLightness;
-      if (background == null) continue;
-      switch (layers[index].kind) {
-        case WatermarkLayerKind.text when settings.textStyle.autoTone:
-          textTone = WatermarkTextTone.forBackground(
+    Map<String, Rect> resolve(WatermarkMirror mirror) =>
+        _resolveBounds(layers, preset, kind, canvasSize, mirror);
+    try {
+      // Keep the drag transform stable, but keep sampling tone at the moved bounds.
+      final mirror =
+          fixedMirror ??
+          (preset.autoPlacement
+              ? WatermarkAutoPlacement.choose({
+                  for (final candidate in WatermarkMirror.values)
+                    candidate: resolve(candidate).values.fold<double>(
+                      0,
+                      (cost, b) =>
+                          cost +
+                          WatermarkAutoPlacement.placementCost(regionOf(b)),
+                    ),
+                })
+              : WatermarkMirror.none);
+      final bounds = resolve(mirror);
+      final tones = <String, WatermarkTextTone>{};
+      final filters = <String, ColorFilter>{};
+      for (final measured in layers) {
+        final layer = measured.layer;
+        final background = regionOf(bounds[layer.id]!).meanLightness;
+        if (background == null || !layer.autoTone) continue;
+        final text = layer.text;
+        final brightness = luminance[layer.assetId];
+        if (text != null) {
+          tones[layer.id] = WatermarkTextTone.forBackground(
             background: background,
-            contrast: settings.textStyle.toneContrast,
+            contrast: text.toneContrast,
           );
-        case WatermarkLayerKind.logo
-            when settings.logoStyle.autoTone && logoLuminance != null:
-          logoFilter = logoLuminance.filterFor(
+        } else if (brightness != null) {
+          filters[layer.id] = brightness.filterFor(
             WatermarkTone.targets(
               background: background,
-              contrast: settings.logoStyle.toneContrast,
+              contrast: layer.logo!.toneContrast,
             ).foreground,
           );
-        case WatermarkLayerKind.text || WatermarkLayerKind.logo:
-          break;
+        }
+      }
+      return WatermarkAutoDecision(
+        mirror: mirror,
+        tones: tones,
+        filters: filters,
+      );
+    } finally {
+      for (final l in layers) {
+        l.textPainter?.dispose();
       }
     }
-    return WatermarkAutoDecision(
-      mirror: mirror,
-      textTone: textTone,
-      logoFilter: logoFilter,
-    );
   }
 
   static WatermarkSceneResult paint({
@@ -170,103 +187,123 @@ class WatermarkScene {
     required WatermarkSettings settings,
     ui.Image? logo,
     WatermarkAutoDecision decision = WatermarkAutoDecision.none,
-  }) {
-    final layers = _measure(settings, canvasSize, logo);
-    if (layers.isEmpty) return const WatermarkSceneResult([]);
-    final bounds = _resolveBounds(
-      layers,
-      settings,
-      canvasSize,
-      decision.mirror,
-    );
-    final textStyle =
-        decision.textTone?.applyTo(settings.textStyle) ?? settings.textStyle;
-    final textAlignment = decision.mirror.alignment(textStyle.alignment);
-    final shortEdge = math.min(canvasSize.width, canvasSize.height);
+  }) => paintPreset(
+    canvas: canvas,
+    canvasSize: canvasSize,
+    preset: WatermarkPreset.fromV1(settings, assetId: 'logo'),
+    logos: {if (logo != null) 'logo': logo},
+    decision: decision,
+  );
 
-    final indexes = List<int>.generate(layers.length, (index) => index)
-      ..sort((a, b) => layers[a].zIndex.compareTo(layers[b].zIndex));
-    for (final index in indexes) {
-      final layer = layers[index];
-      switch (layer.kind) {
-        case WatermarkLayerKind.text:
+  static WatermarkSceneResult paintPreset({
+    required Canvas canvas,
+    required Size canvasSize,
+    required WatermarkPreset preset,
+    required Map<String, ui.Image> logos,
+    WatermarkAutoDecision decision = WatermarkAutoDecision.none,
+    WatermarkLayoutKind? direction,
+  }) {
+    final kind = preset.direction(direction ?? classify(canvasSize));
+    final layers = _measure(preset, canvasSize, kind, logos);
+    final result = <WatermarkResolvedLayer>[];
+    try {
+      final bounds = _resolveBounds(
+        layers,
+        preset,
+        kind,
+        canvasSize,
+        decision.mirror,
+      );
+      for (final measured in layers) {
+        final layer = measured.layer;
+        final rect = bounds[layer.id]!;
+        if (rect.isEmpty) continue;
+        if (layer.text case final style?) {
+          final text = decision.tones[layer.id]?.applyTo(style) ?? style;
           _paintText(
             canvas,
-            layer.textPainter!,
-            bounds[index],
-            textStyle,
-            textAlignment,
-            shortEdge,
+            measured.textPainter!,
+            rect,
+            text,
+            decision.mirror.alignment(text.alignment),
+            canvasSize.shortestSide,
           );
-        case WatermarkLayerKind.logo:
+        } else {
           _paintLogo(
             canvas,
-            logo!,
-            bounds[index],
-            settings.logoStyle.opacity,
-            decision.logoFilter,
+            logos[layer.assetId]!,
+            rect,
+            layer.logo!.opacity,
+            decision.filters[layer.id],
           );
+        }
+        result.add(
+          WatermarkResolvedLayer(id: layer.id, kind: layer.kind, bounds: rect),
+        );
+      }
+      return WatermarkSceneResult(result);
+    } finally {
+      for (final l in layers) {
+        l.textPainter?.dispose();
       }
     }
-    return WatermarkSceneResult([
-      for (var index = 0; index < layers.length; index++)
-        WatermarkResolvedLayer(kind: layers[index].kind, bounds: bounds[index]),
-    ]);
   }
 
   static List<_MeasuredLayer> _measure(
-    WatermarkSettings settings,
-    Size canvasSize,
-    ui.Image? logo,
+    WatermarkPreset preset,
+    Size size,
+    WatermarkLayoutKind kind,
+    Map<String, ui.Image> logos,
   ) {
-    final layout = layoutFor(settings, canvasSize);
-    final textStyle = settings.textStyle;
-    return [
-      if (textStyle.enabled && textStyle.text.trim().isNotEmpty)
-        _MeasuredLayer.text(
-          _buildTextPainter(textStyle, layout.textPlacement, canvasSize),
-          layout.textPlacement,
-        ),
-      if (settings.logoStyle.enabled && logo != null)
-        _MeasuredLayer.logo(
-          size: _logoSize(logo, layout.logoPlacement, canvasSize),
-          placement: layout.logoPlacement,
-        ),
-    ];
+    final measured = <_MeasuredLayer>[];
+    for (final layer in preset.ordered(kind)) {
+      if (!layer.visible) continue;
+      final placement = layer.placements[kind]!;
+      if (layer.text case final style?) {
+        final painter = _buildTextPainter(style, placement, size);
+        measured.add(_MeasuredLayer(layer, placement, painter.size, painter));
+      } else if (logos[layer.assetId] case final image?) {
+        measured.add(
+          _MeasuredLayer(layer, placement, _logoSize(image, placement, size)),
+        );
+      }
+    }
+    return measured;
   }
 
-  static List<Rect> _resolveBounds(
+  static Map<String, Rect> _resolveBounds(
     List<_MeasuredLayer> layers,
-    WatermarkSettings settings,
-    Size canvasSize,
+    WatermarkPreset preset,
+    WatermarkLayoutKind kind,
+    Size size,
     WatermarkMirror mirror,
   ) {
-    final composition = settings.composition;
-    return switch (composition.arrangement) {
-      WatermarkLayerArrangement.independent => [
-        for (final layer in layers)
-          _anchoredRect(
-            layer.size,
-            mirror.placement(layer.placement),
-            canvasSize,
-          ),
-      ],
-      // 镜像后紧贴边缘的仍是原来那一层，所以沿排列方向翻转时顺序也反过来
-      WatermarkLayerArrangement.horizontal => _resolveGroup(
-        layers,
-        canvasSize,
-        composition,
-        mirror.placement(layoutFor(settings, canvasSize).textPlacement),
-        reversed: mirror.flipsX,
-      ),
-      WatermarkLayerArrangement.vertical => _resolveGroup(
-        layers,
-        canvasSize,
-        composition,
-        mirror.placement(layoutFor(settings, canvasSize).textPlacement),
-        reversed: mirror.flipsY,
-      ),
+    final measured = {for (final l in layers) l.layer.id: l};
+    final result = {
+      for (final l in layers)
+        l.layer.id: _anchoredRect(l.size, mirror.placement(l.placement), size),
     };
+    for (final group in preset.groups) {
+      // Layout order belongs to the group, not the z-order of its members.
+      final members = group.members.map((id) => measured[id]).nonNulls.toList();
+      if (members.isEmpty) continue;
+      final anchor = preset.layer(group.anchorLayerId).placements[kind]!;
+      final rects = _resolveGroup(
+        members,
+        size,
+        group.composition,
+        mirror.placement(anchor),
+        reversed:
+            group.composition.arrangement ==
+                WatermarkLayerArrangement.horizontal
+            ? mirror.flipsX
+            : mirror.flipsY,
+      );
+      for (final (i, l) in members.indexed) {
+        result[l.layer.id] = rects[i];
+      }
+    }
+    return result;
   }
 
   static TextPainter _buildTextPainter(
@@ -287,6 +324,7 @@ class WatermarkScene {
     );
     if (scale < 1) {
       fontSize *= scale;
+      painter.dispose();
       painter = _createTextPainter(style, fontSize)..layout(maxWidth: maxWidth);
     }
     return painter;
@@ -490,6 +528,7 @@ class WatermarkScene {
         ellipsis: metrics.ellipsis,
       )..layout(maxWidth: metrics.width);
       stroke.paint(canvas, Offset.zero);
+      stroke.dispose();
     }
     final fill = TextPainter(
       text: TextSpan(
@@ -514,6 +553,7 @@ class WatermarkScene {
       ellipsis: metrics.ellipsis,
     )..layout(maxWidth: metrics.width);
     fill.paint(canvas, Offset.zero);
+    fill.dispose();
     canvas.restore();
   }
 
@@ -537,21 +577,14 @@ class WatermarkScene {
 }
 
 class _MeasuredLayer {
-  _MeasuredLayer.text(TextPainter painter, this.placement)
-    : kind = WatermarkLayerKind.text,
-      size = painter.size,
-      textPainter = painter;
-
-  const _MeasuredLayer.logo({required this.size, required this.placement})
-    : kind = WatermarkLayerKind.logo,
-      textPainter = null;
-
-  final WatermarkLayerKind kind;
-  final Size size;
-
-  /// 用户设定的位置，镜像在求边界时才施加
+  const _MeasuredLayer(
+    this.layer,
+    this.placement,
+    this.size, [
+    this.textPainter,
+  ]);
+  final WatermarkLayer layer;
   final WatermarkPlacement placement;
+  final Size size;
   final TextPainter? textPainter;
-
-  int get zIndex => placement.zIndex;
 }

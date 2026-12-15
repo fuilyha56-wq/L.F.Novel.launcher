@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -12,10 +13,12 @@ import '../../core/services/auth_error_service.dart';
 import '../../core/storage/secure_storage_service.dart';
 import '../../core/storage/secure_storage_unavailable_exception.dart';
 import '../../core/utils/app_logger.dart';
-import '../../core/utils/log_url_redaction.dart';
 import '../datasources/remote/nai_auth_api_service.dart';
 import '../models/auth/saved_account.dart';
 import 'account_manager_provider.dart';
+import 'legacy_auth_snapshot.dart';
+import 'lfn/lfn_client.dart';
+import 'lfn/lfn_account_coordinator.dart';
 
 part 'auth_provider.g.dart';
 
@@ -102,6 +105,7 @@ bool requireAuthenticatedWidgetAction(WidgetRef ref, AuthPromptReason reason) {
 class AuthState {
   final AuthStatus status;
   final String? accountId;
+  final LfnSession? lfnSession;
   final String? displayName;
   final AuthErrorCode? errorCode;
   final int? httpStatusCode;
@@ -114,6 +118,7 @@ class AuthState {
 
   const AuthState({
     this.status = AuthStatus.initial,
+    this.lfnSession,
     this.accountId,
     this.displayName,
     this.errorCode,
@@ -134,6 +139,7 @@ class AuthState {
   }) {
     return AuthState(
       status: status ?? this.status,
+      lfnSession: lfnSession,
       accountId: accountId ?? this.accountId,
       displayName: displayName ?? this.displayName,
       errorCode: clearError ? null : (errorCode ?? this.errorCode),
@@ -158,6 +164,16 @@ class AuthState {
 
   /// 从异常解析错误码
   static (AuthErrorCode, int?) parseError(Object e) {
+    if (e is LfnException) {
+      final code = switch (e.code) {
+        'network' => AuthErrorCode.networkError,
+        'timeout' => AuthErrorCode.networkTimeout,
+        _ when e.status == 401 => AuthErrorCode.authFailed,
+        _ when (e.status ?? 0) >= 500 => AuthErrorCode.serverError,
+        _ => AuthErrorCode.unknown,
+      };
+      return (code, e.status);
+    }
     if (e is SecureStorageUnavailableException) {
       return (AuthErrorCode.secureStorageUnavailable, null);
     }
@@ -272,31 +288,123 @@ class AddAccountResult {
 class AuthNotifier extends _$AuthNotifier {
   static const String _autoLoginKey = 'auto_login';
   late Future<void> _initialization;
+  late final _lfn = LfnAccountCoordinator(ref);
+  bool _addingLegacy = false;
+  int _attempt = 0;
+  Future<void>? _pendingWrite;
+  Future<void>? _signingOut;
+
+  bool _active(int attempt) => ref.mounted && _attempt == attempt;
+  bool get _busy => _lfn.busy || _addingLegacy || _signingOut != null;
+
+  // Invalidate network/crypto callbacks immediately on sign-out. Only writes
+  // already in flight need to settle before credentials can be cleared.
+  Future<void> _write(Future<void> operation) async {
+    _pendingWrite = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_pendingWrite, operation)) _pendingWrite = null;
+    }
+  }
 
   @override
   AuthState build() {
+    final coordinator = _lfn;
+    ref.onDispose(coordinator.invalidate);
+    listenSelf((previous, next) {
+      if (previous?.lfnSession != null && next.lfnSession == null) {
+        coordinator.invalidate();
+      }
+    });
     _initialization = _checkExistingAuth();
     return const AuthState(status: AuthStatus.loading);
   }
 
   Future<void> get whenInitialized => _initialization;
 
+  void _commitLfn(LfnSession session) {
+    state = AuthState(
+      status: AuthStatus.authenticated,
+      accountId: session.accountId,
+      displayName: session.displayName,
+      subscriptionUnsupported: true,
+      lfnSession: session,
+    );
+  }
+
+  void _expireLfn(LfnSession session) {
+    if (ref.mounted && identical(state.lfnSession, session)) {
+      unawaited(
+        logout(errorCode: AuthErrorCode.authFailed, httpStatusCode: 401),
+      );
+    }
+  }
+
+  /// The backend sets the lifetime in Set-Cookie according to `remember`.
+  /// The local auto-login preference is independent and is left untouched.
+  Future<void> acceptLfn(
+    LfnClient client, {
+    required bool addOnly,
+    required bool remember,
+  }) async {
+    if (state.isLoading || _busy) {
+      client.close();
+      throw const LfnException('busy');
+    }
+    _attempt++;
+    await _lfn.activate(
+      exchanged: client,
+      addOnly: addOnly,
+      commit: _commitLfn,
+      expire: _expireLfn,
+    );
+  }
+
+  Future<bool> switchLfn(SavedAccount account, {bool startup = false}) async {
+    if (_busy || !account.isLfn || (state.isLoading && !startup)) return false;
+    final attempt = ++_attempt;
+    final before = state;
+    state = state.copyWith(status: AuthStatus.loading, clearError: true);
+    try {
+      await _lfn.activate(
+        stored: account,
+        addOnly: false,
+        commit: _commitLfn,
+        expire: _expireLfn,
+      );
+      return true;
+    } catch (error) {
+      if (_active(attempt) && state.isLoading) {
+        final failure = autoLoginFailureState(error);
+        state = before.isAuthenticated
+            ? before.copyWith(
+                errorCode: failure.errorCode,
+                httpStatusCode: failure.httpStatusCode,
+              )
+            : failure;
+      }
+      return false;
+    }
+  }
+
   /// 检查已存储的认证状态
   Future<void> _checkExistingAuth() async {
+    final attempt = ++_attempt;
     try {
-      await _restoreStoredSession();
-    } on SecureStorageUnavailableException catch (error) {
-      if (!ref.mounted) return;
+      await _restoreStoredSession(attempt);
+    } catch (error) {
+      if (!_active(attempt)) return;
       // 凭据读不到不等于已登出，保留为可重试的失败状态，避免清掉仍然有效的会话
-      AppLogger.w('Auto-login paused: $error', 'Auth');
+      AppLogger.w('Auto-login paused: ${error.runtimeType}', 'Auth');
       state = autoLoginFailureState(error);
     }
   }
 
-  Future<void> _restoreStoredSession() async {
+  Future<void> _restoreStoredSession(int attempt) async {
     // 0. 检查自动登录设置（默认启用，确保重启后自动恢复登录）
     final prefs = await SharedPreferences.getInstance();
-    if (!ref.mounted) return;
+    if (!_active(attempt)) return;
     final autoLogin = prefs.getBool(_autoLoginKey) ?? true;
 
     if (!autoLogin) {
@@ -312,233 +420,143 @@ class AuthNotifier extends _$AuthNotifier {
     final storage = ref.read(secureStorageServiceProvider);
     final endpointService = ref.read(naiApiEndpointServiceProvider);
 
-    // 等待 AccountManager 加载完成（最多等待 5 秒）
+    // Await the actual Hive load. A slow or failed read must not be mistaken
+    // for an empty account list and trigger deletion of the current login.
     final accountManagerNotifier = ref.read(
       accountManagerNotifierProvider.notifier,
     );
-    var accountManagerState = ref.read(accountManagerNotifierProvider);
-    int waitCount = 0;
-    const maxWait = 50; // 50 * 100ms = 5秒
-    while (accountManagerState.isLoading && waitCount < maxWait) {
-      await Future.delayed(const Duration(milliseconds: 100));
-      if (!ref.mounted) return;
-      accountManagerState = ref.read(accountManagerNotifierProvider);
-      waitCount++;
+    await accountManagerNotifier.whenLoaded.timeout(const Duration(seconds: 5));
+    if (!_active(attempt)) return;
+    final accountManagerState = ref.read(accountManagerNotifierProvider);
+    if (accountManagerState.isLoading || accountManagerState.error != null) {
+      throw StateError('Account storage unavailable');
     }
-    if (waitCount > 0) {
-      AppLogger.d(
-        'Waited ${waitCount * 100}ms for AccountManager to load',
+
+    final selected = prefs.getString(LfnAccountCoordinator.activeKey);
+    if (selected != null && !selected.startsWith(_legacyPrefix)) {
+      // Both signed-out tombstones and missing profiles prevent fallback.
+      final account = accountManagerState.accounts
+          .where((a) => a.id == selected && a.isLfn)
+          .firstOrNull;
+      if (account == null) {
+        state = const AuthState(status: AuthStatus.unauthenticated);
+      } else {
+        await switchLfn(account, startup: true);
+      }
+      return;
+    }
+
+    final current = await storage.getAccessToken();
+    if (!_active(attempt)) return;
+    final accounts = accountManagerNotifier.sortedAccounts.where(
+      (a) => !a.isLfn,
+    );
+    SavedAccount? profile;
+    if (selected != null) {
+      final id = selected.substring(_legacyPrefix.length);
+      profile = accounts.where((a) => a.id == id).firstOrNull;
+    } else if (current != null && current.isNotEmpty) {
+      // Older installs had no UUID. A token alone is ambiguous when two
+      // issuers accepted the same value. Never guess which site to contact.
+      for (final candidate in accounts) {
+        final stored = await accountManagerNotifier.getAccountToken(
+          candidate.id,
+        );
+        if (!_active(attempt)) return;
+        if (stored != current) continue;
+        if (profile != null) {
+          state = const AuthState(status: AuthStatus.unauthenticated);
+          return;
+        }
+        profile = candidate;
+      }
+    } else {
+      profile = accounts.firstOrNull;
+    }
+    if (profile == null) {
+      state = const AuthState(status: AuthStatus.unauthenticated);
+      return;
+    }
+    final account = profile;
+    final token = await accountManagerNotifier.getAccountToken(account.id);
+    if (!_active(attempt)) return;
+    if (token == null ||
+        token.isEmpty ||
+        (current != null && current.isNotEmpty && current != token)) {
+      state = const AuthState(status: AuthStatus.unauthenticated);
+      return;
+    }
+    final endpoint = accountManagerNotifier.getAccountApiEndpoint(account.id);
+    bool stillSelected() =>
+        ref.read(accountManagerNotifierProvider).accounts.contains(account) &&
+        accountManagerNotifier.getAccountApiEndpoint(account.id) == endpoint;
+    if (!stillSelected()) throw StateError('Account changed during startup');
+    if (account.accountType == AccountType.token &&
+        endpoint.isOfficial &&
+        !NAIAuthApiService.isValidTokenFormat(token)) {
+      throw const FormatException('Expected pst- token');
+    }
+    final validation = await ref
+        .read(naiAuthApiServiceProvider)
+        .validateToken(
+          token,
+          endpoint: endpoint,
+          allowAnyTokenFormat: endpoint.isThirdParty,
+        )
+        .timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => throw DioException(
+            type: DioExceptionType.connectionTimeout,
+            requestOptions: RequestOptions(path: '/user/subscription'),
+          ),
+        );
+    if (!_active(attempt)) return;
+    if (!stillSelected()) throw StateError('Account changed during validation');
+    if (current != token) {
+      await _write(
+        storage.saveAuth(
+          accessToken: token,
+          expiry: DateTime.now().add(
+            Duration(
+              days: account.accountType == AccountType.credentials
+                  ? 30
+                  : 365 * 10,
+            ),
+          ),
+          email: account.displayName,
+        ),
+      );
+      if (!_active(attempt)) return;
+    }
+    if (selected == null) {
+      await _write(_selectLegacy(prefs, account.id));
+      if (!_active(attempt)) return;
+    }
+    if (!stillSelected()) throw StateError('Account changed during activation');
+    endpointService.setCurrent(endpoint);
+    state = AuthState(
+      status: AuthStatus.authenticated,
+      accountId: account.id,
+      displayName: account.displayName,
+      subscriptionInfo: validation.subscriptionInfo,
+      subscriptionUnsupported: validation.subscriptionUnsupported,
+    );
+    unawaited(_recordLastUsed(accountManagerNotifier, account.id));
+  }
+
+  Future<void> _recordLastUsed(
+    AccountManagerNotifier accounts,
+    String id,
+  ) async {
+    try {
+      await accounts.updateLastUsed(id);
+    } catch (error) {
+      // Recency is cosmetic. The selected UUID has already been committed.
+      AppLogger.w(
+        'Failed to update account recency: ${error.runtimeType}',
         'Auth',
       );
     }
-
-    // 1. 检查是否有有效的全局 Token
-
-    final token = await storage.getAccessToken();
-    if (!ref.mounted) return;
-    if (token != null && token.isNotEmpty) {
-      try {
-        final apiService = ref.read(naiAuthApiServiceProvider);
-        final accounts = ref.read(accountManagerNotifierProvider).accounts;
-        SavedAccount? matchedAccount;
-
-        for (final account in accounts) {
-          final accountToken = await accountManagerNotifier.getAccountToken(
-            account.id,
-          );
-          if (!ref.mounted) return;
-          if (accountToken == token) {
-            matchedAccount = account;
-            break;
-          }
-        }
-
-        if (matchedAccount != null) {
-          final endpoint = accountManagerNotifier.getAccountApiEndpoint(
-            matchedAccount.id,
-          );
-          final validation = await apiService
-              .validateToken(
-                token,
-                endpoint: endpoint,
-                allowAnyTokenFormat: endpoint.isThirdParty,
-              )
-              .timeout(
-                const Duration(seconds: 5),
-                onTimeout: () {
-                  throw DioException(
-                    type: DioExceptionType.connectionTimeout,
-                    requestOptions: RequestOptions(path: '/user/subscription'),
-                  );
-                },
-              );
-          if (!ref.mounted) return;
-
-          endpointService.setCurrent(endpoint);
-          accountManagerNotifier.updateLastUsed(matchedAccount.id);
-          state = AuthState(
-            status: AuthStatus.authenticated,
-            accountId: matchedAccount.id,
-            displayName: matchedAccount.displayName,
-            subscriptionInfo: validation.subscriptionInfo,
-            subscriptionUnsupported: validation.subscriptionUnsupported,
-          );
-          AppLogger.auth(
-            'Token validation successful, account: ${matchedAccount.displayName}',
-          );
-          return; // 已登录，直接返回
-        }
-
-        final validation = await apiService
-            .validateToken(token)
-            .timeout(
-              const Duration(seconds: 5),
-              onTimeout: () {
-                throw DioException(
-                  type: DioExceptionType.connectionTimeout,
-                  requestOptions: RequestOptions(path: '/user/subscription'),
-                );
-              },
-            );
-        if (!ref.mounted) return;
-
-        AppLogger.w(
-          'Token valid but no matching account found, clearing and trying auto-login...',
-        );
-        if (validation.subscriptionInfo?.isNotEmpty ?? false) {
-          endpointService.resetToOfficial();
-        }
-        await storage.clearAuth();
-        if (!ref.mounted) return;
-      } on SecureStorageUnavailableException {
-        rethrow;
-      } catch (e) {
-        if (!ref.mounted) return;
-        // Token 无效，清除后尝试自动登录
-        AppLogger.w('Stored token invalid, trying auto-login...');
-        await storage.clearAuth();
-        if (!ref.mounted) return;
-        endpointService.resetToOfficial();
-      }
-    }
-
-    if (!ref.mounted) return;
-    // 2. 尝试使用保存的账号自动登录
-    final accountManager = ref.read(accountManagerNotifierProvider.notifier);
-    final accounts = accountManager.sortedAccounts;
-    // 注意：sortedAccounts 已按 lastUsedAt 排序，第一个就是最近登录的账号
-
-    if (accounts.isNotEmpty) {
-      // 使用最近登录的账号（accounts 已按 lastUsedAt 降序排序）
-      final lastUsedAccount = accounts.first;
-      AppLogger.auth(
-        'Attempting auto-login with account: ${lastUsedAccount.displayName}',
-      );
-
-      // 获取账号的 Token 和类型
-      final accountToken = await accountManager.getAccountToken(
-        lastUsedAccount.id,
-      );
-      if (!ref.mounted) return;
-      final accountType = lastUsedAccount.accountType;
-      final accountEndpoint = accountManager.getAccountApiEndpoint(
-        lastUsedAccount.id,
-      );
-
-      if (accountToken != null && accountToken.isNotEmpty) {
-        try {
-          final apiService = ref.read(naiAuthApiServiceProvider);
-          TokenValidationResult validation;
-
-          // 根据账号类型选择验证方式
-          // 使用较短超时（5秒），在网络不可用时快速失败
-          const validationTimeout = Duration(seconds: 5);
-          if (accountType == AccountType.credentials) {
-            // Credentials 账号：直接验证 accessToken
-            AppLogger.auth(
-              'Auto-login: validating access token for credentials account...',
-            );
-            validation = await apiService
-                .validateToken(accountToken, endpoint: accountEndpoint)
-                .timeout(
-                  validationTimeout,
-                  onTimeout: () => throw DioException(
-                    type: DioExceptionType.connectionTimeout,
-                    requestOptions: RequestOptions(path: '/user/subscription'),
-                  ),
-                );
-          } else {
-            // Token 账号：官方端点校验 pst- 格式，第三方端点允许兼容站点自定义 Token。
-            AppLogger.auth(
-              'Auto-login: validating token format for token account...',
-            );
-            if (accountEndpoint.isOfficial &&
-                !NAIAuthApiService.isValidTokenFormat(accountToken)) {
-              throw Exception('Token 格式无效，应以 pst- 开头');
-            }
-            validation = await apiService
-                .validateToken(
-                  accountToken,
-                  endpoint: accountEndpoint,
-                  allowAnyTokenFormat: accountEndpoint.isThirdParty,
-                )
-                .timeout(
-                  validationTimeout,
-                  onTimeout: () => throw DioException(
-                    type: DioExceptionType.connectionTimeout,
-                    requestOptions: RequestOptions(path: '/user/subscription'),
-                  ),
-                );
-          }
-          if (!ref.mounted) return;
-
-          // 保存到全局存储
-          await storage.saveAuth(
-            accessToken: accountToken,
-            expiry: DateTime.now().add(const Duration(days: 365 * 10)),
-            email: lastUsedAccount.displayName,
-          );
-          if (!ref.mounted) return;
-          endpointService.setCurrent(accountEndpoint);
-
-          state = AuthState(
-            status: AuthStatus.authenticated,
-            accountId: lastUsedAccount.id,
-            displayName: lastUsedAccount.displayName,
-            subscriptionInfo: validation.subscriptionInfo,
-            subscriptionUnsupported: validation.subscriptionUnsupported,
-          );
-
-          // 更新最后使用时间
-          accountManager.updateLastUsed(lastUsedAccount.id);
-
-          AppLogger.auth(
-            'Auto-login successful with account: ${lastUsedAccount.displayName}',
-          );
-
-          return;
-        } catch (e) {
-          if (!ref.mounted) return;
-          AppLogger.w(
-            'Auto-login failed for ${lastUsedAccount.displayName}: $e',
-          );
-          final failedState = autoLoginFailureState(e);
-          if (failedState.errorCode == AuthErrorCode.networkTimeout ||
-              failedState.errorCode == AuthErrorCode.networkError) {
-            AppLogger.w(
-              'Auto-login failed due to network error, showing recovery actions',
-              'Auth',
-            );
-          }
-          state = failedState;
-          return;
-        }
-      }
-    }
-
-    if (!ref.mounted) return;
-    // 3. 无法自动登录，显示登录页
-    state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
   /// 重新尝试自动登录
@@ -547,6 +565,7 @@ class AuthNotifier extends _$AuthNotifier {
     // 未认证或上次自动登录失败时均可重试。
     if (state.status == AuthStatus.unauthenticated ||
         state.status == AuthStatus.error) {
+      final attempt = _attempt;
       AppLogger.auth('Retrying auto-login...');
 
       // 短暂延迟，确保之前的请求已经超时完成
@@ -554,6 +573,7 @@ class AuthNotifier extends _$AuthNotifier {
       await Future.delayed(const Duration(milliseconds: 500));
 
       // 再次检查状态，可能延迟期间状态已改变
+      if (!_active(attempt) || _busy) return;
       if (state.status != AuthStatus.unauthenticated &&
           state.status != AuthStatus.error) {
         AppLogger.auth('Auth status changed during delay, skipping retry');
@@ -565,162 +585,139 @@ class AuthNotifier extends _$AuthNotifier {
     }
   }
 
-  /// 使用 Token 登录
-  ///
-  /// [token] Persistent API Token (格式: pst-xxxx)
-  /// [accountId] 账号ID（用于关联存储）
-  /// [displayName] 显示名称
+  /// Login forms ask to save a new account after a single successful check.
+  /// Existing-account switches reuse their UUID and never recreate a profile.
   Future<bool> loginWithToken(
     String token, {
     String? accountId,
     String? displayName,
-  }) async {
-    // 保存当前状态，如果登录失败且之前已登录，可以恢复
-    final previousState = state;
-    final wasAuthenticated = previousState.isAuthenticated;
-    final endpointService = ref.read(naiApiEndpointServiceProvider);
-    final previousEndpoint = endpointService.current;
+    bool saveAccount = false,
+  }) => _loginToken(
+    token,
+    accountId: accountId,
+    displayName: displayName,
+    saveAccount: saveAccount,
+    endpoint: NaiApiEndpointConfig.official,
+  );
 
-    state = state.copyWith(status: AuthStatus.loading, clearError: true);
-
-    try {
-      // 1. 验证 Token 格式
-      if (!NAIAuthApiService.isValidTokenFormat(token)) {
-        final prefix = token.length > 10 ? token.substring(0, 10) : token;
-        AppLogger.w(
-          'Invalid token format: length=${token.length}, prefix="$prefix"',
-          'Auth',
-        );
-        throw Exception(
-          'Token 格式无效。Persistent Token 应以 pst- 开头，'
-          '后跟至少10位字符。请检查输入的 Token 是否正确。',
-        );
-      }
-
-      final apiService = ref.read(naiAuthApiServiceProvider);
-      final storage = ref.read(secureStorageServiceProvider);
-
-      // 2. 验证请求显式携带新 Token，成功前保留当前会话凭据与端点。
-      AppLogger.auth('Validating token...');
-      final validation = await apiService.validateToken(
-        token,
-        endpoint: NaiApiEndpointConfig.official,
-      );
-      AppLogger.auth('Token validation successful');
-
-      // 3. 保存 Token 到全局存储（用于 API 调用）
-      // Persistent Token 不会过期，设置一个远期过期时间
-      AppLogger.auth('Saving token to storage, length: ${token.length}');
-      endpointService.resetToOfficial();
-      await storage.saveAuth(
-        accessToken: token,
-        expiry: DateTime.now().add(const Duration(days: 365 * 10)),
-        email: displayName ?? 'Token User',
-      );
-      // 验证 token 确实被保存了
-      final savedToken = await storage.getAccessToken();
-      AppLogger.auth(
-        'Token saved verification: ${savedToken != null ? "OK, length: ${savedToken.length}" : "FAILED - token is null"}',
-      );
-
-      // 4. 更新状态
-      state = AuthState(
-        status: AuthStatus.authenticated,
-        accountId: accountId,
-        displayName: displayName,
-        subscriptionInfo: validation.subscriptionInfo,
-        subscriptionUnsupported: validation.subscriptionUnsupported,
-      );
-
-      await _enableAutoLoginForSavedSession();
-      return true;
-    } catch (e) {
-      AppLogger.e('Token login failed: $e');
-      final (errorCode, httpStatusCode) = AuthState.parseError(e);
-      endpointService.setCurrent(previousEndpoint);
-
-      // 如果之前已登录（添加账号场景），或者在登录过程中变为已登录（如自动登录成功）
-      // 则保留登录状态，只附加错误信息
-      if (state.isAuthenticated) {
-        // 当前已登录（可能是并发的自动登录成功了），保留当前状态只添加错误信息
-        state = state.copyWith(
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-        AppLogger.w(
-          'Token login failed but kept current authenticated state',
-          'AUTH',
-        );
-      } else if (wasAuthenticated) {
-        // 之前是登录状态，恢复之前的状态并附加错误信息
-        state = previousState.copyWith(
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-        AppLogger.w(
-          'Token login failed but restored previous authenticated state',
-          'AUTH',
-        );
-      } else {
-        state = AuthState(
-          status: AuthStatus.error,
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-      }
-
-      return false;
-    }
-  }
-
-  /// 使用第三方 NAI-compatible API Token 登录。
-  ///
-  /// 第三方站点仍使用 Bearer Token 调用 NAI 兼容接口，但 Token 格式不一定是
-  /// NovelAI 官方的 `pst-` 前缀，因此只校验非空并通过订阅端点验证可用性。
   Future<bool> loginWithThirdPartyToken(
     String token, {
     required NaiApiEndpointConfig apiEndpoint,
     String? accountId,
     String? displayName,
+    bool saveAccount = false,
+  }) => _loginToken(
+    token.trim(),
+    accountId: accountId,
+    displayName: displayName,
+    saveAccount: saveAccount,
+    endpoint: apiEndpoint,
+  );
+
+  Future<bool> _loginToken(
+    String token, {
+    required NaiApiEndpointConfig endpoint,
+    String? accountId,
+    String? displayName,
+    bool saveAccount = false,
+    bool credentials = false,
   }) async {
-    final previousState = state;
-    final wasAuthenticated = previousState.isAuthenticated;
-    final endpointService = ref.read(naiApiEndpointServiceProvider);
-    final previousEndpoint = endpointService.current;
-
-    state = state.copyWith(status: AuthStatus.loading, clearError: true);
-
+    if (_busy || state.isLoading) return false;
+    final attempt = ++_attempt;
+    final before = state;
+    state = before.copyWith(status: AuthStatus.loading, clearError: true);
     try {
-      final normalizedToken = token.trim();
-      if (normalizedToken.isEmpty) {
-        throw ArgumentError('Token 为空，无法验证');
+      if (endpoint.isOfficial &&
+          !credentials &&
+          !NAIAuthApiService.isValidTokenFormat(token)) {
+        throw const FormatException('Expected pst- token');
       }
-
-      final apiService = ref.read(naiAuthApiServiceProvider);
-      final storage = ref.read(secureStorageServiceProvider);
-
-      AppLogger.auth(
-        'Validating third-party token at ${redactUrlsInLogText(apiEndpoint.mainBaseUrl)}...',
+      if (token.isEmpty) throw const FormatException('Empty token');
+      final validation = await ref
+          .read(naiAuthApiServiceProvider)
+          .validateToken(
+            token,
+            endpoint: endpoint,
+            allowAnyTokenFormat: endpoint.isThirdParty,
+          );
+      if (!_active(attempt)) return false;
+      if (saveAccount) {
+        final account = await ref
+            .read(accountManagerNotifierProvider.notifier)
+            .addAccount(
+              identifier: endpoint.isThirdParty
+                  ? endpoint.mainBaseUrl
+                  : 'token_${DateTime.now().microsecondsSinceEpoch}',
+              nickname: displayName ?? '',
+              token: token,
+              apiEndpoint: endpoint,
+              setAsDefault: true,
+            );
+        if (!_active(attempt)) return false;
+        accountId = account.id;
+        displayName = account.displayName;
+      }
+      return await _activateLegacy(
+        attempt,
+        token: token,
+        validation: validation,
+        endpoint: endpoint,
+        accountId: accountId,
+        displayName: displayName,
+        email:
+            displayName ??
+            (endpoint.isThirdParty ? endpoint.mainBaseUrl : 'Token User'),
+        credentials: credentials,
       );
-      final validation = await apiService.validateToken(
-        normalizedToken,
-        endpoint: apiEndpoint,
-        allowAnyTokenFormat: true,
-      );
-      AppLogger.auth(
-        validation.subscriptionUnsupported
-            ? 'Third-party token accepted; site has no /user/subscription'
-            : 'Third-party token validation successful',
-      );
+    } catch (error) {
+      if (_active(attempt)) _loginFailed(before, error);
+      return false;
+    }
+  }
 
-      await storage.saveAuth(
-        accessToken: normalizedToken,
-        expiry: DateTime.now().add(const Duration(days: 365 * 10)),
-        email: displayName ?? apiEndpoint.mainBaseUrl,
+  void _loginFailed(AuthState before, Object error) {
+    final failure = autoLoginFailureState(error);
+    state = before.isAuthenticated
+        ? before.copyWith(
+            errorCode: failure.errorCode,
+            httpStatusCode: failure.httpStatusCode,
+          )
+        : failure;
+  }
+
+  Future<bool> _activateLegacy(
+    int attempt, {
+    required String token,
+    required TokenValidationResult validation,
+    required NaiApiEndpointConfig endpoint,
+    required String? accountId,
+    required String? displayName,
+    required String email,
+    required bool credentials,
+  }) async {
+    if (!_active(attempt)) return false;
+    final endpoints = ref.read(naiApiEndpointServiceProvider);
+    final previous = endpoints.current;
+    final storage = ref.read(secureStorageServiceProvider);
+    final prior = await LegacyAuthSnapshot.capture(storage);
+    if (!_active(attempt)) return false;
+    final prefs = await SharedPreferences.getInstance();
+    if (!_active(attempt)) return false;
+    final marker = prefs.getString(LfnAccountCoordinator.activeKey);
+    endpoints.setCurrent(endpoint);
+    try {
+      await _write(
+        storage.saveAuth(
+          accessToken: token,
+          expiry: DateTime.now().add(
+            Duration(days: credentials ? 30 : 365 * 10),
+          ),
+          email: email,
+        ),
       );
-
-      endpointService.setCurrent(apiEndpoint);
-
+      if (!_active(attempt)) return false;
+      await _write(_selectLegacy(prefs, accountId));
+      if (!_active(attempt)) return false;
       state = AuthState(
         status: AuthStatus.authenticated,
         accountId: accountId,
@@ -728,355 +725,170 @@ class AuthNotifier extends _$AuthNotifier {
         subscriptionInfo: validation.subscriptionInfo,
         subscriptionUnsupported: validation.subscriptionUnsupported,
       );
-
-      await _enableAutoLoginForSavedSession();
       return true;
-    } catch (e) {
-      AppLogger.e('Third-party token login failed: $e');
-      final (errorCode, httpStatusCode) = AuthState.parseError(e);
-      endpointService.setCurrent(previousEndpoint);
-
-      if (state.isAuthenticated) {
-        state = state.copyWith(
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-      } else if (wasAuthenticated) {
-        state = previousState.copyWith(
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-      } else {
-        state = AuthState(
-          status: AuthStatus.error,
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
+    } catch (_) {
+      if (_active(attempt)) {
+        endpoints.setCurrent(previous);
+        try {
+          await _write(prior.restore(storage));
+        } finally {
+          if (_active(attempt) &&
+              prefs.getString(LfnAccountCoordinator.activeKey) != marker) {
+            final rollback = marker == null
+                ? prefs.remove(LfnAccountCoordinator.activeKey)
+                : prefs.setString(LfnAccountCoordinator.activeKey, marker);
+            await _write(rollback.then<void>((_) {}));
+          }
+        }
       }
-
-      return false;
+      rethrow;
     }
   }
 
-  /// 切换账号（使用已保存的 Token）
-  ///
-  /// [accountId] 账号ID
-  /// [token] 已保存的 Token
-  /// [displayName] 显示名称
-  /// [accountType] 账号类型（决定验证方式）
   Future<bool> switchAccount(
     String accountId,
     String token, {
     String? displayName,
     required AccountType accountType,
   }) async {
-    AppLogger.auth('Switching account: $displayName (type: $accountType)');
-
-    final accountManager = ref.read(accountManagerNotifierProvider.notifier);
-    final apiEndpoint = accountManager.getAccountApiEndpoint(accountId);
-
-    final success = await (apiEndpoint.isThirdParty
-        ? loginWithThirdPartyToken(
-            token,
-            apiEndpoint: apiEndpoint,
-            accountId: accountId,
-            displayName: displayName,
-          )
-        : accountType == AccountType.credentials
-        ? _loginWithAccessToken(
-            token,
-            accountId: accountId,
-            displayName: displayName,
-          )
-        : loginWithToken(
-            token,
-            accountId: accountId,
-            displayName: displayName,
-          ));
-
-    // 登录成功后更新最后使用时间，确保下次启动时该账号排在最前
-    if (success) {
-      await accountManager.updateLastUsed(accountId);
-      AppLogger.auth('Updated lastUsed for account: $displayName');
-    }
-
-    return success;
-  }
-
-  /// 内部方法：使用 accessToken 直接登录（credentials 类型）
-  ///
-  /// [accessToken] API 返回的 JWT accessToken
-  /// [accountId] 账号ID
-  /// [displayName] 显示名称
-  Future<bool> _loginWithAccessToken(
-    String accessToken, {
-    String? accountId,
-    String? displayName,
-  }) async {
-    // 保存当前状态
-    final previousState = state;
-    final wasAuthenticated = previousState.isAuthenticated;
-    final endpointService = ref.read(naiApiEndpointServiceProvider);
-    final previousEndpoint = endpointService.current;
-
-    state = state.copyWith(status: AuthStatus.loading, clearError: true);
-
-    try {
-      final apiService = ref.read(naiAuthApiServiceProvider);
-      final storage = ref.read(secureStorageServiceProvider);
-      endpointService.resetToOfficial();
-
-      // 直接验证 token（credentials 类型不需要检查 pst- 格式）
-      AppLogger.auth('Validating access token for credentials account...');
-      final validation = await apiService.validateToken(
-        accessToken,
-        endpoint: NaiApiEndpointConfig.official,
-      );
-      AppLogger.auth('Access token validation successful');
-
-      // 保存到全局存储
-      await storage.saveAuth(
-        accessToken: accessToken,
-        expiry: DateTime.now().add(const Duration(days: 30)),
-        email: displayName ?? '',
-      );
-
-      // 更新状态
-      state = AuthState(
-        status: AuthStatus.authenticated,
-        accountId: accountId,
-        displayName: displayName,
-        subscriptionInfo: validation.subscriptionInfo,
-        subscriptionUnsupported: validation.subscriptionUnsupported,
-      );
-
-      AppLogger.auth('Credentials account login successful');
-      await _enableAutoLoginForSavedSession();
-      return true;
-    } catch (e) {
-      AppLogger.e('Credentials account login failed: $e');
-      final (errorCode, httpStatusCode) = AuthState.parseError(e);
-      endpointService.setCurrent(previousEndpoint);
-
-      // 错误处理：保留登录状态
-      if (state.isAuthenticated) {
-        state = state.copyWith(
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-      } else if (wasAuthenticated) {
-        state = previousState.copyWith(
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-      } else {
-        state = AuthState(
-          status: AuthStatus.error,
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-      }
+    if (_busy || state.isLoading || accountType == AccountType.lfn) {
       return false;
     }
+    final manager = ref.read(accountManagerNotifierProvider.notifier);
+    final profile = ref
+        .read(accountManagerNotifierProvider)
+        .accounts
+        .where((a) => a.id == accountId)
+        .firstOrNull;
+    if (profile == null ||
+        profile.isLfn ||
+        profile.accountType != accountType) {
+      return false;
+    }
+    final endpoint = manager.getAccountApiEndpoint(accountId);
+    final success = await _loginToken(
+      endpoint.isThirdParty ? token.trim() : token,
+      accountId: accountId,
+      displayName: displayName,
+      endpoint: endpoint,
+      credentials: accountType == AccountType.credentials,
+    );
+    if (!success ||
+        !ref.mounted ||
+        state.accountId != accountId ||
+        !state.isAuthenticated) {
+      return false;
+    }
+    await _recordLastUsed(manager, accountId);
+    return ref.mounted && state.accountId == accountId && state.isAuthenticated;
   }
 
-  /// 使用邮箱密码登录
   Future<bool> loginWithCredentials(
     String email,
     String password, {
     String? displayName,
-  }) async {
-    // 保存当前状态，如果登录失败且之前已登录，可以恢复
-    final previousState = state;
-    final wasAuthenticated = previousState.isAuthenticated;
-    final endpointService = ref.read(naiApiEndpointServiceProvider);
-    final previousEndpoint = endpointService.current;
+  }) async => (await _credentials(
+    email,
+    password,
+    displayName: displayName,
+    localErrors: false,
+  )).success;
 
-    state = state.copyWith(status: AuthStatus.loading, clearError: true);
-
-    try {
-      final apiService = ref.read(naiAuthApiServiceProvider);
-      final cryptoService = ref.read(naiCryptoServiceProvider);
-      final storage = ref.read(secureStorageServiceProvider);
-      final accountNotifier = ref.read(accountManagerNotifierProvider.notifier);
-
-      // 1. 生成 Access Key（Argon2哈希）
-      AppLogger.auth('Generating access key for: $email');
-      final accessKey = await cryptoService.deriveAccessKey(email, password);
-      AppLogger.auth('Access key generated, length: ${accessKey.length}');
-
-      // 2. 使用 Access Key 登录
-      AppLogger.auth('Logging in with access key...');
-      final loginResponse = await apiService.loginWithKey(
-        accessKey,
-        endpoint: NaiApiEndpointConfig.official,
-      );
-      final accessToken = loginResponse['accessToken'] as String;
-      AppLogger.auth('Login successful, received access token');
-
-      // 3. 获取订阅信息
-      AppLogger.auth('Fetching subscription info...');
-      final validation = await apiService.validateToken(
-        accessToken,
-        endpoint: NaiApiEndpointConfig.official,
-      );
-
-      // 4. 获取显示名称
-      final effectiveDisplayName = displayName ?? email.split('@').first;
-
-      // 5. 保存账号到 AccountManager（使用 credentials 类型）
-      final account = await accountNotifier.addAccount(
-        identifier: email,
-        token: accessToken,
-        nickname: effectiveDisplayName,
-        setAsDefault: true,
-        accountType: AccountType.credentials,
-      );
-      final accountId = account.id;
-
-      // 6. 保存 accessKey 用于后续 token 刷新
-      AppLogger.auth('Saving accessKey for token refresh');
-      await storage.saveAccountAccessKey(accountId, accessKey);
-
-      // 7. 保存 Token 到安全存储
-      await storage.saveAuth(
-        accessToken: accessToken,
-        expiry: DateTime.now().add(const Duration(days: 30)),
-        email: email,
-      );
-      endpointService.resetToOfficial();
-
-      // 8. 更新状态
-      state = AuthState(
-        status: AuthStatus.authenticated,
-        accountId: accountId,
-        displayName: effectiveDisplayName,
-        subscriptionInfo: validation.subscriptionInfo,
-        subscriptionUnsupported: validation.subscriptionUnsupported,
-      );
-
-      AppLogger.auth('Credentials login successful for: $email');
-      await _enableAutoLoginForSavedSession();
-      return true;
-    } catch (e) {
-      AppLogger.e('Credentials login failed: $e');
-      final (errorCode, httpStatusCode) = AuthState.parseError(e);
-      endpointService.setCurrent(previousEndpoint);
-
-      // 如果之前已登录（添加账号场景），或者在登录过程中变为已登录（如自动登录成功）
-      // 则保留登录状态，只附加错误信息
-      if (state.isAuthenticated) {
-        // 当前已登录（可能是并发的自动登录成功了），保留当前状态只添加错误信息
-        state = state.copyWith(
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-        AppLogger.w(
-          'Login failed but kept current authenticated state (concurrent login detected)',
-          'AUTH',
-        );
-      } else if (wasAuthenticated) {
-        // 之前是登录状态，恢复之前的状态并附加错误信息
-        state = previousState.copyWith(
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-        AppLogger.w(
-          'Login failed but restored previous authenticated state',
-          'AUTH',
-        );
-      } else {
-        state = AuthState(
-          status: AuthStatus.error,
-          errorCode: errorCode,
-          httpStatusCode: httpStatusCode,
-        );
-      }
-      return false;
-    }
-  }
-
-  /// 尝试添加账号（不影响当前登录状态）
-  ///
-  /// 用于已登录状态下添加新账号，失败时不会改变全局认证状态
+  /// The add-account form owns errors; only a successful login switches accounts.
   Future<AddAccountResult> tryAddAccount(
     String email,
     String password, {
     String? displayName,
+  }) => _credentials(
+    email,
+    password,
+    displayName: displayName,
+    localErrors: true,
+  );
+
+  Future<AddAccountResult> _credentials(
+    String email,
+    String password, {
+    required String? displayName,
+    required bool localErrors,
   }) async {
+    final stale = AddAccountResult.failed(AuthErrorCode.unknown, null);
+    if (_busy || state.isLoading) return stale;
+    final before = state;
+    final attempt = ++_attempt;
+    if (localErrors) {
+      _addingLegacy = true;
+    } else {
+      state = before.copyWith(status: AuthStatus.loading, clearError: true);
+    }
     try {
-      final apiService = ref.read(naiAuthApiServiceProvider);
-      final cryptoService = ref.read(naiCryptoServiceProvider);
-      final storage = ref.read(secureStorageServiceProvider);
-      final accountNotifier = ref.read(accountManagerNotifierProvider.notifier);
-      final endpointService = ref.read(naiApiEndpointServiceProvider);
-
-      // 1. 生成 Access Key（Argon2哈希）
-      AppLogger.auth('tryAddAccount: Generating access key for: $email');
-      final accessKey = await cryptoService.deriveAccessKey(email, password);
-
-      // 2. 使用 Access Key 登录
-      AppLogger.auth('tryAddAccount: Logging in with access key...');
-      final loginResponse = await apiService.loginWithKey(
-        accessKey,
-        endpoint: NaiApiEndpointConfig.official,
-      );
-      final accessToken = loginResponse['accessToken'] as String;
-
-      // 3. 获取订阅信息
-      final validation = await apiService.validateToken(
-        accessToken,
-        endpoint: NaiApiEndpointConfig.official,
-      );
-
-      // 4. 获取显示名称
-      final effectiveDisplayName = displayName ?? email.split('@').first;
-
-      // 5. 保存账号到 AccountManager
-      final account = await accountNotifier.addAccount(
-        identifier: email,
-        token: accessToken,
-        nickname: effectiveDisplayName,
-        setAsDefault: true,
-        accountType: AccountType.credentials,
-      );
-      final accountId = account.id;
-
-      // 6. 保存 accessKey 用于后续 token 刷新
-      await storage.saveAccountAccessKey(accountId, accessKey);
-
-      // 7. 保存 Token 到安全存储
-      await storage.saveAuth(
-        accessToken: accessToken,
-        expiry: DateTime.now().add(const Duration(days: 30)),
+      final api = ref.read(naiAuthApiServiceProvider);
+      final key = await ref
+          .read(naiCryptoServiceProvider)
+          .deriveAccessKey(email, password);
+      if (!_active(attempt)) return stale;
+      const endpoint = NaiApiEndpointConfig.official;
+      final login = await api.loginWithKey(key, endpoint: endpoint);
+      if (!_active(attempt)) return stale;
+      final token = login['accessToken'] as String;
+      final validation = await api.validateToken(token, endpoint: endpoint);
+      if (!_active(attempt)) return stale;
+      final name = displayName ?? email.split('@').first;
+      final profile = await ref
+          .read(accountManagerNotifierProvider.notifier)
+          .addAccount(
+            identifier: email,
+            token: token,
+            nickname: name,
+            setAsDefault: true,
+            accountType: AccountType.credentials,
+          );
+      if (!_active(attempt)) return stale;
+      await ref
+          .read(secureStorageServiceProvider)
+          .saveAccountAccessKey(profile.id, key);
+      if (!_active(attempt)) return stale;
+      if (localErrors) {
+        state = before.copyWith(status: AuthStatus.loading, clearError: true);
+      }
+      final success = await _activateLegacy(
+        attempt,
+        token: token,
+        validation: validation,
+        endpoint: endpoint,
+        accountId: profile.id,
+        displayName: name,
         email: email,
+        credentials: true,
       );
-      endpointService.resetToOfficial();
-
-      // 8. 更新全局状态（切换到新账号）
-      state = AuthState(
-        status: AuthStatus.authenticated,
-        accountId: accountId,
-        displayName: effectiveDisplayName,
-        subscriptionInfo: validation.subscriptionInfo,
-        subscriptionUnsupported: validation.subscriptionUnsupported,
-      );
-
-      await _enableAutoLoginForSavedSession();
-      AppLogger.auth('tryAddAccount: Success for: $email');
-      return AddAccountResult.ok();
-    } catch (e) {
-      AppLogger.e('tryAddAccount: Failed: $e');
-      final (errorCode, httpStatusCode) = AuthState.parseError(e);
-      // 不改变全局状态，只返回错误信息
-      return AddAccountResult.failed(errorCode, httpStatusCode);
+      return success ? AddAccountResult.ok() : stale;
+    } catch (error) {
+      if (!_active(attempt)) return stale;
+      if (!localErrors) {
+        _loginFailed(before, error);
+      } else if (state.isLoading) {
+        state = before;
+      }
+      final (code, status) = AuthState.parseError(error);
+      return AddAccountResult.failed(code, status);
+    } finally {
+      if (_attempt == attempt) _addingLegacy = false;
     }
   }
 
   /// 登出
   ///
   /// [errorCode] 和 [httpStatusCode] 用于在登出时保留错误信息，以便 UI 显示提示
-  Future<void> logout({AuthErrorCode? errorCode, int? httpStatusCode}) async {
+  Future<void> logout({AuthErrorCode? errorCode, int? httpStatusCode}) {
+    return _signingOut ??= _logout(
+      errorCode,
+      httpStatusCode,
+    ).whenComplete(() => _signingOut = null);
+  }
+
+  Future<void> _logout(AuthErrorCode? errorCode, int? httpStatusCode) async {
+    final attempt = ++_attempt;
+    _addingLegacy = false;
     AppLogger.w(
       '[AuthNotifier] logout() called, errorCode=$errorCode, httpStatusCode=$httpStatusCode',
       'AUTH',
@@ -1087,12 +899,31 @@ class AuthNotifier extends _$AuthNotifier {
     );
 
     final storage = ref.read(secureStorageServiceProvider);
+    final logout = _lfn.logout(revoke: httpStatusCode != 401);
+    state = const AuthState(status: AuthStatus.loading);
+    try {
+      await logout;
+    } catch (error) {
+      AppLogger.w('Failed to persist sign-out: ${error.runtimeType}', 'AUTH');
+    }
+    final pending = _pendingWrite;
+    if (pending != null) {
+      try {
+        await pending;
+      } catch (_) {
+        /* sign-out still clears the session */
+      }
+    }
     try {
       await storage.clearAuth();
-    } on SecureStorageUnavailableException catch (error) {
-      // 内存会话已清除；磁盘残留只影响下次启动的自动登录，不能因此卡住登出
-      AppLogger.w('[AuthNotifier] stored auth not cleared: $error', 'AUTH');
+    } catch (error) {
+      // The cache and selected-account tombstone already enforce sign-out.
+      AppLogger.w(
+        '[AuthNotifier] stored auth not cleared: ${error.runtimeType}',
+        'AUTH',
+      );
     }
+    if (!_active(attempt)) return;
     ref.read(naiApiEndpointServiceProvider).resetToOfficial();
 
     if (errorCode != null) {
@@ -1132,7 +963,9 @@ class AuthNotifier extends _$AuthNotifier {
         '[AuthNotifier] waiting ${delayMs}ms before clearing error...',
         'AUTH',
       );
+      final attempt = _attempt;
       await Future.delayed(Duration(milliseconds: delayMs));
+      if (!_active(attempt)) return;
       // 等待期间可能已开始新的登录，不能把进行中的 loading 改成未登录
       if (state.isLoading ||
           !(state.hasError || state.status == AuthStatus.error)) {
@@ -1153,15 +986,16 @@ class AuthNotifier extends _$AuthNotifier {
     }
   }
 
-  Future<void> _enableAutoLoginForSavedSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_autoLoginKey) != true) {
-      await prefs.setBool(_autoLoginKey, true);
-      AppLogger.i(
-        'Auto-login enabled after successful saved session login',
-        'Auth',
-      );
-    }
+  static const _legacyPrefix = 'legacy:';
+
+  // One preference write selects the issuer. An explicit opt-out of automatic
+  // login is independent of signing in and must survive account switches.
+  Future<void> _selectLegacy(SharedPreferences prefs, String? accountId) async {
+    final saved = await prefs.setString(
+      LfnAccountCoordinator.activeKey,
+      accountId == null ? '' : '$_legacyPrefix$accountId',
+    );
+    if (!saved) throw StateError('Account selection failed');
   }
 }
 

@@ -9,6 +9,9 @@ import '../../data/datasources/remote/gelbooru_api_service.dart';
 import '../../data/datasources/remote/online_gallery/ai_tag_gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/donmai_gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/gallery_source_adapter.dart';
+import '../../data/datasources/remote/online_gallery/lfn_gallery_source_adapter.dart';
+import '../../data/services/lfn/lfn_session.dart';
+import '../../data/services/online_gallery/lfn_gallery_access.dart';
 import '../../data/datasources/remote/online_gallery/gelbooru_gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/quick_tag_cloud_gallery_source_adapter.dart';
 import '../../data/models/online_gallery/gallery_source.dart';
@@ -74,6 +77,12 @@ final quickTagCloudCodexProvider = FutureProvider.autoDispose
       return ref.watch(quickTagCloudGallerySourceAdapterProvider).getCodex(id);
     });
 
+final lfnGalleryAccessProvider = Provider.autoDispose<LfnGalleryAccess>((ref) {
+  final access = LfnGalleryAccess(session: ref.watch(lfnSessionProvider));
+  ref.onDispose(access.dispose);
+  return access;
+});
+
 Map<GallerySourceId, GallerySourceAdapter> onlineGallerySourceAdapters(
   Ref ref,
 ) {
@@ -100,6 +109,9 @@ Map<GallerySourceId, GallerySourceAdapter> onlineGallerySourceAdapters(
       },
     ),
     GallerySourceId.aiTag: AiTagGallerySourceAdapter(dio: dio),
+    GallerySourceId.lfn: LfnGallerySourceAdapter(
+      () => ref.read(lfnGalleryAccessProvider),
+    ),
     GallerySourceId.quickTagCloud: ref.watch(
       quickTagCloudGallerySourceAdapterProvider,
     ),

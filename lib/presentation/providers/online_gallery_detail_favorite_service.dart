@@ -50,6 +50,7 @@ class OnlineGalleryDetailFavoriteService {
   set state(OnlineGalleryState next) => _reduce(next);
 
   GalleryDetail? peekDetail(GalleryItem item) {
+    if (item.sourceId == GallerySourceId.lfn) return null;
     if (state.viewMode == GalleryViewMode.favorites) {
       final record = _ref
           .read(onlineGalleryLocalFavoritesProvider.notifier)
@@ -168,6 +169,20 @@ class OnlineGalleryDetailFavoriteService {
         .where((item) => !_localFavoriteKeys().contains(item.stableKey))
         .toList(growable: false);
     if (candidates.isEmpty) return 0;
+    if (state.favoritesSourceId == GallerySourceId.lfn) {
+      final refs = candidates
+          .where(
+            (item) =>
+                item.rawSourceMetadata['unavailable'] != true &&
+                item.rawSourceMetadata['accessScope'] == state.lfnScope,
+          )
+          .map((item) => GalleryDetail(item: item, media: const []))
+          .toList();
+      await _ref
+          .read(onlineGalleryLocalFavoritesProvider.notifier)
+          .upsertAll(refs);
+      return refs.length;
+    }
     final details = <GalleryDetail>[];
     const batchSize = 6;
     for (var offset = 0; offset < candidates.length; offset += batchSize) {
@@ -206,6 +221,19 @@ class OnlineGalleryDetailFavoriteService {
           : addFavorite(postOrId);
     }
     final key = postOrId.stableKey;
+    if (postOrId.sourceId == GallerySourceId.lfn) {
+      final scope = postOrId.rawSourceMetadata['favoriteScope'];
+      if (state.activeSourceId != GallerySourceId.lfn ||
+          scope is! String ||
+          !state.lfnScope.startsWith('$scope:')) {
+        return false;
+      }
+      if (postOrId.rawSourceMetadata['unavailable'] == true
+          ? !_localFavoriteKeys().contains(key)
+          : postOrId.rawSourceMetadata['accessScope'] != state.lfnScope) {
+        return false;
+      }
+    }
     state = state.copyWith(
       favoriteLoadingPostKeys: {...state.favoriteLoadingPostKeys, key},
     );
@@ -217,10 +245,12 @@ class OnlineGalleryDetailFavoriteService {
         await localFavorites.remove(key);
       } else {
         await localFavorites.upsert(
-          await _details().request(
-            postOrId,
-            priority: GalleryDetailPriority.interactive,
-          ),
+          postOrId.sourceId == GallerySourceId.lfn
+              ? GalleryDetail(item: postOrId, media: const [])
+              : await _details().request(
+                  postOrId,
+                  priority: GalleryDetailPriority.interactive,
+                ),
         );
       }
       return true;

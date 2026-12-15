@@ -8,8 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nai_launcher/core/utils/localization_extension.dart';
 
 import '../image_viewport_surface.dart';
+import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/platform/platform_capabilities.dart';
+import '../../../../core/save_naming/image_save_naming.dart';
+import '../../../../core/services/image_save_as_service.dart';
 import '../../../../core/services/native_share_service.dart';
+import '../../../services/image_save_as_workflow.dart';
 import '../../../../core/shortcuts/shortcuts.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/image_share_sanitizer.dart';
@@ -17,10 +21,9 @@ import '../../../../core/utils/window_focus_tracker.dart';
 import '../../../../core/windowing/workspace_side_panel_contract.dart';
 import '../../../adaptive/adaptive_presenter.dart';
 import '../../../providers/share_image_settings_provider.dart';
-import '../../../providers/copy_drag_watermark_provider.dart';
+import '../../lfn/lfn_image_outputs.dart';
 import '../../../screens/mosaic/mosaic_editor_launcher.dart';
 import '../../../screens/watermark/watermark_editor_launcher.dart';
-import '../../../utils/clipboard_image.dart';
 import '../../shortcuts/shortcuts.dart';
 import '../app_toast.dart';
 import '../app_state_view.dart';
@@ -33,6 +36,7 @@ import 'components/detail_metadata_panel.dart';
 import 'components/prompt_copy_dialog.dart';
 import 'components/detail_thumbnail_bar.dart';
 import 'components/detail_top_bar.dart';
+import 'file_image_detail_data.dart';
 import 'image_detail_data.dart';
 import 'image_detail_delete_result.dart';
 
@@ -266,6 +270,8 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
   bool _isClosing = false;
   DateTime? _lastCloseRequestedAt;
   int _navigationRequest = 0;
+  // A cancelled prefetch does not change which original is on screen.
+  int _mediaRevision = 0;
   late final ResizablePaneController _metadataPanelWidthController;
 
   @override
@@ -302,7 +308,9 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
     if (!image.isPrefetchingMetadata) return;
     unawaited(
       image.prefetchMetadata().then((_) {
-        if (mounted && identical(_currentImage, image)) setState(() {});
+        if (mounted && _images.isNotEmpty && identical(_currentImage, image)) {
+          setState(() {});
+        }
       }),
     );
   }
@@ -384,6 +392,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
 
       final previousController = _pageController;
       setState(() {
+        _mediaRevision++;
         _updatedImages = images;
         _currentIndex = index;
         _pageController = PageController(initialPage: index);
@@ -405,6 +414,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
   void _onPageChanged(int index) {
     // 滑动换页同样作废还在等预取的缩略图跳转
     _navigationRequest++;
+    _mediaRevision++;
     setState(() => _currentIndex = index);
     _scrollToThumbnail(index);
     _refreshWhenPrefetched(index);
@@ -420,9 +430,74 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
     });
   }
 
-  // 只在提供了 contextMenuActions 时才会被调用
+  Future<Uint8List> _readOriginal(ImageDetailData image) {
+    if (image is LocalImageDetailData) {
+      return LfnImageOutputs.readFile(
+        image.record.path,
+        size: image.record.size,
+        modified: image.record.modifiedAt,
+      );
+    }
+    if (image is FileImageDetailData && image.protectedOriginal == null) {
+      return LfnImageOutputs.readFile(image.filePath);
+    }
+    return image.getImageBytes();
+  }
+
+  LfnImageOutputs? _outputs(ImageDetailData image) {
+    if (!image.showCopyButton) return null;
+    final revision = _mediaRevision;
+    final file = image.fileInfo;
+    final copy = widget.callbacks?.onCopyImage;
+    return LfnImageOutputs(
+      onCopy: copy == null ? null : () => copy(image),
+      context: context,
+      ref: ref,
+      media: image is GeneratedImageDetailData
+          ? image.imageBytes
+          : image.identifier,
+      fileName: file?.fileName ?? 'shared.png',
+      loadBytes: () => _readOriginal(image),
+      isCurrent: () =>
+          mounted &&
+          !_isClosing &&
+          !_deleting &&
+          revision == _mediaRevision &&
+          _images.isNotEmpty &&
+          identical(_currentImage, image),
+    );
+  }
+
+  bool _canSaveAs(ImageDetailData image) =>
+      image.showSaveAsButton &&
+      (widget.callbacks?.onSaveAs != null || image is LocalImageDetailData);
+
+  Future<void> _saveAs(ImageDetailData image) async {
+    if (!mounted ||
+        _isClosing ||
+        _deleting ||
+        _images.isEmpty ||
+        !identical(image, _currentImage)) {
+      return;
+    }
+    final save = widget.callbacks?.onSaveAs;
+    if (save != null) return save(image);
+    if (image is! LocalImageDetailData || !image.showSaveAsButton) return;
+    await ImageSaveAsWorkflow.saveOne(
+      context,
+      ImageSaveAsSource.deferred(
+        loadBytes: image.getImageBytes,
+        filePath: image.record.path,
+        preserveOriginalBytes: true,
+      ),
+      naming: ImageSaveNaming.standard,
+      preventOverwrite: true,
+    );
+  }
+
   Future<void> _showImageContextMenu(Offset position) {
     final image = _currentImage;
+    final outputs = _outputs(image);
     final l10n = context.l10n;
     final actions = <ImageCardAction>[
       if (widget.callbacks?.onFavoriteToggle != null &&
@@ -442,21 +517,31 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
           label: l10n.common_save,
           invoke: () => widget.callbacks!.onSave!(image),
         ),
-      if (image.showSaveAsButton && widget.callbacks?.onSaveAs != null)
+      if (_canSaveAs(image))
         ImageCardAction(
           id: ImageCardActionId.saveAs,
           icon: Icons.save_as_rounded,
           label: l10n.image_saveAs,
-          invoke: () => widget.callbacks!.onSaveAs!(image),
+          invoke: () => _saveAs(image),
         ),
       if (image.showCopyButton)
         ImageCardAction(
           id: ImageCardActionId.copy,
           icon: Icons.copy,
           label: l10n.shortcut_action_copy_image,
-          invoke: () => _copyImageToClipboard(context),
+          invoke: outputs!.copy,
         ),
-      ...widget.callbacks!.contextMenuActions!(context, image),
+      if (outputs != null && image.showSaveAsButton) ...outputs.extraActions,
+      ...?widget.callbacks?.contextMenuActions?.call(context, image),
+      if (widget.callbacks?.contextMenuActions == null &&
+          widget.callbacks?.onDelete != null)
+        ImageCardAction(
+          id: ImageCardActionId.delete,
+          icon: Icons.delete_outline,
+          label: l10n.common_delete,
+          isDanger: true,
+          invoke: () => _deleteImage(image),
+        ),
     ];
     return ImageCardContextMenu.show(
       context: context,
@@ -697,6 +782,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
       final oldController = _pageController;
       setState(() {
         _deletePageError = null;
+        _mediaRevision++;
         _updatedImages = page.images;
         _currentIndex = next;
         _pageController = PageController(initialPage: next, keepPage: false);
@@ -765,6 +851,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
 
   @override
   Widget build(BuildContext context) {
+    LfnImageOutputs.watchScope(ref);
     final pageError = _deletePageError;
     final viewer = PageShortcuts(
       contextType: ShortcutContext.viewer,
@@ -847,6 +934,25 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
   }) {
     final showThumbnails = widget.showThumbnails && _images.length > 1;
     final current = _currentImage;
+    // A save-only original is shareable. Stream previews expose no outputs,
+    // including editors that could otherwise export a derivative.
+    final canExport =
+        current.showCopyButton ||
+        current.showSaveButton ||
+        current.showSaveAsButton;
+    final menu = _outputs(current)?.menu;
+    final revision = _mediaRevision;
+    bool stillHere() =>
+        mounted &&
+        !_isClosing &&
+        !_deleting &&
+        revision == _mediaRevision &&
+        _images.isNotEmpty &&
+        identical(current, _currentImage);
+    final insets = MediaQuery.paddingOf(context);
+    final header =
+        16.0 + math.max(48.0, MediaQuery.textScalerOf(context).scale(16) * 1.5);
+    final footer = showThumbnails ? (_thumbnailsCollapsed ? 60.0 : 100.0) : 0.0;
     const navButtonExtent = 56.0;
     final navClearance =
         DetailThumbnailBarOverlay.expandedControlTopExtent(context) + 8.0;
@@ -874,15 +980,35 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
                 : null;
             return DetailImagePage(
               key: ValueKey(data.identifier),
+              contentPadding: EdgeInsets.fromLTRB(
+                insets.left +
+                    (_images.length > 1 || widget.pageNavigator != null
+                        ? 72
+                        : 0),
+                math.min(header + insets.top, availableHeight * 0.4),
+                insets.right +
+                    (_images.length > 1 || widget.pageNavigator != null
+                        ? 72
+                        : 0),
+                math.min(footer + insets.bottom, availableHeight * 0.4),
+              ),
               data: data,
               heroTag: heroTag,
               transformationController: _transformControllerFor(data),
               onDelete: widget.callbacks?.onDelete == null
                   ? null
                   : () => _deleteImage(data),
-              onSecondaryTap: widget.callbacks?.contextMenuActions == null
-                  ? null
-                  : (position) => unawaited(_showImageContextMenu(position)),
+              onSecondaryTap:
+                  widget.callbacks?.contextMenuActions != null ||
+                      (widget.callbacks != null &&
+                          data.showCopyButton &&
+                          data.showSaveAsButton)
+                  ? (position) {
+                      if (identical(data, _currentImage)) {
+                        unawaited(_showImageContextMenu(position));
+                      }
+                    }
+                  : null,
             );
           },
         ),
@@ -911,19 +1037,38 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
                 ? () => widget.callbacks!.onFavoriteToggle!(_currentImage)
                 : null,
             onSave: widget.callbacks?.onSave != null
-                ? () => widget.callbacks!.onSave!(_currentImage)
+                ? () {
+                    if (stillHere()) {
+                      unawaited(widget.callbacks!.onSave!(current));
+                    }
+                  }
                 : null,
-            onSaveAs: widget.callbacks?.onSaveAs != null
-                ? () => widget.callbacks!.onSaveAs!(_currentImage)
+            onSaveAs: _canSaveAs(current)
+                ? () {
+                    if (stillHere()) unawaited(_saveAs(current));
+                  }
                 : null,
-            onCopyImage: _currentImage.showCopyButton
-                ? () => _copyImageToClipboard(context)
+            onCopyImage: menu?.copy,
+            onSaveClean: current.showSaveAsButton ? menu?.saveClean : null,
+            onPublishLfn: current.showSaveAsButton ? menu?.publishLfn : null,
+            onShare:
+                canExport && PlatformCapabilities.current.supportsNativeShare
+                ? () {
+                    if (stillHere()) {
+                      unawaited(_shareImage(context, current, stillHere));
+                    }
+                  }
                 : null,
-            onShare: PlatformCapabilities.current.supportsNativeShare
-                ? () => _shareImage(context)
+            onWatermark: canExport
+                ? () {
+                    if (stillHere()) unawaited(_openWatermarkEditor(context));
+                  }
                 : null,
-            onWatermark: () => _openWatermarkEditor(context),
-            onMosaic: () => _openMosaicEditor(context),
+            onMosaic: canExport
+                ? () {
+                    if (stillHere()) unawaited(_openMosaicEditor(context));
+                  }
+                : null,
             onSendToImg2Img: widget.callbacks?.onSendToImg2Img != null
                 ? () => widget.callbacks!.onSendToImg2Img!(
                     current,
@@ -998,41 +1143,13 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
     );
   }
 
-  /// 复制图像到剪贴板
-  Future<void> _copyImageToClipboard(BuildContext context) async {
-    final l10n = context.l10n;
-    final transform = ref.read(copyDragWatermarkProvider);
-    final stripMetadata = ref
-        .read(shareImageSettingsProvider)
-        .effectiveStripMetadataForCopyAndDrag;
-    try {
-      final imageBytes = await _currentImage.getImageBytes();
-      final fileName = _currentImage.fileInfo?.fileName ?? 'shared.png';
-      final shareImage =
-          await ImageShareSanitizer.prepareForCopyOrDragInBackground(
-            imageBytes,
-            fileName: fileName,
-            stripMetadata: stripMetadata,
-            transform: transform,
-          );
-
-      // 跨平台复制到剪贴板（原 Windows 端走 PowerShell + System.Drawing，
-      // macOS/Linux 不可用）。统一规范化为 PNG，避免 jpg/webp 原始字节被当成
-      // PNG 导致粘贴失败。
-      await writeImageBytesToClipboardAsPng(shareImage.bytes);
-
-      if (context.mounted) {
-        AppToast.success(context, l10n.image_copiedToClipboard);
-      }
-    } catch (e) {
-      if (context.mounted) {
-        AppToast.error(context, l10n.image_copyFailed(e.toString()));
-      }
-    }
-  }
-
   Future<void> _openWatermarkEditor(BuildContext context) async {
-    final fileInfo = _currentImage.fileInfo;
+    final image = _currentImage;
+    if (image is FileImageDetailData && image.protectedOriginal != null) {
+      AppToast.warning(context, context.l10n.lfnArtifactsProtected);
+      return;
+    }
+    final fileInfo = image.fileInfo;
     if (fileInfo != null) {
       await WatermarkEditorLauncher.openForLocalPath(
         context: context,
@@ -1040,8 +1157,16 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
       );
       return;
     }
-    final bytes = await _currentImage.getImageBytes();
-    if (!context.mounted) return;
+    final revision = _mediaRevision;
+    final bytes = await image.getImageBytes();
+    if (!context.mounted ||
+        revision != _mediaRevision ||
+        _isClosing ||
+        _deleting ||
+        _images.isEmpty ||
+        !identical(image, _currentImage)) {
+      return;
+    }
     await WatermarkEditorLauncher.open(
       context: context,
       sourceBytes: bytes,
@@ -1050,7 +1175,12 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
   }
 
   Future<void> _openMosaicEditor(BuildContext context) async {
-    final fileInfo = _currentImage.fileInfo;
+    final image = _currentImage;
+    if (image is FileImageDetailData && image.protectedOriginal != null) {
+      AppToast.warning(context, context.l10n.lfnArtifactsProtected);
+      return;
+    }
+    final fileInfo = image.fileInfo;
     if (fileInfo != null) {
       await MosaicEditorLauncher.openForLocalPath(
         context: context,
@@ -1058,8 +1188,16 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
       );
       return;
     }
-    final bytes = await _currentImage.getImageBytes();
-    if (!context.mounted) return;
+    final revision = _mediaRevision;
+    final bytes = await image.getImageBytes();
+    if (!context.mounted ||
+        revision != _mediaRevision ||
+        _isClosing ||
+        _deleting ||
+        _images.isEmpty ||
+        !identical(image, _currentImage)) {
+      return;
+    }
     await MosaicEditorLauncher.open(
       context: context,
       sourceBytes: bytes,
@@ -1067,11 +1205,16 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
     );
   }
 
-  Future<void> _shareImage(BuildContext context) async {
+  Future<void> _shareImage(
+    BuildContext context,
+    ImageDetailData image,
+    bool Function() isCurrent,
+  ) async {
     final l10n = context.l10n;
     try {
-      final imageBytes = await _currentImage.getImageBytes();
-      final fileName = _currentImage.fileInfo?.fileName ?? 'shared.png';
+      final imageBytes = await _readOriginal(image);
+      if (!context.mounted || !isCurrent()) return;
+      final fileName = image.fileInfo?.fileName ?? 'shared.png';
       final stripMetadata = ref
           .read(shareImageSettingsProvider)
           .effectiveStripMetadataForCopyAndDrag;
@@ -1081,7 +1224,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
             fileName: fileName,
             stripMetadata: stripMetadata,
           );
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
       final renderBox = context.findRenderObject() as RenderBox?;
       final origin = renderBox == null
           ? null
@@ -1091,9 +1234,13 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
         fileName: shareImage.fileName,
         sharePositionOrigin: origin,
       );
-    } catch (error) {
-      if (context.mounted) {
-        AppToast.error(context, l10n.image_shareFailed(error.toString()));
+    } on LfnProtectedImageException {
+      if (context.mounted && isCurrent()) {
+        AppToast.warning(context, l10n.lfnArtifactsProtected);
+      }
+    } on Object {
+      if (context.mounted && isCurrent()) {
+        AppToast.error(context, l10n.lfnArtifactsFailed);
       }
     }
   }

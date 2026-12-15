@@ -252,6 +252,7 @@ class _OnlineGalleryToolbarPresenter {
             GallerySourceId.gelbooru => 'GB',
             GallerySourceId.aiTag => 'AI',
             GallerySourceId.quickTagCloud => 'QT',
+            GallerySourceId.lfn => 'LFN',
           }
         : null;
 
@@ -535,9 +536,10 @@ class _OnlineGalleryToolbarPresenter {
             trailing: Text('$outputFilterCount'),
           ),
         ),
-        if (state.supportsRandom)
+        if (state.supportsRandom || state.activeSourceId == GallerySourceId.lfn)
           PopupMenuItem(
             value: _MobileGalleryAction.random,
+            enabled: state.supportsRandom,
             child: ListTile(
               leading: Icon(
                 Icons.shuffle_rounded,
@@ -670,7 +672,9 @@ class _OnlineGalleryToolbarPresenter {
       child: compact
           ? TextButton(
               key: const ValueKey('online-gallery-random-toggle'),
-              onPressed: () => _toggleRandomGallery(state),
+              onPressed: state.supportsRandom
+                  ? () => _toggleRandomGallery(state)
+                  : null,
               style: TextButton.styleFrom(
                 backgroundColor: state.randomEnabled
                     ? theme.colorScheme.primaryContainer
@@ -692,7 +696,9 @@ class _OnlineGalleryToolbarPresenter {
             )
           : TextButton.icon(
               key: const ValueKey('online-gallery-random-toggle'),
-              onPressed: () => _toggleRandomGallery(state),
+              onPressed: state.supportsRandom
+                  ? () => _toggleRandomGallery(state)
+                  : null,
               icon: const Icon(Icons.shuffle, size: 17),
               label: Text(context.l10n.onlineGallery_random),
               style: TextButton.styleFrom(
@@ -730,7 +736,11 @@ class _OnlineGalleryToolbarPresenter {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (state.supportsRandom) ...[randomButton, const SizedBox(width: 6)],
+        if (state.supportsRandom ||
+            state.activeSourceId == GallerySourceId.lfn) ...[
+          randomButton,
+          const SizedBox(width: 6),
+        ],
         if (compact)
           FilledButton.tonal(
             key: const ValueKey('online-gallery-refresh'),

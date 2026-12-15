@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -5,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/cache/gallery_cache_manager.dart';
 import '../../../core/database/datasources/gallery_data_source.dart';
+import '../../../core/database/datasources/gallery_root_index.dart';
 import '../../../core/exceptions/gallery_exceptions.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../models/gallery/local_image_record.dart';
@@ -19,10 +21,101 @@ class LocalGalleryRepository {
     : _dataSource = dataSource;
 
   final GalleryDataSource _dataSource;
+  bool cacheRootIndex = false;
+  GalleryDirectorySnapshot? lastListing;
+  void Function(List<LocalImageRecord> records)? onPreview;
+  int _revision = 0;
+  Map<String, FileStat> _stats = const {};
+  WeakReference<Map<String, FileStat>>? _completeStats;
+  Future<bool>? _publication;
+
+  Future<bool> needsMetadataScan(
+    String root,
+    Map<String, FileStat> stats,
+  ) async {
+    bool current() =>
+        _dataSource.isInitialized && isCompleteListing(root, stats);
+    final publication = _publication;
+    if (!current() || publication == null) return false;
+    if (!await publication || !current()) return false;
+    try {
+      return await _dataSource.roots.needsMetadataScan(rootKey(root), current);
+    } catch (error) {
+      AppLogger.w(
+        'Gallery check unavailable (${error.runtimeType})',
+        'LocalGallery',
+      );
+      return false;
+    }
+  }
+
+  bool isCompleteListing(String root, Map<String, FileStat> stats) =>
+      lastListing?.root == root && identical(_completeStats?.target, stats);
+
+  Map<String, FileStat> takeStats() {
+    final result = _stats;
+    _stats = const {};
+    return result;
+  }
+
+  void invalidateListing() {
+    ++_revision;
+    _stats = const {};
+    _completeStats = null;
+    _publication = null;
+    lastListing = null;
+    onPreview = null;
+  }
+
+  // Keep the exact case even on hosts that can mount both sensitive and
+  // insensitive volumes. Bump the namespace when admission rules change.
+  static String rootKey(String root) =>
+      'visible-v1:${Platform.operatingSystem}:${p.normalize(p.absolute(root))}';
+
+  Future<void> _preview(List<File> files, int revision) async {
+    try {
+      final records = await loadRecords(files);
+      if (_revision == revision) onPreview?.call(records);
+    } catch (error) {
+      AppLogger.w(
+        'Gallery preview skipped (${error.runtimeType})',
+        'LocalGallery',
+      );
+    }
+  }
+
+  Future<bool> _publish(
+    String root,
+    List<GalleryFileInfo> files,
+    int revision,
+  ) async {
+    try {
+      final key = rootKey(root);
+      final timer = Stopwatch()..start();
+      final published = await _dataSource.roots.publish(
+        key,
+        files,
+        current: () => revision == _revision && _dataSource.isInitialized,
+      );
+      if (published) {
+        AppLogger.i(
+          'rootIndexReady rows=${files.length} ms=${timer.elapsedMilliseconds}',
+          'LocalGallery',
+        );
+      }
+      return published;
+    } catch (error) {
+      AppLogger.w(
+        'Gallery snapshot skipped (${error.runtimeType})',
+        'LocalGallery',
+      );
+      return false;
+    }
+  }
 
   Future<List<File>> findGalleryFiles([String? rootPath]) async {
     rootPath ??= await GalleryFolderRepository.instance.getRootPath();
-    if (rootPath == null || rootPath.isEmpty) {
+    if (rootPath == null || rootPath.trim().isEmpty) {
       throw GalleryPermissionDeniedException(
         path: rootPath,
         message: 'Gallery root path not set',
@@ -37,8 +130,19 @@ class LocalGalleryRepository {
       );
     }
 
+    final revision = ++_revision;
+    _completeStats = null;
+    final listing = GalleryDirectorySnapshot(rootPath);
+    final timer = Stopwatch()..start();
     try {
-      final files = await const GalleryImageFiles().list(rootDir);
+      final files = await const GalleryImageFiles().list(
+        rootDir,
+        onFirstPage: onPreview == null
+            ? null
+            : (page) => unawaited(_preview(page, revision)),
+        onDirectory: listing.record,
+        onIncompleteDirectory: listing.skip,
+      );
 
       const statBatchSize = 32;
       final validStats = <({File file, FileStat stat})>[];
@@ -47,7 +151,10 @@ class LocalGalleryRepository {
         final stats = await Future.wait(
           files.sublist(start, end).map((file) async {
             try {
-              return (file: file, stat: await file.stat());
+              final stat = await file.stat();
+              return stat.type == FileSystemEntityType.file
+                  ? (file: file, stat: stat)
+                  : null;
             } catch (_) {
               return null;
             }
@@ -56,7 +163,36 @@ class LocalGalleryRepository {
         validStats.addAll(stats.whereType<({File file, FileStat stat})>());
         await Future<void>.delayed(Duration.zero);
       }
-      validStats.sort((a, b) => b.stat.modified.compareTo(a.stat.modified));
+      validStats.sort((a, b) {
+        final byTime = b.stat.modified.millisecondsSinceEpoch.compareTo(
+          a.stat.modified.millisecondsSinceEpoch,
+        );
+        return byTime != 0 ? byTime : b.file.path.compareTo(a.file.path);
+      });
+      if (cacheRootIndex && _revision == revision) {
+        onPreview = null;
+        lastListing = listing;
+        _stats = {for (final entry in validStats) entry.file.path: entry.stat};
+        if (listing.incomplete.isEmpty &&
+            files.length == validStats.length &&
+            await rootDir.exists() &&
+            _revision == revision) {
+          _completeStats = WeakReference(_stats);
+          _publication = _publish(rootPath, [
+            for (final item in validStats)
+              (
+                path: item.file.path,
+                size: item.stat.size,
+                modified: item.stat.modified.millisecondsSinceEpoch,
+              ),
+          ], revision);
+        }
+      }
+      AppLogger.i(
+        'directoryComplete rows=${validStats.length} stat=${files.length} '
+            'ms=${timer.elapsedMilliseconds}',
+        'LocalGallery',
+      );
       return validStats.map((entry) => entry.file).toList();
     } on FileSystemException catch (error) {
       AppLogger.e(
@@ -89,6 +225,22 @@ class LocalGalleryRepository {
       }
     }
 
+    return loadIndexedRecords([
+      for (final file in files)
+        if (fileStats[file] case final stat?)
+          (
+            path: file.path,
+            size: stat.size,
+            modified: stat.modified.millisecondsSinceEpoch,
+          ),
+    ], includeErrorPlaceholders: includeErrorPlaceholders);
+  }
+
+  Future<List<LocalImageRecord>> loadIndexedRecords(
+    List<GalleryFileInfo> files, {
+    bool includeErrorPlaceholders = true,
+  }) async {
+    if (files.isEmpty) return [];
     final paths = files.map((file) => file.path).toList();
     final pathToId = await _dataSource.getImageIdsByPaths(paths);
     final imageIds = pathToId.values.whereType<int>().toList();
@@ -113,8 +265,6 @@ class LocalGalleryRepository {
     final records = <LocalImageRecord>[];
     for (final file in files) {
       try {
-        final stat = fileStats[file];
-        if (stat == null) continue;
         final imageId = pathToId[file.path];
         final metadataRecord = imageId == null ? null : metadata[imageId];
         final imageMetadata = metadataRecord == null
@@ -123,8 +273,8 @@ class LocalGalleryRepository {
         records.add(
           LocalImageRecord(
             path: file.path,
-            size: stat.size,
-            modifiedAt: stat.modified,
+            size: file.size,
+            modifiedAt: DateTime.fromMillisecondsSinceEpoch(file.modified),
             isFavorite: imageId == null ? false : favorites[imageId] ?? false,
             tags: imageId == null ? const [] : tags[imageId] ?? const [],
             metadata: imageMetadata,

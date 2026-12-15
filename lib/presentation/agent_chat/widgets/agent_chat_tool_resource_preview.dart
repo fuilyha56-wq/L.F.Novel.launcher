@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/utils/localization_extension.dart';
+import '../../../core/utils/nai_resolution_adapter.dart';
+import 'agent_chat_visible_image.dart';
+import 'agent_chat_tool_result_file_image.dart';
 import '../../screens/online_gallery/online_gallery_detail_launcher.dart';
 import '../../utils/image_detail_opener.dart';
 import '../../widgets/common/app_toast.dart';
@@ -21,21 +24,34 @@ import 'agent_chat_tool_image_card.dart';
 List<Widget> buildToolResultResourcePreviewWidgets({
   required List<AgentChatResourceReference> references,
   required List<Uint8List> inlineImages,
+  Map<int, String> filesBySlot = const {},
+  Map<int, Uint8List> thumbnailsBySlot = const {},
   required String keyPrefix,
   Future<ResolvedAgentResource?> Function(AgentChatResourceReference reference)?
   resolveResource,
 }) {
   final online = <Widget>[];
   final other = <Widget>[];
+  final seenPaths = <String>{};
   for (var index = 0; index < references.length; index++) {
     final reference = references[index];
     final preview = _ToolResultResourcePreview(
       key: ValueKey('$keyPrefix-$index'),
       reference: reference,
-      thumbnailBytes: index < inlineImages.length ? inlineImages[index] : null,
+      thumbnailBytes:
+          thumbnailsBySlot[index] ??
+          (index < inlineImages.length ? inlineImages[index] : null),
       resolveResource: resolveResource,
     );
-    if (reference.kind == AgentChatResourceKind.onlineGalleryMedia) {
+    if (filesBySlot[index] case final path?) {
+      other.add(
+        AgentChatToolResultFileImage(
+          key: seenPaths.add(path) ? ValueKey(path) : ValueKey((index, path)),
+          path: path,
+          fallback: preview,
+        ),
+      );
+    } else if (reference.kind == AgentChatResourceKind.onlineGalleryMedia) {
       online.add(SizedBox(width: 200, child: preview));
     } else {
       other.add(preview);
@@ -87,7 +103,8 @@ class _ToolResultResourcePreviewState
   @override
   void didUpdateWidget(covariant _ToolResultResourcePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.reference != widget.reference) {
+    if (oldWidget.reference != widget.reference ||
+        !identical(oldWidget.thumbnailBytes, widget.thumbnailBytes)) {
       _resolution = null;
       _opening = false;
     }
@@ -97,8 +114,9 @@ class _ToolResultResourcePreviewState
     if (_opening) return;
     setState(() => _opening = true);
     try {
-      final resolved = await _resolve();
-      if (!mounted) return;
+      final pending = _resolve();
+      final resolved = await pending;
+      if (!mounted || !identical(pending, _resolution)) return;
       if (resolved == null ||
           (resolved.filePath == null && resolved.bytes == null)) {
         AppToast.error(context, context.l10n.agentChat_resourceUnavailable);
@@ -140,8 +158,11 @@ class _ToolResultResourcePreviewState
     final isOnlineGallery =
         widget.reference.kind == AgentChatResourceKind.onlineGalleryMedia;
     final image = DecodedMemoryImage(
+      key: ObjectKey(bytes),
       bytes: bytes,
-      fit: isOnlineGallery ? BoxFit.cover : BoxFit.contain,
+      gaplessPlayback: false,
+      evictOnDispose: true,
+      fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => const _AgentResourceUnavailableImage(),
     );
@@ -161,11 +182,67 @@ class _ToolResultResourcePreviewState
   @override
   Widget build(BuildContext context) {
     final thumbnail = widget.thumbnailBytes;
-    if (thumbnail != null) return _buildPreview(thumbnail);
+    if (thumbnail == null) {
+      return AgentChatVisibleImage(
+        placeholder: const SizedBox(width: 160, height: 120),
+        onHidden: () {
+          if (!_opening) _resolution = null;
+        },
+        builder: (_) => _loadOriginal(),
+      );
+    }
+    final local =
+        widget.reference.kind == AgentChatResourceKind.localGalleryImage ||
+        widget.reference.kind == AgentChatResourceKind.generatedImage;
+    if (!local) return _buildPreview(thumbnail);
+    final dimensions = NaiResolutionAdapter.readImageSize(thumbnail);
+    if (dimensions == null || dimensions.$1 <= 0 || dimensions.$2 <= 0) {
+      return AgentChatVisibleImage(
+        placeholder: const SizedBox(width: 160, height: 120),
+        onHidden: () {
+          if (!_opening) _resolution = null;
+        },
+        builder: (_) => _loadOriginal(fallback: thumbnail),
+      );
+    }
+    // Keep the thumbnail's aspect and footprint while loading the original.
+    // No speculative online fetch: only resolve a local, already known image.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.clamp(0.0, 320.0).toDouble();
+        final scale = (width / dimensions.$1)
+            .clamp(0.0, 320 / dimensions.$2)
+            .toDouble();
+        final upgrade = scale * MediaQuery.devicePixelRatioOf(context) > 1;
+        final preview = _buildPreview(thumbnail);
+        return Center(
+          child: SizedBox(
+            width: dimensions.$1 * scale,
+            height: dimensions.$2 * scale + 4,
+            child: upgrade
+                ? AgentChatVisibleImage(
+                    placeholder: preview,
+                    onHidden: () {
+                      if (!_opening) _resolution = null;
+                    },
+                    builder: (_) => _loadOriginal(fallback: thumbnail),
+                  )
+                : preview,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _loadOriginal({Uint8List? fallback}) {
     return FutureBuilder<ResolvedAgentResource?>(
+      key: ObjectKey(_resolve()),
       future: _resolve(),
       builder: (context, snapshot) {
-        final bytes = snapshot.data?.bytes;
+        final bytes = snapshot.data?.bytes ?? fallback;
+        if (bytes == null && snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox(width: 160, height: 120);
+        }
         if (bytes == null) return const _AgentResourceUnavailableImage();
         return _buildPreview(bytes);
       },

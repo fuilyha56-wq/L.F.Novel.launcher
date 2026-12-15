@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/constants/model_capabilities.dart';
+import '../../core/lfn/lfn_image_container.dart';
 import '../../core/platform/platform_capabilities.dart';
 import '../../core/services/android_foreground_task_service.dart';
 import '../../core/services/anlas_calculator.dart';
@@ -31,6 +32,10 @@ import '../../data/services/statistics_cache_service.dart';
 import '../services/generation_history_storage_service.dart';
 import '../services/prompt_formatting_policy.dart';
 import '../../data/services/auth_provider.dart';
+import '../../data/services/lfn/generation/lfn_generation_input.dart';
+import '../../data/services/lfn/lfn_session.dart';
+import 'lfn_generation_billing.dart';
+import 'watermark_settings_provider.dart';
 import 'dlss_provider.dart';
 import 'character_prompt_provider.dart';
 import 'fixed_tags_provider.dart';
@@ -81,6 +86,15 @@ part 'image_generation_provider.g.dart';
 class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   Future<void>? _historyRestoreInFlight;
   bool _hasRestoredHistory = false;
+  final _readHistoryIds = <String>{};
+  int _historyRevision = 0;
+  int _remainingHistory = 0;
+
+  // New results can evict unread entries between two lazy page reads.
+  int get remainingHistory => min(
+    _remainingHistory,
+    GenerationResultLifecycleService.historyLimit - state.history.length,
+  );
   Completer<GenerationRunEnded?>? _generationInvocationSettled;
   _GenerationInvocation? _activeInvocation;
   int _runCounter = 0;
@@ -104,6 +118,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
 
   @override
   ImageGenerationState build() {
+    ref.listen(lfnSessionProvider, (previous, next) {
+      final invocation = _activeInvocation;
+      if (invocation != null && !identical(invocation.session, next)) cancel();
+    });
     _previewPublication = StreamPreviewPublication(
       resolve: ref.read(streamPreviewImageResolverProvider),
       lifecycle: ref.read(streamPreviewLifecycleReaderProvider),
@@ -198,16 +216,26 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     }
   }
 
-  Future<void> ensureGenerationHistoryRestored() {
+  /// Agent tools and bulk commands need the entire ordered history. Startup
+  /// and generation only require the first page; saves preserve unseen IDs.
+  Future<void> ensureGenerationHistoryRestored() async {
+    while (!_isDisposed && !_hasRestoredHistory) {
+      final before = _readHistoryIds.length;
+      await loadNextHistoryPage();
+      if (_readHistoryIds.length == before) return; // failed read: allow retry
+    }
+  }
+
+  Future<void> restoreFirstHistoryPage() =>
+      _readHistoryIds.isEmpty ? loadNextHistoryPage() : Future<void>.value();
+
+  Future<void> loadNextHistoryPage() {
     if (_isDisposed || _hasRestoredHistory) return Future<void>.value();
     final current = _historyRestoreInFlight;
     if (current != null) return current;
-    final epoch = _lifecycleEpoch;
-    final lifecycle = _lifecycle();
     late final Future<void> restore;
-    restore = _restoreGenerationHistory(lifecycle, epoch).whenComplete(() {
-      if (_isCurrentLifecycle(epoch) &&
-          identical(_historyRestoreInFlight, restore)) {
+    restore = _restoreHistoryPage(_historyRevision).whenComplete(() {
+      if (identical(_historyRestoreInFlight, restore)) {
         _historyRestoreInFlight = null;
       }
     });
@@ -215,38 +243,53 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     return restore;
   }
 
-  Future<void> _restoreGenerationHistory(
-    GenerationResultLifecycleService lifecycle,
-    int epoch,
-  ) async {
+  Future<void> _restoreHistoryPage(int revision) async {
     try {
-      final restored = await lifecycle.loadHistory();
-      if (!_isCurrentLifecycle(epoch)) return;
-      _hasRestoredHistory = true;
+      final storage = ref.read(generationHistoryStorageServiceProvider);
+      final page = await storage.readPage(
+        skipIds: {
+          ..._readHistoryIds,
+          ...state.history.map((image) => image.id),
+          ..._deletedImageIds,
+        },
+      );
+      if (_isDisposed || revision != _historyRevision) return;
+      final firstPage = _readHistoryIds.isEmpty;
+      _readHistoryIds.addAll(page.visited);
+      final current = state.history;
+      final excluded = {
+        ..._deletedImageIds,
+        ...current.map((image) => image.id),
+      };
+      final restored = page.images
+          .where((image) => !excluded.contains(image.id))
+          .take(GenerationResultLifecycleService.historyLimit - current.length)
+          .toList();
+      final merged = [...current, ...restored];
+      _remainingHistory = min(
+        page.remaining,
+        GenerationResultLifecycleService.historyLimit - merged.length,
+      );
+      _hasRestoredHistory = _remainingHistory == 0;
       if (restored.isEmpty) return;
+      storage.acknowledgePage(restored);
       _pendingFailedSnapshots.placeBelowAll(restored.map((image) => image.id));
-      final merged = lifecycle.mergeHistory(state.history, restored);
-      final restorePreview =
-          !state.isGenerating &&
-          state.displayImages.isEmpty &&
-          merged.isNotEmpty;
-      _persistedHistoryFilePaths
-        ..clear()
-        ..addEntries(
-          restored.map((image) => MapEntry(image.id, image.filePath)),
-        );
+      for (final image in restored) {
+        _persistedHistoryFilePaths[image.id] = image.filePath;
+      }
+      final preview =
+          firstPage && !state.isGenerating && state.displayImages.isEmpty;
       state = state.copyWith(
-        status: state.status == GenerationStatus.idle
+        status: firstPage && state.status == GenerationStatus.idle
             ? GenerationStatus.completed
             : state.status,
+        errorMessage: state.errorMessage,
         history: merged,
-        displayImages: restorePreview ? [merged.first] : state.displayImages,
-        displayWidth: restorePreview ? merged.first.width : state.displayWidth,
-        displayHeight: restorePreview
-            ? merged.first.height
-            : state.displayHeight,
+        displayImages: preview ? [merged.first] : state.displayImages,
+        displayWidth: preview ? merged.first.width : state.displayWidth,
+        displayHeight: preview ? merged.first.height : state.displayHeight,
       );
-      _retainHistoryCaches();
+      _retainShareHistoryCache();
     } catch (error, stackTrace) {
       AppLogger.e('Failed to restore generation history', error, stackTrace);
     }
@@ -272,6 +315,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
 
   void _retainHistoryCaches() {
     if (_isDisposed) return;
+    if (_remainingHistory > 0) {
+      _remainingHistory = remainingHistory;
+      _hasRestoredHistory = _remainingHistory == 0;
+    }
     _retainShareHistoryCache();
     final changed = state.history
         .where(
@@ -321,7 +368,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     _previewPublication.clear();
     final invocationSettled = Completer<GenerationRunEnded?>();
     _generationInvocationSettled = invocationSettled;
-    final invocation = _GenerationInvocation(_lifecycleEpoch);
+    final invocation = _GenerationInvocation(
+      _lifecycleEpoch,
+      ref.read(authNotifierProvider).lfnSession,
+    );
     _activeInvocation = invocation;
     GenerationResultLifecycleService? lifecycle;
     SubscriptionNotifier? subscription;
@@ -330,7 +380,9 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
 
     try {
       lifecycle = _lifecycle();
-      subscription = ref.read(subscriptionNotifierProvider.exists)
+      subscription =
+          invocation.session == null &&
+              ref.read(subscriptionNotifierProvider.exists)
           ? ref.read(subscriptionNotifierProvider.notifier)
           : null;
       if (!requireAuthenticatedAction(ref, AuthPromptReason.imageGeneration)) {
@@ -356,6 +408,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         invocation: invocation,
         batchSizeOverride: batchSizeOverride,
         preparation: _preparationService(
+          invocation: invocation,
           preserveCharacterSnapshot: preserveCharacterSnapshot,
           focused: request.focused,
           bypassRandomPrompt: bypassRandomPrompt,
@@ -429,19 +482,39 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     final useRestoredLiveParams = identical(params, liveParams);
     if (ref.read(generationSessionPersistenceEnabledProvider)) {
       await Future.wait<void>([
-        ensureGenerationHistoryRestored(),
+        restoreFirstHistoryPage(),
         ref
             .read(generationParamsNotifierProvider.notifier)
             .restoreGenerationState(),
       ]);
       if (_interruption(invocation) != null) return null;
     }
-    final effectiveParams = useRestoredLiveParams
+    final input = useRestoredLiveParams
         ? ref.read(generationParamsNotifierProvider)
         : params;
     final focused =
         focusedOverride ??
         ref.read(imageWorkflowControllerProvider).focusedSnapshot;
+    final ImageParams effectiveParams;
+    try {
+      effectiveParams = invocation.session == null
+          ? LfnGenerationInput.prepareLegacy(input)
+          : input;
+    } on LfnProtectedImageException {
+      return (
+        params: input,
+        focused: focused,
+        error: LfnGenerationInput.protectedError,
+      );
+    }
+    if (invocation.session != null &&
+        focused.inputFor(effectiveParams) != null) {
+      return (
+        params: effectiveParams,
+        focused: focused,
+        error: 'LFN: focused_crop',
+      );
+    }
     final error = await _requestResolutionError(effectiveParams, focused);
     return (params: effectiveParams, focused: focused, error: error);
   }
@@ -471,7 +544,13 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     if (!_isCurrentLifecycle(invocation.epoch)) {
       return const GenerationDisposed();
     }
-    if (identical(_activeInvocation, invocation)) return null;
+    if (identical(_activeInvocation, invocation)) {
+      if (invocation.session?.isCurrent == false ||
+          !identical(invocation.session, ref.read(lfnSessionProvider))) {
+        return const GenerationCancelledBeforeStart();
+      }
+      return null;
+    }
     return _activeInvocation == null
         ? const GenerationCancelledBeforeStart()
         : const GenerationSuperseded();
@@ -513,7 +592,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     final dlss = ref.read(dlssProvider);
     final coordinator = ImageGenerationCoordinator(
       apiService: ref.read(naiImageGenerationApiServiceProvider),
-      postprocess: dlss.automaticSnapshot(),
+      paidRequest: invocation.session == null
+          ? null
+          : bindLfnGeneration(ref, invocation.session!),
+      postprocess: invocation.session == null ? dlss.automaticSnapshot() : null,
       onPostprocessError: dlss.reportEnhancementError,
     );
     _coordinator = coordinator;
@@ -586,6 +668,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   }
 
   GenerationRequestPreparationService _preparationService({
+    required _GenerationInvocation invocation,
     bool preserveCharacterSnapshot = false,
     required GenerationFocusedSnapshot focused,
     bool bypassRandomPrompt = false,
@@ -626,7 +709,15 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
           },
         ),
         focused: GenerationFocusedPreparation(read: () => focused),
-        vibes: GenerationVibePreparation(prepare: _prepareVibesForGeneration),
+        vibes: GenerationVibePreparation(
+          prepare: (params) async {
+            if (invocation.session != null ||
+                _interruption(invocation) != null) {
+              return params;
+            }
+            return _prepareVibesForGeneration(params);
+          },
+        ),
       ),
       preserveCharacterSnapshot: preserveCharacterSnapshot,
     );
@@ -742,6 +833,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
             .map(
               (entry) => GeneratedImage.create(
                 entry.$2,
+                preserveOriginalBytesOnSave: invocation.session != null,
                 postprocessError: postprocessErrors[entry.$1],
                 width: params.width,
                 height: params.height,
@@ -757,6 +849,9 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         ].take(GenerationResultLifecycleService.historyLimit).toList();
         state = state.copyWith(
           currentImages: current,
+          displayImages: invocation.session == null ? null : current,
+          displayWidth: invocation.session == null ? null : params.width,
+          displayHeight: invocation.session == null ? null : params.height,
           history: history,
           progress: (startImage - 1 + images.length) / totalImages,
           completionPreviews: _captureCompletionPreviews(
@@ -772,6 +867,32 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         }
         _saveVibeEncodings(vibeEncodings);
         _retainHistoryCaches();
+        // Commit each verified paid batch before another charge. If the next
+        // batch fails, the first signed originals are already durable.
+        final session = invocation.session;
+        if (session != null &&
+            ref.read(imageSaveSettingsNotifierProvider).autoSave) {
+          session.checkCurrent();
+          final saved = await _saveImages(
+            generated,
+            epoch: epoch,
+            session: session,
+          );
+          if (_interruption(invocation) != null ||
+              _activeRunId != event.runId) {
+            return;
+          }
+          if (saved.savedPaths.length != generated.length) {
+            invocation.ended = const GenerationRunFailed('LFN: save_failed');
+            state = state.copyWith(
+              status: GenerationStatus.error,
+              errorMessage: 'LFN: save_failed',
+            );
+            _activeRunId = ++_runCounter;
+            final handle = _activeRun;
+            if (handle != null) _coordinator?.cancel(handle);
+          }
+        }
       case GenerationRequestSkipped(:final startImage, :final requestSize):
         _previewPublication.clear();
         _appendFailedSnapshots(event.runId);
@@ -810,10 +931,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
           totalImages: 0,
           clearStreamPreview: true,
         );
-        if (images.isNotEmpty) {
+        if (invocation.session == null && images.isNotEmpty) {
           final settings = ref.read(imageSaveSettingsNotifierProvider);
           if (settings.autoSave) {
-            await _saveImages(images, epoch: epoch);
+            await _saveImages(images, epoch: epoch, renderCopy: true);
           }
         }
       case GenerationCancelled():
@@ -1267,6 +1388,8 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   Future<GenerationSaveResult> _saveImages(
     List<GeneratedImage> images, {
     required int epoch,
+    LfnSession? session,
+    bool renderCopy = false,
     String? directoryPath,
     bool syncToGalleryIndex = true,
   }) async {
@@ -1278,8 +1401,22 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       images,
       directoryPath: directoryPath,
       syncToGalleryIndex: syncToGalleryIndex,
+      watermark: renderCopy && session == null
+          ? ref.read(watermarkSettingsProvider)
+          : null,
+      isCurrent: session == null
+          ? null
+          : () =>
+                _isCurrentLifecycle(epoch) &&
+                session.isCurrent &&
+                identical(ref.read(lfnSessionProvider), session),
     );
-    if (!_isCurrentLifecycle(epoch)) return result;
+    if (!_isCurrentLifecycle(epoch) ||
+        session != null &&
+            (!session.isCurrent ||
+                !identical(ref.read(lfnSessionProvider), session))) {
+      return result;
+    }
     final orphanedPaths = <String>[];
     for (final image in result.images) {
       final path = image.filePath;
@@ -1327,14 +1464,19 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   }
 
   void clearHistory() {
+    ++_historyRevision;
+    _hasRestoredHistory = true;
+    _remainingHistory = 0;
+    _readHistoryIds.clear();
     _pendingFailedSnapshots.discardAll();
     final epoch = _lifecycleEpoch;
     ref.read(generationHistoryStorageServiceProvider).clear().then((_) {
       if (_isCurrentLifecycle(epoch)) _persistedHistoryFilePaths.clear();
     }).ignore();
     state = state.copyWith(
-      currentImages: [],
-      history: [],
+      currentImages: const [],
+      history: const [],
+      displayImages: const [],
       completionPreviews: const {},
     );
     _retainShareHistoryCache();
@@ -1348,6 +1490,15 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   ) async {
     if (_isDisposed) return const GeneratedImageRemovalResult();
     final ids = imageIds.toSet();
+    // A not-yet-visible entry can still own the same saved file. Resolve its
+    // reference before deletion, and abort if the user cleared meanwhile.
+    if (_remainingHistory > 0) {
+      final revision = _historyRevision;
+      await ensureGenerationHistoryRestored();
+      if (_isDisposed || revision != _historyRevision || !_hasRestoredHistory) {
+        return const GeneratedImageRemovalResult();
+      }
+    }
     final removed = <String, GeneratedImage>{
       for (final image in [
         ...state.currentImages,
@@ -1558,9 +1709,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
 
 // 一次 generate() 调用的运行记录，结局只从这里得出，不读可能属于上一次运行的状态
 class _GenerationInvocation {
-  _GenerationInvocation(this.epoch);
+  _GenerationInvocation(this.epoch, this.session);
 
   final int epoch;
+  final LfnSession? session;
 
   /// 本次运行的 GenerationStarted 已归约，状态进入过 generating。
   bool entered = false;

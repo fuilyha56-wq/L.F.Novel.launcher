@@ -6,6 +6,7 @@ import '../../data/models/mosaic/mosaic_settings.dart';
 import '../derivatives/derivative_metadata_transfer.dart';
 import '../derivatives/derivative_registry.dart';
 import '../derivatives/derivative_render.dart';
+import '../lfn/lfn_image_container.dart';
 import '../utils/image_share_sanitizer.dart';
 
 class MosaicRenderException implements Exception {
@@ -66,6 +67,7 @@ class MosaicRenderService {
   static const int _maxSourceDimension = 32768;
 
   static Future<ui.Image> decodePreview(Uint8List bytes) async {
+    LfnImageContainer.guardLegacyOutput(bytes);
     ui.ImmutableBuffer? buffer;
     ui.ImageDescriptor? descriptor;
     ui.Codec? codec;
@@ -247,6 +249,7 @@ class MosaicRenderService {
   }) async {
     final token = cancellationToken ?? DerivativeRenderCancellationToken();
     token.throwIfCancelled();
+    LfnImageContainer.guardLegacyOutput(request.sourceBytes);
     if (!request.regions.any((region) => region.isUsable)) {
       throw const MosaicRenderException(
         'Add at least one enabled redaction region before saving.',

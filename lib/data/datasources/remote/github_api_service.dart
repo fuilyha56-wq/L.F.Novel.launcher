@@ -41,7 +41,7 @@ class GitHubApiException implements Exception {
 ///
 /// 用于获取 GitHub Releases 最新版本信息
 class GitHubApiService {
-  /// 保留既有构造方式；所有 Release 查询均使用不计匿名 API 配额的网页端点。
+  /// 正式版直接取清单；仅启用预发布时查询 Releases API。
   static const String defaultBaseUrl = 'https://github.com';
 
   static const String _githubWebBaseUrl = 'https://github.com';
@@ -158,7 +158,7 @@ class GitHubApiService {
           headers: const {
             'Accept': 'application/vnd.github+json',
             'X-GitHub-Api-Version': '2022-11-28',
-            'User-Agent': 'Aaalice-NAI-Launcher',
+            'User-Agent': 'Love-for-NAI',
           },
         ),
       );
@@ -273,7 +273,7 @@ class GitHubApiService {
     return VersionInfo(
       version: version,
       currentVersion: currentVersion,
-      name: manifest['name'] as String? ?? 'NAI Launcher $tag',
+      name: manifest['name'] as String? ?? 'Love for NAI $tag',
       releaseNotes: releaseNotes,
       publishedAt: manifest['publishedAt'] as String? ?? '',
       downloadUrl: primaryAsset.downloadUrl,
@@ -291,16 +291,28 @@ class GitHubApiService {
     required String tag,
   }) {
     final uri = Uri.tryParse(asset.downloadUrl);
-    final expectedPathPrefix = '/$owner/$repo/releases/download/$tag/';
+    // 新旧包名前缀不同；按文件类型和 ABI 匹配，禁止把 ZIP 当作安装器。
+    final file = asset.fileName;
+    final validName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.+-]*$').hasMatch(file);
     final validHash = RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(asset.sha256 ?? '');
-    if (asset.fileName.isEmpty ||
+    if (!validName ||
         asset.type == ReleaseAssetType.unknown ||
+        asset.type != ReleaseAssetInfo.inferType(fileName: file) ||
+        asset.platform != ReleaseAssetInfo.inferPlatform(asset.type) ||
+        asset.abi != ReleaseAssetInfo.inferAbi(fileName: file) ||
         uri == null ||
         uri.scheme != 'https' ||
-        uri.host.toLowerCase() != 'github.com' ||
-        !uri.path.startsWith(expectedPathPrefix) ||
-        uri.pathSegments.isEmpty ||
-        uri.pathSegments.last != asset.fileName ||
+        uri.authority != 'github.com' ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        !const ListEquality<String>().equals(uri.pathSegments, [
+          owner,
+          repo,
+          'releases',
+          'download',
+          tag,
+          file,
+        ]) ||
         !validHash ||
         (asset.size ?? 0) <= 0) {
       throw GitHubApiException(
@@ -380,11 +392,7 @@ class GitHubApiService {
     String platform, {
     List<String> supportedAbis = const [],
   }) {
-    return _findPlatformAsset(
-      assets,
-      platform,
-      supportedAbis: supportedAbis,
-    );
+    return _findPlatformAsset(assets, platform, supportedAbis: supportedAbis);
   }
 
   ReleaseAssetInfo? _findPlatformAsset(
@@ -396,8 +404,10 @@ class GitHubApiService {
     if (normalizedPlatform == 'windows-installer') {
       return _firstAssetOfType(assets, ReleaseAssetType.windowsInstaller);
     }
-    if (normalizedPlatform == 'windows-portable' ||
-        normalizedPlatform == 'windows') {
+    if (normalizedPlatform == 'windows-portable') {
+      return _firstAssetOfType(assets, ReleaseAssetType.windowsPortable);
+    }
+    if (normalizedPlatform == 'windows') {
       return _firstAssetOfType(assets, ReleaseAssetType.windowsPortable) ??
           _firstAssetOfType(assets, ReleaseAssetType.windowsInstaller);
     }
@@ -411,9 +421,8 @@ class GitHubApiService {
         supportedAbis: supportedAbis,
       );
     }
-    return assets
-        .where((asset) => asset.type != ReleaseAssetType.unknown)
-        .firstOrNull;
+    // 不支持的平台没有默认安装包，不能选用清单首项（通常是 ARM APK）。
+    return null;
   }
 
   ReleaseAssetInfo? _firstAssetOfType(

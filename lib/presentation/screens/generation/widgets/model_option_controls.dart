@@ -10,13 +10,22 @@ import '../../../providers/image_generation_provider.dart';
 import '../../../widgets/common/horizontal_segmented_control.dart';
 import 'generation_segmented_toggle.dart';
 
+typedef ModelOptionBinding = ({
+  bool hasFurryMode,
+  ImageModelMode modelMode,
+  GenerationEffort? effort,
+  ValueChanged<ImageModelMode> setMode,
+  ValueChanged<GenerationEffort> setEffort,
+});
+
 /// 模型标题行右侧的模式与档位切换，按当前模型能力显示。
 class ModelOptionControls extends ConsumerWidget {
-  const ModelOptionControls({super.key});
+  const ModelOptionControls({super.key, this.binding});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(
+  final ModelOptionBinding? binding;
+
+  ModelOptionBinding _generationBinding(WidgetRef ref) {
+    final state = ref.watch(
       generationParamsNotifierProvider.select(
         (params) => (
           hasFurryMode: params.capabilities.hasFurryMode,
@@ -25,6 +34,22 @@ class ModelOptionControls extends ConsumerWidget {
         ),
       ),
     );
+    return (
+      hasFurryMode: state.hasFurryMode,
+      modelMode: state.modelMode,
+      effort: state.effort,
+      setMode: (mode) => ref
+          .read(generationParamsNotifierProvider.notifier)
+          .updateModelMode(mode),
+      setEffort: (effort) => ref
+          .read(generationParamsNotifierProvider.notifier)
+          .updateEffort(effort),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = binding ?? _generationBinding(ref);
     final effort = data.effort;
     if (!data.hasFurryMode && effort == null) {
       return const SizedBox.shrink();
@@ -50,9 +75,7 @@ class ModelOptionControls extends ConsumerWidget {
                 ),
               ],
               selected: data.modelMode,
-              onChanged: (mode) => ref
-                  .read(generationParamsNotifierProvider.notifier)
-                  .updateModelMode(mode),
+              onChanged: data.setMode,
             ),
           if (effort != null)
             GenerationSegmentedToggle<GenerationEffort>(
@@ -69,9 +92,7 @@ class ModelOptionControls extends ConsumerWidget {
                 ),
               ],
               selected: effort,
-              onChanged: (value) => ref
-                  .read(generationParamsNotifierProvider.notifier)
-                  .updateEffort(value),
+              onChanged: data.setEffort,
             ),
         ],
       ),

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/models/online_gallery/gallery_item.dart';
+import '../../../data/models/online_gallery/gallery_source.dart';
 import '../../providers/online_gallery_state.dart';
 
 typedef GalleryDownloadDetailLoader =
@@ -34,7 +35,8 @@ class GalleryDownloadPlan {
 
 /// 占位封面的条目在下载时经详情取得真实媒体。
 bool canDownloadGalleryItem(GalleryItem item) =>
-    item.hasValidPreview || item.hasPendingCover;
+    item.sourceId != GallerySourceId.lfn &&
+    (item.hasValidPreview || item.hasPendingCover);
 
 /// AI TAG 普通卡按作品下载全部媒体；媒体焦点卡只下载目标图片。
 Future<GalleryDownloadPlan> planGalleryDownloads(

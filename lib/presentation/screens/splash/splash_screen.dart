@@ -199,10 +199,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
           shaderCallback: (bounds) => LinearGradient(
             colors: [primaryColor, lighterColor],
           ).createShader(bounds),
-          child: const Text(
-            'NAI Launcher',
+          child: Text(
+            context.l10n.app_title,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.bold,
               color: Colors.white,
@@ -212,7 +212,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         ),
         const SizedBox(height: 8),
         Text(
-          'NovelAI Image Generation',
+          context.l10n.app_subtitle,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 14,

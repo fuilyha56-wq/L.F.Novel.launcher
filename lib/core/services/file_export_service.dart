@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../lfn/lfn_image_container.dart';
 import '../platform/directory_picker.dart';
 import '../platform/platform_capabilities.dart';
 import '../utils/file_name_sanitizer.dart';
@@ -33,7 +34,12 @@ class FileExportService {
     required String mimeType,
     required List<String> allowedExtensions,
     bool preventOverwrite = false,
+    bool Function()? isCurrent,
   }) async {
+    if (isCurrent?.call() == false) return null;
+    if (mimeType.startsWith('image/')) {
+      LfnImageContainer.guardLegacyOutput(bytes);
+    }
     if (bytes.isEmpty) {
       throw ArgumentError.value(bytes, 'bytes', 'Export bytes cannot be empty');
     }
@@ -42,13 +48,15 @@ class FileExportService {
       return _withTemporaryFile(
         bytes: bytes,
         fileName: fileName,
-        action: (path) => saveFileFromPath(
-          sourcePath: path,
-          fileName: fileName,
-          dialogTitle: dialogTitle,
-          mimeType: mimeType,
-          allowedExtensions: allowedExtensions,
-        ),
+        action: (path) => isCurrent?.call() == false
+            ? Future<String?>.value()
+            : saveFileFromPath(
+                sourcePath: path,
+                fileName: fileName,
+                dialogTitle: dialogTitle,
+                mimeType: mimeType,
+                allowedExtensions: allowedExtensions,
+              ),
       );
     }
 
@@ -61,7 +69,8 @@ class FileExportService {
     final targetPath = preventOverwrite
         ? await resolveNonOverwritingPath(outputPath)
         : outputPath;
-    await _writeAtomically(targetPath, bytes);
+    if (isCurrent?.call() == false) return null;
+    await _writeAtomically(targetPath, bytes, isCurrent: isCurrent);
     return targetPath;
   }
 
@@ -97,6 +106,9 @@ class FileExportService {
     }
 
     if (_isAndroid) {
+      if (mimeType.startsWith('image/')) {
+        await LfnImageContainer.guardFile(source);
+      }
       return _channel.invokeMethod<String>('saveFileFromPath', {
         'sourcePath': sourcePath,
         'fileName': _safeFileName(fileName),
@@ -117,7 +129,11 @@ class FileExportService {
     final targetPath = preventOverwrite
         ? await resolveNonOverwritingPath(outputPath)
         : outputPath;
-    await _copyAtomically(source, targetPath);
+    await _copyAtomically(
+      source,
+      targetPath,
+      image: mimeType.startsWith('image/'),
+    );
     return targetPath;
   }
 
@@ -134,6 +150,9 @@ class FileExportService {
     required String fileName,
     required String mimeType,
   }) async {
+    if (mimeType.startsWith('image/')) {
+      LfnImageContainer.guardLegacyOutput(bytes);
+    }
     if (bytes.isEmpty) {
       throw ArgumentError.value(bytes, 'bytes', 'Export bytes cannot be empty');
     }
@@ -187,6 +206,9 @@ class FileExportService {
     }
 
     if (_isAndroid) {
+      if (mimeType.startsWith('image/')) {
+        await LfnImageContainer.guardFile(source);
+      }
       final outputUri = await _channel
           .invokeMethod<String>('writeFileToDirectory', {
             'directoryUri': directory,
@@ -201,7 +223,11 @@ class FileExportService {
     }
 
     final outputPath = await _createUniqueFilePath(directory, fileName);
-    await _copyAtomically(source, outputPath);
+    await _copyAtomically(
+      source,
+      outputPath,
+      image: mimeType.startsWith('image/'),
+    );
     return outputPath;
   }
 
@@ -294,7 +320,11 @@ class FileExportService {
     return '$outputPath.${allowedExtensions.first}';
   }
 
-  static Future<void> _copyAtomically(File source, String outputPath) async {
+  static Future<void> _copyAtomically(
+    File source,
+    String outputPath, {
+    required bool image,
+  }) async {
     final target = File(outputPath);
     await target.parent.create(recursive: true);
     final suffix = DateTime.now().microsecondsSinceEpoch;
@@ -303,6 +333,8 @@ class FileExportService {
     var backupCreated = false;
     try {
       await source.openRead().pipe(temporary.openWrite());
+      // The source may have changed while the native picker was open.
+      if (image) await LfnImageContainer.guardFile(temporary);
       if (await target.exists()) {
         await target.rename(backup.path);
         backupCreated = true;
@@ -322,8 +354,9 @@ class FileExportService {
 
   static Future<void> _writeAtomically(
     String outputPath,
-    Uint8List bytes,
-  ) async {
+    Uint8List bytes, {
+    bool Function()? isCurrent,
+  }) async {
     final target = File(outputPath);
     await target.parent.create(recursive: true);
     final suffix = DateTime.now().microsecondsSinceEpoch;
@@ -332,6 +365,17 @@ class FileExportService {
     var backupCreated = false;
     try {
       await temporary.writeAsBytes(bytes, flush: true);
+      if (isCurrent != null) {
+        // A revision-bound export must be a new file. Recheck immediately
+        // before committing, even if the picker was open during navigation.
+        if (!isCurrent() ||
+            FileSystemEntity.typeSync(outputPath, followLinks: false) !=
+                FileSystemEntityType.notFound) {
+          throw const FileSystemException('Export target changed');
+        }
+        temporary.renameSync(outputPath);
+        return;
+      }
       if (await target.exists()) {
         await target.rename(backup.path);
         backupCreated = true;

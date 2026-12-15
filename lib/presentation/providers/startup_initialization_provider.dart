@@ -31,11 +31,8 @@ import '../../data/services/account_manager_provider.dart';
 import '../../data/services/auth_provider.dart';
 import 'character_prompt_provider.dart';
 import 'fixed_tags_provider.dart';
-import 'gallery_album_provider.dart';
-import 'gallery_category_provider.dart';
 import 'image_generation_provider.dart';
 import 'layout_state_provider.dart';
-import 'local_gallery_provider.dart';
 import 'online_gallery_provider.dart';
 import 'precise_ref_library_provider.dart';
 import 'random_preset_provider.dart';
@@ -44,7 +41,6 @@ import 'tag_library_provider.dart';
 import 'vibe_library_provider.dart';
 import '../agent_chat/providers/agent_chat_dock_provider.dart';
 import '../agent_chat/providers/agent_chat_notifier.dart';
-import '../screens/statistics/statistics_state.dart';
 
 export '../../core/network/startup_proxy_resolver.dart'
     show resolveStartupProxyAddress;
@@ -192,21 +188,12 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
         await CollectionRepository.instance.initialize();
       },
       initializeMainShellData: () async {
-        // 这些数据直接决定主页首帧和左侧导航首次点击的内容，必须在
-        // Splash 期间真实加载完成，而不是在主页上方做事件循环探测。
+        // Only create first-view futures here. Local gallery and category
+        // enumeration start at gallery entry; statistics load on visibility.
         final accountManager = ref.read(
           accountManagerNotifierProvider.notifier,
         );
         final accountLoad = accountManager.whenLoaded;
-        final localGalleryInitialization = ref
-            .read(localGalleryNotifierProvider.notifier)
-            .initialize();
-        final categoryInitialization = ref
-            .read(galleryCategoryNotifierProvider.notifier)
-            .whenLoaded();
-        final albumInitialization = ref
-            .read(galleryAlbumNotifierProvider.notifier)
-            .whenLoaded();
         final vibeInitialization = ref
             .read(vibeLibraryNotifierProvider.notifier)
             .initialize();
@@ -222,15 +209,12 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
                 )
             ? ref.read(agentChatNotifierProvider.notifier).ensureInitialized()
             : Future<void>.value();
-        final statisticsInitialization = ref
-            .read(statisticsNotifierProvider.notifier)
-            .preloadForWarmup();
         final generationStateRestore = ref
             .read(generationParamsNotifierProvider.notifier)
             .restoreGenerationState();
         final generationHistoryRestore = ref
             .read(imageGenerationNotifierProvider.notifier)
-            .ensureGenerationHistoryRestored();
+            .restoreFirstHistoryPage();
         final randomPresetLoad = ref
             .read(randomPresetNotifierProvider.notifier)
             .whenLoaded;
@@ -261,13 +245,9 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
             .whenInitialized;
 
         await Future.wait([
-          localGalleryInitialization,
-          categoryInitialization,
-          albumInitialization,
           vibeInitialization,
           preciseRefInitialization,
           agentChatInitialization,
-          statisticsInitialization,
           generationStateRestore,
           generationHistoryRestore,
           randomPresetLoad,

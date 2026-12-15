@@ -6,6 +6,7 @@ import '../../../core/utils/prompt_tag_utils.dart';
 import '../../../data/models/online_gallery/ai_tag_generation_info.dart';
 import '../../../data/models/online_gallery/gallery_item.dart';
 import '../../../data/models/online_gallery/gallery_source.dart';
+import '../../../core/utils/localization_extension.dart';
 import '../tag_chip.dart';
 import 'ai_tag_generation_info_section.dart';
 import 'gallery_detail_models.dart';
@@ -26,6 +27,38 @@ class GalleryDetailInfoPanel extends StatelessWidget {
   final GalleryDetailActions actions;
   final ScrollController scrollController;
   final Widget primaryActions;
+
+  Widget _lfnFacts(BuildContext context) {
+    final l = context.l10n;
+    final facts = viewModel.detail.rawSourceMetadata;
+    final params =
+        viewModel.currentMedia?.generationParametersFor(GallerySourceId.lfn) ??
+        const {};
+    return SelectableText(
+      [
+        if (facts['parametersLocked'] != false)
+          l.lfnGalleryLocked
+        else if (facts['promptMode'] == 'partial')
+          l.lfnGalleryPartial,
+        [
+          if (facts['likes'] != null) '${l.lfnGalleryLikes} ${facts['likes']}',
+          if (facts['downloads'] != null)
+            '${l.lfnGalleryDownloads} ${facts['downloads']}',
+          if (facts['uses'] != null) '${l.lfnGalleryUses} ${facts['uses']}',
+        ].join('  ·  '),
+        if (facts['rank'] != null)
+          '#${facts['rank']} · ${l.onlineGallery_score} ${facts['score']}',
+        if (facts['rewardRank'] != null)
+          '${l.lfnGalleryAward} ${facts['rewardRank']}',
+        if (facts['reward'] != null) '${l.lfnGalleryReward} ${facts['reward']}',
+        if (facts['consolation'] == true) l.lfnGalleryConsolation,
+        if (facts['awardStatus'] != null) '${facts['awardStatus']}',
+        if (params.isNotEmpty)
+          params.entries.map((e) => '${e.key}: ${e.value}').join('  ·  '),
+      ].join('\n'),
+      style: Theme.of(context).textTheme.bodyMedium,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +147,10 @@ class GalleryDetailInfoPanel extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (viewModel.item.sourceId == GallerySourceId.lfn) ...[
+                          _lfnFacts(context),
+                          const SizedBox(height: 12),
+                        ],
                         if (isQuickTagCloud)
                           _buildCodexOverview(
                             context,

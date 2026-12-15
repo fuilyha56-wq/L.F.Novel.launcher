@@ -133,8 +133,9 @@ class _DetailThumbnailBarOverlayState extends State<DetailThumbnailBarOverlay>
         final showBar = !widget.collapsed || !_controller.isDismissed;
         final buttonBottom =
             collapsedBottom + (expandedBottom - collapsedBottom) * progress;
-        final stackHeight =
-            showBar ? barHeight : collapsedBottom + buttonExtent;
+        final stackHeight = showBar
+            ? barHeight
+            : collapsedBottom + buttonExtent;
 
         return SizedBox(
           height: stackHeight,
@@ -337,7 +338,12 @@ class _ThumbnailItemState extends State<_ThumbnailItem> {
       provider = provider.imageProvider;
     }
 
-    return ResizeImage(provider, width: 160);
+    return ResizeImage(
+      provider,
+      width: 160,
+      height: 160,
+      policy: ResizeImagePolicy.fit,
+    );
   }
 
   @override
@@ -415,14 +421,17 @@ class _ThumbnailItemState extends State<_ThumbnailItem> {
             border: Border.all(color: borderColor, width: borderWidth),
             boxShadow: shadow,
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
             child: AnimatedOpacity(
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : const Duration(milliseconds: 150),
               opacity: opacity,
-              child: Image(image: _buildThumbnailProvider(), fit: BoxFit.cover),
+              child: Image(
+                image: _buildThumbnailProvider(),
+                fit: BoxFit.contain,
+              ),
             ),
           ),
         ),

@@ -4,6 +4,7 @@ import '../gallery/nai_image_metadata.dart';
 import 'artist_chain.dart';
 import 'gallery_item.dart';
 import 'gallery_source.dart';
+import 'lfn_gallery.dart';
 
 /// Versioned, source-neutral offline snapshot for one online gallery favorite.
 class OnlineGalleryFavoriteRecord {
@@ -41,7 +42,15 @@ class OnlineGalleryFavoriteRecord {
       sourceId: item.sourceId,
       sourceWorkId: item.sourceWorkId,
       savedAt: (savedAt ?? DateTime.now()).toUtc(),
-      detail: detail,
+      detail: item.sourceId == GallerySourceId.lfn
+          ? GalleryDetail(
+              item: lfnFavoriteReference(
+                item.rawSourceMetadata['favoriteScope'] as String,
+                item.sourceWorkId,
+              ),
+              media: const [],
+            )
+          : detail,
     );
   }
 
@@ -51,7 +60,15 @@ class OnlineGalleryFavoriteRecord {
     'sourceId': sourceId.key,
     'sourceWorkId': sourceWorkId,
     'savedAt': savedAt.toUtc().toIso8601String(),
-    'detail': _detailToMap(detail),
+    // Keep the envelope expected by cloud compaction, but no remote snapshot.
+    'detail': sourceId == GallerySourceId.lfn
+        ? {
+            'item': {
+              'workId': sourceWorkId,
+              'cover': const <String, dynamic>{},
+            },
+          }
+        : _detailToMap(detail),
   };
 
   factory OnlineGalleryFavoriteRecord.fromMap(Map<dynamic, dynamic> map) {
@@ -69,6 +86,24 @@ class OnlineGalleryFavoriteRecord {
     }
     final sourceWorkId = _requiredString(map, 'sourceWorkId');
     final stableKey = _requiredString(map, 'stableKey');
+    if (sourceId == GallerySourceId.lfn) {
+      final scope = RegExp(
+        r'^lfn:([0-9a-f]{64}):',
+      ).firstMatch(stableKey)?.group(1);
+      final savedAt = DateTime.tryParse(_requiredString(map, 'savedAt'));
+      if (scope == null ||
+          savedAt == null ||
+          stableKey != 'lfn:$scope:$sourceWorkId') {
+        throw const FormatException('Invalid gallery reference');
+      }
+      return OnlineGalleryFavoriteRecord.fromDetail(
+        GalleryDetail(
+          item: lfnFavoriteReference(scope, sourceWorkId),
+          media: const [],
+        ),
+        savedAt: savedAt,
+      );
+    }
     if (stableKey != sourceId.stableItemKey(sourceWorkId)) {
       throw const FormatException('Favorite stable key does not match source');
     }

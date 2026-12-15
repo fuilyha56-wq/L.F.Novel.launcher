@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
 
+import '../lfn/lfn_image_container.dart';
 import '../utils/app_logger.dart';
 import 'comfyui_api_service.dart';
 import 'workflow_template.dart';
@@ -140,8 +141,9 @@ class WorkflowTemplateManager {
     required WorkflowTemplate template,
     required Map<String, Uint8List> imageData,
   }) async {
-    final results = <String, String>{};
-
+    // Validate the entire input set before the first upload, including masks.
+    // Later slots must not be replaceable while an earlier upload is in flight.
+    final inputs = <String, Uint8List>{};
     for (final slot in template.inputSlots) {
       final data = imageData[slot.id];
       if (data == null) {
@@ -150,19 +152,24 @@ class WorkflowTemplateManager {
         }
         continue;
       }
+      LfnImageContainer.guardLegacyOutput(data);
+      inputs[slot.id] = Uint8List.fromList(data).asUnmodifiableView();
+    }
 
+    final results = <String, String>{};
+    for (final MapEntry(key: id, value: data) in inputs.entries) {
       final filename =
-          'nai_launcher_${slot.id}_${DateTime.now().millisecondsSinceEpoch}.png';
+          'nai_launcher_${id}_${DateTime.now().millisecondsSinceEpoch}.png';
       AppLogger.d(
-        'Uploading ${slot.id}: bytes=${data.length}, filename=$filename',
+        'Uploading $id: bytes=${data.length}, filename=$filename',
         _tag,
       );
       final uploaded = await api.uploadImage(
         imageBytes: data,
         filename: filename,
       );
-      results[slot.id] = uploaded;
-      AppLogger.d('Uploaded ${slot.id} as $uploaded', _tag);
+      results[id] = uploaded;
+      AppLogger.d('Uploaded $id as $uploaded', _tag);
     }
 
     return results;

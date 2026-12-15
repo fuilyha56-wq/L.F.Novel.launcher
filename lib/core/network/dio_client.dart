@@ -16,6 +16,7 @@ import 'browser_identity/browser_headers_interceptor.dart';
 import 'browser_identity/chrome_identity.dart';
 import 'dio_error_response_parser.dart';
 import 'js_compatible_json.dart';
+import 'nai_api_endpoint_service.dart';
 
 part 'dio_client.g.dart';
 
@@ -110,9 +111,60 @@ class AuthInterceptor extends Interceptor {
       return;
     }
 
-    // 获取存储的 Token
+    // An LFN account never authorizes this transport. An explicit credential
+    // above is still allowed when the user signs into a different service.
+    final session = _ref.read(authNotifierProvider);
+    if (!session.isAuthenticated || session.lfnSession != null) {
+      handler.reject(
+        DioException(requestOptions: options, error: 'No active NAI account'),
+      );
+      return;
+    }
+    // A request built for one endpoint must not acquire the next login's token.
+    final routes = _ref.read(naiApiEndpointServiceProvider);
+    final endpoint = routes.current;
+    final target = options.uri;
+    bool matches(String url) {
+      final base = Uri.parse(url);
+      return target.scheme == base.scheme &&
+          target.host == base.host &&
+          target.port == base.port &&
+          target.userInfo.isEmpty &&
+          target.path.startsWith('${base.path}/');
+    }
+
+    if (!matches(endpoint.mainBaseUrl) && !matches(endpoint.imageBaseUrl)) {
+      handler.reject(
+        DioException(
+          requestOptions: options,
+          error: 'Account endpoint changed',
+        ),
+      );
+      return;
+    }
+    options.followRedirects = false;
+    options.extra['issuerAccountId'] = session.accountId;
     final storage = _ref.read(secureStorageServiceProvider);
-    final token = await storage.getAccessToken();
+    final String? token;
+    try {
+      token = await storage.getAccessToken();
+    } catch (_) {
+      handler.reject(
+        DioException(
+          requestOptions: options,
+          error: 'Account storage unavailable',
+        ),
+      );
+      return;
+    }
+    if (!_ref.mounted ||
+        routes.current != endpoint ||
+        !identical(session, _ref.read(authNotifierProvider))) {
+      handler.reject(
+        DioException(requestOptions: options, error: 'Account changed'),
+      );
+      return;
+    }
 
     if (token != null && token.isNotEmpty) {
       final normalizedToken = _normalizeToken(token);
@@ -143,17 +195,33 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
     // 登录失败不参与刷新，避免刷新登录自身的 401 递归或影响未登录状态。
-    if (err.response?.statusCode != 401 ||
+    if (!_ref.mounted ||
+        err.response?.statusCode != 401 ||
+        err.requestOptions.extra['validatingAccount'] == true ||
         err.requestOptions.path.contains(ApiConstants.loginEndpoint) ||
-        !_ref.read(authNotifierProvider).isAuthenticated) {
+        !_ref.read(authNotifierProvider).isAuthenticated ||
+        _ref.read(authNotifierProvider).lfnSession != null) {
       handler.next(err);
       return;
     }
 
     final storage = _ref.read(secureStorageServiceProvider);
+    final originalAccount =
+        err.requestOptions.extra.containsKey('issuerAccountId')
+        ? err.requestOptions.extra['issuerAccountId']
+        : _ref.read(authNotifierProvider).accountId;
+    bool sameAccount() {
+      if (!_ref.mounted) return false;
+      final auth = _ref.read(authNotifierProvider);
+      return auth.lfnSession == null &&
+          auth.isAuthenticated &&
+          auth.accountId == originalAccount;
+    }
+
     try {
       final sessionToken = await storage.getAccessToken();
-      if (!_wasSentWithSessionToken(err.requestOptions, sessionToken)) {
+      if (!sameAccount() ||
+          !_wasSentWithSessionToken(err.requestOptions, sessionToken)) {
         AppLogger.w(
           '[AuthInterceptor] 401 belongs to a previous session, ignoring',
           'DIO',
@@ -172,7 +240,7 @@ class AuthInterceptor extends Interceptor {
       }
       if (outcome == TokenRefreshOutcome.refreshed) {
         final newToken = await storage.getAccessToken();
-        if (newToken != null && newToken.isNotEmpty) {
+        if (sameAccount() && newToken != null && newToken.isNotEmpty) {
           final normalizedToken = _normalizeToken(newToken);
           if (normalizedToken.isEmpty) {
             handler.next(err);
@@ -186,26 +254,30 @@ class AuthInterceptor extends Interceptor {
         }
       }
     } catch (e) {
-      AppLogger.e(
-        '[AuthInterceptor] Token refresh/retry failed: $e',
-        e,
-        null,
+      AppLogger.w(
+        '[AuthInterceptor] Token refresh failed: ${e.runtimeType}',
         'DIO',
       );
     }
 
     // 刷新期间会话可能已被退出或切换，登出只能作用于发出这个请求的会话。
-    final latestSessionToken = await storage.getAccessToken();
-    if (_wasSentWithSessionToken(err.requestOptions, latestSessionToken)) {
-      AppLogger.w(
-        '[AuthInterceptor] Token refresh failed, logging out...',
-        'DIO',
-      );
-      await _ref
-          .read(authNotifierProvider.notifier)
-          .logout(errorCode: AuthErrorCode.authFailed, httpStatusCode: 401);
+    try {
+      final latestSessionToken = await storage.getAccessToken();
+      if (sameAccount() &&
+          _wasSentWithSessionToken(err.requestOptions, latestSessionToken)) {
+        AppLogger.w(
+          '[AuthInterceptor] Token refresh failed, logging out...',
+          'DIO',
+        );
+        await _ref
+            .read(authNotifierProvider.notifier)
+            .logout(errorCode: AuthErrorCode.authFailed, httpStatusCode: 401);
+      }
+    } catch (error) {
+      AppLogger.w('Session check unavailable: ${error.runtimeType}', 'DIO');
+    } finally {
+      handler.next(err);
     }
-    handler.next(err);
   }
 
   Future<Response<dynamic>> _retryRequest(RequestOptions options) async {
@@ -265,11 +337,19 @@ class ErrorInterceptor extends Interceptor {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
+    if (!_ref.mounted) {
+      handler.next(err);
+      return;
+    }
+    final validation = err.requestOptions.extra['validatingAccount'] == true;
+    final details = validation
+        ? '[authentication]'
+        : formatDioErrorResponseDataForLog(err.response?.data);
     final message =
         'DIO Error: ${err.type.name}\n'
         'Status: ${err.response?.statusCode}\n'
         'URL: ${redactUriForLog(err.requestOptions.uri)}\n'
-        'Response Data: ${formatDioErrorResponseDataForLog(err.response?.data)}';
+        'Response Data: $details';
 
     // 非致命网络抖动降级为 warning，避免错误日志噪音
     if (err.type == DioExceptionType.connectionTimeout ||

@@ -170,6 +170,7 @@ class OnlineGalleryLifecycleService {
           state = state.copyWith(gelbooruAuthScope: scope);
         }
         return;
+      case GallerySourceId.lfn:
       case GallerySourceId.safebooru:
       case GallerySourceId.aiTag:
       case GallerySourceId.quickTagCloud:

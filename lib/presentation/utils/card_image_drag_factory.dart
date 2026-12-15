@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../../core/agent/resources/agent_chat_resource_reference.dart';
+import '../../core/lfn/lfn_image_container.dart';
 import '../../core/utils/image_share_sanitizer.dart';
 import '../widgets/common/card_drag_resource.dart';
 
@@ -41,7 +42,24 @@ CardDragResource imageCardDragResource({
     localData: localData,
     format: imageDragFileFormat(outputName),
     readyFile: () async {
+      final transformed = transform != null && preparedFile != null;
+      if (bytes != null) {
+        LfnImageContainer.guardLegacyOutput(bytes, transform: transformed);
+      }
+      if (filePath != null &&
+          filePath.isNotEmpty &&
+          await File(filePath).exists()) {
+        await LfnImageContainer.guardFile(
+          File(filePath),
+          transform: transformed,
+        );
+      } else if (transformed && bytes == null) {
+        throw const LfnProtectedImageException();
+      }
       if (preparedFile != null && await preparedFile.exists()) {
+        if (preparedFile.path != filePath) {
+          await LfnImageContainer.guardFile(preparedFile);
+        }
         return preparedFile;
       }
       if (filePath == null ||
@@ -57,6 +75,12 @@ CardDragResource imageCardDragResource({
       return await source.exists() ? source : null;
     },
     prepare: () async {
+      if (bytes != null) {
+        LfnImageContainer.guardLegacyOutput(
+          bytes,
+          transform: transform != null,
+        );
+      }
       final original = filePath != null && filePath.isNotEmpty
           ? await File(filePath).readAsBytes()
           : bytes;

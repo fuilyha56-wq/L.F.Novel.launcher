@@ -13,6 +13,9 @@ enum AuthMode {
 
   /// 第三方 NAI-compatible API 登录
   thirdParty,
+
+  /// LFN 站内账号登录或注册（独立于 NovelAI/兼容 API）。
+  lfn,
 }
 
 /// 登录模式状态模型

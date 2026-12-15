@@ -105,7 +105,7 @@ class LocalImageDetailData extends ImageDetailData {
     final fileImage = LocalFileImage(record.path);
 
     // 无元数据时无法预判尺寸，仍要限制解码上限以避免超大图片撑爆内存。
-    if (meta == null) {
+    if (meta == null || (meta.width ?? 0) <= 0 || (meta.height ?? 0) <= 0) {
       return ResizeImage(
         fileImage,
         width: _maxImageDimension,
@@ -225,7 +225,12 @@ class GeneratedImageDetailData extends ImageDetailData {
 
   @override
   ImageProvider getImageProvider() {
-    return MemoryImage(imageBytes);
+    return ResizeImage(
+      MemoryImage(imageBytes),
+      width: 4096,
+      height: 4096,
+      policy: ResizeImagePolicy.fit,
+    );
   }
 
   @override

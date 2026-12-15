@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/platform/image_file_picker.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/image_file_signature.dart';
@@ -58,7 +59,7 @@ Future<EditorImageFile?> pickEditorImageFile(BuildContext context) async {
   return (name: file.name, bytes: bytes);
 }
 
-/// 空文件与超过体积上限的文件提示原因并返回 false
+/// 图层、拖放与蒙版共用：在解码、转蒙版之前检查原文件。
 bool checkEditorImageBytes(BuildContext context, Uint8List bytes) {
   final l10n = context.l10n;
   if (bytes.isEmpty) {
@@ -70,6 +71,10 @@ bool checkEditorImageBytes(BuildContext context, Uint8List bytes) {
     final sizeMB = (bytes.length / (1024 * 1024)).toStringAsFixed(1);
     AppLogger.w('Image file too large: ${bytes.length} bytes', 'ImageEditor');
     AppToast.error(context, l10n.editor_fileTooLarge(sizeMB));
+    return false;
+  }
+  if (LfnImageContainer.inspect(bytes).hasMarker) {
+    AppToast.warning(context, l10n.lfnArtifactsProtected);
     return false;
   }
   return true;

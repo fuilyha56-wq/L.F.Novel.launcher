@@ -3,8 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/lfn/active_model_catalog.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../../data/models/image/image_params.dart';
+import '../../../../data/services/lfn/lfn_session.dart';
+import '../../../providers/lfn_models.dart';
 import '../../../providers/image_generation_provider.dart';
 import '../../../providers/generation/generation_request_resolution.dart';
 import '../../../widgets/common/app_toast.dart';
@@ -38,17 +41,54 @@ class ParamSectionTitle extends StatelessWidget {
   }
 }
 
-/// 模型选择分节（标题行带模式与档位切换 + 下拉框）
+/// Account-bound views supply this even while loading (an empty catalog).
+/// Only the legacy constructor may use the original static model list.
+typedef ModelSectionBinding = ({
+  ActiveModelCatalog catalog,
+  String? selectedId,
+  ModelOptionBinding? options,
+  void Function(ModelScope scope, String variantId) select,
+});
+
 class ModelSection extends ConsumerWidget {
-  const ModelSection({super.key});
+  const ModelSection({super.key}) : _binding = null;
+  const ModelSection.bound({super.key, required ModelSectionBinding binding})
+    : _binding = binding;
+
+  final ModelSectionBinding? _binding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final model = ref.watch(
-      generationParamsNotifierProvider.select((params) => params.model),
-    );
-    // 测试期的 custom 键与 Effort 变体都归到下拉框条目，保证 value 一定在候选项里。
-    final selectorModel = ImageModels.selectorModel(model);
+    if (_binding == null) {
+      final session = ref.watch(lfnSessionProvider);
+      if (session != null) return _LfnModelSection(session);
+    }
+    final binding = _binding;
+    final String? selectorModel;
+    final List<String> choices;
+    if (binding != null) {
+      selectorModel = binding.catalog.groupFor(binding.selectedId);
+      choices = binding.catalog.groups;
+    } else {
+      final model = ref.watch(
+        generationParamsNotifierProvider.select((params) => params.model),
+      );
+      selectorModel = ImageModels.selectorModel(model);
+      choices = ImageModels.visibleModels(current: selectorModel);
+    }
+    void select(String? value) {
+      if (value == null || value == selectorModel) return;
+      if (binding == null) {
+        ref.read(generationParamsNotifierProvider.notifier).updateModel(value);
+        return;
+      }
+      final variants = binding.catalog.variants(value);
+      if (variants.isNotEmpty) {
+        // Exact account-approved variant, not the display family ID.
+        binding.select(binding.catalog.scope, variants.first);
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -56,31 +96,127 @@ class ModelSection extends ConsumerWidget {
           children: [
             ParamSectionTitle(context.l10n.generation_model),
             const SizedBox(width: 12),
-            const Expanded(child: ModelOptionControls()),
+            if (binding == null)
+              const Expanded(child: ModelOptionControls())
+            else if (selectorModel != null && binding.options != null)
+              Expanded(child: ModelOptionControls(binding: binding.options)),
           ],
         ),
         const SizedBox(height: 8),
         ThemedDropdown<String>(
+          key: binding == null ? null : ValueKey(binding.catalog.scope),
           value: selectorModel,
-          items: ImageModels.visibleModels(current: selectorModel).map((model) {
+          items: choices.map((model) {
             return DropdownMenuItem(
               value: model,
               child: ModelNameLabel(
                 modelId: model,
-                displayName: ImageModels.modelDisplayNames[model] ?? model,
+                displayName: generationModelLabel(model),
                 style: const TextStyle(fontSize: 13),
               ),
             );
           }).toList(),
-          onChanged: (value) {
-            // 重选同一条目不能把 Medium 档改回 High。
-            if (value != null && value != selectorModel) {
-              ref
-                  .read(generationParamsNotifierProvider.notifier)
-                  .updateModel(value);
-            }
-          },
+          onChanged: choices.isEmpty ? null : select,
         ),
+      ],
+    );
+  }
+}
+
+class _LfnModelSection extends ConsumerWidget {
+  const _LfnModelSection(this.session);
+  final LfnSession session;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final remote = ref.watch(lfnModelsProvider);
+    final ids = remote.asData?.value ?? const <String>[];
+    final current = ref.watch(
+      generationParamsNotifierProvider.select(
+        (p) => (
+          id: p.lfnLimitTier ? '${p.model}-limit' : p.model,
+          mode: p.modelMode,
+          furry: p.capabilities.hasFurryMode,
+          infill: p.action == ImageGenerationAction.infill,
+        ),
+      ),
+    );
+    final catalog = bindLfnModels(session, ids, infill: current.infill);
+    final group = catalog.groupFor(current.id);
+    final variants = group == null ? const <String>[] : catalog.variants(group);
+    bool accepts(String id) {
+      if (!context.mounted ||
+          !session.isCurrent ||
+          !identical(ref.read(lfnSessionProvider), session)) {
+        return false;
+      }
+      final live = ref.read(lfnModelsProvider).asData?.value;
+      final infill =
+          ref.read(generationParamsNotifierProvider).action ==
+          ImageGenerationAction.infill;
+      return live != null &&
+          bindLfnModels(
+                session,
+                live,
+                infill: infill,
+              ).resolve(catalog.scope, id) !=
+              null;
+    }
+
+    void select(ModelScope scope, String id) {
+      if (scope == catalog.scope && accepts(id)) {
+        final limited = id.endsWith('-limit');
+        final model = limited ? id.substring(0, id.length - 6) : id;
+        ref
+            .read(generationParamsNotifierProvider.notifier)
+            .updateModel(
+              model,
+              lfnLimitTier: limited,
+              followDefaults:
+                  ImageModels.selectorModel(current.id) !=
+                  ImageModels.selectorModel(id),
+            );
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ModelSection.bound(
+          binding: (
+            catalog: catalog,
+            selectedId: current.id,
+            select: select,
+            options: (
+              hasFurryMode: current.furry,
+              modelMode: current.mode,
+              effort: variants.length > 1
+                  ? ImageModels.effortOf(current.id)
+                  : null,
+              setMode: (mode) {
+                if (accepts(current.id)) {
+                  ref
+                      .read(generationParamsNotifierProvider.notifier)
+                      .updateModelMode(mode);
+                }
+              },
+              setEffort: (effort) => select(
+                catalog.scope,
+                ImageModels.withEffort(current.id, effort),
+              ),
+            ),
+          ),
+        ),
+        if (remote.isLoading)
+          const LinearProgressIndicator()
+        else if (catalog.groups.isEmpty)
+          TextButton.icon(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () => ref.invalidate(lfnModelsProvider),
+            label: Text(context.l10n.lfnModelsRetry),
+          )
+        else if (group == null)
+          Text(context.l10n.lfnModelsSelect),
       ],
     );
   }

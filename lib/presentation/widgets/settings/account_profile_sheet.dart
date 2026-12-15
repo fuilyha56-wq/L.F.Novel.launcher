@@ -13,6 +13,7 @@ import '../../../data/services/saved_account_removal_service.dart';
 import '../auth/account_avatar.dart';
 import '../auth/saved_account_removal_flow.dart';
 import '../auth/saved_account_token_reader.dart';
+import 'lfn_account_entry.dart';
 import '../common/app_toast.dart';
 import '../common/themed_divider.dart';
 import 'nickname_edit_dialog.dart';
@@ -219,6 +220,16 @@ class _AccountProfileBottomSheetState
   Future<void> _switchToAccount(SavedAccount account) async {
     // 面板关闭后会卸载，读取 Token 可能因存储重试持续数秒，await 之后不能再碰 ref
     final authNotifier = ref.read(authNotifierProvider.notifier);
+    if (account.isLfn) {
+      final ok = await authNotifier.switchLfn(account);
+      if (!mounted) return;
+      if (ok) {
+        Navigator.of(context).pop();
+      } else {
+        AppToast.error(context, context.l10n.auth_loginFailed);
+      }
+      return;
+    }
     Navigator.of(context).pop();
 
     final token = await readSavedAccountTokenForSwitch(
@@ -314,6 +325,12 @@ class _AccountProfileBottomSheetState
           _buildSetAsDefaultRow(context, isDefaultAccount),
           const SizedBox(height: 8),
         ],
+        TextButton.icon(
+          key: const Key('account-profile-add-button'),
+          icon: const Icon(Icons.person_add_alt_1_outlined),
+          label: Text(context.l10n.auth_addAccount),
+          onPressed: () => showAddLauncherAccount(context),
+        ),
         _buildRemoveAccountRow(context),
         const SizedBox(height: 16),
         // 多账号列表
@@ -527,7 +544,9 @@ class _AccountProfileBottomSheetState
           context,
           icon: Icons.account_circle_outlined,
           label: context.l10n.settings_accountType,
-          value: isThirdParty
+          value: currentAccount.isLfn
+              ? 'LFN · ${currentAccount.lfnOrigin ?? ''}'
+              : isThirdParty
               ? context.l10n.settings_thirdPartyApiAccount
               : currentAccount.accountType == AccountType.credentials
               ? context.l10n.settings_emailAccount

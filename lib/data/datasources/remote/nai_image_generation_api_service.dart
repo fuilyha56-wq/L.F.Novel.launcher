@@ -16,6 +16,7 @@ import '../../../core/network/request_builders/nai_image_request_builder.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../models/image/image_params.dart';
 import '../../models/image/image_stream_chunk.dart';
+import '../../services/lfn/generation/lfn_generation_input.dart';
 import 'nai_generation_response_processor.dart';
 import 'nai_generation_transport.dart';
 import 'nai_image_enhancement_api_service.dart';
@@ -319,13 +320,15 @@ class NAIImageGenerationApiService {
   }
 
   Future<_PreparedGeneration> _prepareCommand(
-    ImageParams params, {
+    ImageParams input, {
     required bool isStream,
     required bool focusedInpaintEnabled,
     required double minimumContextMegaPixels,
     Rect? focusedSelectionRect,
     Rect? focusedContextCrop,
   }) async {
+    // Direct callers (Krita and batch tools) bypass the generation provider.
+    final params = LfnGenerationInput.prepareLegacy(input);
     final focusedRequest = await _responseProcessor.prepareFocusedInpaint(
       params,
       enabled: focusedInpaintEnabled,

@@ -5,15 +5,22 @@ import '../../../core/config/auth_feature_flags.dart';
 import '../../providers/auth_mode_provider.dart';
 import 'auth_mode_switcher.dart';
 import 'credentials_login_form.dart';
+import 'lfn_auth_form.dart';
 import 'third_party_api_login_card.dart';
 import 'token_login_card.dart';
 
-/// 登录表单容器 - 支持 Token、邮箱密码和第三方站点登录
+/// 登录表单容器 - 支持 Token、邮箱密码、第三方站点和 LFN 账号。
 class LoginFormContainer extends ConsumerWidget {
-  /// 登录成功回调
   final VoidCallback? onLoginSuccess;
 
-  const LoginFormContainer({super.key, this.onLoginSuccess});
+  /// 添加 LFN 账号时仅保存，不激活；成功回调只负责关闭弹窗。
+  final bool addOnly;
+
+  const LoginFormContainer({
+    super.key,
+    this.onLoginSuccess,
+    this.addOnly = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,9 +30,26 @@ class LoginFormContainer extends ConsumerWidget {
             !AuthFeatureFlags.credentialsLoginEnabled
         ? AuthMode.token
         : currentMode;
-    final transitionDuration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 300);
+    const transitionDuration = Duration(milliseconds: 300);
+    final form = switch (effectiveMode) {
+      AuthMode.credentials => CredentialsLoginForm(
+        key: const Key('credentials_form'),
+        onLoginSuccess: onLoginSuccess,
+      ),
+      AuthMode.token => TokenLoginCard(
+        key: const Key('token_form'),
+        onLoginSuccess: onLoginSuccess,
+      ),
+      AuthMode.thirdParty => ThirdPartyApiLoginCard(
+        key: const Key('third_party_form'),
+        onLoginSuccess: onLoginSuccess,
+      ),
+      AuthMode.lfn => LfnAuthForm(
+        key: const Key('lfn_form'),
+        addOnly: addOnly,
+        onSuccess: onLoginSuccess,
+      ),
+    };
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -36,57 +60,47 @@ class LoginFormContainer extends ConsumerWidget {
           const AuthModeSwitcher(),
           const SizedBox(height: 24),
 
-          // 根据当前模式显示对应的登录表单
-          // 使用 AnimatedSize 处理高度变化的平滑过渡
-          AnimatedSize(
-            duration: transitionDuration,
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: AnimatedSwitcher(
+          // A zero-duration AnimatedSize can mark itself dirty during layout
+          // when the challenge replaces the password form. Skip it entirely.
+          if (MediaQuery.disableAnimationsOf(context))
+            form
+          else
+            AnimatedSize(
               duration: transitionDuration,
-              // 使用更自然的曲线
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              // 自定义过渡动画：淡入淡出 + 轻微垂直位移
-              transitionBuilder: (Widget child, Animation<double> animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0.0, 0.05), // 从下方 5% 处滑入
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                );
-              },
-              // 布局构建器，确保动画期间顶部对齐
-              layoutBuilder:
-                  (Widget? currentChild, List<Widget> previousChildren) {
-                    return Stack(
-                      alignment: Alignment.topCenter,
-                      children: <Widget>[
-                        ...previousChildren,
-                        if (currentChild != null) currentChild,
-                      ],
-                    );
-                  },
-              child: switch (effectiveMode) {
-                AuthMode.credentials => CredentialsLoginForm(
-                  key: const Key('credentials_form'),
-                  onLoginSuccess: onLoginSuccess,
-                ),
-                AuthMode.token => TokenLoginCard(
-                  key: const Key('token_form'),
-                  onLoginSuccess: onLoginSuccess,
-                ),
-                AuthMode.thirdParty => ThirdPartyApiLoginCard(
-                  key: const Key('third_party_form'),
-                  onLoginSuccess: onLoginSuccess,
-                ),
-              },
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: transitionDuration,
+                // 使用更自然的曲线
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                // 自定义过渡动画：淡入淡出 + 轻微垂直位移
+                transitionBuilder: (Widget child, Animation<double> animation) {
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0.0, 0.05), // 从下方 5% 处滑入
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                // 布局构建器，确保动画期间顶部对齐
+                layoutBuilder:
+                    (Widget? currentChild, List<Widget> previousChildren) {
+                      return Stack(
+                        alignment: Alignment.topCenter,
+                        children: <Widget>[
+                          ...previousChildren,
+                          if (currentChild != null) currentChild,
+                        ],
+                      );
+                    },
+                child: form,
+              ),
             ),
-          ),
         ],
       ),
     );

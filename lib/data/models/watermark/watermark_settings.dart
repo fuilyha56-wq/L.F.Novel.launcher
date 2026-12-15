@@ -14,6 +14,10 @@ enum WatermarkAnchor {
   bottomRight,
 }
 
+enum WatermarkLayoutKind { universal, portrait, square, landscape }
+
+enum WatermarkLayerKind { text, logo }
+
 enum WatermarkTextAlignment { left, center, right }
 
 enum WatermarkLayerArrangement { independent, horizontal, vertical }
@@ -377,6 +381,32 @@ class WatermarkSettings {
   }
 }
 
+/// V2 reuses V1 style and placement semantics, but never silently repairs a
+/// broken layer: partial recovery could produce a copy missing a signature.
+abstract final class WatermarkStyleCodec {
+  static T _checked<T>(Map value, T Function(_WatermarkJsonReader) parse) {
+    final reader = _WatermarkJsonReader(value);
+    final result = parse(reader);
+    if (reader.migrated) throw const FormatException('Invalid layer data');
+    return result;
+  }
+
+  static WatermarkTextStyle text(Map value) =>
+      _checked(value, (r) => r._textStyle(value));
+  static WatermarkLogoStyle logo(Map value) =>
+      _checked(value, (r) => r._logoStyle(value));
+  static WatermarkComposition composition(Map value) =>
+      _checked(value, (r) => r._composition(value));
+  static WatermarkPlacement placement(Map value) => _checked(
+    value,
+    (r) => r._placement(
+      value,
+      WatermarkSettings.defaultTextPlacement,
+      legacy: false,
+    ),
+  );
+}
+
 class _WatermarkJsonReader {
   _WatermarkJsonReader(Map<dynamic, dynamic> value) : root = value;
 
@@ -539,8 +569,9 @@ class _WatermarkJsonReader {
 
   WatermarkPlacement _placement(
     Map<dynamic, dynamic> value,
-    WatermarkPlacement fallback,
-  ) => WatermarkPlacement(
+    WatermarkPlacement fallback, {
+    bool legacy = true,
+  }) => WatermarkPlacement(
     anchor: _enumValue(
       value,
       'anchor',
@@ -563,7 +594,9 @@ class _WatermarkJsonReader {
       -0.5,
       0.5,
     ),
-    zIndex: _int(value, 'zIndex', fallback.zIndex, min: -100, max: 100),
+    zIndex: legacy
+        ? _int(value, 'zIndex', fallback.zIndex, min: -100, max: 100)
+        : _int(value, 'zIndex', fallback.zIndex),
   );
 
   Map<dynamic, dynamic> _map(Map<dynamic, dynamic> map, String key) {

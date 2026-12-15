@@ -5,6 +5,18 @@ import 'package:path/path.dart' as p;
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/file_system_error_summary.dart';
 
+/// Directory counts captured in the same traversal as the gallery files.
+class GalleryDirectorySnapshot {
+  GalleryDirectorySnapshot(this.root);
+
+  final String root;
+  final directCounts = <String, int>{};
+  final incomplete = <String>{};
+
+  void record(Directory folder, int count) => directCounts[folder.path] = count;
+  void skip(Directory folder) => incomplete.add(folder.path);
+}
+
 class GalleryImageFiles {
   const GalleryImageFiles({this.listDirectory = _listDirectory});
 
@@ -33,6 +45,7 @@ class GalleryImageFiles {
   Future<List<File>> list(
     Directory root, {
     Directory? folder,
+    void Function(List<File> firstFiles)? onFirstPage,
     void Function(Directory directory, int directImages)? onDirectory,
     void Function(Directory directory)? onIncompleteDirectory,
   }) async {
@@ -50,6 +63,7 @@ class GalleryImageFiles {
           if (entry is File && _hasImageExtension(entry.path)) {
             directImages++;
             files.add(entry);
+            if (files.length == 50) onFirstPage?.call(List.unmodifiable(files));
           } else if (entry is Directory && !_isHidden(p.basename(entry.path))) {
             pending.add(entry);
           }

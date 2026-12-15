@@ -25,6 +25,7 @@ import 'online_gallery_grid.dart';
 import 'online_gallery_screen_controller.dart';
 import 'online_gallery_scroll_prefetch_coordinator.dart';
 import 'online_gallery_utils.dart';
+import 'widgets/online_gallery_toolbar/lfn_gallery_controls.dart';
 
 class OnlineGalleryContent extends ConsumerWidget {
   const OnlineGalleryContent({
@@ -222,7 +223,9 @@ class _OnlineGalleryContentPresenter {
         state.isArtistHuntActive && activeCache.artistHuntCandidateCount > 0;
     final isQuickTagCloud =
         _activeSource(state) == GallerySourceId.quickTagCloud;
-    final message = isFavorites
+    final message = state.activeLfnActivity != null
+        ? context.l10n.lfnGalleryNoBoard
+        : isFavorites
         ? context.l10n.onlineGallery_favoritesEmpty
         : artistHuntEmpty
         ? context.l10n.onlineGallery_artistHuntNoExactResults
@@ -479,7 +482,9 @@ class _OnlineGalleryContentPresenter {
               : null,
           selectionMode: selectionState.$1,
           isSelected: selectionState.$2,
-          canSelect: projection.hasUsableOutput,
+          canSelect: post.sourceId == GallerySourceId.lfn
+              ? post.rawSourceMetadata['unavailable'] != true
+              : projection.hasUsableOutput,
           tagPrompt: projection.positivePrompt,
           promptOverride: projection.positivePrompt,
           negativePromptOverride: projection.negativePrompt.trim().isEmpty
@@ -510,7 +515,8 @@ class _OnlineGalleryContentPresenter {
           hoverController: _controller.hoverController,
           imageCoordinator: _controller.prefetchCoordinator,
           onHoverIntent: () {
-            if (post.isVideo ||
+            if (post.sourceId == GallerySourceId.lfn ||
+                post.isVideo ||
                 post.isAnimated ||
                 !post.mediaCapability.isFlutterImage) {
               return;
@@ -531,7 +537,8 @@ class _OnlineGalleryContentPresenter {
             );
           },
           onHoverDismiss: () {
-            if (post.isVideo ||
+            if (post.sourceId == GallerySourceId.lfn ||
+                post.isVideo ||
                 post.isAnimated ||
                 !post.mediaCapability.isFlutterImage) {
               return;
@@ -550,13 +557,22 @@ class _OnlineGalleryContentPresenter {
               reason: 'hover-dismissed',
             );
           },
-          onTap: () => unawaited(_commands.showDetail(context, post)),
-          onSelectionToggle: () => _selectionNotifier.toggle(post.stableKey),
-          onLongPress: () {
-            if (!selectionState.$1) {
-              _selectionNotifier.enterAndSelect(post.stableKey);
+          onTap: () {
+            if (post.sourceId != GallerySourceId.lfn ||
+                post.rawSourceMetadata['unavailable'] != true) {
+              unawaited(_commands.showDetail(context, post));
             }
           },
+          onSelectionToggle: () => _selectionNotifier.toggle(post.stableKey),
+          onLongPress:
+              post.sourceId == GallerySourceId.lfn &&
+                  post.rawSourceMetadata['unavailable'] == true
+              ? null
+              : () {
+                  if (!selectionState.$1) {
+                    _selectionNotifier.enterAndSelect(post.stableKey);
+                  }
+                },
           onTagTap: (tag) {
             _controller.searchController.text = tag;
             _galleryNotifier.search(tag);
@@ -682,6 +698,25 @@ class _OnlineGalleryContentPresenter {
       return _buildErrorState(theme, state);
     }
     if (state.posts.isEmpty) {
+      if (state.activeSourceId == GallerySourceId.lfn) {
+        return Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (state.activeLfnActivity case final activity?)
+                  LfnActivityHeader(activity: activity),
+                _buildEmptyState(theme, state),
+                if (state.hasMore && !state.currentCache.queryScanPaused)
+                  TextButton(
+                    onPressed: _galleryNotifier.loadMore,
+                    child: Text(context.l10n.onlineGallery_continueScanning),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
       return _buildEmptyState(theme, state);
     }
     final activeCache = state.randomEnabled

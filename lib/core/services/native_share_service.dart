@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
+import '../lfn/lfn_image_container.dart';
 import '../utils/media_mime_type.dart';
 
 /// Shares in-memory images through the operating system share sheet.
@@ -15,7 +16,8 @@ class NativeShareService {
     required String fileName,
     String? mimeType,
     Rect? sharePositionOrigin,
-  }) {
+  }) async {
+    LfnImageContainer.guardLegacyOutput(bytes);
     final resolvedMimeType =
         mimeType ??
         mediaMimeTypeForExtension(p.extension(fileName), fallback: 'image/*');

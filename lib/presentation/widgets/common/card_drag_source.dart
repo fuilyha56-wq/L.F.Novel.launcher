@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
@@ -86,8 +87,12 @@ class _CardDragSourceState extends State<CardDragSource> {
   Future<DragItem?> _start(DragItemRequest request) async {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     final errorLabel = context.l10n.common_error;
+    final protectedLabel = context.l10n.lfnArtifactsProtected;
     try {
       return await _prepareSession(request);
+    } on LfnProtectedImageException {
+      AppToast.warningOnOverlay(overlay, protectedLabel);
+      return null;
     } catch (error, stack) {
       AppLogger.e('Card drag could not start', error, stack, 'CardDrag');
       AppToast.errorOnOverlay(overlay, '$errorLabel: $error');
@@ -142,6 +147,10 @@ class _CardDragSourceState extends State<CardDragSource> {
     void reportFailure(Object error, StackTrace stack) {
       if (reportedFailure) return;
       reportedFailure = true;
+      if (error is LfnProtectedImageException) {
+        AppToast.warningOnOverlay(overlay, l10n.lfnArtifactsProtected);
+        return;
+      }
       AppLogger.e('Card drag export failed', error, stack, 'CardDrag');
       AppToast.errorOnOverlay(overlay, '$errorLabel: $error');
     }

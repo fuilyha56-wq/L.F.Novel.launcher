@@ -42,6 +42,14 @@ class GalleryPromptProjectionService {
         outputFilter: outputFilter,
         characters: _aiTagCharacters(media, detail),
       ),
+      GallerySourceId.lfn => _projectStructured(
+        item: item,
+        detail: detail,
+        media: null,
+        promptTagSettings: promptTagSettings,
+        outputFilter: outputFilter,
+        characters: detail?.characterPrompts ?? const [],
+      ),
       GallerySourceId.quickTagCloud => _projectStructured(
         item: item,
         detail: detail,
@@ -61,6 +69,13 @@ class GalleryPromptProjectionService {
   }) {
     final keys = <String>[];
     for (final item in items) {
+      // LFN supports batch local favorites, independent of prompt disclosure.
+      if (item.sourceId == GallerySourceId.lfn) {
+        if (item.rawSourceMetadata['unavailable'] != true) {
+          keys.add(item.stableKey);
+        }
+        continue;
+      }
       final detail = detailForItem?.call(item);
       final projection = project(
         item: detail?.item ?? item,
@@ -127,6 +142,21 @@ class GalleryPromptProjectionService {
     required OnlineGalleryOutputFilterSettings outputFilter,
     required List<GalleryCharacterPrompt> characters,
   }) {
+    if (item.sourceId == GallerySourceId.lfn) {
+      final published =
+          detail?.item.detailStableKey == item.detailStableKey &&
+          detail?.rawSourceMetadata['parametersLocked'] == false &&
+          const {
+            'full',
+            'partial',
+          }.contains(detail?.rawSourceMetadata['promptMode']);
+      return _structuredOutput(
+        published ? outputFilter.filterPrompt(detail?.prompt ?? '') : '',
+        published ? detail?.negativePrompt ?? '' : '',
+        published ? characters : const [],
+        outputFilter,
+      );
+    }
     final generatedTagPrompt = promptTagSettings.promptFor(
       item,
       outputFilter: outputFilter,
@@ -147,6 +177,15 @@ class GalleryPromptProjectionService {
           _metadataString(item.rawSourceMetadata, 'negativePrompt'),
         ]) ??
         '';
+    return _structuredOutput(positive, negative, characters, outputFilter);
+  }
+
+  GalleryPromptProjection _structuredOutput(
+    String positive,
+    String negative,
+    List<GalleryCharacterPrompt> characters,
+    OnlineGalleryOutputFilterSettings outputFilter,
+  ) {
     final projectedCharacters = List<GalleryCharacterPrompt>.unmodifiable(
       characters.map(
         (character) => GalleryCharacterPrompt(

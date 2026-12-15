@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../../../../core/lfn/lfn_image_container.dart';
+import '../../../../core/lfn/lfn_original_store.dart';
 import '../../../../core/save_naming/image_save_naming.dart';
 import '../../../../core/save_naming/save_name_context.dart';
 import '../../../../core/services/system_gallery_publisher.dart';
@@ -213,7 +215,15 @@ class GenerationResultSaver {
   }) async {
     final existing = await _reusablePath(rootPath, request.savedPath);
     if (existing != null) {
-      return GenerationResultAlreadySaved(rootPath: rootPath, path: existing);
+      final protected = LfnImageContainer.inspect(request.bytes).hasMarker;
+      if (!protected ||
+          await (await LfnOriginalLease.require(
+            request.bytes,
+          )).matchesExistingFile(File(existing))) {
+        return GenerationResultAlreadySaved(rootPath: rootPath, path: existing);
+      }
+      // The old path now contains another file. Save a fresh original under
+      // its own UUID, leaving the external replacement completely untouched.
     }
 
     final saved = await ImageSaveUtils.saveResultImage(

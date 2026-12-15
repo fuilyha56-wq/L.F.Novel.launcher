@@ -9,6 +9,7 @@ import '../../widgets/common/image_viewport_surface.dart';
 import '../../../core/cache/online_gallery_preload_policy.dart';
 import '../../providers/online_gallery_provider.dart';
 import 'online_gallery_masonry_layout.dart';
+import 'widgets/online_gallery_toolbar/lfn_gallery_controls.dart';
 import 'online_gallery_screen_controller.dart';
 
 typedef OnlineGalleryGridItemBuilder =
@@ -158,7 +159,11 @@ class OnlineGalleryGrid extends StatelessWidget {
           maxScrollExtent: masonryLayout.maxScrollExtent,
           elapsed: layoutStopwatch?.elapsed ?? Duration.zero,
         );
+        final headerHeight = state.activeLfnActivity == null
+            ? 0.0
+            : LfnActivityHeader.height(context);
         controller.prepareGridViewport(
+          headerHeight: headerHeight,
           scope: viewportScope,
           cache: activeCache,
           posts: state.posts,
@@ -200,6 +205,8 @@ class OnlineGalleryGrid extends StatelessWidget {
             OnlineGalleryPreloadPolicy.cacheExtent(viewportHeight),
           ),
           slivers: [
+            if (state.activeLfnActivity case final activity?)
+              SliverToBoxAdapter(child: LfnActivityHeader(activity: activity)),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 12,
@@ -253,6 +260,7 @@ class OnlineGalleryVisibilityDrivenItem extends StatefulWidget {
     required this.visibilityKey,
     required this.scrolling,
     this.initiallyLoadMedia = false,
+    this.releaseWhenHidden = false,
     required this.onVisibilityChanged,
     this.onGeometryMeasured,
     this.onVisibilityTransition,
@@ -264,6 +272,7 @@ class OnlineGalleryVisibilityDrivenItem extends StatefulWidget {
   final Object visibilityKey;
   final ValueListenable<bool> scrolling;
   final bool initiallyLoadMedia;
+  final bool releaseWhenHidden;
   final void Function(
     bool visible,
     double leadingScrollOffset,
@@ -390,6 +399,11 @@ class OnlineGalleryVisibilityDrivenItemState
         if (_isVisible == visible) return;
         _isVisible = visible;
         widget.onVisibilityTransition?.call();
+        // Unlike shared thumbnails, private pixels belong to a visible card.
+        if (widget.releaseWhenHidden && _hasBeenVisible && mounted) {
+          widget.onVisibilityDrivenRebuild?.call();
+          setState(() {});
+        }
         if (visible && !_hasBeenVisible && !_isScrolling && mounted) {
           _queueReveal();
         }

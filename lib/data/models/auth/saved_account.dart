@@ -11,6 +11,9 @@ enum AccountType {
 
   /// API Token 登录
   token,
+
+  /// Independent Love for NAI web account; never sent as a Bearer token.
+  lfn,
 }
 
 /// 已保存的账号
@@ -42,7 +45,14 @@ abstract class SavedAccount with _$SavedAccount {
 
     /// 账号类型
     @Default(AccountType.token) AccountType accountType,
+
+    /// Non-secret identity. Existing NovelAI records have no LFN fields.
+    String? lfnOrigin,
+    String? lfnOwnerId,
+    String? lfnRevision,
   }) = _SavedAccount;
+
+  bool get isLfn => accountType == AccountType.lfn;
 
   factory SavedAccount.fromJson(Map<String, dynamic> json) =>
       _$SavedAccountFromJson(json);

@@ -35,6 +35,7 @@ import 'generation_workspace_path_resolver.dart';
 import 'image_resource_action_service.dart';
 import 'image_resource_action_toolbox.dart';
 import 'image_upscale_toolbox.dart';
+import 'tiled_upscale_toolbox.dart';
 import 'image_presentation_toolbox.dart';
 import 'manual_inpaint_toolbox.dart';
 import 'prompt_toolbox.dart';
@@ -75,6 +76,7 @@ class AgentToolRegistryBuilder {
     required QueueControlRuntime queueRuntime,
     required ManualInpaintToolbox manualInpaintToolbox,
     required ImageUpscaleToolbox imageUpscaleToolbox,
+    this.tiledUpscaleToolbox,
     required String Function() activeSessionId,
     required bool Function() isMounted,
     required List<Message> Function() messages,
@@ -110,6 +112,7 @@ class AgentToolRegistryBuilder {
   final QueueControlRuntime _queueRuntime;
   final ManualInpaintToolbox _manualInpaintToolbox;
   final ImageUpscaleToolbox _imageUpscaleToolbox;
+  final TiledUpscaleToolbox? tiledUpscaleToolbox;
   final String Function() _activeSessionId;
   final bool Function() _isMounted;
   final List<Message> Function() _messages;
@@ -273,6 +276,7 @@ class AgentToolRegistryBuilder {
       ...GenerationResourceToolbox(_ref).tools(),
       ...GenerationImageWorkflowToolbox(workflowService).tools(),
       ..._imageUpscaleToolbox.tools(),
+      if (tiledUpscaleToolbox case final tiled?) tiled.tool(),
       ...GenerationImageFavoriteToolbox(_ref).tools(),
       ...ImageResourceActionToolbox(imageActionService).tools(),
       if (webAccessEnabled)

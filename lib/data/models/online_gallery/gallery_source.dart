@@ -1,11 +1,13 @@
 import 'package:nai_launcher/core/online_gallery/gallery_tag_query.dart';
+import '../../services/lfn/lfn_client.dart' show LfnClient;
 
 enum GallerySourceId {
   danbooru('danbooru', 'Danbooru'),
   safebooru('safebooru', 'Safebooru'),
   gelbooru('gelbooru', 'Gelbooru'),
   aiTag('ai_tag', 'AI TAG'),
-  quickTagCloud('quick_tag_cloud', 'QuickTagCloud');
+  quickTagCloud('quick_tag_cloud', 'QuickTagCloud'),
+  lfn('lfn', 'LFN 画廊 (Love for NAI)');
 
   const GallerySourceId(this.key, this.label);
 
@@ -259,6 +261,25 @@ gallerySourceCapabilities = {
       rankingAppliesOrdinaryQuery: true,
     ),
   ),
+  GallerySourceId.lfn: GallerySourceCapabilities(
+    supportsSearch: true,
+    supportsFuzzySearch: false,
+    supportsDateRange: false,
+    supportsRatings: false,
+    supportsGeneralQuery: true,
+    supportsPromptQuery: false,
+    rankingKinds: {},
+    supportsFavorites: true,
+    supportsWritableFavorites: false,
+    supportsDetails: true,
+    supportsMultipleMedia: false,
+    randomFeeds: {},
+    tagSearch: GalleryTagSearchCapabilities(
+      strategy: GalleryTagSearchStrategy.native,
+      anonymousLimit: 6,
+      supportsNegativePushdown: false,
+    ),
+  ),
   GallerySourceId.quickTagCloud: GallerySourceCapabilities(
     supportsSearch: true,
     supportsFuzzySearch: false,
@@ -289,6 +310,7 @@ extension GallerySourceIdX on GallerySourceId {
     GallerySourceId.gelbooru => 'https://gelbooru.com',
     GallerySourceId.aiTag => 'https://aitag.win',
     GallerySourceId.quickTagCloud => 'https://novelai.quicktagcloud.com',
+    GallerySourceId.lfn => LfnClient.defaultOrigin,
   };
 
   String itemPageUrl(Object workId) => switch (this) {
@@ -299,5 +321,7 @@ extension GallerySourceIdX on GallerySourceId {
     GallerySourceId.aiTag => '$baseUrl/i/$workId',
     // QuickTagCloud does not expose a stable per-entry web route.
     GallerySourceId.quickTagCloud => baseUrl,
+    GallerySourceId.lfn =>
+      '$baseUrl/gallery/${Uri.encodeComponent(workId.toString())}',
   };
 }

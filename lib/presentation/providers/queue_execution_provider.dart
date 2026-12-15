@@ -200,11 +200,22 @@ class QueueExecutionNotifier extends _$QueueExecutionNotifier {
   bool _isDisposed = false;
   Future<void> _pendingStateWrite = Future.value();
   int _executionRevision = 0;
+  Object? _billingSession;
+
+  void _bindBillingSession() {
+    _billingSession = ref.read(authNotifierProvider).lfnSession;
+  }
 
   @override
   QueueExecutionState build() {
     _stateStorage = ref.read(queueStateStorageProvider);
     ref.onDispose(() => _isDisposed = true);
+    ref.listen(authNotifierProvider.select((a) => a.lfnSession), (_, current) {
+      if (_isDisposed || identical(current, _billingSession)) return;
+      if (state.isReady || state.status == QueueExecutionStatus.running) {
+        _runSettlement(pause);
+      }
+    });
 
     // 使用 ref.listen 监听生成状态变化（不会触发 provider 重建，避免竞态条件）
     ref.listen<ImageGenerationState>(imageGenerationNotifierProvider, (
@@ -350,6 +361,7 @@ class QueueExecutionNotifier extends _$QueueExecutionNotifier {
       return;
     }
 
+    _bindBillingSession();
     final firstTask = queueState.tasks.first;
     if (state.currentTaskId == null || state.currentTaskId != firstTask.id) {
       _processNextTask();
@@ -383,6 +395,7 @@ class QueueExecutionNotifier extends _$QueueExecutionNotifier {
       return QueueStartResult.busy;
     }
 
+    _bindBillingSession();
     prepareNextTask();
     _triggerAutoGenerate();
     return QueueStartResult.started;
@@ -408,6 +421,7 @@ class QueueExecutionNotifier extends _$QueueExecutionNotifier {
     // 记录会话开始，先更新状态为 ready。完成后的新一轮队列必须重置
     // 统计，否则进度会继续沿用上一轮结果。
     final isNewSession = state.isIdle || state.isCompleted;
+    if (isNewSession) _bindBillingSession();
     state = state.copyWith(
       status: QueueExecutionStatus.ready,
       currentTaskId: nextTask.id,
@@ -511,6 +525,13 @@ class QueueExecutionNotifier extends _$QueueExecutionNotifier {
       return;
     }
 
+    if (!identical(
+      _billingSession,
+      ref.read(authNotifierProvider).lfnSession,
+    )) {
+      await pause();
+      return;
+    }
     if (await _submitToGeneration(generationNotifier, submission)) {
       _triggerAutoGenerate();
     }
@@ -644,7 +665,9 @@ class QueueExecutionNotifier extends _$QueueExecutionNotifier {
 
   void _settleTaskFailure(String? errorMessage) {
     startExecution();
-    if (errorMessage != null && isDeterministicGenerationError(errorMessage)) {
+    if (_billingSession != null ||
+        errorMessage?.startsWith('LFN:') == true ||
+        errorMessage != null && isDeterministicGenerationError(errorMessage)) {
       _runSettlement(
         () => _handleFailedTask(
           revision: _executionRevision,

@@ -7,6 +7,7 @@ import 'package:archive/archive.dart';
 import 'package:archive/archive_io.dart' show InputFileStream, ZipFileEncoder;
 import 'package:path/path.dart' as path;
 
+import '../lfn/lfn_image_container.dart';
 import 'image_share_sanitizer.dart';
 import 'isolate_pool.dart';
 
@@ -206,6 +207,7 @@ class ZipUtils {
 
         if (await file.exists()) {
           final bytes = await file.readAsBytes();
+          LfnImageContainer.guardLegacyOutput(bytes);
           final fileName = path.basename(imagePath);
 
           archive.addFile(ArchiveFile(fileName, bytes.length, bytes));
@@ -293,6 +295,13 @@ Future<void> _createZipWorker(_ZipWorkerRequest request) async {
 
       archiveName = _allocateUniqueArchiveName(archiveName, usedNames);
       if (sanitized == null) {
+        // This worker has no account lease and cannot attest ZIP extraction.
+        // Reject only the affected entry, including when strip is disabled.
+        if (await LfnImageContainer.fileHasMarker(sourceFile)) {
+          failures.add({'path': imagePath, 'error': 'LFN: protected original'});
+          _sendZipProgress(request, index, archiveName);
+          continue;
+        }
         await encoder.addFile(sourceFile, archiveName, ZipFileEncoder.STORE);
       } else {
         final archiveFile = ArchiveFile(

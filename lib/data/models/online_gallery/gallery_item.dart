@@ -57,9 +57,14 @@ class GalleryMedia {
   final Map<String, dynamic> metadata;
 
   Map<String, dynamic> generationParametersFor(GallerySourceId source) =>
-      source == GallerySourceId.aiTag
-          ? AiTagGenerationInfo.mediaGenerationParameters(metadata)
-          : const {};
+      source == GallerySourceId.lfn &&
+          metadata['parametersLocked'] == false &&
+          metadata['promptMode'] == 'full' &&
+          metadata['parameters'] is Map<String, dynamic>
+      ? metadata['parameters'] as Map<String, dynamic>
+      : source == GallerySourceId.aiTag
+      ? AiTagGenerationInfo.mediaGenerationParameters(metadata)
+      : const {};
 
   List<GalleryCharacterPrompt> get characterPrompts {
     final data = promptMetadata;
@@ -245,8 +250,18 @@ class GalleryItem {
 
   GallerySourceId get sourceId => _sourceId ?? GallerySourceId.fromKey(site);
   String get sourceWorkId => workId ?? id.toString();
-  String get stableKey => sourceId.stableItemKey(sourceWorkId);
+  String get stableKey {
+    final scope = rawSourceMetadata['favoriteScope'];
+    if (sourceId == GallerySourceId.lfn && scope is String) {
+      return 'lfn:$scope:$sourceWorkId';
+    }
+    return sourceId.stableItemKey(sourceWorkId);
+  }
+
   String get detailStableKey {
+    if (sourceId == GallerySourceId.lfn) {
+      return '$stableKey@${rawSourceMetadata['accessScope']}@${rawSourceMetadata['publicationVersion']}';
+    }
     final revision = rawSourceMetadata['detailRevision']?.toString() ?? '';
     return sourceId == GallerySourceId.quickTagCloud && revision.isNotEmpty
         ? '$stableKey@$revision'
@@ -256,7 +271,9 @@ class GalleryItem {
   int? get favCount => favoriteCount;
   int get width => _cover?.width ?? imageWidth;
   int get height => _cover?.height ?? imageHeight;
-  String get postUrl => sourceId.itemPageUrl(sourceWorkId);
+  String get postUrl => sourceId == GallerySourceId.lfn
+      ? '${rawSourceMetadata['origin'] ?? sourceId.baseUrl}/gallery/${Uri.encodeComponent(sourceWorkId)}'
+      : sourceId.itemPageUrl(sourceWorkId);
   List<String> get tags => List.unmodifiable(
     _tags ??
         tagString
@@ -450,7 +467,8 @@ class GalleryItem {
       imageHeight: imageHeight ?? this.imageHeight,
       tagString: tagString ?? this.tagString,
       tags: tags ?? _tags,
-      positiveCharacterTags: positiveCharacterTags ?? this.positiveCharacterTags,
+      positiveCharacterTags:
+          positiveCharacterTags ?? this.positiveCharacterTags,
       searchTerms: searchTerms ?? this.searchTerms,
       tagsComplete: tagsComplete ?? this.tagsComplete,
       tagStringGeneral: tagStringGeneral ?? this.tagStringGeneral,

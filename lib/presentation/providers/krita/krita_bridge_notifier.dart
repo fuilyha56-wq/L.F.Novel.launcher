@@ -159,7 +159,10 @@ class KritaBridgeNotifier extends Notifier<KritaBridgeState> {
           ref.read(generationStreamPreviewSettingsProvider),
       send: server.send,
       isUiGenerating: () => ref.read(imageGenerationNotifierProvider).isBusy,
+      // The bridge re-encodes and crops responses and retries stream failures;
+      // it must not consume a signed, paid LFN generation.
       authGuard: () =>
+          ref.read(authNotifierProvider).lfnSession == null &&
           requireAuthenticatedAction(ref, AuthPromptReason.kritaBridge),
       generateStream: (request) {
         final apiService = ref.read(naiImageGenerationApiServiceProvider);

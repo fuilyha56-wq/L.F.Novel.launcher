@@ -47,7 +47,7 @@ class OnlineGalleryToolbarDialogs {
         children: [
           const Icon(Icons.tune_rounded, size: 20),
           const SizedBox(width: 8),
-          Text(panelContext.l10n.common_filter),
+          Flexible(child: Text(panelContext.l10n.common_filter)),
         ],
       ),
       builder: (panelContext, scrollController) => Consumer(
@@ -61,6 +61,7 @@ class OnlineGalleryToolbarDialogs {
           final sourceName = switch (activeSource) {
             GallerySourceId.quickTagCloud =>
               context.l10n.onlineGallery_sourceQuickTagCloud,
+            GallerySourceId.lfn => context.l10n.lfnGallerySource,
             _ => activeSource.label,
           };
           final isAiTagPromptMode =
@@ -78,6 +79,7 @@ class OnlineGalleryToolbarDialogs {
             thumbVisibility:
                 context.interactionPolicy.shouldExposeTouchAlternatives,
             child: ListView(
+              key: const ValueKey('online-gallery-source-filters-list'),
               controller: scrollController,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [

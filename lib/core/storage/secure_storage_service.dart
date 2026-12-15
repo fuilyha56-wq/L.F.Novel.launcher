@@ -23,6 +23,18 @@ class SecureStorageService {
 
   /// 内存缓存 - 解决 Windows 上 secure storage 写入后立即读取为 null 的问题
   static final Map<String, String> _memoryCache = {};
+  // Disk reads started by a previous account must not repopulate the cache.
+  static int _authRevision = 0;
+  static Future<void> _authWrites = Future<void>.value();
+  static bool _signedOut = false;
+
+  // Cache updates remain synchronous for refresh CAS. Disk operations are
+  // serialized so an older refresh cannot overwrite a later switch/clear.
+  Future<void> _persistAuth(Future<void> Function() change) {
+    final operation = _authWrites.then((_) => change());
+    _authWrites = operation.catchError((Object _) {});
+    return operation;
+  }
 
   SecureStorageService({FlutterSecureStorage? storage})
     : _storage =
@@ -45,22 +57,19 @@ class SecureStorageService {
     final normalizedToken = _normalizeToken(token);
 
     // 先保存到内存缓存
+    _authRevision++;
+    _signedOut = false;
     _memoryCache[StorageKeys.accessToken] = normalizedToken;
-
-    try {
-      await _storage.write(
-        key: StorageKeys.accessToken,
-        value: normalizedToken,
-      );
-    } catch (e) {
-      AppLogger.w('Failed to save token to disk: $e', 'SecureStorage');
-      // 内存缓存仍然有效，不影响本次会话
-    }
+    await _persistAuth(
+      () =>
+          _storage.write(key: StorageKeys.accessToken, value: normalizedToken),
+    );
   }
 
   /// 获取 Access Token
   Future<String?> getAccessToken() async {
-    // 优先从内存缓存读取
+    // A failed deletion must not let the next read restore a retired token.
+    if (_signedOut) return null;
     final cached = _memoryCache[StorageKeys.accessToken];
     if (cached != null && cached.isNotEmpty) {
       return _normalizeToken(cached);
@@ -68,7 +77,9 @@ class SecureStorageService {
 
     // 从持久化存储读取
     try {
+      final revision = _authRevision;
       final token = await _storage.read(key: StorageKeys.accessToken);
+      if (revision != _authRevision) return null;
       if (token != null && token.isNotEmpty) {
         final normalizedToken = _normalizeToken(token);
         // 同步到内存缓存
@@ -77,16 +88,18 @@ class SecureStorageService {
       }
       return token;
     } catch (e) {
-      AppLogger.w('Failed to read token: $e', 'SecureStorage');
-      return null;
+      AppLogger.w('Failed to read token: ${e.runtimeType}', 'SecureStorage');
+      rethrow;
     }
   }
 
   /// 保存 Token 过期时间
   Future<void> saveTokenExpiry(DateTime expiry) async {
-    await _storage.write(
-      key: StorageKeys.tokenExpiry,
-      value: expiry.toIso8601String(),
+    await _persistAuth(
+      () => _storage.write(
+        key: StorageKeys.tokenExpiry,
+        value: expiry.toIso8601String(),
+      ),
     );
   }
 
@@ -112,7 +125,9 @@ class SecureStorageService {
 
   /// 保存用户邮箱
   Future<void> saveUserEmail(String email) async {
-    await _storage.write(key: StorageKeys.userEmail, value: email);
+    await _persistAuth(
+      () => _storage.write(key: StorageKeys.userEmail, value: email),
+    );
   }
 
   /// 获取用户邮箱
@@ -154,21 +169,25 @@ class SecureStorageService {
   /// 清除所有认证信息
   Future<void> clearAuth() async {
     // 清除内存缓存
+    _authRevision++;
+    _signedOut = true;
     _memoryCache.remove(StorageKeys.accessToken);
-
-    await Future.wait([
-      _storage.delete(key: StorageKeys.accessToken),
-      _storage.delete(key: StorageKeys.tokenExpiry),
-      _storage.delete(key: StorageKeys.userEmail),
-    ]);
+    await _persistAuth(() async {
+      await Future.wait([
+        _storage.delete(key: StorageKeys.accessToken),
+        _storage.delete(key: StorageKeys.tokenExpiry),
+        _storage.delete(key: StorageKeys.userEmail),
+      ]);
+    });
   }
 
   /// 清除所有存储数据
   Future<void> clearAll() async {
     // 清除所有内存缓存
+    _authRevision++;
+    _signedOut = true;
     _memoryCache.clear();
-
-    await _storage.deleteAll();
+    await _persistAuth(() => _storage.deleteAll());
   }
 
   // ==================== 账号 Token 存储 ====================

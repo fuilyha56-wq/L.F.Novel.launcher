@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/utils/exif_container.dart';
 import '../../../core/utils/portable_logger.dart';
 import 'exif_orientation_metadata.dart';
@@ -115,6 +116,7 @@ class ImageMetadataContainerCodec {
     String metadataJson, {
     bool useStealth = false,
   }) async {
+    LfnImageContainer.guardLegacyOutput(imageBytes);
     if (!useStealth) {
       // 快速路径：仅添加/更新 tEXt chunk（不重新编码PNG）
       return embedTextChunkOnly(imageBytes, 'Comment', metadataJson);
@@ -140,6 +142,8 @@ class ImageMetadataContainerCodec {
     required Uint8List source,
     required Uint8List targetPng,
   }) {
+    LfnImageContainer.guardLegacyOutput(source);
+    LfnImageContainer.guardLegacyOutput(targetPng);
     if (!isPngHeader(targetPng)) {
       throw const FormatException('Metadata target must be PNG');
     }
@@ -248,6 +252,7 @@ class ImageMetadataContainerCodec {
     String keyword,
     String text,
   ) {
+    LfnImageContainer.guardLegacyOutput(originalPng);
     try {
       final chunks = _parsePngChunks(originalPng);
       final output = BytesBuilder();
@@ -318,6 +323,7 @@ class ImageMetadataContainerCodec {
       throw const FormatException('Metadata target must be PNG');
     }
     if (replacements.isEmpty) return originalPng;
+    LfnImageContainer.guardLegacyOutput(originalPng);
     for (final keyword in replacements.keys) {
       if (keyword.isEmpty ||
           keyword.length > 79 ||

@@ -151,7 +151,8 @@ class AgentChatPanelCommands {
   final VoidCallback stop;
   final VoidCallback dismissError;
   final Future<void> Function() retryLastMessage;
-  final bool Function(String toolCallId, bool approved) resolveApproval;
+  final bool Function(AgentToolApprovalRequest request, bool approved)
+  resolveApproval;
   final void Function(String suggestion) useSuggestion;
   final Future<void> Function(UserMessage message) copyUserMessage;
   final Future<void> Function(Message message, int messageIndex)

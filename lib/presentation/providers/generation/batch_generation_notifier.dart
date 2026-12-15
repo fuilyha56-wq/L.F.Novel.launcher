@@ -10,6 +10,8 @@ import '../../../data/models/image/image_stream_chunk.dart';
 import 'generation_models.dart';
 import 'generation_settings_notifiers.dart';
 import 'image_generation_service.dart';
+import '../../../data/services/lfn/lfn_session.dart';
+import '../lfn_generation_billing.dart';
 import 'stream_preview_decode.dart';
 import 'stream_preview_publication.dart';
 import '../dlss_provider.dart';
@@ -201,6 +203,12 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
       resolve: ref.read(streamPreviewImageResolverProvider),
       lifecycle: ref.read(streamPreviewLifecycleReaderProvider),
     );
+    ref.listen(lfnSessionProvider, (_, _) {
+      if (state.status == BatchGenerationStatus.generating) {
+        cancel();
+        _invalidateActiveTasks();
+      }
+    });
     ref.onDispose(_invalidateActiveTasks);
     return const BatchGenerationState();
   }
@@ -266,7 +274,9 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
     );
 
     // 使用信号量控制并发
-    final semaphore = _Semaphore(concurrency);
+    final semaphore = _Semaphore(
+      ref.read(lfnSessionProvider) == null ? concurrency : 1,
+    );
     final futures = <Future<void>>[];
 
     for (int i = 0; i < count; i++) {
@@ -320,9 +330,12 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
     final processor = dlss.automaticSnapshot();
     final api = ref.read(naiImageGenerationApiServiceProvider);
     final streamPreview = ref.read(generationStreamPreviewSettingsProvider);
+    final session = ref.read(lfnSessionProvider);
+    final paid = session == null ? null : bindLfnGeneration(ref, session);
     var reported = false;
     return () => ImageGenerationService(
       apiService: api,
+      paidRequest: paid,
       postprocess: processor,
       onPostprocessError: (error) {
         if (!reported) {
@@ -379,6 +392,10 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
           'BatchGeneration',
         );
       } else if (result.isCancelled) {
+        if (ref.read(lfnSessionProvider) != null) {
+          cancel();
+          return;
+        }
         _updateItem(
           index,
           (current) =>
@@ -403,6 +420,7 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
       // 更新失败计数
       final failed = state.items.where((i) => i.isFailed).length;
       state = state.copyWith(failedCount: failed);
+      if (ref.read(lfnSessionProvider) != null) cancel();
     }
   }
 

@@ -78,6 +78,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
       enhancementApi: ref.read(naiImageEnhancementApiServiceProvider),
       requestEncodingAuthentication: () =>
           !_isDisposed &&
+          ref.read(authNotifierProvider).lfnSession == null &&
           requireAuthenticatedAction(ref, AuthPromptReason.vibeEncoding),
       preparePostBillingRefresh: _captureBillingNotifier,
       schedulePostBillingRefresh: () {
@@ -192,6 +193,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     String model, {
     bool persist = true,
     bool followDefaults = true,
+    bool lfnLimitTier = false,
   }) {
     final previous = state;
     final memory = ModelSamplingMemory(_storage);
@@ -203,7 +205,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     final remembered = followDefaults && switchesSlot
         ? memory.recall(model)
         : null;
-    var next = previous.copyWith(model: model);
+    var next = previous.copyWith(model: model, lfnLimitTier: lfnLimitTier);
     if (followDefaults) {
       next =
           remembered?.applyTo(next) ??

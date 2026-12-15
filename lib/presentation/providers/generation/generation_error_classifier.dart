@@ -1,3 +1,4 @@
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/network/request_builders/precise_reference_limit_exception.dart';
 import '../../../core/utils/focused_inpaint_input_exception.dart';
 import '../../../core/utils/inpaint_mask/empty_inpaint_mask_exception.dart';
@@ -15,7 +16,10 @@ bool isDeterministicGenerationError(Object? error) {
     return true;
   }
   final message = error.toString();
-  return message.contains(FocusedInpaintInputException.invalidCropCode) ||
+  return error is LfnProtectedImageException ||
+      message == const LfnProtectedImageException().toString() ||
+      message == 'LFN: protected_input' ||
+      message.contains(FocusedInpaintInputException.invalidCropCode) ||
       message.contains(FocusedInpaintInputException.decodeFailedCode) ||
       message.contains(NaiGenerationResolutionIssue.errorCodePrefix) ||
       message.contains(UnsupportedRandomPromptModelException.errorCode);

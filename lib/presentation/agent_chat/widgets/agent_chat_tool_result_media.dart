@@ -19,8 +19,12 @@ class ToolResultMediaPayload {
     required this.unpairedInlineImages,
     required this.remoteImages,
     required this.resourceReferences,
+    this.filesBySlot = const {},
+    this.thumbnailsBySlot = const {},
   });
 
+  final Map<int, String> filesBySlot;
+  final Map<int, Uint8List> thumbnailsBySlot;
   final List<String> files;
   final List<Uint8List> inlineImages;
   final List<Uint8List> unpairedInlineImages;
@@ -42,45 +46,86 @@ class ToolResultMediaPayload {
       AgentChatResourceReference reference,
     )?
     resolveResource,
-  }) => [
-    for (final path in files)
-      AgentChatToolResultFileImage(key: ValueKey(path), path: path),
-    ...buildToolResultResourcePreviewWidgets(
-      references: resourceReferences,
-      inlineImages: inlineImages,
-      keyPrefix: refKeyPrefix,
-      resolveResource: resolveResource,
-    ),
-    for (var index = 0; index < unpairedInlineImages.length; index++)
-      ToolResultInlineImage(
-        key: ValueKey('$inlineKeyPrefix-$index'),
-        bytes: unpairedInlineImages[index],
+  }) {
+    final seenPaths = <String>{};
+    return [
+      if (filesBySlot.isEmpty)
+        for (final (index, path) in files.indexed)
+          AgentChatToolResultFileImage(
+            key: seenPaths.add(path) ? ValueKey(path) : ValueKey((index, path)),
+            path: path,
+          ),
+      ...buildToolResultResourcePreviewWidgets(
+        references: resourceReferences,
+        filesBySlot: filesBySlot,
+        thumbnailsBySlot: thumbnailsBySlot,
+        inlineImages: inlineImages,
+        keyPrefix: refKeyPrefix,
+        resolveResource: resolveResource,
       ),
-    for (final url in remoteImages)
-      ToolResultNetworkImage(key: ValueKey(url), url: url),
-  ];
+      for (var index = 0; index < unpairedInlineImages.length; index++)
+        ToolResultInlineImage(
+          key: ValueKey('$inlineKeyPrefix-$index'),
+          bytes: unpairedInlineImages[index],
+        ),
+      for (final (index, url) in remoteImages.indexed)
+        ToolResultNetworkImage(key: ValueKey('remote:$index:$url'), url: url),
+    ];
+  }
 }
 
-ToolResultMediaPayload extractToolResultMediaPayload(ToolResultMessage result) {
+final _mediaPayloads = Expando<ToolResultMediaPayload>();
+
+ToolResultMediaPayload extractToolResultMediaPayload(
+  ToolResultMessage result,
+) => _mediaPayloads[result] ??= _extractMedia(result);
+
+ToolResultMediaPayload _extractMedia(ToolResultMessage result) {
   final files = extractToolResultImageFiles(result);
-  final preferFileImages = files.isNotEmpty;
-  final inlineImages = preferFileImages
+  final details = result.details;
+  final references = extractToolResultResourceReferences(result);
+  Map<int, T> slots<T>(String key, List<T> values) {
+    final indices = details is Map ? details[key] : null;
+    if (indices is! List || indices.length != values.length) return {};
+    final indexed = <int, T>{};
+    for (final (index, value) in values.indexed) {
+      final slot = indices[index];
+      if (slot is! int ||
+          slot < 0 ||
+          slot >= references.length ||
+          indexed.containsKey(slot)) {
+        return {};
+      }
+      indexed[slot] = value;
+    }
+    return indexed;
+  }
+
+  final filesBySlot = slots('savedSlots', files);
+  // Old transcripts have no explicit slot information. Preserve file-first
+  // rendering there rather than inventing a thumbnail/original pairing.
+  final legacyFiles = files.isNotEmpty && filesBySlot.isEmpty;
+  final resourceReferences = legacyFiles
+      ? const <AgentChatResourceReference>[]
+      : references;
+  final inlineImages = legacyFiles
       ? const <Uint8List>[]
       : extractToolResultInlineImages(result);
-  final remoteImages = preferFileImages
+  final indexed = details is Map && details['thumbnailSlots'] is List;
+  final thumbnails = slots('thumbnailSlots', inlineImages);
+  final unpairedInlineImages = inlineImages
+      .skip(resourceReferences.length)
+      .toList(growable: false);
+  final remoteImages = legacyFiles
       ? const <String>[]
-      : extractToolResultRemoteImages(
-          result,
-        ).where((url) => !files.contains(url)).toList(growable: false);
-  final resourceReferences = files.isEmpty
-      ? extractToolResultResourceReferences(result)
-      : const <AgentChatResourceReference>[];
-  final unpairedInlineImages = resourceReferences.isEmpty
-      ? inlineImages
-      : inlineImages.skip(resourceReferences.length).toList(growable: false);
+      : extractToolResultRemoteImages(result);
   return ToolResultMediaPayload(
+    filesBySlot: filesBySlot,
+    thumbnailsBySlot: thumbnails,
     files: files,
-    inlineImages: inlineImages,
+    inlineImages: indexed || inlineImages.length < references.length
+        ? const []
+        : inlineImages,
     unpairedInlineImages: unpairedInlineImages,
     remoteImages: remoteImages,
     resourceReferences: resourceReferences,

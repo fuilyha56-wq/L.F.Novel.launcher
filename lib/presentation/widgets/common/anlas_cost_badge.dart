@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/services/lfn/lfn_session.dart';
 import '../../providers/cost_estimate_provider.dart';
+import '../anlas/lfn_aff_chip.dart';
 
 /// Anlas 成本徽章
 ///
@@ -10,13 +12,15 @@ import '../../providers/cost_estimate_provider.dart';
 class AnlasCostBadge extends ConsumerWidget {
   final bool isGenerating;
 
-  const AnlasCostBadge({
-    super.key,
-    required this.isGenerating,
-  });
+  const AnlasCostBadge({super.key, required this.isGenerating});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(lfnSessionProvider) != null) {
+      return isGenerating
+          ? const SizedBox.shrink()
+          : const LfnAffChip(estimate: true);
+    }
     final isFree = ref.watch(isFreeGenerationProvider);
 
     // 生成中或免费时不显示

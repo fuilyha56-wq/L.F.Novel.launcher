@@ -10,7 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/local_gallery_thumbnail_provider.dart';
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/mosaic/mosaic_derivative_registry.dart';
+import '../lfn/lfn_image_outputs.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../adaptive/interaction_policy.dart';
 import '../../../core/utils/app_logger.dart';
@@ -45,6 +47,7 @@ class LocalImageCard3D extends ConsumerStatefulWidget {
   final Future<void> Function(LocalImageContextAction action)? onSendAction;
   final bool enableAddToAgent;
   final bool isKritaConnected;
+
   /// 当前是否在某个相簿里浏览；是的话右键菜单有「移出相簿」
   final bool inAlbum;
 
@@ -127,7 +130,7 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
     if (current != null &&
         current.source == source &&
         current.target == target &&
-        current.fit == LocalGalleryThumbnailFit.cover) {
+        current.fit == LocalGalleryThumbnailFit.contain) {
       return current;
     }
 
@@ -139,6 +142,7 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
     final provider = LocalGalleryThumbnailProvider(
       source: source,
       target: target,
+      fit: LocalGalleryThumbnailFit.contain,
     );
     LocalGalleryThumbnailMemoryCache.instance.register(provider);
     _imageProvider = provider;
@@ -169,8 +173,13 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
     setState(() => _isHovered = false);
   }
 
-  Future<void> _copyImageToClipboard() async {
-    if (_isCopyingImage) return;
+  Future<void> _copyImageToClipboard(LocalImageRecord record) async {
+    bool isCurrent() =>
+        mounted &&
+        widget.record.path == record.path &&
+        widget.record.size == record.size &&
+        widget.record.modifiedAt == record.modifiedAt;
+    if (_isCopyingImage || !isCurrent()) return;
     setState(() => _isCopyingImage = true);
     final transform = ref.read(copyDragWatermarkProvider);
     final stripMetadata = ref
@@ -178,7 +187,7 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
         .effectiveStripMetadataForCopyAndDrag;
 
     try {
-      final sourceFile = File(widget.record.path);
+      final sourceFile = File(record.path);
       if (!await sourceFile.exists()) {
         if (mounted) AppToast.error(context, context.l10n.gallery_fileMissing);
         return;
@@ -188,7 +197,12 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
       final sourceName = sourceParts.isNotEmpty
           ? sourceParts.last
           : 'shared.png';
-      final originalBytes = await sourceFile.readAsBytes();
+      final originalBytes = await LfnImageOutputs.readFile(
+        record.path,
+        size: record.size,
+        modified: record.modifiedAt,
+      );
+      if (!isCurrent()) return;
       final shareImage =
           await ImageShareSanitizer.prepareForCopyOrDragInBackground(
             originalBytes,
@@ -200,14 +214,19 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
       // 跨平台复制到剪贴板（原 Windows 端走 PowerShell + System.Drawing，
       // macOS/Linux 不可用）。统一规范化为 PNG，避免 jpg/webp 原始字节被当成
       // PNG 导致粘贴失败。
+      if (!isCurrent()) return;
       await writeImageBytesToClipboardAsPng(shareImage.bytes);
 
       if (mounted) {
         AppToast.success(context, context.l10n.gallery_copiedToClipboard);
       }
-    } catch (e) {
+    } on LfnProtectedImageException {
       if (mounted) {
-        AppToast.error(context, context.l10n.gallery_copyFailed('$e'));
+        AppToast.warning(context, context.l10n.lfnArtifactsProtected);
+      }
+    } on Object {
+      if (mounted && isCurrent()) {
+        AppToast.error(context, context.l10n.lfnArtifactsFailed);
       }
     } finally {
       if (mounted) setState(() => _isCopyingImage = false);
@@ -418,7 +437,7 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
     return Image(
       key: ValueKey(provider.cacheKey),
       image: provider,
-      fit: BoxFit.cover,
+      fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
       gaplessPlayback: true,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
@@ -458,7 +477,25 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
       mosaicSettingsProvider.select((s) => s.configuration.enabled),
     );
     final storage = ref.read(localStorageServiceProvider);
-    final metadata = widget.record.metadata;
+    LfnImageOutputs.watchScope(ref);
+    final record = widget.record;
+    final metadata = record.metadata;
+    final outputs = LfnImageOutputs(
+      context: context,
+      ref: ref,
+      media: record.path,
+      fileName: record.path,
+      loadBytes: () => LfnImageOutputs.readFile(
+        record.path,
+        size: record.size,
+        modified: record.modifiedAt,
+      ),
+      isCurrent: () =>
+          mounted &&
+          widget.record.path == record.path &&
+          widget.record.size == record.size &&
+          widget.record.modifiedAt == record.modifiedAt,
+    );
     return [
       if (widget.onDoubleTap != null || widget.onTap != null)
         ImageCardAction(
@@ -485,8 +522,9 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
         icon: Icons.copy,
         label: l10n.shortcut_action_copy_image,
         isLoading: _isCopyingImage,
-        invoke: _copyImageToClipboard,
+        invoke: () => _copyImageToClipboard(record),
       ),
+      ...outputs.extraActions,
       if (widget.onSendAction != null)
         ...LocalImageContextMenu.buildActions(
           context,

@@ -57,6 +57,8 @@ import '../services/agent_resource_resolver.dart';
 import '../services/agent_workspace_directory.dart';
 import '../services/generation_preparation_runtime.dart';
 import '../services/image_upscale_toolbox.dart';
+import '../services/tiled_upscale_toolbox.dart';
+import '../services/bound_text_models.dart';
 import '../services/manual_inpaint_toolbox.dart';
 import '../services/queue_toolbox.dart';
 import '../services/agent_tool_permission_controller.dart';
@@ -250,7 +252,16 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       isMounted: () => ref.mounted,
     );
     _draftControllerInitialized = true;
+    final tiled = TiledUpscaleToolbox.chat(
+      ref: ref,
+      workspaceDir: _workspaceDir.path,
+      resolver: createResourceResolver(),
+      activeChat: () => state.activeSessionId,
+      messages: () =>
+          _sessionControllerValue?.agent?.state.messages ?? const [],
+    );
     _permissionController = AgentToolPermissionController(
+      tiledUpscaleToolbox: tiled,
       auditSink: auditSink,
       estimateAnlas: _estimatePreparedAnlas,
       describeFileTargets: _describePreparedFileTargets,
@@ -294,6 +305,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       queueRuntime: _queueControlRuntime,
       manualInpaintToolbox: _manualInpaintToolbox,
       imageUpscaleToolbox: _imageUpscaleToolbox,
+      tiledUpscaleToolbox: tiled,
       messages: () =>
           _sessionControllerValue?.agent?.state.messages ?? const [],
       activeSessionId: () => state.activeSessionId,
@@ -843,40 +855,36 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
 
   (ProviderConfig, String, String?)? _resolveRoute() {
     final config = ref.read(promptAssistantConfigProvider);
-    final enabled = config.providers.where((p) => p.enabled).toList();
-    if (enabled.isEmpty) {
-      return null;
-    }
     final modelReference = ref
         .read(agentSettingsProvider)
         .settings
         .chat
         .modelReference;
-    if (!modelReference.isConfigured) return null;
-    final provider = enabled
-        .where((item) => item.id == modelReference.providerId)
-        .firstOrNull;
-    if (provider == null) return null;
-    final models = config.modelsForProviderTask(
-      providerId: provider.id,
-      taskType: AssistantTaskType.chat,
+    final provider = BoundTextModels.selectedChatProvider(
+      config,
+      modelReference,
     );
-    final model = modelReference.model.trim();
-    if (!models.any((item) => !item.isPlaceholder && item.name == model)) {
-      return null;
-    }
-    return (provider, model, null);
+    return provider == null
+        ? null
+        : (provider, modelReference.model.trim(), null);
   }
 
   String _routeLabel((ProviderConfig, String, String?) route) {
     final (provider, model, _) = route;
-    final name =
-        AssistantModelCatalog.catalogDisplayName(
-          provider: provider,
-          model: model,
-        ) ??
-        model;
-    return '${provider.name} / $name';
+    final configured = ref
+        .read(promptAssistantConfigProvider)
+        .modelsForProviderTask(
+          providerId: provider.id,
+          taskType: AssistantTaskType.chat,
+        )
+        .where((entry) => entry.name == model)
+        .firstOrNull;
+    return configured == null
+        ? model
+        : AssistantModelCatalog.displayLabel(
+            provider: provider,
+            model: configured,
+          );
   }
 
   AgentChatModelCapability _modelCapability(
@@ -1004,14 +1012,21 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     }
     final session = _sessionControllerValue?.session;
     if (session == null) return;
-    final route = _routeCache!;
+    final route = _routeCache;
+    if (route == null) return;
     final capability = _modelCapability(route);
+    bool current() {
+      if (!ref.mounted || !identical(_sessionController.session, session)) {
+        return false;
+      }
+      final live = _resolveRoute();
+      return live != null && live.$1.id == route.$1.id && live.$2 == route.$2;
+    }
+
     final previous = _pendingThinking[session];
     final write = () async {
       await previous;
-      if (!ref.mounted || !identical(_sessionController.session, session)) {
-        return;
-      }
+      if (!current()) return;
       final format = capability.metadata.quickFormat;
       if ((format == null || level == null) &&
           _sessionController.thinkingLevelFor(capability.model) == level) {
@@ -1022,7 +1037,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         formatId = await ref
             .read(promptAssistantConfigProvider.notifier)
             .setModelReasoningFormat(route.$1.id, route.$2, format);
-        if (formatId == null) return;
+        if (formatId == null || !current()) return;
       }
       await _sessionController.recordThinkingLevel(
         session,
@@ -1069,7 +1084,13 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
   );
 
   Future<void> addPendingResource(AgentChatResourceReference reference) async {
+    final session = state.activeSessionId;
     await ensureInitialized();
+    if (!ref.mounted ||
+        state.sessionTransitioning ||
+        (session.isNotEmpty && session != state.activeSessionId)) {
+      return;
+    }
     await _draftController.addPendingResource(reference);
   }
 
@@ -1165,8 +1186,20 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
   /// 原条目仍保留在会话树中，只移动 main lane 指针；后续发送会从回退点
   /// 建立新分支，与 `/rewind` 的语义一致。
   Future<UserMessage?> rewindLastUserMessage() async {
+    final origin = state.activeSessionId;
     await ensureInitialized();
-    await _pendingThinking[_sessionController.session];
+    if (!ref.mounted ||
+        state.sessionTransitioning ||
+        (origin.isNotEmpty && origin != state.activeSessionId)) {
+      return null;
+    }
+    final session = _sessionController.session;
+    await _pendingThinking[session];
+    if (!ref.mounted ||
+        state.sessionTransitioning ||
+        !identical(_sessionController.session, session)) {
+      return null;
+    }
     final message = await _sessionController.rewindLastUserMessage();
     _refreshRoute();
     return message;
@@ -1198,7 +1231,12 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       return;
     }
     final config = ref.read(promptAssistantConfigProvider);
-    if (!config.providers.any((p) => p.id == providerId && p.enabled)) {
+    final selected = ref
+        .read(agentSettingsProvider)
+        .settings
+        .chat
+        .modelReference;
+    if (!BoundTextModels.chat(config, selected).accepts(providerId, model)) {
       return;
     }
     await ref
@@ -1259,15 +1297,26 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
   session_types.MessageEntry? get lastVisibleUserEntry =>
       _sessionController.lastVisibleUserEntry;
 
-  Future<AgentChatRewindCheckpoint?> beginEditedMessageRewind(
-    String entryId,
-  ) => _beginLastMessageRewind(expectedEntryId: entryId);
+  Future<AgentChatRewindCheckpoint?> beginEditedMessageRewind(String entryId) =>
+      _beginLastMessageRewind(expectedEntryId: entryId);
 
   Future<AgentChatRewindCheckpoint?> _beginLastMessageRewind({
     String? expectedEntryId,
   }) async {
+    final origin = state.activeSessionId;
     await ensureInitialized();
-    await _pendingThinking[_sessionController.session];
+    if (!ref.mounted ||
+        state.sessionTransitioning ||
+        (origin.isNotEmpty && origin != state.activeSessionId)) {
+      return null;
+    }
+    final session = _sessionController.session;
+    await _pendingThinking[session];
+    if (!ref.mounted ||
+        state.sessionTransitioning ||
+        !identical(_sessionController.session, session)) {
+      return null;
+    }
     final route = _routeCache;
     final level = state.thinkingLevel;
     final checkpoint = await _sessionController.beginRewindLastUserMessage(
@@ -1297,9 +1346,18 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
   }
 
   Future<void> retryLastMessage() async {
-    if (!await prepareEditedSend()) return;
+    final origin = state.activeSessionId;
+    if (!await prepareEditedSend() ||
+        !ref.mounted ||
+        state.activeSessionId != origin) {
+      return;
+    }
     final checkpoint = await _beginLastMessageRewind();
-    if (checkpoint == null || !ref.mounted) return;
+    if (checkpoint == null ||
+        !ref.mounted ||
+        checkpoint.sessionId != state.activeSessionId) {
+      return;
+    }
     var accepted = false;
     final sent = await sendContent(
       checkpoint.message.content,
@@ -1328,10 +1386,25 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     bool followUp = false,
     Future<void> Function()? onAccepted,
   }) async {
-    if (state.sessionTransitioning) {
+    if (state.sessionTransitioning) return false;
+    final origin = state.activeSessionId;
+    final resources = state.pendingResources;
+    await ensureInitialized();
+    if (!ref.mounted ||
+        state.sessionTransitioning ||
+        (origin.isNotEmpty && state.activeSessionId != origin)) {
       return false;
     }
-    await ensureInitialized();
+    final dispatchSessionId = state.activeSessionId;
+    final dispatchResources = origin.isEmpty
+        ? state.pendingResources
+        : resources;
+    bool stillCurrent() =>
+        ref.mounted &&
+        !state.sessionTransitioning &&
+        state.activeSessionId == dispatchSessionId &&
+        (identical(state.pendingResources, dispatchResources) ||
+            (dispatchResources.isEmpty && state.pendingResources.isEmpty));
     final previousDispatch = _sendDispatch;
     final dispatchDone = Completer<void>();
     _sendDispatch = dispatchDone.future;
@@ -1342,14 +1415,13 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
 
     try {
       await previousDispatch;
-      if (state.sessionTransitioning) return false;
-      final dispatchSessionId = state.activeSessionId;
-      if (!await validatePendingResourcesForSend()) return false;
-      await _pendingThinking[_sessionController.session];
-      if (state.sessionTransitioning ||
-          state.activeSessionId != dispatchSessionId) {
+      if (!stillCurrent() ||
+          !await validatePendingResourcesForSend() ||
+          !stillCurrent()) {
         return false;
       }
+      await _pendingThinking[_sessionController.session];
+      if (!stillCurrent()) return false;
       final agent = _sessionController.agent;
       if (agent == null) {
         state = state.copyWith(
@@ -1607,8 +1679,22 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
 
   Future<AgentMessage?> removeQueuedMessage(AgentQueuedMessage queued) async {
     final agent = _sessionController.agent;
-    if (agent == null) return null;
+    if (agent == null ||
+        state.sessionTransitioning ||
+        !_queuedMessages(agent).any(
+          (item) =>
+              item.kind == queued.kind &&
+              item.id == queued.id &&
+              identical(item.message, queued.message),
+        )) {
+      return null;
+    }
     await _sessionController.cancelQueuedPrompt(queued.message);
+    if (!ref.mounted ||
+        state.sessionTransitioning ||
+        !identical(agent, _sessionController.agent)) {
+      return null;
+    }
     final message = switch (queued.kind) {
       AgentQueuedMessageKind.steering => agent.removeSteeringById(queued.id),
       AgentQueuedMessageKind.followUp => agent.removeFollowUpById(queued.id),
@@ -1619,12 +1705,12 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
 
   Future<void> clearQueuedMessages() async {
     final agent = _sessionController.agent;
-    if (agent == null) return;
+    if (agent == null || state.sessionTransitioning) return;
+    // Only remove the snapshot. A follow-up can arrive during persistence.
     for (final queued in _queuedMessages(agent)) {
-      await _sessionController.cancelQueuedPrompt(queued.message);
+      if (!ref.mounted || !identical(agent, _sessionController.agent)) return;
+      await removeQueuedMessage(queued);
     }
-    agent.clearAllQueues();
-    state = state.copyWith(queuedMessages: const []);
   }
 
   /// 组装用户消息：文本在前，图片附件随后（与 agent.prompt 的

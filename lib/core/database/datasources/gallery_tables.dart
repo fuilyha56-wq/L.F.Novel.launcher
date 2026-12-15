@@ -1,4 +1,6 @@
 abstract final class GalleryTables {
+  static const rootState = 'gallery_root_state';
+  static const rootEntries = 'gallery_root_entries';
   static const images = 'gallery_images';
   static const metadata = 'gallery_metadata';
   static const favorites = 'gallery_favorites';
@@ -16,6 +18,8 @@ abstract final class GalleryTables {
   static const albumImages = 'gallery_album_images';
 
   static const all = <String>{
+    rootEntries,
+    rootState,
     images,
     metadata,
     favorites,

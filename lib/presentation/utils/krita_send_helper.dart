@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/krita/krita_outbound_image.dart';
+import '../../core/lfn/lfn_image_container.dart';
 import '../../core/utils/localization_extension.dart';
 import '../providers/krita/krita_bridge_notifier.dart';
 import '../widgets/common/app_toast.dart';
@@ -49,6 +50,11 @@ class KritaSendHelper {
         imageBytes,
         name: name,
       );
+    } on LfnProtectedImageException {
+      if (context.mounted) {
+        AppToast.warning(context, context.l10n.lfnArtifactsProtected);
+      }
+      return null;
     } on FormatException {
       if (context.mounted) {
         AppToast.warning(

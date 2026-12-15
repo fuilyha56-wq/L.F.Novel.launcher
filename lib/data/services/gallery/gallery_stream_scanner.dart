@@ -174,7 +174,7 @@ class GalleryStreamScanner {
   /// 开始流式扫描
   ///
   /// [onFileProcessed] - 每个文件处理完成时的回调
-  /// [checkConsistency] - 是否在扫描前检查数据一致性（删除不存在的文件记录）
+  /// [checkConsistency] - 扫描成功后，仅对完整目录快照核实缺失记录。
   /// [retryMissingMetadata] - 是否重新尝试尚未解析元数据的历史文件
   /// [retryFailedMetadata] - 是否重新尝试历史上提取失败的文件
   /// [fileSnapshot] - 调用方已枚举时复用同一份文件快照
@@ -188,6 +188,8 @@ class GalleryStreamScanner {
     bool retryMissingMetadata = false,
     bool retryFailedMetadata = false,
     List<File>? fileSnapshot,
+    Map<String, FileStat> fileStats = const {},
+    bool Function()? isCompleteSnapshot,
   }) {
     // Copy caller-owned lists before the first await so later mutations cannot
     // change either the total or the files processed by this scan.
@@ -216,11 +218,38 @@ class GalleryStreamScanner {
 
       try {
         // 1. 预加载数据库记录（只加载一次），获取已有元数据数量
+        final timer = Stopwatch()..start();
         final existingMetadataCount = await _preloadExistingRecords();
 
-        // 2. 【新增】检查数据一致性：删除数据库中不存在于文件系统的记录
-        if (checkConsistency) {
-          await _fixDataConsistency();
+        // Never infer deletion outside this root, on an incomplete traversal
+        // or from a caller-supplied subset without a completeness guarantee.
+        final incomplete = <String>{};
+        final snapshot =
+            suppliedSnapshot ??
+            freezeFileSnapshot(
+              rootDir,
+              await const GalleryImageFiles().list(
+                rootDir.absolute,
+                onIncompleteDirectory: (dir) => incomplete.add(dir.path),
+              ),
+            );
+        bool reconcile() =>
+            !_shouldCancel &&
+            checkConsistency &&
+            incomplete.isEmpty &&
+            (suppliedSnapshot == null || (isCompleteSnapshot?.call() ?? false));
+        final root = p.normalize(rootDir.absolute.path);
+        final present = {for (final file in snapshot) file.path};
+        if (reconcile()) {
+          await _retainUniqueMoves(
+            root,
+            snapshot,
+            present,
+            fileStats,
+            reconcile,
+          );
+        } else {
+          _signatureToPath.clear();
         }
 
         final retryPriorityPaths = buildRetryPriorityPaths(
@@ -232,7 +261,6 @@ class GalleryStreamScanner {
         // 3. Enumerate once, freeze the result, and only reorder entries that
         // are already in that snapshot. File-system changes after this point
         // are deliberately deferred to the next scan.
-        final snapshot = suppliedSnapshot ?? await createFileSnapshot(rootDir);
         final filesToScan = _prioritizeSnapshot(snapshot, retryPriorityPaths);
         final totalFiles = filesToScan.length;
         AppLogger.i(
@@ -273,6 +301,9 @@ class GalleryStreamScanner {
             stats,
             retryMissingMetadata: retryMissingMetadata,
             retryFailedMetadata: retryFailedMetadata,
+            snapshotStat: fileStats[file.path],
+            root: root,
+            canInferMoves: reconcile,
           );
 
           // 更新统计
@@ -326,10 +357,15 @@ class GalleryStreamScanner {
           await Future<void>.delayed(Duration.zero);
         }
 
-        // 扫描完成
+        // Process moves before pruning the old paths so a rename preserves
+        // the original, non-deleted image id and its favorite and album links.
+        if (reconcile() && stats.failed == 0) {
+          await _fixDataConsistency(rootDir, present, reconcile);
+        }
         _stateManager.completeScan();
         AppLogger.i(
-          '[StreamScan] Scan completed: ${stats.totalDiscovered} discovered, '
+          '[StreamScan] Scan completed: ms=${timer.elapsedMilliseconds} '
+              'cancelled=$_shouldCancel ${stats.totalDiscovered} discovered, '
               '${stats.processed} processed, ${stats.withMetadata} with metadata, '
               '${stats.skipped} skipped (${(stats.skipped / stats.totalDiscovered * 100).toStringAsFixed(1)}%)',
           'GalleryStreamScanner',
@@ -344,6 +380,10 @@ class GalleryStreamScanner {
         _stateManager.errorScan(e.toString());
       } finally {
         _isRunning = false;
+        // Do not retain a copy of the whole gallery in the scan singleton.
+        _existingMap.clear();
+        _signatureToPath.clear();
+        _pathToId.clear();
         // 取消或中途失败前已写入的记录同样改变统计
         if (_indexWrittenThisRound) {
           GalleryCacheManager().invalidateStatistics();
@@ -391,6 +431,7 @@ class GalleryStreamScanner {
     _signatureToPath.clear();
     _pathToId.clear();
     var metadataCount = 0;
+    final ambiguous = <String>{};
 
     for (final img in existingRecords) {
       if (!img.isDeleted && img.id != null) {
@@ -406,7 +447,11 @@ class GalleryStreamScanner {
         // 建立签名映射（用于检测移动/重命名）
         final signature =
             '${img.fileSize}:${img.modifiedAt.millisecondsSinceEpoch}';
-        _signatureToPath[signature] = img.filePath;
+        if (_signatureToPath.remove(signature) != null) {
+          ambiguous.add(signature);
+        } else if (!ambiguous.contains(signature)) {
+          _signatureToPath[signature] = img.filePath;
+        }
 
         // 统计已有元数据的记录
         if (img.metadataStatus == MetadataStatus.success) {
@@ -422,30 +467,60 @@ class GalleryStreamScanner {
     return metadataCount;
   }
 
-  /// 修复数据一致性
-  ///
-  /// 检查数据库中所有未删除的记录，如果文件不存在则标记为已删除
-  /// 返回被标记为删除的记录数量
-  Future<int> _fixDataConsistency() async {
+  // Never move a favorite/album link to an arbitrary copy. The original must
+  // have left this root and exactly one new file must match its signature.
+  Future<void> _retainUniqueMoves(
+    String root,
+    List<File> snapshot,
+    Set<String> present,
+    Map<String, FileStat> fileStats,
+    bool Function() current,
+  ) async {
+    _signatureToPath.removeWhere(
+      (_, path) =>
+          present.contains(path) || !GalleryImageFiles.accepts(root, path),
+    );
+    if (_signatureToPath.isEmpty) return;
+    final seen = <String>{};
+    for (final file in snapshot) {
+      if (!current()) {
+        _signatureToPath.clear();
+        return;
+      }
+      if (_existingMap.containsKey(file.path)) continue;
+      final stat = fileStats[file.path] ?? await file.stat();
+      if (stat.type != FileSystemEntityType.file) continue;
+      final signature = '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+      if (_signatureToPath.containsKey(signature) && !seen.add(signature)) {
+        _signatureToPath.remove(signature);
+        if (_signatureToPath.isEmpty) return;
+      }
+    }
+    _signatureToPath.removeWhere((signature, _) => !seen.contains(signature));
+  }
+
+  /// Only mark missing files in a successful, complete scan of this root.
+  Future<int> _fixDataConsistency(
+    Directory root,
+    Set<String> present,
+    bool Function() current,
+  ) async {
     AppLogger.i(
       '[StreamScan] Checking data consistency...',
       'GalleryStreamScanner',
     );
 
     final orphanedPaths = <String>[];
-
-    for (final entry in _existingMap.entries) {
-      if (_shouldCancel) break;
-
-      final path = entry.key;
-      final file = File(path);
-
-      if (!await file.exists()) {
-        orphanedPaths.add(path);
+    final base = p.normalize(root.absolute.path);
+    for (final path in _existingMap.keys) {
+      if (present.contains(path) || !GalleryImageFiles.accepts(base, path)) {
+        continue;
       }
+      if (!current()) return 0;
+      if (!await File(path).exists()) orphanedPaths.add(path);
     }
 
-    if (orphanedPaths.isNotEmpty) {
+    if (orphanedPaths.isNotEmpty && await root.exists() && current()) {
       await _dataSource.batchMarkAsDeleted(orphanedPaths);
       _indexWrittenThisRound = true;
       // 从本地缓存中移除
@@ -465,6 +540,9 @@ class GalleryStreamScanner {
   Future<FileProcessingResult> _processSingleFile(
     File file,
     StreamScanStats stats, {
+    FileStat? snapshotStat,
+    required String root,
+    required bool Function() canInferMoves,
     bool retryMissingMetadata = false,
     bool retryFailedMetadata = false,
   }) async {
@@ -478,7 +556,23 @@ class GalleryStreamScanner {
       // 阶段1: 索引检查
       _updateStage(stats, FileProcessingStage.indexing, fileName);
 
-      final stat = await file.stat();
+      // Reuse the walk's stat only on records that can be skipped without
+      // touching the original. Never write stale size/time after an edit.
+      final stat =
+          snapshotStat != null &&
+              existing != null &&
+              existing.$4 == MetadataStatus.success &&
+              existing.$5 != null &&
+              snapshotStat.size == existing.$1 &&
+              snapshotStat.modified.millisecondsSinceEpoch == existing.$2
+          ? snapshotStat
+          : await file.stat();
+      if (stat.type != FileSystemEntityType.file) {
+        return FileProcessingResult(
+          path: path,
+          stage: FileProcessingStage.skipped,
+        );
+      }
 
       // 【调试日志】打印缓存命中情况
       if (existing != null) {
@@ -498,7 +592,14 @@ class GalleryStreamScanner {
       // 【新增】检测移动/重命名：检查是否有相同签名（size+mtime）的旧记录
       final signature = '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
       final movedFromPath = _signatureToPath[signature];
-      final bool isMoved = movedFromPath != null && movedFromPath != path;
+      final bool isMoved =
+          existing == null &&
+          movedFromPath != null &&
+          movedFromPath != path &&
+          GalleryImageFiles.accepts(root, movedFromPath) &&
+          canInferMoves() &&
+          !await File(movedFromPath).exists() &&
+          canInferMoves();
 
       final bool needsUpdate;
       if (existing == null && !isMoved) {

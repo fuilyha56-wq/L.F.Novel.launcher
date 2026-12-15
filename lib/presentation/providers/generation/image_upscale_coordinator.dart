@@ -4,9 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/comfyui/seedvr2_support.dart';
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
 import '../../../data/models/image/image_params.dart';
+import '../../../data/services/lfn/generation/lfn_generation_input.dart';
 import '../comfyui/comfyui_provider.dart';
 import '../image_generation_provider.dart';
 import '../image_save_settings_provider.dart';
@@ -40,7 +42,7 @@ enum ImageUpscaleFailure {
   busy,
   authenticationRequired,
 
-  /// 请求已发出但失败，detail 携带服务端或连接错误。
+  /// 请求在本地被拦截或执行失败，detail 携带原因。
   requestFailed,
 }
 
@@ -113,6 +115,13 @@ base class ImageUpscaleCoordinator {
     ImageUpscaleRequest request, {
     required ImageUpscaleAdopter adopt,
   }) async {
+    // Reject before opening a backend connection, prompting or billing.
+    if (LfnImageContainer.inspect(request.source).hasMarker) {
+      return const ImageUpscaleRejected(
+        ImageUpscaleFailure.requestFailed,
+        detail: LfnGenerationInput.protectedError,
+      );
+    }
     // 两个 ComfyUI provider 是 autoDispose，生成页未挂载时得自己订阅住整次执行。
     final keepAlive = [
       ref.listen(comfyUITaskProvider, (_, _) {}),

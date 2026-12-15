@@ -136,7 +136,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             if (_showTroubleshootingButton)
                               _TroubleshootingButton(),
                             const SizedBox(height: 24),
-                            _LoginTip(theme: theme),
+                            if (ref.watch(
+                                  authModeNotifierProvider.select(
+                                    (s) => s.currentMode,
+                                  ),
+                                ) !=
+                                AuthMode.lfn)
+                              _LoginTip(theme: theme),
                           ],
                         ),
                       ),
@@ -256,11 +262,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     SavedAccount account,
   ) async {
     final authNotifier = ref.read(authNotifierProvider.notifier);
-    final accountNotifier = ref.read(accountManagerNotifierProvider.notifier);
 
     // 如果已经认证，不执行
     if (ref.read(authNotifierProvider).isAuthenticated) return;
 
+    if (account.isLfn) {
+      await authNotifier.switchLfn(account);
+      return;
+    }
     final token = await readSavedAccountTokenForSwitch(
       context: context,
       ref: ref,
@@ -286,10 +295,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!context.mounted) return;
 
     AppLogger.d('[LoginScreen] _handleQuickLogin: result=$success', 'LOGIN');
-
-    if (success) {
-      accountNotifier.updateLastUsed(account.id);
-    }
   }
 
   void _showAccountSelector(
@@ -377,7 +382,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(8, 16, 8, 32),
         children: [
-          LoginFormContainer(onLoginSuccess: () => Navigator.pop(panelContext)),
+          LoginFormContainer(
+            addOnly: true,
+            onLoginSuccess: () => Navigator.pop(panelContext),
+          ),
         ],
       ),
     );

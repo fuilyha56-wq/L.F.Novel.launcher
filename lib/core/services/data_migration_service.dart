@@ -124,11 +124,8 @@ class DataMigrationService {
 
     // 如果新路径已存在且有文件，不需要迁移
     final newDir = Directory(newPath);
-    if (await newDir.exists()) {
-      final files = await newDir.list().toList();
-      if (files.isNotEmpty) {
-        return newPath;
-      }
+    if (await newDir.exists() && !(await newDir.list().isEmpty)) {
+      return newPath;
     }
 
     // 检查旧位置是否存在且有文件

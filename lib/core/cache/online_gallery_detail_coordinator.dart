@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:dio/dio.dart';
 
 import '../../data/models/online_gallery/gallery_item.dart';
+import '../../data/models/online_gallery/gallery_source.dart';
 
 enum GalleryDetailPriority { interactive, visible, lookahead }
 
@@ -246,7 +247,9 @@ class OnlineGalleryDetailCoordinator {
     try {
       final detail = await _loader(task.item, task.cancelToken);
       if (_tasks[key] == task && _revisions[key] == task.revision) {
-        _storeCompleted(key, detail);
+        if (detail.item.sourceId != GallerySourceId.lfn) {
+          _storeCompleted(key, detail);
+        }
         _tasks.remove(key);
       }
       if (!task.completer.isCompleted) task.completer.complete(detail);

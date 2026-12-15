@@ -9,6 +9,912 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get lfnPayPartial => '本批仅返回部分图片，已保留验签通过的原图并停止后续批次。请先核对扣费记录再重试。';
+
+  @override
+  String get lfnAuthLabel => 'LFN';
+
+  @override
+  String get lfnAuthOrigin => 'LFN 站点（HTTPS）';
+
+  @override
+  String get lfnAuthVerificationNotice => '生成图片和验证官方签名时，原件会发回所选 LFN 站点。';
+
+  @override
+  String get lfnAuthLoad => '获取登录方式';
+
+  @override
+  String get lfnAuthRefresh => '刷新登录方式';
+
+  @override
+  String get lfnAuthPassword => '账号密码';
+
+  @override
+  String get lfnAuthUsername => '用户名';
+
+  @override
+  String get lfnAuthToken => '系统令牌';
+
+  @override
+  String get lfnAuthTokenHelp => '请使用 NewAPI 系统访问令牌，而非 Draw 密钥或浏览器 Cookie。';
+
+  @override
+  String get lfnAuthEmailRegistration => '邮箱注册';
+
+  @override
+  String get lfnAuthInviteRegistration => '邀请注册';
+
+  @override
+  String get lfnAuthRegister => '创建账号';
+
+  @override
+  String get lfnAuthInvite => '邀请码';
+
+  @override
+  String get lfnAuthAllowedDomains => '允许的邮箱域名：';
+
+  @override
+  String get lfnAuthEmailCode => '邮箱验证码';
+
+  @override
+  String get lfnAuthSendCode => '发送邮箱验证码';
+
+  @override
+  String get lfnAuthSent => '验证码已发送，再次发送倒计时';
+
+  @override
+  String get lfnAuthSecondFactor => '两步验证：输入动态验证码或恢复码';
+
+  @override
+  String get lfnAuthVerify => '验证';
+
+  @override
+  String get lfnAuthRemember => '保持 LFN 登录状态 30 天';
+
+  @override
+  String get lfnAuthAddOnly => '添加后不会切换当前账号。';
+
+  @override
+  String get lfnAuthShow => '显示内容';
+
+  @override
+  String get lfnAuthHide => '隐藏内容';
+
+  @override
+  String get lfnAuthCreated => '账号已创建，请用新账号登录。';
+
+  @override
+  String get lfnAuthReward => '已获得邀请奖励';
+
+  @override
+  String get lfnAuthRewardPending => '账号已创建，邀请奖励尚未发放，请联系站点管理员核查。';
+
+  @override
+  String get lfnAuthInvalidOrigin => '请输入 HTTPS 站点地址，不含路径、查询参数或账号信息。';
+
+  @override
+  String get lfnAuthPolicyError => '读取登录方式失败，请检查站点地址后重试。';
+
+  @override
+  String get lfnAuthDisabled => '当前方式未开放，请刷新登录方式。';
+
+  @override
+  String get lfnAuthUsernameRequired => '请输入用户名。';
+
+  @override
+  String get lfnAuthLocalUsername => '用户名需为 3–32 位英文字母、数字或 _ - .';
+
+  @override
+  String get lfnAuthNewApiUsername => '用户名需为 3–20 位英文字母、数字或 _ - .';
+
+  @override
+  String get lfnAuthNewPassword => '密码长度为 8–64 个字符。';
+
+  @override
+  String get lfnAuthInvalidToken => '请输入有效的 NewAPI 系统访问令牌。';
+
+  @override
+  String get lfnAuthAlias => '请填写原始邮箱地址，不要使用别名。';
+
+  @override
+  String get lfnAuthDomain => '请使用此站点允许的邮箱域名。';
+
+  @override
+  String get lfnAuthInvalidInvite => '请输入有效的邀请码，最长 32 个字符。';
+
+  @override
+  String get lfnAuthInvalidEmailCode => '请输入有效的邮箱验证码，过期后请重新获取。';
+
+  @override
+  String get lfnAuthInvalidSecondFactor =>
+      '请核对 6 位验证码，或输入由字母、数字和短横线组成的 6–32 位恢复码。';
+
+  @override
+  String get lfnAuthExpired => '两步验证已过期，请重新登录。';
+
+  @override
+  String get lfnAuthRejected => '登录失败，请核对账号信息后重试。';
+
+  @override
+  String get lfnAuthRegistrationError => '请核对注册信息；如果账号已存在，请直接登录。';
+
+  @override
+  String get lfnAuthSessionLimit => '账号的登录会话数已达上限，请稍后重试或联系站点管理员清理旧会话。';
+
+  @override
+  String get lfnAuthRetry => '请求过于频繁，请稍后重试';
+
+  @override
+  String get lfnAuthUnavailable => '账号验证失败，请检查网络后重试。';
+
+  @override
+  String get lfnAuthUnconfirmed => '注册结果尚未确认，请先尝试登录再决定是否重新提交。';
+
+  @override
+  String get lfnModelsRetry => '暂无可用图像模型，重新加载';
+
+  @override
+  String get lfnModelsSelect => '请选择当前账号可用的模型。';
+
+  @override
+  String get lfnPayAmbiguous =>
+      '本站可能从 AFF 切换到 NewAPI 扣费，已暂停提交。请联系站点管理员确认该账号仅使用 AFF 结算。';
+
+  @override
+  String get lfnPayTitle => '确认 LFN 生图';
+
+  @override
+  String get lfnPayEstimate => '单次请求预估';
+
+  @override
+  String get lfnPaySteps => '步';
+
+  @override
+  String get lfnPayPersonal => '个人余额';
+
+  @override
+  String get lfnPayPackage => '图包余额';
+
+  @override
+  String get lfnPayNotice =>
+      '每批单独确认。AFF 预估不锁价，实际扣费以服务端结算为准。提交后取消仍可能计费。结果不明时，请核对账户记录再重试。';
+
+  @override
+  String get lfnPayUnavailable => '暂未取得 AFF 报价，请检查模型、参数和钱包。';
+
+  @override
+  String get lfnPayInsufficient => '可用 AFF 不足，未切换到其他余额。';
+
+  @override
+  String get lfnPayChanged => '报价已变化，请重新核对后提交。';
+
+  @override
+  String get lfnPayUnsupported => '当前 LFN 模型不支持此组合，请检查参考图、特效和单次出图张数。';
+
+  @override
+  String get lfnPayCrop => '请关闭聚焦裁切，以保留完整的官方签名原图。';
+
+  @override
+  String get lfnPayUnknown => '未能确认已签名的结果，未自动重试。请先检查扣费记录。';
+
+  @override
+  String get lfnPaySaveFailed => '原图保存失败，请对已有图片执行另存为，避免重复生图。';
+
+  @override
+  String get lfnGallerySource => 'LFN 画廊 (Love for NAI)';
+
+  @override
+  String get lfnGalleryGuest => 'LFN 访客 · 登录';
+
+  @override
+  String get lfnGalleryRating => 'LFN 分级';
+
+  @override
+  String get lfnGalleryPolicy => '仅在本机筛选，仍遵循站点可见范围。';
+
+  @override
+  String get lfnGallerySearch => '标题、作者或标签';
+
+  @override
+  String get lfnGalleryBoard => '当期活动榜';
+
+  @override
+  String get lfnGalleryBrowse => '返回普通浏览';
+
+  @override
+  String get lfnGalleryNoEvents => '暂无进行中的活动';
+
+  @override
+  String get lfnGalleryNoBoard => '本活动暂无榜单';
+
+  @override
+  String get lfnGalleryPeriod => '周期';
+
+  @override
+  String get lfnGalleryEvent => '活动';
+
+  @override
+  String get lfnGalleryStandings => '分榜';
+
+  @override
+  String get lfnGalleryEnds => '截止';
+
+  @override
+  String get lfnGalleryFrozen => '已冻结';
+
+  @override
+  String get lfnGallerySettled => '已结算';
+
+  @override
+  String get lfnGalleryLegacy => '旧周榜指标';
+
+  @override
+  String get lfnGalleryRules => '计分规则';
+
+  @override
+  String get lfnGalleryReward => '奖励档位';
+
+  @override
+  String get lfnGalleryAward => '奖位';
+
+  @override
+  String get lfnGalleryConsolation => '安慰奖';
+
+  @override
+  String get lfnGalleryUpdated => '榜单有更新 · 刷新';
+
+  @override
+  String get lfnGalleryUnavailable => '作品暂不可用';
+
+  @override
+  String get lfnGalleryMasked => '受限内容 · 打开详情查看';
+
+  @override
+  String get lfnGalleryLocked => '参数未公开';
+
+  @override
+  String get lfnGalleryPartial => '仅显示已公开的部分提示词';
+
+  @override
+  String get lfnGalleryLikes => '点赞';
+
+  @override
+  String get lfnGalleryUses => '导入';
+
+  @override
+  String get lfnGalleryDownloads => '下载';
+
+  @override
+  String get lfnGalleryLocal => '本地收藏 · 仅当前身份';
+
+  @override
+  String get lfnArtifactsProtected => '此操作可能破坏 LFN 签名。请使用“另存为”保存已验签原件。';
+
+  @override
+  String get lfnArtifactsNoDerivative => '站点尚未提供此 LFN 图片的签名衍生证明，未创建去参副本。';
+
+  @override
+  String get lfnArtifactsUnsupported =>
+      '请选择每通道 8 位及以下的静态 PNG、JPEG 或 WebP 图片，最大 32 MiB、16,777,216 像素。';
+
+  @override
+  String get lfnArtifactsRetryPublish => '请选择 LFN 账号，再核对原图并重新点击上传。';
+
+  @override
+  String get lfnArtifactsFailed => '图像操作失败，请检查原文件后重试。';
+
+  @override
+  String get lfnArtifactsVerify => '向 LFN 验证原件？';
+
+  @override
+  String get lfnArtifactsSendOriginal =>
+      '将向下方站点发送完整原图（含内嵌提示词和元数据）以核验签名。仅在验签通过后另存原件。';
+
+  @override
+  String get lfnArtifactsUnverified => '未保存文件。请登录原始 LFN 站点验签，并在支持回读的桌面位置另存原件。';
+
+  @override
+  String get lfnArtifactsBusy => '正在处理这张图片，请稍候。';
+
+  @override
+  String get lfnTiledTitle => '分块超分';
+
+  @override
+  String get lfnTiledSignIn => '请切换到已登录的 LFN 账号使用分块超分。';
+
+  @override
+  String get lfnTiledScale => '放大倍率';
+
+  @override
+  String get lfnTiledGrid => '分块数';
+
+  @override
+  String get lfnTiledLayout =>
+      'LFN 按 1024 × 1024 逐块绘制，每侧最多参考 32 像素的相邻内容，拼接时只保留核心区域。';
+
+  @override
+  String get lfnTiledSettings => '分块绘制';
+
+  @override
+  String get lfnTiledConcurrency => '并发上限';
+
+  @override
+  String get lfnTiledSchedule => '噪声计划固定为 native。实际并发会按 LFN 当前容量下调。';
+
+  @override
+  String get lfnTiledSourceError => '请选择可读取的 PNG、JPEG 或 WebP 图片。';
+
+  @override
+  String get lfnTiledGeometryError => '服务端识别的尺寸有变化，请检查图片方向并重新选择。';
+
+  @override
+  String get lfnTiledSizeError => '原件可能超出 25 MiB 验签上限，请调低倍率或选择更小的图片。';
+
+  @override
+  String get lfnTiledModelError => '请选择当前账号可用的 LFN 图像模型。';
+
+  @override
+  String get lfnTiledSeedError =>
+      '请输入 −9007199254740991 至 9007199254740991 的整数，或留空。';
+
+  @override
+  String get lfnTiledCapacityError => '当前模型和步数暂无可用容量，请稍后重试。';
+
+  @override
+  String get lfnTiledReview => '查看费用';
+
+  @override
+  String get lfnTiledEstimate => '预计费用';
+
+  @override
+  String get lfnTiledConfirm => '确认并开始';
+
+  @override
+  String get lfnTiledApproval =>
+      '源图和提示词将发送至 LFN。此为当前费率估算，不锁价。每块单独计费，取消后已完成的分块仍会计费。';
+
+  @override
+  String get lfnTiledPersonal => '个人余额';
+
+  @override
+  String get lfnTiledPackage => '图包抵扣';
+
+  @override
+  String get lfnTiledBalanceError => 'AFF 余额不足，未提交任务。';
+
+  @override
+  String get lfnTiledPricingError => '费率或余额尚未核实，请重新查看费用。';
+
+  @override
+  String get lfnTiledPriceChanged => '提交前费用估算已变化，请重新确认。';
+
+  @override
+  String get lfnTiledUpload => '正在准备源图';
+
+  @override
+  String get lfnTiledSubmitting => '正在提交任务';
+
+  @override
+  String get lfnTiledQueued => '正在 LFN 排队';
+
+  @override
+  String get lfnTiledRunning => '正在绘制分块';
+
+  @override
+  String get lfnTiledFailedCount => '失败';
+
+  @override
+  String get lfnTiledRetrying => '重试中';
+
+  @override
+  String get lfnTiledCancelling => '正在确认取消结果';
+
+  @override
+  String get lfnTiledDownload => '正在下载原件';
+
+  @override
+  String get lfnTiledSaving => '正在验签并保存原件';
+
+  @override
+  String get lfnTiledAck => '正在确认交付';
+
+  @override
+  String get lfnTiledSaved => '已验签并保存原件到本地画廊';
+
+  @override
+  String get lfnTiledInterrupted => '任务已中断，请核对进度后再续作。';
+
+  @override
+  String get lfnTiledCancelJob => '取消任务';
+
+  @override
+  String get lfnTiledCancelled => '任务已取消，已完成的分块仍可能计费。';
+
+  @override
+  String get lfnTiledRecovery => '上次任务';
+
+  @override
+  String get lfnTiledReattach => '重新连接';
+
+  @override
+  String get lfnTiledResume => '核对剩余分块并续作';
+
+  @override
+  String get lfnTiledRetrySave => '仅重试交付';
+
+  @override
+  String get lfnTiledForget => '移除本机记录';
+
+  @override
+  String get lfnTiledForgetWarning =>
+      '移除记录后本机将失去恢复入口。这不会停止服务端任务或取消扣费，重新提交会另行计费。';
+
+  @override
+  String get lfnTiledWindow => '恢复窗口通常从提交起算 3 分钟。重新连接不会创建新任务。';
+
+  @override
+  String get lfnTiledExpired => '服务端任务或源图已失效，请检查画廊和账单后再开始新任务。';
+
+  @override
+  String get lfnTiledUncertain => '任务状态尚未确认，请先重连核对，避免重复计费。';
+
+  @override
+  String get lfnTiledSaveError => '原件交付未完成，请检查画廊目录后仅重试交付，无需重新绘制。';
+
+  @override
+  String get lfnTiledBusy => '已有分块任务在处理，请刷新查看状态。';
+
+  @override
+  String get lfnTiledError => '操作失败，请检查连接后重试。';
+
+  @override
+  String get lfnAgentDraftLimit => '每条草稿的图片总量上限为 64 MiB。';
+
+  @override
+  String get lfnAgentPrepareFailed => '图片准备失败，草稿已保留。';
+
+  @override
+  String get lfnAgentModelSearch => '搜索模型名称或 ID';
+
+  @override
+  String get lfnAgentModelHelp => '在「集成 → 模型服务」中管理绑定。';
+
+  @override
+  String get lfnAgentRouting => '为各任务选择模型。在「模型服务」中管理任务绑定。';
+
+  @override
+  String get lfnAgentBindTasks => '为任务绑定此服务';
+
+  @override
+  String get lfnAgentBindHelp => '选择任务和模型，仅更新该任务的绑定。';
+
+  @override
+  String get lfnAgentBindModel => '绑定模型';
+
+  @override
+  String get lfnAgentBindFailed => '绑定未保存，请检查当前服务后重试。';
+
+  @override
+  String get lfnAgentBindDone => '任务绑定已保存。';
+
+  @override
+  String get lfnAgentTiled => 'LFN 分块超分';
+
+  @override
+  String get lfnAgentUpload =>
+      '将此原图上传到 LFN 分块重绘，并把验签后的原件保存到本地画廊？取消时已完成的部分仍可能计费。';
+
+  @override
+  String get lfnAgentRequests => '分块请求数';
+
+  @override
+  String get lfnAgentCharge => '预计总费用';
+
+  @override
+  String get lfnAgentPackage => '套餐';
+
+  @override
+  String get lfnAgentPersonal => '个人';
+
+  @override
+  String get lfnAgentApprove => '确认本次';
+
+  @override
+  String get lfnAgentNoBinding => '还没有可用的绑定模型。打开「模型服务」，选择已启用的服务，再点击「为任务绑定此服务」。';
+
+  @override
+  String get lfnCreatorTitle => 'LFN 创作者工作台';
+
+  @override
+  String get lfnCreatorLogin => '请登录 LFN。投稿前需重新打开原图。';
+
+  @override
+  String get lfnCreatorMine => '我的发布';
+
+  @override
+  String get lfnCreatorEvents => '活动投稿';
+
+  @override
+  String get lfnCreatorAnalytics => '数据分析';
+
+  @override
+  String get lfnCreatorCount => '投稿总数';
+
+  @override
+  String get lfnCreatorLikes => '获赞';
+
+  @override
+  String get lfnCreatorUses => '导入与参考';
+
+  @override
+  String get lfnCreatorDownloads => '下载';
+
+  @override
+  String get lfnCreatorPending => '等待审核';
+
+  @override
+  String get lfnCreatorApproved => '已通过';
+
+  @override
+  String get lfnCreatorRejected => '未通过';
+
+  @override
+  String get lfnCreatorWithdrawn => '已撤回';
+
+  @override
+  String get lfnCreatorUnknown => '暂无此数据';
+
+  @override
+  String get lfnCreatorEmpty => '暂无符合条件的记录';
+
+  @override
+  String get lfnCreatorRefresh => '投稿刷新于';
+
+  @override
+  String get lfnCreatorWithdraw => '撤回投稿';
+
+  @override
+  String get lfnCreatorWithdrawInfo => '撤回将终止审核或从画廊下架这件作品。';
+
+  @override
+  String get lfnCreatorResubmit => '重新送审';
+
+  @override
+  String get lfnCreatorNote => '审核备注（最多 500 字符）';
+
+  @override
+  String get lfnCreatorEdit => '修改公开方式';
+
+  @override
+  String get lfnCreatorEditInfo => '站点将重新编码图片并送审，活动旧成绩不带入新榜单。';
+
+  @override
+  String get lfnCreatorPreserve => '修改公开方式会重新编码原图，已停用此操作。';
+
+  @override
+  String get lfnCreatorMasked => '画廊设置已隐藏预览';
+
+  @override
+  String get lfnCreatorMatch => '可能符合条件，是否入榜取决于审核与活动规则。';
+
+  @override
+  String get lfnCreatorRequirements => '投稿条件';
+
+  @override
+  String get lfnCreatorAllTags => '全部必选标签';
+
+  @override
+  String get lfnCreatorAnyTags => '至少选择一个标签';
+
+  @override
+  String get lfnCreatorExclude => '排除标签';
+
+  @override
+  String get lfnCreatorEnds => '截至';
+
+  @override
+  String get lfnCreatorRank => '我的名次';
+
+  @override
+  String get lfnCreatorNotRanked => '本页未找到你的作品，请查看其他页及审核状态。';
+
+  @override
+  String get lfnCreatorUnconfirmed => '作品 ID 匹配，投稿版本待确认。';
+
+  @override
+  String get lfnCreatorScore => '分数';
+
+  @override
+  String get lfnCreatorAward => '奖位';
+
+  @override
+  String get lfnCreatorExpected => '榜单奖励（非实收）';
+
+  @override
+  String get lfnCreatorFrozen => '已冻结';
+
+  @override
+  String get lfnCreatorClosed => '已结算';
+
+  @override
+  String get lfnCreatorRunning => '进行中';
+
+  @override
+  String get lfnCreatorPaused => '已暂停';
+
+  @override
+  String get lfnCreatorUpcoming => '未开始';
+
+  @override
+  String get lfnCreatorEnded => '已结束';
+
+  @override
+  String get lfnCreatorSettlement => '待结算';
+
+  @override
+  String get lfnCreatorGranted => '已发放';
+
+  @override
+  String get lfnCreatorGrantPending => '待发放';
+
+  @override
+  String get lfnCreatorGrantFailed => '发放失败';
+
+  @override
+  String get lfnCreatorLegacy => '旧版周榜计分';
+
+  @override
+  String get lfnCreatorTop => '作品前十';
+
+  @override
+  String get lfnCreatorUnavailable => '导入与参考按操作次数统计，不是人数。站点暂无收藏人数、浏览量和分润数据。';
+
+  @override
+  String get lfnCreatorAssets => '资产';
+
+  @override
+  String get lfnCreatorBalance => '个人余额';
+
+  @override
+  String get lfnCreatorPackage => '图包余额';
+
+  @override
+  String get lfnCreatorPackageRate => '单个图包规格';
+
+  @override
+  String get lfnCreatorTotal => '总余额';
+
+  @override
+  String get lfnCreatorNewApi => 'NewAPI 余额 / 已用';
+
+  @override
+  String get lfnCreatorRewards => '累计创作奖励';
+
+  @override
+  String get lfnCreatorRecent => '最近 100 笔 AFF 流水中的创作奖励';
+
+  @override
+  String get lfnCreatorUsage => '消费账单 · 近 7 天';
+
+  @override
+  String get lfnCreatorLimited => '上游记录可能不完整。';
+
+  @override
+  String get lfnCreatorLocal => '本地图片';
+
+  @override
+  String get lfnCreatorOther => '其他来源';
+
+  @override
+  String get lfnCreatorHistory => '我的 LFN 历史';
+
+  @override
+  String get lfnCreatorWork => '作品信息';
+
+  @override
+  String get lfnCreatorName => '作品名';
+
+  @override
+  String get lfnCreatorAuthor => '作者署名';
+
+  @override
+  String get lfnCreatorRating => '内容分级';
+
+  @override
+  String get lfnCreatorGeneral => '全年龄';
+
+  @override
+  String get lfnCreatorTags => '最多 40 个标签，逗号分隔。年龄限制请使用内容分级。';
+
+  @override
+  String get lfnCreatorMode => '提示词公开方式';
+
+  @override
+  String get lfnCreatorHidden => '不公开';
+
+  @override
+  String get lfnCreatorNone => '无原数据';
+
+  @override
+  String get lfnCreatorFull => '全部公开';
+
+  @override
+  String get lfnCreatorPartial => '部分公开';
+
+  @override
+  String get lfnCreatorLock => '点赞后可见参数';
+
+  @override
+  String get lfnCreatorUpscaled => '作品已超分';
+
+  @override
+  String get lfnCreatorProof => '附加活动校验原图（私密）';
+
+  @override
+  String get lfnCreatorProofInfo => '站点将私密保存校验原图，按所选公开方式使用其中的生成参数。';
+
+  @override
+  String get lfnCreatorSigned =>
+      '为避免重新编码，签名或来源未确认的原件须含可读 NAI 参数、全部公开、不设点赞锁且不附校验图。';
+
+  @override
+  String get lfnCreatorConfirm => '确认送审内容';
+
+  @override
+  String get lfnCreatorSubmit => '提交审核';
+
+  @override
+  String get lfnCreatorSubmitted => '已提交审核';
+
+  @override
+  String get lfnCreatorConsent => '将向下列账号所在站点发送原件及内嵌数据。审核通过后，画廊按所选方式公开参数。';
+
+  @override
+  String get lfnCreatorVerify => '送审前还会将签名原件回传该站点验签。';
+
+  @override
+  String get lfnCreatorHistoryConsent => '站点将从当前账号选中的生成历史投稿。';
+
+  @override
+  String get lfnCreatorFullWarn => '所有原始参数都可能公开，包括此处未展示的内容。';
+
+  @override
+  String get lfnCreatorClean => '站点会重新编码画廊副本，本地原图保持不变。';
+
+  @override
+  String get lfnCreatorInvalidTitle => '作品名须为 1–500 个字符。';
+
+  @override
+  String get lfnCreatorInvalidAuthor => '作者署名须为 1–80 个字符。';
+
+  @override
+  String get lfnCreatorInvalidMedia =>
+      '请选择不超过 20 MiB、8000 万像素的 PNG 或 JPEG 静态图片。';
+
+  @override
+  String get lfnCreatorInvalidRating => '请选择内容分级。';
+
+  @override
+  String get lfnCreatorInvalidTags => '请检查标签数量，移除禁用及分级标签。';
+
+  @override
+  String get lfnCreatorInvalidProof => '校验图需含可读 NAI 参数，并匹配开放原图校验的活动。';
+
+  @override
+  String get lfnCreatorInvalidDisclosure => '请选择要公开的原文，或更改公开方式。';
+
+  @override
+  String get lfnCreatorTooLarge => '投稿超过服务端大小上限。';
+
+  @override
+  String get lfnCreatorPixelLimit => '需重新编码的投稿上限为 16,777,216 像素。';
+
+  @override
+  String get lfnCreatorFailed => '请求失败，请检查连接后重试。';
+
+  @override
+  String get lfnCreatorStale => '账号或作品已变更，请刷新后重新核对。';
+
+  @override
+  String get lfnCreatorUnknownResult => '操作结果待确认，请先刷新「我的发布」核实，再决定是否重试。';
+
+  @override
+  String get lfnCreatorVerifyFailed => '原件验签失败，未提交投稿。';
+
+  @override
+  String get lfnCreatorBadRequest => '请检查作品、分级、标签与公开方式。';
+
+  @override
+  String get lfnCreatorRate => '请求频繁，请稍后再试。';
+
+  @override
+  String get lfnPresetsTitle => '水印预设';
+
+  @override
+  String get lfnPresetsManage => '管理预设和图层';
+
+  @override
+  String get lfnPresetsActive => '当前预设';
+
+  @override
+  String get lfnPresetsLocal => '预设和标志仅存于本机。云同步仍只备份旧版设置。';
+
+  @override
+  String get lfnPresetsNew => '从默认预设新建';
+
+  @override
+  String get lfnPresetsName => '预设名称';
+
+  @override
+  String get lfnPresetsInvalidName => '请输入不重复的非空名称。';
+
+  @override
+  String get lfnPresetsSaveAs => '另存为…';
+
+  @override
+  String get lfnPresetsSave => '保存预设';
+
+  @override
+  String get lfnPresetsDuplicate => '复制';
+
+  @override
+  String get lfnPresetsDirty => '切换预设前保存修改吗？';
+
+  @override
+  String get lfnPresetsDiscard => '放弃修改';
+
+  @override
+  String get lfnPresetsError => '预设保存失败，请重新打开编辑器再试。';
+
+  @override
+  String get lfnPresetsResetLast => '重置最后一份预设并清除其中的图层吗？';
+
+  @override
+  String get lfnPresetsProtected => '此图受保护或来源未确定。请在独立示例图上预览水印。';
+
+  @override
+  String get lfnPresetsLayers => '图层（从底到顶）';
+
+  @override
+  String get lfnPresetsAddText => '添加文字';
+
+  @override
+  String get lfnPresetsAddLogo => '添加标志';
+
+  @override
+  String get lfnPresetsHide => '隐藏图层';
+
+  @override
+  String get lfnPresetsForward => '上移一层';
+
+  @override
+  String get lfnPresetsBackward => '下移一层';
+
+  @override
+  String get lfnPresetsReorder => '拖动排序';
+
+  @override
+  String get lfnPresetsGroup => '组合图层';
+
+  @override
+  String get lfnPresetsGroupAnchor => '所选图层作为组合锚点。拖动任一成员可移动整组。';
+
+  @override
+  String get lfnPresetsGap => '组内间距';
+
+  @override
+  String get lfnPresetsUngroup => '取消组合';
+
+  @override
+  String get lfnPresetsRedo => '重做';
+
+  @override
+  String get lfnPresetsGenerated => '生成后另存水印副本';
+
+  @override
+  String get lfnPresetsGeneratedHint => '仅本机生效。保留原图，并用当前预设另存一份副本。LFN 和受保护图像除外。';
+
+  @override
   String get sidebarSort_title => '排序方式';
 
   @override
@@ -66,10 +972,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get generation_enhancementFinalizing => '合成并编码图像…';
 
   @override
-  String get app_title => 'NAI 启动器';
+  String get app_title => 'LFN（Love for NAI）官方启动器';
 
   @override
-  String get app_subtitle => 'NovelAI 第三方客户端';
+  String get app_subtitle => 'LFN 原生创作工具 · NovelAI 第三方客户端';
+
+  @override
+  String get settings_lfnRoadmap =>
+      '登录 LFN 即可生图、使用分块超分，并在 LFN 创作者工作台管理投稿。在「在线画廊」选择「LFN 画廊 (Love for NAI)」可查看当期活动榜。';
 
   @override
   String get desktopWindow_minimize => '最小化';
@@ -394,7 +1304,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get auth_loginFailed => '登录失败';
 
   @override
-  String get auth_loginTip => '使用你的 NovelAI 账户登录\n所有数据仅存储在本地设备';
+  String get auth_loginTip => 'LFN 与 NovelAI 的账号和余额互相独立。\n跳过登录也能使用本地图库。';
 
   @override
   String get auth_emailRequired => '请输入邮箱';
@@ -678,7 +1588,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_aboutApplicationSection => '应用信息';
 
   @override
-  String get settings_aboutUpdatesSection => '更新';
+  String get settings_aboutUpdatesSection => 'LFN 版本更新';
 
   @override
   String get settings_aboutResourcesSection => '项目资源';
@@ -1004,7 +1914,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_openSource => '开源项目';
 
   @override
-  String get settings_openSourceSubtitle => '查看源代码和文档';
+  String get settings_openSourceSubtitle =>
+      '在 GitHub 查看 LFN 启动器，基于 Aaalice233 与贡献者的 NAI Launcher（MIT）。';
 
   @override
   String get settings_fileLogging => '记录应用日志';
@@ -8831,6 +9742,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shortcut_action_copy_image => '复制图像';
 
   @override
+  String get detail_exportCleanCopy => '创建无元数据副本';
+
+  @override
+  String get detail_publishLfn => '上传到 LFN 画廊';
+
+  @override
   String get shortcut_action_fullscreen_preview => '全屏预览';
 
   @override
@@ -10659,7 +11576,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_copyDragWatermarkSubtitle =>
-      '使用已保存的默认水印方案。添加水印不会清除元数据；如需清除，请开启上方“复制/拖拽时移除全部元数据”。';
+      '仅为符合条件的副本添加当前水印，跳过 LFN 和来源未确定的图像。添加水印不会清除元数据；如需清除，请单独开启上方的移除选项。';
 
   @override
   String get settings_stripMetadataTitle => '复制/拖拽时移除全部元数据';
@@ -15061,7 +15978,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get watermark_systemGalleryExportFailed =>
-      '副本已保存在 Aaalice 中，但未能添加到系统图库。';
+      '副本已保存在启动器的本地图库中，但未能添加到系统相册。';
 
   @override
   String get watermark_galleryRefreshFailed => '副本已保存，但图库未能刷新；重新打开图库即可重试。';
@@ -15901,6 +16818,914 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
 
   @override
+  String get lfnPayPartial => '本批僅回傳部分圖片，已保留驗證通過的原圖並停止後續批次。請先核對扣費紀錄再重試。';
+
+  @override
+  String get lfnAuthLabel => 'LFN';
+
+  @override
+  String get lfnAuthOrigin => 'LFN 站台（HTTPS）';
+
+  @override
+  String get lfnAuthVerificationNotice => '產生圖片和驗證官方簽章時，原始檔會傳回所選的 LFN 站台。';
+
+  @override
+  String get lfnAuthLoad => '取得登入方式';
+
+  @override
+  String get lfnAuthRefresh => '重新整理登入方式';
+
+  @override
+  String get lfnAuthPassword => '帳號密碼';
+
+  @override
+  String get lfnAuthUsername => '使用者名稱';
+
+  @override
+  String get lfnAuthToken => '系統權杖';
+
+  @override
+  String get lfnAuthTokenHelp => '請使用 NewAPI 系統存取權杖，而非 Draw 金鑰或瀏覽器 Cookie。';
+
+  @override
+  String get lfnAuthEmailRegistration => '電子郵件註冊';
+
+  @override
+  String get lfnAuthInviteRegistration => '邀請註冊';
+
+  @override
+  String get lfnAuthRegister => '建立帳號';
+
+  @override
+  String get lfnAuthInvite => '邀請碼';
+
+  @override
+  String get lfnAuthAllowedDomains => '允許的電子郵件網域：';
+
+  @override
+  String get lfnAuthEmailCode => '電子郵件驗證碼';
+
+  @override
+  String get lfnAuthSendCode => '傳送電子郵件驗證碼';
+
+  @override
+  String get lfnAuthSent => '驗證碼已傳送，重新傳送倒數';
+
+  @override
+  String get lfnAuthSecondFactor => '兩步驟驗證：輸入動態驗證碼或復原碼';
+
+  @override
+  String get lfnAuthVerify => '驗證';
+
+  @override
+  String get lfnAuthRemember => '保持 LFN 登入狀態 30 天';
+
+  @override
+  String get lfnAuthAddOnly => '新增後不會切換目前帳號。';
+
+  @override
+  String get lfnAuthShow => '顯示內容';
+
+  @override
+  String get lfnAuthHide => '隱藏內容';
+
+  @override
+  String get lfnAuthCreated => '帳號已建立，請使用新帳號登入。';
+
+  @override
+  String get lfnAuthReward => '已獲得邀請獎勵';
+
+  @override
+  String get lfnAuthRewardPending => '帳號已建立，邀請獎勵尚未發放，請聯絡站台管理員查詢。';
+
+  @override
+  String get lfnAuthInvalidOrigin => '請輸入 HTTPS 站台位址，不含路徑、查詢參數或帳號資訊。';
+
+  @override
+  String get lfnAuthPolicyError => '讀取登入方式失敗，請檢查站台位址後重試。';
+
+  @override
+  String get lfnAuthDisabled => '目前方式未開放，請重新整理登入方式。';
+
+  @override
+  String get lfnAuthUsernameRequired => '請輸入使用者名稱。';
+
+  @override
+  String get lfnAuthLocalUsername => '使用者名稱需為 3–32 位英文字母、數字或 _ - .';
+
+  @override
+  String get lfnAuthNewApiUsername => '使用者名稱需為 3–20 位英文字母、數字或 _ - .';
+
+  @override
+  String get lfnAuthNewPassword => '密碼長度為 8–64 個字元。';
+
+  @override
+  String get lfnAuthInvalidToken => '請輸入有效的 NewAPI 系統存取權杖。';
+
+  @override
+  String get lfnAuthAlias => '請填寫原始電子郵件地址，不要使用別名。';
+
+  @override
+  String get lfnAuthDomain => '請使用此站台允許的電子郵件網域。';
+
+  @override
+  String get lfnAuthInvalidInvite => '請輸入有效的邀請碼，最長 32 個字元。';
+
+  @override
+  String get lfnAuthInvalidEmailCode => '請輸入有效的電子郵件驗證碼，過期後請重新取得。';
+
+  @override
+  String get lfnAuthInvalidSecondFactor =>
+      '請核對 6 位驗證碼，或輸入由字母、數字和連字號組成的 6–32 位復原碼。';
+
+  @override
+  String get lfnAuthExpired => '兩步驟驗證已過期，請重新登入。';
+
+  @override
+  String get lfnAuthRejected => '登入失敗，請核對帳號資訊後重試。';
+
+  @override
+  String get lfnAuthRegistrationError => '請核對註冊資訊；若帳號已存在，請直接登入。';
+
+  @override
+  String get lfnAuthSessionLimit => '帳號的登入工作階段已達上限，請稍後重試或聯絡站台管理員清除舊工作階段。';
+
+  @override
+  String get lfnAuthRetry => '請求過於頻繁，請稍後重試';
+
+  @override
+  String get lfnAuthUnavailable => '帳號驗證失敗，請檢查網路後重試。';
+
+  @override
+  String get lfnAuthUnconfirmed => '註冊結果尚未確認，請先嘗試登入再決定是否重新送出。';
+
+  @override
+  String get lfnModelsRetry => '暫無可用圖像模型，重新載入';
+
+  @override
+  String get lfnModelsSelect => '請選擇目前帳號可用的模型。';
+
+  @override
+  String get lfnPayAmbiguous =>
+      '本站可能從 AFF 切換到 NewAPI 扣費，已暫停提交。請聯絡網站管理員確認該帳號僅使用 AFF 結算。';
+
+  @override
+  String get lfnPayTitle => '確認 LFN 生圖';
+
+  @override
+  String get lfnPayEstimate => '單次請求預估';
+
+  @override
+  String get lfnPaySteps => '步';
+
+  @override
+  String get lfnPayPersonal => '個人餘額';
+
+  @override
+  String get lfnPayPackage => '圖包餘額';
+
+  @override
+  String get lfnPayNotice =>
+      '每批單獨確認。AFF 預估不鎖價，實際扣費以伺服器結算為準。提交後取消仍可能計費。結果不明時，請核對帳戶記錄再重試。';
+
+  @override
+  String get lfnPayUnavailable => '暫未取得 AFF 報價，請檢查模型、參數和錢包。';
+
+  @override
+  String get lfnPayInsufficient => '可用 AFF 不足，未切換到其他餘額。';
+
+  @override
+  String get lfnPayChanged => '報價已變更，請重新核對後提交。';
+
+  @override
+  String get lfnPayUnsupported => '目前 LFN 模型不支援此組合，請檢查參考圖、特效和單次出圖張數。';
+
+  @override
+  String get lfnPayCrop => '請關閉聚焦裁切，以保留完整的官方簽章原圖。';
+
+  @override
+  String get lfnPayUnknown => '未能確認已簽章的結果，未自動重試。請先檢查扣費記錄。';
+
+  @override
+  String get lfnPaySaveFailed => '原圖儲存失敗，請對現有圖片執行另存新檔，避免重複生圖。';
+
+  @override
+  String get lfnGallerySource => 'LFN 畫廊 (Love for NAI)';
+
+  @override
+  String get lfnGalleryGuest => 'LFN 訪客 · 登入';
+
+  @override
+  String get lfnGalleryRating => 'LFN 分級';
+
+  @override
+  String get lfnGalleryPolicy => '僅在本機篩選，仍遵循網站可見範圍。';
+
+  @override
+  String get lfnGallerySearch => '標題、作者或標籤';
+
+  @override
+  String get lfnGalleryBoard => '當期活動榜';
+
+  @override
+  String get lfnGalleryBrowse => '返回一般瀏覽';
+
+  @override
+  String get lfnGalleryNoEvents => '目前沒有進行中的活動';
+
+  @override
+  String get lfnGalleryNoBoard => '本活動暫無榜單';
+
+  @override
+  String get lfnGalleryPeriod => '週期';
+
+  @override
+  String get lfnGalleryEvent => '活動';
+
+  @override
+  String get lfnGalleryStandings => '分榜';
+
+  @override
+  String get lfnGalleryEnds => '截止';
+
+  @override
+  String get lfnGalleryFrozen => '已凍結';
+
+  @override
+  String get lfnGallerySettled => '已結算';
+
+  @override
+  String get lfnGalleryLegacy => '舊週榜指標';
+
+  @override
+  String get lfnGalleryRules => '計分規則';
+
+  @override
+  String get lfnGalleryReward => '獎勵級距';
+
+  @override
+  String get lfnGalleryAward => '獎位';
+
+  @override
+  String get lfnGalleryConsolation => '安慰獎';
+
+  @override
+  String get lfnGalleryUpdated => '榜單有更新 · 重新整理';
+
+  @override
+  String get lfnGalleryUnavailable => '作品暫時無法使用';
+
+  @override
+  String get lfnGalleryMasked => '受限內容 · 開啟詳情檢視';
+
+  @override
+  String get lfnGalleryLocked => '參數未公開';
+
+  @override
+  String get lfnGalleryPartial => '僅顯示已公開的部分提示詞';
+
+  @override
+  String get lfnGalleryLikes => '按讚';
+
+  @override
+  String get lfnGalleryUses => '匯入';
+
+  @override
+  String get lfnGalleryDownloads => '下載';
+
+  @override
+  String get lfnGalleryLocal => '本機收藏 · 僅目前身分';
+
+  @override
+  String get lfnArtifactsProtected => '此操作可能破壞 LFN 簽章。請使用「另存新檔」儲存已驗證的原件。';
+
+  @override
+  String get lfnArtifactsNoDerivative => '站點尚未提供此 LFN 圖片的簽章衍生證明，未建立移除參數的副本。';
+
+  @override
+  String get lfnArtifactsUnsupported =>
+      '請選擇每通道 8 位元以下（含）的靜態 PNG、JPEG 或 WebP 圖片，最大 32 MiB、16,777,216 像素。';
+
+  @override
+  String get lfnArtifactsRetryPublish => '請選擇 LFN 帳號，再核對原圖並重新點選上傳。';
+
+  @override
+  String get lfnArtifactsFailed => '影像操作失敗，請檢查原始檔案後重試。';
+
+  @override
+  String get lfnArtifactsVerify => '向 LFN 驗證原件？';
+
+  @override
+  String get lfnArtifactsSendOriginal =>
+      '將向下方站點傳送完整原圖（含內嵌提示詞和中繼資料）以核驗簽章。僅在驗證通過後另存原件。';
+
+  @override
+  String get lfnArtifactsUnverified =>
+      '未儲存檔案。請登入原始 LFN 站點驗證簽章，並在支援讀回的桌面位置另存原件。';
+
+  @override
+  String get lfnArtifactsBusy => '正在處理這張圖片，請稍候。';
+
+  @override
+  String get lfnTiledTitle => '分塊超解析';
+
+  @override
+  String get lfnTiledSignIn => '請切換至已登入的 LFN 帳號使用分塊超解析。';
+
+  @override
+  String get lfnTiledScale => '放大倍率';
+
+  @override
+  String get lfnTiledGrid => '分塊數';
+
+  @override
+  String get lfnTiledLayout =>
+      'LFN 以 1024 × 1024 逐塊繪製，每側最多參考 32 像素的相鄰內容，拼接時只保留核心區域。';
+
+  @override
+  String get lfnTiledSettings => '分塊繪製';
+
+  @override
+  String get lfnTiledConcurrency => '並行上限';
+
+  @override
+  String get lfnTiledSchedule => '雜訊排程固定為 native。實際並行數會依 LFN 目前容量下調。';
+
+  @override
+  String get lfnTiledSourceError => '請選擇可讀取的 PNG、JPEG 或 WebP 圖片。';
+
+  @override
+  String get lfnTiledGeometryError => '伺服器識別的尺寸有變化，請檢查圖片方向並重新選擇。';
+
+  @override
+  String get lfnTiledSizeError => '原件可能超出 25 MiB 驗證上限，請降低倍率或選擇較小的圖片。';
+
+  @override
+  String get lfnTiledModelError => '請選擇目前帳號可用的 LFN 圖像模型。';
+
+  @override
+  String get lfnTiledSeedError =>
+      '請輸入 −9007199254740991 至 9007199254740991 的整數，或留空。';
+
+  @override
+  String get lfnTiledCapacityError => '目前模型及步數暫無可用容量，請稍後重試。';
+
+  @override
+  String get lfnTiledReview => '查看費用';
+
+  @override
+  String get lfnTiledEstimate => '預估費用';
+
+  @override
+  String get lfnTiledConfirm => '確認並開始';
+
+  @override
+  String get lfnTiledApproval =>
+      '原圖及提示詞會傳送至 LFN。此為目前費率估算，不鎖價。每塊單獨計費，取消後已完成的分塊仍會計費。';
+
+  @override
+  String get lfnTiledPersonal => '個人餘額';
+
+  @override
+  String get lfnTiledPackage => '圖包折抵';
+
+  @override
+  String get lfnTiledBalanceError => 'AFF 餘額不足，未提交任務。';
+
+  @override
+  String get lfnTiledPricingError => '費率或餘額尚未核實，請重新查看費用。';
+
+  @override
+  String get lfnTiledPriceChanged => '送出前費用估算已變動，請重新確認。';
+
+  @override
+  String get lfnTiledUpload => '正在準備原圖';
+
+  @override
+  String get lfnTiledSubmitting => '正在送出任務';
+
+  @override
+  String get lfnTiledQueued => '正在 LFN 排隊';
+
+  @override
+  String get lfnTiledRunning => '正在繪製分塊';
+
+  @override
+  String get lfnTiledFailedCount => '失敗';
+
+  @override
+  String get lfnTiledRetrying => '重試中';
+
+  @override
+  String get lfnTiledCancelling => '正在確認取消結果';
+
+  @override
+  String get lfnTiledDownload => '正在下載原件';
+
+  @override
+  String get lfnTiledSaving => '正在驗證並儲存原件';
+
+  @override
+  String get lfnTiledAck => '正在確認交付';
+
+  @override
+  String get lfnTiledSaved => '已驗證並將原件儲存至本機圖庫';
+
+  @override
+  String get lfnTiledInterrupted => '任務已中斷，請核對進度後再續作。';
+
+  @override
+  String get lfnTiledCancelJob => '取消任務';
+
+  @override
+  String get lfnTiledCancelled => '任務已取消，已完成的分塊仍可能計費。';
+
+  @override
+  String get lfnTiledRecovery => '上次任務';
+
+  @override
+  String get lfnTiledReattach => '重新連線';
+
+  @override
+  String get lfnTiledResume => '核對剩餘分塊並續作';
+
+  @override
+  String get lfnTiledRetrySave => '只重試交付';
+
+  @override
+  String get lfnTiledForget => '移除本機記錄';
+
+  @override
+  String get lfnTiledForgetWarning =>
+      '移除記錄後本機將失去復原入口。這不會停止伺服器任務或取消扣款，重新送出會另行計費。';
+
+  @override
+  String get lfnTiledWindow => '復原期限通常從送出起算 3 分鐘。重新連線不會建立新任務。';
+
+  @override
+  String get lfnTiledExpired => '伺服器任務或原圖已失效，請檢查圖庫及帳單後再開始新任務。';
+
+  @override
+  String get lfnTiledUncertain => '任務狀態尚未確認，請先重新連線核對，以免重複計費。';
+
+  @override
+  String get lfnTiledSaveError => '原件交付未完成，請檢查圖庫目錄後只重試交付，無需重新繪製。';
+
+  @override
+  String get lfnTiledBusy => '已有分塊任務在處理，請重新整理查看狀態。';
+
+  @override
+  String get lfnTiledError => '操作失敗，請檢查連線後重試。';
+
+  @override
+  String get lfnAgentDraftLimit => '每則草稿的圖片總量上限為 64 MiB。';
+
+  @override
+  String get lfnAgentPrepareFailed => '圖片準備失敗，草稿已保留。';
+
+  @override
+  String get lfnAgentModelSearch => '搜尋模型名稱或 ID';
+
+  @override
+  String get lfnAgentModelHelp => '在「整合 → 模型服務」中管理繫結。';
+
+  @override
+  String get lfnAgentRouting => '為各項任務選擇模型。在「模型服務」中管理任務繫結。';
+
+  @override
+  String get lfnAgentBindTasks => '將此服務繫結至任務';
+
+  @override
+  String get lfnAgentBindHelp => '選擇任務和模型，僅更新該任務的繫結。';
+
+  @override
+  String get lfnAgentBindModel => '繫結模型';
+
+  @override
+  String get lfnAgentBindFailed => '繫結未儲存，請檢查目前的服務後再試。';
+
+  @override
+  String get lfnAgentBindDone => '任務繫結已儲存。';
+
+  @override
+  String get lfnAgentTiled => 'LFN 分塊超解析度';
+
+  @override
+  String get lfnAgentUpload =>
+      '將此原圖上傳到 LFN 分塊重繪，並把驗證簽章後的原件儲存到本機圖庫？取消時已完成的部分仍可能計費。';
+
+  @override
+  String get lfnAgentRequests => '分塊請求數';
+
+  @override
+  String get lfnAgentCharge => '預估總費用';
+
+  @override
+  String get lfnAgentPackage => '方案';
+
+  @override
+  String get lfnAgentPersonal => '個人';
+
+  @override
+  String get lfnAgentApprove => '確認本次';
+
+  @override
+  String get lfnAgentNoBinding => '尚無可用的繫結模型。開啟「模型服務」，選擇已啟用的服務，再按「將此服務繫結至任務」。';
+
+  @override
+  String get lfnCreatorTitle => 'LFN 創作者工作臺';
+
+  @override
+  String get lfnCreatorLogin => '請登入 LFN。投稿前需重新開啟原圖。';
+
+  @override
+  String get lfnCreatorMine => '我的發布';
+
+  @override
+  String get lfnCreatorEvents => '活動投稿';
+
+  @override
+  String get lfnCreatorAnalytics => '資料分析';
+
+  @override
+  String get lfnCreatorCount => '投稿總數';
+
+  @override
+  String get lfnCreatorLikes => '獲讚';
+
+  @override
+  String get lfnCreatorUses => '匯入與參考';
+
+  @override
+  String get lfnCreatorDownloads => '下載';
+
+  @override
+  String get lfnCreatorPending => '等待審核';
+
+  @override
+  String get lfnCreatorApproved => '已通過';
+
+  @override
+  String get lfnCreatorRejected => '未通過';
+
+  @override
+  String get lfnCreatorWithdrawn => '已撤回';
+
+  @override
+  String get lfnCreatorUnknown => '暫無此資料';
+
+  @override
+  String get lfnCreatorEmpty => '暫無符合條件的紀錄';
+
+  @override
+  String get lfnCreatorRefresh => '投稿更新於';
+
+  @override
+  String get lfnCreatorWithdraw => '撤回投稿';
+
+  @override
+  String get lfnCreatorWithdrawInfo => '撤回將終止審核或從畫廊下架這件作品。';
+
+  @override
+  String get lfnCreatorResubmit => '重新送審';
+
+  @override
+  String get lfnCreatorNote => '審核備註（最多 500 字元）';
+
+  @override
+  String get lfnCreatorEdit => '修改公開方式';
+
+  @override
+  String get lfnCreatorEditInfo => '站點將重新編碼圖片並送審，活動舊成績不帶入新榜單。';
+
+  @override
+  String get lfnCreatorPreserve => '修改公開方式會重新編碼原圖，已停用此操作。';
+
+  @override
+  String get lfnCreatorMasked => '畫廊設定已隱藏預覽';
+
+  @override
+  String get lfnCreatorMatch => '可能符合條件，是否入榜取決於審核與活動規則。';
+
+  @override
+  String get lfnCreatorRequirements => '投稿條件';
+
+  @override
+  String get lfnCreatorAllTags => '全部必選標籤';
+
+  @override
+  String get lfnCreatorAnyTags => '至少選擇一個標籤';
+
+  @override
+  String get lfnCreatorExclude => '排除標籤';
+
+  @override
+  String get lfnCreatorEnds => '截至';
+
+  @override
+  String get lfnCreatorRank => '我的名次';
+
+  @override
+  String get lfnCreatorNotRanked => '本頁未找到你的作品，請查看其他頁及審核狀態。';
+
+  @override
+  String get lfnCreatorUnconfirmed => '作品 ID 符合，投稿版本待確認。';
+
+  @override
+  String get lfnCreatorScore => '分數';
+
+  @override
+  String get lfnCreatorAward => '獎位';
+
+  @override
+  String get lfnCreatorExpected => '榜單獎勵（非實收）';
+
+  @override
+  String get lfnCreatorFrozen => '已凍結';
+
+  @override
+  String get lfnCreatorClosed => '已結算';
+
+  @override
+  String get lfnCreatorRunning => '進行中';
+
+  @override
+  String get lfnCreatorPaused => '已暫停';
+
+  @override
+  String get lfnCreatorUpcoming => '未開始';
+
+  @override
+  String get lfnCreatorEnded => '已結束';
+
+  @override
+  String get lfnCreatorSettlement => '待結算';
+
+  @override
+  String get lfnCreatorGranted => '已發放';
+
+  @override
+  String get lfnCreatorGrantPending => '待發放';
+
+  @override
+  String get lfnCreatorGrantFailed => '發放失敗';
+
+  @override
+  String get lfnCreatorLegacy => '舊版週榜計分';
+
+  @override
+  String get lfnCreatorTop => '作品前十';
+
+  @override
+  String get lfnCreatorUnavailable => '匯入與參考按操作次數統計，不是人數。站點暫無收藏人數、瀏覽量和分潤資料。';
+
+  @override
+  String get lfnCreatorAssets => '資產';
+
+  @override
+  String get lfnCreatorBalance => '個人餘額';
+
+  @override
+  String get lfnCreatorPackage => '圖包餘額';
+
+  @override
+  String get lfnCreatorPackageRate => '單個圖包規格';
+
+  @override
+  String get lfnCreatorTotal => '總餘額';
+
+  @override
+  String get lfnCreatorNewApi => 'NewAPI 餘額 / 已用';
+
+  @override
+  String get lfnCreatorRewards => '累計創作獎勵';
+
+  @override
+  String get lfnCreatorRecent => '最近 100 筆 AFF 流水中的創作獎勵';
+
+  @override
+  String get lfnCreatorUsage => '消費帳單 · 近 7 天';
+
+  @override
+  String get lfnCreatorLimited => '上游紀錄可能不完整。';
+
+  @override
+  String get lfnCreatorLocal => '本機圖片';
+
+  @override
+  String get lfnCreatorOther => '其他來源';
+
+  @override
+  String get lfnCreatorHistory => '我的 LFN 歷史';
+
+  @override
+  String get lfnCreatorWork => '作品資訊';
+
+  @override
+  String get lfnCreatorName => '作品名';
+
+  @override
+  String get lfnCreatorAuthor => '作者署名';
+
+  @override
+  String get lfnCreatorRating => '內容分級';
+
+  @override
+  String get lfnCreatorGeneral => '全年齡';
+
+  @override
+  String get lfnCreatorTags => '最多 40 個標籤，逗號分隔。年齡限制請使用內容分級。';
+
+  @override
+  String get lfnCreatorMode => '提示詞公開方式';
+
+  @override
+  String get lfnCreatorHidden => '不公開';
+
+  @override
+  String get lfnCreatorNone => '無原資料';
+
+  @override
+  String get lfnCreatorFull => '全部公開';
+
+  @override
+  String get lfnCreatorPartial => '部分公開';
+
+  @override
+  String get lfnCreatorLock => '按讚後可見參數';
+
+  @override
+  String get lfnCreatorUpscaled => '作品已超解析';
+
+  @override
+  String get lfnCreatorProof => '附加活動驗證原圖（私密）';
+
+  @override
+  String get lfnCreatorProofInfo => '站點將私密儲存校驗原圖，依所選公開方式使用其中的生成參數。';
+
+  @override
+  String get lfnCreatorSigned =>
+      '為避免重新編碼，簽名或來源未確認的原件須含可讀 NAI 參數、全部公開、不設按讚鎖且不附校驗圖。';
+
+  @override
+  String get lfnCreatorConfirm => '確認送審內容';
+
+  @override
+  String get lfnCreatorSubmit => '提交審核';
+
+  @override
+  String get lfnCreatorSubmitted => '已提交審核';
+
+  @override
+  String get lfnCreatorConsent => '將向下列帳號所在站點傳送原件及內嵌資料。審核通過後，畫廊依所選方式公開參數。';
+
+  @override
+  String get lfnCreatorVerify => '送審前還會將簽名原件回傳該站點驗簽。';
+
+  @override
+  String get lfnCreatorHistoryConsent => '站點將從目前帳號選取的生成歷史投稿。';
+
+  @override
+  String get lfnCreatorFullWarn => '所有原始參數都可能公開，包括此處未顯示的內容。';
+
+  @override
+  String get lfnCreatorClean => '站點會重新編碼畫廊副本，本機原圖保持不變。';
+
+  @override
+  String get lfnCreatorInvalidTitle => '作品名須為 1–500 個字元。';
+
+  @override
+  String get lfnCreatorInvalidAuthor => '作者署名須為 1–80 個字元。';
+
+  @override
+  String get lfnCreatorInvalidMedia =>
+      '請選擇不超過 20 MiB、8000 萬像素的 PNG 或 JPEG 靜態圖片。';
+
+  @override
+  String get lfnCreatorInvalidRating => '請選擇內容分級。';
+
+  @override
+  String get lfnCreatorInvalidTags => '請檢查標籤數量，移除禁用及分級標籤。';
+
+  @override
+  String get lfnCreatorInvalidProof => '校驗圖需含可讀 NAI 參數，並符合開放原圖校驗的活動。';
+
+  @override
+  String get lfnCreatorInvalidDisclosure => '請選擇要公開的原文，或變更公開方式。';
+
+  @override
+  String get lfnCreatorTooLarge => '投稿超過伺服器大小上限。';
+
+  @override
+  String get lfnCreatorPixelLimit => '需重新編碼的投稿上限為 16,777,216 像素。';
+
+  @override
+  String get lfnCreatorFailed => '請求失敗，請檢查連線後重試。';
+
+  @override
+  String get lfnCreatorStale => '帳號或作品已變更，請重新整理後再次核對。';
+
+  @override
+  String get lfnCreatorUnknownResult => '操作結果待確認，請先重新整理「我的發布」核實，再決定是否重試。';
+
+  @override
+  String get lfnCreatorVerifyFailed => '原件驗簽失敗，未提交投稿。';
+
+  @override
+  String get lfnCreatorBadRequest => '請檢查作品、分級、標籤與公開方式。';
+
+  @override
+  String get lfnCreatorRate => '請求頻繁，請稍後再試。';
+
+  @override
+  String get lfnPresetsTitle => '浮水印預設';
+
+  @override
+  String get lfnPresetsManage => '管理預設和圖層';
+
+  @override
+  String get lfnPresetsActive => '目前預設';
+
+  @override
+  String get lfnPresetsLocal => '預設和標誌僅儲存在本機。雲端同步仍只備份舊版設定。';
+
+  @override
+  String get lfnPresetsNew => '從預設範本新增';
+
+  @override
+  String get lfnPresetsName => '預設名稱';
+
+  @override
+  String get lfnPresetsInvalidName => '請輸入不重複的非空名稱。';
+
+  @override
+  String get lfnPresetsSaveAs => '另存為…';
+
+  @override
+  String get lfnPresetsSave => '儲存預設';
+
+  @override
+  String get lfnPresetsDuplicate => '複製';
+
+  @override
+  String get lfnPresetsDirty => '切換預設前要儲存變更嗎？';
+
+  @override
+  String get lfnPresetsDiscard => '捨棄變更';
+
+  @override
+  String get lfnPresetsError => '預設儲存失敗，請重新開啟編輯器再試。';
+
+  @override
+  String get lfnPresetsResetLast => '重設最後一份預設並清除其中的圖層嗎？';
+
+  @override
+  String get lfnPresetsProtected => '此圖受保護或來源未確定。請在獨立範例圖上預覽浮水印。';
+
+  @override
+  String get lfnPresetsLayers => '圖層（由底至頂）';
+
+  @override
+  String get lfnPresetsAddText => '新增文字';
+
+  @override
+  String get lfnPresetsAddLogo => '新增標誌';
+
+  @override
+  String get lfnPresetsHide => '隱藏圖層';
+
+  @override
+  String get lfnPresetsForward => '上移一層';
+
+  @override
+  String get lfnPresetsBackward => '下移一層';
+
+  @override
+  String get lfnPresetsReorder => '拖曳排序';
+
+  @override
+  String get lfnPresetsGroup => '組合圖層';
+
+  @override
+  String get lfnPresetsGroupAnchor => '選取的圖層作為群組錨點。拖曳任一成員可移動整組。';
+
+  @override
+  String get lfnPresetsGap => '群組間距';
+
+  @override
+  String get lfnPresetsUngroup => '取消組合';
+
+  @override
+  String get lfnPresetsRedo => '重做';
+
+  @override
+  String get lfnPresetsGenerated => '生成後另存浮水印副本';
+
+  @override
+  String get lfnPresetsGeneratedHint =>
+      '僅在此裝置生效。保留原圖，並用目前預設另存一份副本。LFN 和受保護影像除外。';
+
+  @override
   String get sidebarSort_title => '排序方式';
 
   @override
@@ -15958,10 +17783,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get generation_enhancementFinalizing => '合成並編碼影像…';
 
   @override
-  String get app_title => 'NAI 啟動器';
+  String get app_title => 'LFN（Love for NAI）官方啟動器';
 
   @override
-  String get app_subtitle => 'NovelAI 第三方客戶端';
+  String get app_subtitle => 'LFN 原生創作工具 · NovelAI 第三方客戶端';
+
+  @override
+  String get settings_lfnRoadmap =>
+      '登入 LFN 後即可生圖、使用分塊超解析，並在 LFN 創作者工作臺管理投稿。在線上畫廊選擇「LFN 畫廊 (Love for NAI)」可查看當期活動榜。';
 
   @override
   String get desktopWindow_minimize => '最小化';
@@ -16286,7 +18115,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get auth_loginFailed => '登入失敗';
 
   @override
-  String get auth_loginTip => '使用你的 NovelAI 賬戶登入\n所有資料僅儲存在本地裝置';
+  String get auth_loginTip => 'LFN 與 NovelAI 的帳號和餘額彼此獨立。\n略過登入也能使用本機圖庫。';
 
   @override
   String get auth_emailRequired => '請輸入郵箱';
@@ -16570,7 +18399,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settings_aboutApplicationSection => '應用資訊';
 
   @override
-  String get settings_aboutUpdatesSection => '更新';
+  String get settings_aboutUpdatesSection => 'LFN 版本更新';
 
   @override
   String get settings_aboutResourcesSection => '專案資源';
@@ -16897,7 +18726,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settings_openSource => '開源專案';
 
   @override
-  String get settings_openSourceSubtitle => '檢視原始碼和文件';
+  String get settings_openSourceSubtitle =>
+      '在 GitHub 檢視 LFN 啟動器，以 Aaalice233 與貢獻者的 NAI Launcher（MIT）為基礎。';
 
   @override
   String get settings_fileLogging => '記錄應用日誌';
@@ -24724,6 +26554,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get shortcut_action_copy_image => '複製影象';
 
   @override
+  String get detail_exportCleanCopy => '建立無中繼資料副本';
+
+  @override
+  String get detail_publishLfn => '上傳至 LFN 畫廊';
+
+  @override
   String get shortcut_action_fullscreen_preview => '全屏預覽';
 
   @override
@@ -26552,7 +28388,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settings_copyDragWatermarkSubtitle =>
-      '使用已儲存的預設浮水印方案。添加浮水印不會清除後設資料；如需清除，請開啟上方「複製/拖拽時移除全部後設資料」。';
+      '僅為符合條件的副本加上目前的浮水印，略過 LFN 和來源未確定的影像。加上浮水印不會清除中繼資料；如需清除，請另行開啟上方的移除選項。';
 
   @override
   String get settings_stripMetadataTitle => '複製/拖拽時移除全部後設資料';
@@ -30955,7 +32791,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get watermark_systemGalleryExportFailed =>
-      '副本已儲存在 Aaalice 中，但無法加入系統圖庫。';
+      '副本已儲存在啟動器的本機圖庫中，但未能加入系統相簿。';
 
   @override
   String get watermark_galleryRefreshFailed => '副本已儲存，但圖庫無法重新整理；重新開啟圖庫即可重試。';

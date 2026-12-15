@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'image_viewport_surface.dart';
 import '../../adaptive/interaction_policy.dart';
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../themes/theme_extension.dart';
 import 'animated_favorite_button.dart';
@@ -50,6 +51,9 @@ class ImageCardSurface extends StatelessWidget {
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final interaction = context.interactionPolicy;
     final pinnedIds = capabilities.pinnedHoverActions;
+    final protected =
+        data.imageContent == null &&
+        LfnImageContainer.inspect(data.imageBytes!).hasMarker;
     final hoverActions = capabilities.showHoverActionBar
         ? actions
               .where(
@@ -116,7 +120,14 @@ class ImageCardSurface extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               RepaintBoundary(
-                child: data.imageContent ?? _completedImage(theme),
+                child:
+                    data.imageContent ??
+                    (protected
+                        ? Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: _completedImage(theme, fit: BoxFit.contain),
+                          )
+                        : _completedImage(theme)),
               ),
               _DragPreparationOverlay(data: data, controller: controller),
               if (controller.isHovering && capabilities.enableGlossEffect)
@@ -270,11 +281,11 @@ class ImageCardSurface extends StatelessWidget {
     );
   }
 
-  Widget _completedImage(ThemeData theme) {
+  Widget _completedImage(ThemeData theme, {BoxFit fit = BoxFit.cover}) {
     return DecodedMemoryImage(
       key: const ValueKey('selectable-image-content'),
       bytes: data.imageBytes!,
-      fit: BoxFit.cover,
+      fit: fit,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
           _composeCompletedImage(
             theme: theme,

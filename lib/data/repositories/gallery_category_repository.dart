@@ -572,21 +572,32 @@ class GalleryCategoryRepository {
   ) async {
     final directory = Directory(root);
     if (!await directory.exists()) return existing;
-    final paths = <String, String>{};
-    final incomplete = <String>{};
-    final counts = GalleryFolderCounts();
+    final snapshot = GalleryDirectorySnapshot(root);
     await _images.list(
       directory,
-      onDirectory: (folder, direct) {
-        counts.addToFolder(folder.path, direct);
-        if (p.equals(root, folder.path)) return;
-        final path = p.relative(folder.path, from: root);
-        paths[_normalizeCategoryPath(path)] = path;
-      },
-      onIncompleteDirectory: (folder) => incomplete.add(
-        _normalizeCategoryPath(p.relative(folder.path, from: root)),
-      ),
+      onDirectory: snapshot.record,
+      onIncompleteDirectory: snapshot.skip,
     );
+    return syncFromSnapshot(snapshot, existing);
+  }
+
+  Future<List<GalleryCategory>> syncFromSnapshot(
+    GalleryDirectorySnapshot snapshot,
+    List<GalleryCategory> existing,
+  ) async {
+    final root = snapshot.root;
+    final paths = <String, String>{};
+    final incomplete = {
+      for (final folder in snapshot.incomplete)
+        _normalizeCategoryPath(p.relative(folder, from: root)),
+    };
+    final counts = GalleryFolderCounts();
+    snapshot.directCounts.forEach((folder, direct) {
+      counts.addToFolder(folder, direct);
+      if (p.equals(root, folder)) return;
+      final path = p.relative(folder, from: root);
+      paths[_normalizeCategoryPath(path)] = path;
+    });
 
     bool isIncomplete(String key) =>
         incomplete.any((folder) => key == folder || key.startsWith('$folder/'));
