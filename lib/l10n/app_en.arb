@@ -1292,12 +1292,6 @@
     }
   },
   "image_copiedToClipboard": "Copied to clipboard",
-  "image_copyFailed": "Copy failed: {error}",
-  "@image_copyFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
 
   "config_newPreset": "New Preset",
   "config_deletePreset": "Delete Preset",
@@ -3812,16 +3806,13 @@
     }
   },
   "promptAssistant_taskRouting": "Task Routing",
-  "promptAssistant_taskRoutingSubtitle": "Bind optimize, translate, reverse prompt, and character replacement to different providers and models",
   "promptAssistant_taskRouteTitle": "{title} Task",
   "@promptAssistant_taskRouteTitle": {
     "placeholders": {
       "title": {}
     }
   },
-  "promptAssistant_provider": "Provider",
   "promptAssistant_model": "Model",
-  "promptAssistant_noModelsPullFirst": "No models yet. Add some in Model services first",
   "settings_modelServices": "Model services",
   "modelServices_searchProviders": "Search providers",
   "modelServices_noProviderMatches": "No matching providers",
@@ -7253,8 +7244,6 @@
   "@image_savedAsToChosenFolder": {"placeholders":{"count":{"type":"int"}}},
   "image_savedAsPartial": "Saved {saved}, {failed} failed: {error}",
   "@image_savedAsPartial": {"placeholders":{"saved":{"type":"int"},"failed":{"type":"int"},"error":{}}},
-  "image_shareFailed": "Share failed: {error}",
-  "@image_shareFailed": {"placeholders":{"error":{}}},
   "onlineGallery_savedFiles": "Saved {count} files",
   "@onlineGallery_savedFiles": {"placeholders":{"count":{"type":"int"}}},
   "statistics_exportJsonHint": "Exports all calculated statistics and distributions as structured JSON.",
@@ -7497,8 +7486,6 @@
   "agentSettings_floatingWindow": "Show chat in a floating window",
   "agentSettings_floatingWindowDescription": "The floating window stays on every page and can be moved and resized; the right panel then shows only history.",
   "agentSettings_chatModel": "Chat model",
-  "agentSettings_providerModel": "Provider / model",
-  "agentSettings_modelManagedInIntegrations": "Providers, API keys, and models are managed in Integrations > Model services.",
   "agentSettings_manageProviders": "Manage providers",
   "agentSettings_noModel": "No chat model is available. Add a provider and its models in Integrations > Model services first.",
   "agentSettings_pendingMatch": "pending match",
@@ -7609,7 +7596,6 @@
   "settings_watermarkEnable": "Enable watermark tool",
   "settings_watermarkPreserveMetadata": "Keep metadata in watermark copies",
   "settings_watermarkPreserveMetadataHint": "Off removes PNG text, EXIF, NovelAI stealth data, prompts, and seeds. On safely writes supported source metadata into the new PNG.",
-  "settings_watermarkEditDefault": "Edit default watermark",
   "settings_watermarkCreateFromImage": "Choose an image and create a watermarked copy…",
   "settings_watermarkLayoutByOrientation": "Remember layouts by image orientation",
   "settings_watermarkLayoutByOrientationHint": "Share text and style, but keep separate portrait, square, and landscape placement.",
@@ -7667,7 +7653,6 @@
   "watermark_metadataRemoved": "Metadata will be removed according to Safety & Sharing settings.",
   "watermark_metadataPreserved": "Supported source metadata will be written into the new copy.",
   "watermark_setDefault": "Set as default",
-  "watermark_defaultSaved": "Default watermark updated",
   "watermark_saveCopy": "Save copy",
   "watermark_saving": "Rendering full-resolution image…",
   "watermark_saved": "Watermarked copy saved",

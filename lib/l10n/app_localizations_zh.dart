@@ -3188,11 +3188,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get image_copiedToClipboard => '已复制到剪贴板';
 
   @override
-  String image_copyFailed(Object error) {
-    return '复制失败: $error';
-  }
-
-  @override
   String get config_newPreset => '新建预设';
 
   @override
@@ -8252,21 +8247,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get promptAssistant_taskRouting => '任务路由';
 
   @override
-  String get promptAssistant_taskRoutingSubtitle => '优化、翻译、反推、角色替换可绑定不同服务商和模型';
-
-  @override
   String promptAssistant_taskRouteTitle(Object title) {
     return '$title任务';
   }
 
   @override
-  String get promptAssistant_provider => '服务商';
-
-  @override
   String get promptAssistant_model => '模型';
-
-  @override
-  String get promptAssistant_noModelsPullFirst => '暂无模型，请先在模型服务中添加';
 
   @override
   String get settings_modelServices => '模型服务';
@@ -14690,11 +14676,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String image_shareFailed(Object error) {
-    return '分享失败: $error';
-  }
-
-  @override
   String onlineGallery_savedFiles(int count) {
     return '已保存 $count 个文件';
   }
@@ -15436,13 +15417,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentSettings_chatModel => '聊天模型';
 
   @override
-  String get agentSettings_providerModel => '供应商 / 模型';
-
-  @override
-  String get agentSettings_modelManagedInIntegrations =>
-      '服务商、API 密钥和模型在“集成 → 模型服务”中管理。';
-
-  @override
   String get agentSettings_manageProviders => '管理服务商';
 
   @override
@@ -15765,9 +15739,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '关闭时清除 PNG 文本、EXIF、NovelAI 隐写数据、提示词和种子；开启时把原图中受支持的元数据安全写入新 PNG。';
 
   @override
-  String get settings_watermarkEditDefault => '编辑默认水印';
-
-  @override
   String get settings_watermarkCreateFromImage => '选择图片并创建水印副本…';
 
   @override
@@ -15940,9 +15911,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get watermark_setDefault => '设为默认';
-
-  @override
-  String get watermark_defaultSaved => '默认水印已更新';
 
   @override
   String get watermark_saveCopy => '保存副本';
@@ -19998,11 +19966,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get image_copiedToClipboard => '已複製到剪貼簿';
-
-  @override
-  String image_copyFailed(Object error) {
-    return '複製失敗: $error';
-  }
 
   @override
   String get config_newPreset => '新建預設';
@@ -25064,21 +25027,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get promptAssistant_taskRouting => '任務路由';
 
   @override
-  String get promptAssistant_taskRoutingSubtitle => '最佳化、翻譯、反推、角色替換可繫結不同服務商和模型';
-
-  @override
   String promptAssistant_taskRouteTitle(Object title) {
     return '$title任務';
   }
 
   @override
-  String get promptAssistant_provider => '服務商';
-
-  @override
   String get promptAssistant_model => '模型';
-
-  @override
-  String get promptAssistant_noModelsPullFirst => '暫無模型，請先在模型服務中新增';
 
   @override
   String get settings_modelServices => '模型服務';
@@ -31502,11 +31456,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String image_shareFailed(Object error) {
-    return '分享失敗: $error';
-  }
-
-  @override
   String onlineGallery_savedFiles(int count) {
     return '已儲存 $count 個檔案';
   }
@@ -32249,13 +32198,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get agentSettings_chatModel => '聊天模型';
 
   @override
-  String get agentSettings_providerModel => '供應商 / 模型';
-
-  @override
-  String get agentSettings_modelManagedInIntegrations =>
-      '服務商、API 金鑰與模型在「整合 → 模型服務」中管理。';
-
-  @override
   String get agentSettings_manageProviders => '管理供應商';
 
   @override
@@ -32578,9 +32520,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '關閉時清除 PNG 文字、EXIF、NovelAI 隱寫資料、提示詞和種子；開啟時把原圖中支援的中繼資料安全寫入新 PNG。';
 
   @override
-  String get settings_watermarkEditDefault => '編輯預設浮水印';
-
-  @override
   String get settings_watermarkCreateFromImage => '選擇圖片並建立浮水印副本…';
 
   @override
@@ -32753,9 +32692,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get watermark_setDefault => '設為預設';
-
-  @override
-  String get watermark_defaultSaved => '預設浮水印已更新';
 
   @override
   String get watermark_saveCopy => '儲存副本';

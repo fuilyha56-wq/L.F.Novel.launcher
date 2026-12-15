@@ -1205,7 +1205,6 @@
   "image_imageSaved": "圖片已儲存到: {path}",
   "image_saveFailed": "儲存失敗: {error}",
   "image_copiedToClipboard": "已複製到剪貼簿",
-  "image_copyFailed": "複製失敗: {error}",
   "config_newPreset": "新建預設",
   "config_deletePreset": "刪除預設",
   "img2img_title": "圖生圖",
@@ -3842,16 +3841,13 @@
     }
   },
   "promptAssistant_taskRouting": "任務路由",
-  "promptAssistant_taskRoutingSubtitle": "最佳化、翻譯、反推、角色替換可繫結不同服務商和模型",
   "promptAssistant_taskRouteTitle": "{title}任務",
   "@promptAssistant_taskRouteTitle": {
     "placeholders": {
       "title": {}
     }
   },
-  "promptAssistant_provider": "服務商",
   "promptAssistant_model": "模型",
-  "promptAssistant_noModelsPullFirst": "暫無模型，請先在模型服務中新增",
   "settings_modelServices": "模型服務",
   "modelServices_searchProviders": "搜尋服務商",
   "modelServices_noProviderMatches": "沒有符合的服務商",
@@ -6709,11 +6705,6 @@
       "steps": {}
     }
   },
-  "@image_copyFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "@image_imageSaved": {
     "placeholders": {
       "path": {}
@@ -7571,8 +7562,6 @@
   "@image_savedAsToChosenFolder": {"placeholders":{"count":{"type":"int"}}},
   "image_savedAsPartial": "已儲存 {saved} 張，{failed} 張失敗：{error}",
   "@image_savedAsPartial": {"placeholders":{"saved":{"type":"int"},"failed":{"type":"int"},"error":{}}},
-  "image_shareFailed": "分享失敗: {error}",
-  "@image_shareFailed": {"placeholders":{"error":{}}},
   "onlineGallery_savedFiles": "已儲存 {count} 個檔案",
   "@onlineGallery_savedFiles": {"placeholders":{"count":{"type":"int"}}},
   "statistics_exportJsonHint": "將全部統計結果和分佈資料匯出為結構化 JSON。",
@@ -7815,8 +7804,6 @@
   "agentSettings_floatingWindow": "以浮窗顯示聊天",
   "agentSettings_floatingWindowDescription": "浮窗常駐所有頁面，可拖曳並調整大小；開啟後右欄只顯示歷史。",
   "agentSettings_chatModel": "聊天模型",
-  "agentSettings_providerModel": "供應商 / 模型",
-  "agentSettings_modelManagedInIntegrations": "服務商、API 金鑰與模型在「整合 → 模型服務」中管理。",
   "agentSettings_manageProviders": "管理供應商",
   "agentSettings_noModel": "沒有可用的聊天模型。請先在「整合 → 模型服務」中新增服務商與模型。",
   "agentSettings_pendingMatch": "待配對",
@@ -7927,7 +7914,6 @@
   "settings_watermarkEnable": "啟用浮水印工具",
   "settings_watermarkPreserveMetadata": "浮水印副本保留中繼資料",
   "settings_watermarkPreserveMetadataHint": "關閉時清除 PNG 文字、EXIF、NovelAI 隱寫資料、提示詞和種子；開啟時把原圖中支援的中繼資料安全寫入新 PNG。",
-  "settings_watermarkEditDefault": "編輯預設浮水印",
   "settings_watermarkCreateFromImage": "選擇圖片並建立浮水印副本…",
   "settings_watermarkLayoutByOrientation": "依圖片方向分別記憶版面",
   "settings_watermarkLayoutByOrientationHint": "文字和樣式共用，直向、方形與橫向圖片分別儲存位置。",
@@ -7985,7 +7971,6 @@
   "watermark_metadataRemoved": "將依「安全性與分享」設定清除副本中繼資料。",
   "watermark_metadataPreserved": "會把原圖中支援的中繼資料寫入新副本。",
   "watermark_setDefault": "設為預設",
-  "watermark_defaultSaved": "預設浮水印已更新",
   "watermark_saveCopy": "儲存副本",
   "watermark_saving": "正在渲染原始解析度圖片…",
   "watermark_saved": "浮水印副本已儲存",

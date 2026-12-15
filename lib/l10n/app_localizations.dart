@@ -6072,12 +6072,6 @@ abstract class AppLocalizations {
   /// **'Copied to clipboard'**
   String get image_copiedToClipboard;
 
-  /// No description provided for @image_copyFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy failed: {error}'**
-  String image_copyFailed(Object error);
-
   /// No description provided for @config_newPreset.
   ///
   /// In en, this message translates to:
@@ -15283,35 +15277,17 @@ abstract class AppLocalizations {
   /// **'Task Routing'**
   String get promptAssistant_taskRouting;
 
-  /// No description provided for @promptAssistant_taskRoutingSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Bind optimize, translate, reverse prompt, and character replacement to different providers and models'**
-  String get promptAssistant_taskRoutingSubtitle;
-
   /// No description provided for @promptAssistant_taskRouteTitle.
   ///
   /// In en, this message translates to:
   /// **'{title} Task'**
   String promptAssistant_taskRouteTitle(Object title);
 
-  /// No description provided for @promptAssistant_provider.
-  ///
-  /// In en, this message translates to:
-  /// **'Provider'**
-  String get promptAssistant_provider;
-
   /// No description provided for @promptAssistant_model.
   ///
   /// In en, this message translates to:
   /// **'Model'**
   String get promptAssistant_model;
-
-  /// No description provided for @promptAssistant_noModelsPullFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'No models yet. Add some in Model services first'**
-  String get promptAssistant_noModelsPullFirst;
 
   /// No description provided for @settings_modelServices.
   ///
@@ -26678,12 +26654,6 @@ abstract class AppLocalizations {
   /// **'Saved {saved}, {failed} failed: {error}'**
   String image_savedAsPartial(int saved, int failed, Object error);
 
-  /// No description provided for @image_shareFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Share failed: {error}'**
-  String image_shareFailed(Object error);
-
   /// No description provided for @onlineGallery_savedFiles.
   ///
   /// In en, this message translates to:
@@ -28040,18 +28010,6 @@ abstract class AppLocalizations {
   /// **'Chat model'**
   String get agentSettings_chatModel;
 
-  /// No description provided for @agentSettings_providerModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Provider / model'**
-  String get agentSettings_providerModel;
-
-  /// No description provided for @agentSettings_modelManagedInIntegrations.
-  ///
-  /// In en, this message translates to:
-  /// **'Providers, API keys, and models are managed in Integrations > Model services.'**
-  String get agentSettings_modelManagedInIntegrations;
-
   /// No description provided for @agentSettings_manageProviders.
   ///
   /// In en, this message translates to:
@@ -28622,12 +28580,6 @@ abstract class AppLocalizations {
   /// **'Off removes PNG text, EXIF, NovelAI stealth data, prompts, and seeds. On safely writes supported source metadata into the new PNG.'**
   String get settings_watermarkPreserveMetadataHint;
 
-  /// No description provided for @settings_watermarkEditDefault.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit default watermark'**
-  String get settings_watermarkEditDefault;
-
   /// No description provided for @settings_watermarkCreateFromImage.
   ///
   /// In en, this message translates to:
@@ -28969,12 +28921,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set as default'**
   String get watermark_setDefault;
-
-  /// No description provided for @watermark_defaultSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Default watermark updated'**
-  String get watermark_defaultSaved;
 
   /// No description provided for @watermark_saveCopy.
   ///

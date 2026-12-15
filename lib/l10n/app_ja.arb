@@ -1283,12 +1283,6 @@
     }
   },
   "image_copiedToClipboard": "クリップボードにコピーされました",
-  "image_copyFailed": "コピーに失敗しました: {error}",
-  "@image_copyFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "config_newPreset": "新しいプリセット",
   "config_deletePreset": "プリセットを削除",
   "img2img_title": "Image2Image",
@@ -3764,16 +3758,13 @@
     }
   },
   "promptAssistant_taskRouting": "タスク ルーティング",
-  "promptAssistant_taskRoutingSubtitle": "最適化、翻訳、リバースプロンプト、キャラクター置換をさまざまなプロバイダーとモデルに割り当てます",
   "promptAssistant_taskRouteTitle": "{title} タスク",
   "@promptAssistant_taskRouteTitle": {
     "placeholders": {
       "title": {}
     }
   },
-  "promptAssistant_provider": "プロバイダー",
   "promptAssistant_model": "モデル",
-  "promptAssistant_noModelsPullFirst": "モデルはまだありません。先にモデルサービスで追加してください",
   "settings_modelServices": "モデルサービス",
   "modelServices_searchProviders": "プロバイダーを検索",
   "modelServices_noProviderMatches": "一致するプロバイダーはありません",
@@ -7278,8 +7269,6 @@
   "@image_savedAsToChosenFolder": {"placeholders":{"count":{"type":"int"}}},
   "image_savedAsPartial": "{saved} 枚を保存、{failed} 枚が失敗しました: {error}",
   "@image_savedAsPartial": {"placeholders":{"saved":{"type":"int"},"failed":{"type":"int"},"error":{}}},
-  "image_shareFailed": "共有に失敗しました: {error}",
-  "@image_shareFailed": {"placeholders":{"error":{}}},
   "onlineGallery_savedFiles": "{count} 個のファイルを保存しました",
   "@onlineGallery_savedFiles": {"placeholders":{"count":{"type":"int"}}},
   "statistics_exportJsonHint": "すべての統計結果と分布データを構造化 JSON として書き出します。",
@@ -7522,8 +7511,6 @@
   "agentSettings_floatingWindow": "チャットをフローティングウィンドウで表示",
   "agentSettings_floatingWindowDescription": "フローティングウィンドウはすべてのページに常駐し、移動とサイズ変更ができます。有効にすると右パネルには履歴のみ表示されます。",
   "agentSettings_chatModel": "チャットモデル",
-  "agentSettings_providerModel": "プロバイダー / モデル",
-  "agentSettings_modelManagedInIntegrations": "プロバイダー、API キー、モデルは「連携 → モデルサービス」で管理します。",
   "agentSettings_manageProviders": "プロバイダーを管理",
   "agentSettings_noModel": "利用可能なチャットモデルがありません。先に「連携 → モデルサービス」でプロバイダーとモデルを追加してください。",
   "agentSettings_pendingMatch": "照合待ち",
@@ -7634,7 +7621,6 @@
   "settings_watermarkEnable": "ウォーターマークツールを有効にする",
   "settings_watermarkPreserveMetadata": "透かし入りコピーにメタデータを保持",
   "settings_watermarkPreserveMetadataHint": "オフでは PNG テキスト、EXIF、NovelAI ステルス情報、プロンプト、シードを削除します。オンでは対応する元メタデータを新しい PNG に安全に書き戻します。",
-  "settings_watermarkEditDefault": "既定のウォーターマークを編集",
   "settings_watermarkCreateFromImage": "画像を選択して透かし入りコピーを作成…",
   "settings_watermarkLayoutByOrientation": "画像の向き別にレイアウトを記憶",
   "settings_watermarkLayoutByOrientationHint": "文字とスタイルを共有し、縦・正方形・横の配置を個別に保存します。",
@@ -7692,7 +7678,6 @@
   "watermark_metadataRemoved": "「安全性と共有」の設定に従ってメタデータを削除します。",
   "watermark_metadataPreserved": "対応する元メタデータを新しいコピーに書き込みます。",
   "watermark_setDefault": "既定に設定",
-  "watermark_defaultSaved": "既定のウォーターマークを更新しました",
   "watermark_saveCopy": "コピーを保存",
   "watermark_saving": "元の解像度でレンダリング中…",
   "watermark_saved": "透かし入りコピーを保存しました",

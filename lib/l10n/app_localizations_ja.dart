@@ -3239,11 +3239,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get image_copiedToClipboard => 'クリップボードにコピーされました';
 
   @override
-  String image_copyFailed(Object error) {
-    return 'コピーに失敗しました: $error';
-  }
-
-  @override
   String get config_newPreset => '新しいプリセット';
 
   @override
@@ -8400,23 +8395,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get promptAssistant_taskRouting => 'タスク ルーティング';
 
   @override
-  String get promptAssistant_taskRoutingSubtitle =>
-      '最適化、翻訳、リバースプロンプト、キャラクター置換をさまざまなプロバイダーとモデルに割り当てます';
-
-  @override
   String promptAssistant_taskRouteTitle(Object title) {
     return '$title タスク';
   }
 
   @override
-  String get promptAssistant_provider => 'プロバイダー';
-
-  @override
   String get promptAssistant_model => 'モデル';
-
-  @override
-  String get promptAssistant_noModelsPullFirst =>
-      'モデルはまだありません。先にモデルサービスで追加してください';
 
   @override
   String get settings_modelServices => 'モデルサービス';
@@ -14953,11 +14937,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String image_shareFailed(Object error) {
-    return '共有に失敗しました: $error';
-  }
-
-  @override
   String onlineGallery_savedFiles(int count) {
     return '$count 個のファイルを保存しました';
   }
@@ -15730,13 +15709,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get agentSettings_chatModel => 'チャットモデル';
 
   @override
-  String get agentSettings_providerModel => 'プロバイダー / モデル';
-
-  @override
-  String get agentSettings_modelManagedInIntegrations =>
-      'プロバイダー、API キー、モデルは「連携 → モデルサービス」で管理します。';
-
-  @override
   String get agentSettings_manageProviders => 'プロバイダーを管理';
 
   @override
@@ -16065,9 +16037,6 @@ class AppLocalizationsJa extends AppLocalizations {
       'オフでは PNG テキスト、EXIF、NovelAI ステルス情報、プロンプト、シードを削除します。オンでは対応する元メタデータを新しい PNG に安全に書き戻します。';
 
   @override
-  String get settings_watermarkEditDefault => '既定のウォーターマークを編集';
-
-  @override
   String get settings_watermarkCreateFromImage => '画像を選択して透かし入りコピーを作成…';
 
   @override
@@ -16241,9 +16210,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get watermark_setDefault => '既定に設定';
-
-  @override
-  String get watermark_defaultSaved => '既定のウォーターマークを更新しました';
 
   @override
   String get watermark_saveCopy => 'コピーを保存';

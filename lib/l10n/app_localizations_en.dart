@@ -3370,11 +3370,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get image_copiedToClipboard => 'Copied to clipboard';
 
   @override
-  String image_copyFailed(Object error) {
-    return 'Copy failed: $error';
-  }
-
-  @override
   String get config_newPreset => 'New Preset';
 
   @override
@@ -8659,23 +8654,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promptAssistant_taskRouting => 'Task Routing';
 
   @override
-  String get promptAssistant_taskRoutingSubtitle =>
-      'Bind optimize, translate, reverse prompt, and character replacement to different providers and models';
-
-  @override
   String promptAssistant_taskRouteTitle(Object title) {
     return '$title Task';
   }
 
   @override
-  String get promptAssistant_provider => 'Provider';
-
-  @override
   String get promptAssistant_model => 'Model';
-
-  @override
-  String get promptAssistant_noModelsPullFirst =>
-      'No models yet. Add some in Model services first';
 
   @override
   String get settings_modelServices => 'Model services';
@@ -15397,11 +15381,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String image_shareFailed(Object error) {
-    return 'Share failed: $error';
-  }
-
-  @override
   String onlineGallery_savedFiles(int count) {
     return 'Saved $count files';
   }
@@ -16195,13 +16174,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentSettings_chatModel => 'Chat model';
 
   @override
-  String get agentSettings_providerModel => 'Provider / model';
-
-  @override
-  String get agentSettings_modelManagedInIntegrations =>
-      'Providers, API keys, and models are managed in Integrations > Model services.';
-
-  @override
   String get agentSettings_manageProviders => 'Manage providers';
 
   @override
@@ -16537,9 +16509,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Off removes PNG text, EXIF, NovelAI stealth data, prompts, and seeds. On safely writes supported source metadata into the new PNG.';
 
   @override
-  String get settings_watermarkEditDefault => 'Edit default watermark';
-
-  @override
   String get settings_watermarkCreateFromImage =>
       'Choose an image and create a watermarked copy…';
 
@@ -16719,9 +16688,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watermark_setDefault => 'Set as default';
-
-  @override
-  String get watermark_defaultSaved => 'Default watermark updated';
 
   @override
   String get watermark_saveCopy => 'Save copy';
