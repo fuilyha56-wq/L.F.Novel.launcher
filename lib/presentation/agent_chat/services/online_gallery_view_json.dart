@@ -3,9 +3,28 @@ import '../../../data/datasources/remote/online_gallery/quick_tag_cloud_gallery_
 import '../../../data/models/online_gallery/gallery_source.dart';
 import '../../providers/online_gallery_state.dart';
 
+// Account-scoped, no-store works have no portable Agent attachment identity.
+final agentGallerySources = GallerySourceId.values.where(
+  (source) => source != GallerySourceId.lfn,
+);
+
+/// Omit queries and counters together, including in external MCP responses.
+Map<String, dynamic>? agentGalleryContext(OnlineGalleryState state) {
+  final view = onlineGalleryViewJson(state);
+  if (view.isEmpty) return null;
+  return {
+    ...view,
+    'visible_count': state.posts.length,
+    'total': state.currentCache.total,
+    'page': state.page,
+    'has_more': state.hasMore,
+  };
+}
+
 /// What the gallery shows, keyed like browse_online_gallery parameters.
 Map<String, dynamic> onlineGalleryViewJson(OnlineGalleryState state) {
   final source = state.activeSourceId;
+  if (!agentGallerySources.contains(source)) return const {};
   final feed = state.activeFeedKind;
   final capabilities = source.capabilities;
   final isAiTag = source == GallerySourceId.aiTag;
