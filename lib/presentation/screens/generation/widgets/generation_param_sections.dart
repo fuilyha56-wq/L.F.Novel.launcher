@@ -165,17 +165,7 @@ class _LfnModelSection extends ConsumerWidget {
 
     void select(ModelScope scope, String id) {
       if (scope == catalog.scope && accepts(id)) {
-        final limited = id.endsWith('-limit');
-        final model = limited ? id.substring(0, id.length - 6) : id;
-        ref
-            .read(generationParamsNotifierProvider.notifier)
-            .updateModel(
-              model,
-              lfnLimitTier: limited,
-              followDefaults:
-                  ImageModels.selectorModel(current.id) !=
-                  ImageModels.selectorModel(id),
-            );
+        ref.read(generationParamsNotifierProvider.notifier).updateLfnModel(id);
       }
     }
 

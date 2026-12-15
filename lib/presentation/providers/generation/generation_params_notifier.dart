@@ -193,7 +193,35 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     String model, {
     bool persist = true,
     bool followDefaults = true,
-    bool lfnLimitTier = false,
+  }) {
+    _applyModel(
+      model,
+      persist: persist,
+      followDefaults: followDefaults,
+      lfnLimitTier: false,
+    );
+  }
+
+  /// 仅接收当前账号目录已校验的完整变体 ID，模型和计费档位一次写入。
+  void updateLfnModel(String id) {
+    const suffix = '-limit';
+    final limited = id.endsWith(suffix);
+    final model = limited ? id.substring(0, id.length - suffix.length) : id;
+    _applyModel(
+      model,
+      persist: true,
+      followDefaults:
+          ImageModels.selectorModel(state.model) !=
+          ImageModels.selectorModel(model),
+      lfnLimitTier: limited,
+    );
+  }
+
+  void _applyModel(
+    String model, {
+    required bool persist,
+    required bool followDefaults,
+    required bool lfnLimitTier,
   }) {
     final previous = state;
     final memory = ModelSamplingMemory(_storage);

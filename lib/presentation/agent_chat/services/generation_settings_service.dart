@@ -170,14 +170,7 @@ class GenerationSettingsService {
       final id = effort == null
           ? targetModel
           : ImageModels.withEffort(targetModel, effort);
-      final limited = id.endsWith('-limit');
-      notifier.updateModel(
-        limited ? id.substring(0, id.length - 6) : id,
-        lfnLimitTier: limited,
-        followDefaults:
-            ImageModels.selectorModel(params.model) !=
-            ImageModels.selectorModel(id),
-      );
+      notifier.updateLfnModel(id);
       applied['model'] = id;
     } else if (resolvedModel != null) {
       notifier.updateModel(resolvedModel);
