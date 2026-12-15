@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/autocomplete/tag_catalog_repository.dart';
 import '../../core/network/network_failure_diagnostics.dart';
 import '../../core/network/online_gallery_retry_interceptor.dart';
+import '../../core/storage/local_storage_service.dart';
 import '../../data/datasources/remote/danbooru_api_service.dart';
 import '../../data/datasources/remote/gelbooru_api_service.dart';
 import '../../data/datasources/remote/online_gallery/ai_tag_gallery_source_adapter.dart';
@@ -78,7 +79,10 @@ final quickTagCloudCodexProvider = FutureProvider.autoDispose
     });
 
 final lfnGalleryAccessProvider = Provider.autoDispose<LfnGalleryAccess>((ref) {
-  final access = LfnGalleryAccess(session: ref.watch(lfnSessionProvider));
+  final access = LfnGalleryAccess(
+    session: ref.watch(lfnSessionProvider),
+    storage: ref.watch(localStorageServiceProvider),
+  );
   ref.onDispose(access.dispose);
   return access;
 });

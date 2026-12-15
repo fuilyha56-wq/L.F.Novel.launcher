@@ -5,6 +5,7 @@ import '../../../widgets/common/model_family_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:nai_launcher/core/utils/localization_extension.dart';
+import '../../../../core/constants/api_constants.dart';
 import '../../../../data/models/image/image_params.dart';
 import '../../../providers/generation/generation_panel_expansion_provider.dart';
 import '../../../providers/image_generation_provider.dart';
@@ -181,26 +182,27 @@ class _WebLeftPanelState extends ConsumerState<WebLeftPanel>
     );
   }
 
-  Widget _buildExpanded(BuildContext context, ThemeData theme) {
-    final session = ref.watch(lfnSessionProvider);
+  String? _selectedModel() {
     final selected = ref.watch(
+      generationParamsNotifierProvider.select((p) => p.model),
+    );
+    if (selected.isEmpty || ImageModels.isExcludedModel(selected)) return null;
+    final session = ref.watch(lfnSessionProvider);
+    if (session == null) return selected;
+    if (!session.isCurrent) return null;
+    final ids = currentLfnModelIds(ref.watch(lfnModelsProvider));
+    if (ids == null) return null;
+    final infill = ref.watch(
       generationParamsNotifierProvider.select(
-        (p) => session != null && p.lfnLimitTier ? '${p.model}-limit' : p.model,
+        (p) => p.action == ImageGenerationAction.infill,
       ),
     );
-    final available =
-        session == null ||
-        bindLfnModels(
-              session,
-              ref.watch(lfnModelsProvider).asData?.value ?? const [],
-              infill: ref.watch(
-                generationParamsNotifierProvider.select(
-                  (p) => p.action == ImageGenerationAction.infill,
-                ),
-              ),
-            ).groupFor(selected) !=
-            null;
-    final modelName = generationModelLabel(selected);
+    final catalog = bindLfnModels(session, ids, infill: infill);
+    return catalog.groupFor(selected) == null ? null : selected;
+  }
+
+  Widget _buildExpanded(BuildContext context, ThemeData theme) {
+    final selected = _selectedModel();
 
     return Column(
       children: [
@@ -357,11 +359,11 @@ class _WebLeftPanelState extends ConsumerState<WebLeftPanel>
                   Expanded(
                     child: Align(
                       alignment: AlignmentDirectional.centerEnd,
-                      child: !available
+                      child: selected == null
                           ? Text(context.l10n.generation_model)
                           : ModelNameLabel(
                               modelId: selected,
-                              displayName: modelName,
+                              displayName: generationModelLabel(selected),
                               iconSize: 16,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.primary,

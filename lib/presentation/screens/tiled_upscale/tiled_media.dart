@@ -55,13 +55,16 @@ class TiledSourcePanel extends StatelessWidget {
               onImageSelected: (bytes, _, _) => drop(bytes),
               onError: (_) => onError(),
             )
-          else if (source.previewBytes != null &&
-              source.length <= 25 * 1024 * 1024 &&
-              source.plan(2).fitsDelivery)
+          else if (source.previewBytes != null)
             _Preview(
               file: null,
               bytes: source.previewBytes,
               label: t.img2img_sourceImage,
+            )
+          else
+            Text(
+              '${source.size.$1} × ${source.size.$2} · ${source.file!.uri.pathSegments.last}',
+              style: theme.textTheme.bodyMedium,
             ),
           Wrap(
             alignment: WrapAlignment.center,
@@ -104,11 +107,6 @@ class TiledSourcePanel extends StatelessWidget {
             Text(
               '${t.lfnTiledGrid}   ${plan.columns} × ${plan.rows} = ${plan.total}',
             ),
-            if (!plan.fitsDelivery)
-              Text(
-                t.lfnTiledSizeError,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
           ],
           Text(
             t.lfnTiledLayout,

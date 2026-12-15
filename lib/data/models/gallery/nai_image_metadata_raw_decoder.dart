@@ -118,10 +118,15 @@ class NaiImageMetadataRawDecoder {
       );
     }
 
-    final resolvedModel =
-        modelIdFromSource(source) ??
-        modelIdFromComment(commentData['model']) ??
-        defaultModelIdFromSource(source);
+    final commentModel = commentData['model'];
+    final excluded =
+        ImageModels.isExcludedModel(source ?? '') ||
+        (commentModel is String && ImageModels.isExcludedModel(commentModel));
+    final resolvedModel = excluded
+        ? null
+        : modelIdFromSource(source) ??
+              modelIdFromComment(commentModel) ??
+              defaultModelIdFromSource(source);
     final promptWithoutAutoText =
         resolvedModel != null &&
             ModelCapabilityRegistry.of(resolvedModel).supportsAutoText
@@ -199,7 +204,7 @@ class NaiImageMetadataRawDecoder {
         strength: _toDouble(commentData['strength']),
         noise: _toDouble(commentData['noise']),
         software: software,
-        source: source,
+        source: excluded ? null : source,
         version: _safeGetString(commentData, 'version'),
         characterPrompts: characterPrompts,
         characterNegativePrompts: characterNegativePrompts,
@@ -945,7 +950,9 @@ class NaiImageMetadataRawDecoder {
   /// Source 能确定的模型：官网指纹，或启动器旧版本写入的文字名。
   static String? modelIdFromSource(String? source) {
     final value = source?.trim();
-    if (value == null || value.isEmpty) return null;
+    if (value == null || value.isEmpty || ImageModels.isExcludedModel(value)) {
+      return null;
+    }
     return NaiModelSourceFingerprints.modelOf(value) ??
         _modelIdFromSourceText(value.toLowerCase());
   }
@@ -953,7 +960,9 @@ class NaiImageMetadataRawDecoder {
   /// 官网对认不出指纹的 Source 按家族归类，只在没有更确切的模型来源时使用。
   static String? defaultModelIdFromSource(String? source) {
     final value = source?.trim();
-    if (value == null || value.isEmpty) return null;
+    if (value == null || value.isEmpty || ImageModels.isExcludedModel(value)) {
+      return null;
+    }
     return NaiModelSourceFingerprints.familyDefaultOf(value);
   }
 

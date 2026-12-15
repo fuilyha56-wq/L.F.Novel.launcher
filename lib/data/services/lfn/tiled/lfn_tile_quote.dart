@@ -1,6 +1,26 @@
 import 'dart:math' as math;
 
 import '../lfn_session.dart';
+import '../models/lfn_models.dart';
+
+/// An advisory AFF amount is not an approval. In particular, NewAPI fallback
+/// can be possible even when the local balance covers the full estimate.
+final class LfnAffEstimate {
+  const LfnAffEstimate._(this._charge, this.conditional, this.insufficient);
+
+  final LfnTileQuote _charge;
+  final bool conditional, insufficient;
+  double get totalAff => _charge.totalAff;
+  double get packageAff => _charge.packageAff;
+  double get personalAff => _charge.personalAff;
+  int get samples => _charge.requests;
+
+  LfnTileQuote requireAffCoverage() {
+    if (conditional) throw const LfnException('ambiguous_billing');
+    if (insufficient) throw const LfnException('tiled_balance', status: 402);
+    return _charge;
+  }
+}
 
 /// Estimate, not a server reservation. Package credit and personal credit are
 /// tracked independently. Package *free generations* never cover img2img.
@@ -61,16 +81,30 @@ final class LfnTileQuote {
     required Iterable<({bool small, int anlas})> charges,
     int freeSamples = 0,
     bool separateRequests = false,
+  }) => estimateCharges(
+    pricing: pricing,
+    wallet: wallet,
+    model: model,
+    charges: charges,
+    freeSamples: freeSamples,
+    separateRequests: separateRequests,
+  ).requireAffCoverage();
+
+  static LfnAffEstimate estimateCharges({
+    required Map<String, dynamic> pricing,
+    required Map<String, dynamic> wallet,
+    required String model,
+    required Iterable<({bool small, int anlas})> charges,
+    int freeSamples = 0,
+    bool separateRequests = false,
   }) {
-    if (charges.isEmpty ||
-        !RegExp(
-          r'^nai-(?:v(?:5|4\.5)-(?:full|curated|inpaint|curated-inpaint)(?:-medium|-limit)?|v4-(?:full|curated)|v3(?:-furry)?(?:-inpaint)?)$',
-        ).hasMatch(model)) {
+    if (charges.isEmpty || !isLfnBillingModel(model)) {
       throw const LfnException('tiled_pricing');
     }
-    _checkBillingChannel(pricing, wallet);
+    final conditional = _maySwitchBillingChannel(pricing, wallet);
     final credits = _map(wallet['aff']);
     if (credits['enabled'] != true || freeSamples < 0) {
+      if (conditional) throw const LfnException('ambiguous_billing');
       throw const LfnException('tiled_pricing');
     }
     final billing = _map(wallet['dailyBilling']);
@@ -102,17 +136,19 @@ final class LfnTileQuote {
       if (draw > 0 || !separateRequests) remaining--;
       package = _round(package + draw);
       personal = _round(personal + amount - draw);
-      // Never silently approve a switch to an independently priced upstream.
-      if (personal > balance) {
-        throw const LfnException('tiled_balance', status: 402);
-      }
     }
     if (freeSamples > requests) throw const LfnException('tiled_pricing');
-    return LfnTileQuote(
-      requests: requests,
-      packageAff: package,
-      personalAff: personal,
-      anlas: anlas,
+    // Reject an overflowing total before a quote can reach the approval UI.
+    _round(package + personal);
+    return LfnAffEstimate._(
+      LfnTileQuote(
+        requests: requests,
+        packageAff: package,
+        personalAff: personal,
+        anlas: anlas,
+      ),
+      conditional,
+      personal > balance,
     );
   }
 }
@@ -120,7 +156,7 @@ final class LfnTileQuote {
 /// Non-strict servers can switch from AFF to NewAPI even with sufficient
 /// local funds (e.g. the AFF gateway is unavailable). Upstream balances are
 /// not quotes. Check before inspecting AFF balances, waivers or fixed prices.
-void _checkBillingChannel(Map pricing, Map wallet) {
+bool _maySwitchBillingChannel(Map pricing, Map wallet) {
   final capabilities = wallet['capabilities'];
   final channels = capabilities is Map ? capabilities['wallet'] : null;
   final auth = capabilities is Map ? capabilities['auth'] : null;
@@ -128,15 +164,13 @@ void _checkBillingChannel(Map pricing, Map wallet) {
       wallet['newApi'] != null ||
       (channels is Map && channels['upstreamBalance'] == true) ||
       (auth is Map && auth['provider'] == 'newapi');
-  if (!hasNewApi) return;
+  if (!hasNewApi) return false;
   final policy = pricing['policy'];
   final billing = wallet['dailyBilling'];
   final accountPolicy = billing is Map ? billing['policy'] : null;
-  if (policy is! Map ||
+  return policy is! Map ||
       policy['strictApiBilling'] != true ||
-      (accountPolicy is Map && accountPolicy['strictApiBilling'] == false)) {
-    throw const LfnException('ambiguous_billing');
-  }
+      (accountPolicy is Map && accountPolicy['strictApiBilling'] == false);
 }
 
 Map _map(Object? value) {
@@ -154,8 +188,13 @@ int _count(Object? value) {
   throw const LfnException('tiled_pricing');
 }
 
-double _round(double value) =>
-    ((value + 2.220446049250313e-16) * 10000).round() / 10000;
+double _round(double value) {
+  final scaled = (value + 2.220446049250313e-16) * 10000;
+  if (!scaled.isFinite || scaled.abs() > 9007199254740991) {
+    throw const LfnException('tiled_pricing');
+  }
+  return scaled.round() / 10000;
+}
 
 /// The server's public billing policy plus the signed-in account's counters.
 final class _Rates {
@@ -165,26 +204,35 @@ final class _Rates {
     if (cny == 0 || policy['enabled'] is! bool) {
       throw const LfnException('tiled_pricing');
     }
+    final now = _count(pricing['serverTime']);
+    if (now > 253402271999999) throw const LfnException('tiled_pricing');
     final today = DateTime.fromMillisecondsSinceEpoch(
-      _count(pricing['serverTime']),
+      now,
       isUtc: true,
     ).add(const Duration(hours: 8));
     final day = today.toIso8601String().substring(0, 10);
     if (billing['day'] != day) throw const LfnException('tiled_pricing');
     final promo = policy['promotion'];
+    if (promo != null && _map(promo)['enabled'] is! bool) {
+      throw const LfnException('tiled_pricing');
+    }
     if (promo is Map && promo['enabled'] == true) {
-      final extra = promo['extraPeriod'];
+      final days = _count(promo['days']);
+      if (days < 1 || days > 31) throw const LfnException('tiled_pricing');
       final monthly =
-          today.day >
-          DateTime.utc(today.year, today.month + 1, 0).day -
-              _count(promo['days']);
-      if (monthly ||
-          (extra is Map &&
-              extra['enabled'] == true &&
-              day.compareTo(extra['startDay'] as String) >= 0 &&
-              day.compareTo(extra['endDay'] as String) <= 0)) {
-        promotion = promo;
+          today.day > DateTime.utc(today.year, today.month + 1, 0).day - days;
+      final extra = promo['extraPeriod'];
+      if (extra is Map && extra['enabled'] == true) {
+        final start = extra['startDay'];
+        final end = extra['endDay'];
+        if (start is! String || end is! String || start.compareTo(end) > 0) {
+          throw const LfnException('tiled_pricing');
+        }
+        if (day.compareTo(start) >= 0 && day.compareTo(end) <= 0) {
+          promotion = promo;
+        }
       }
+      if (monthly) promotion = promo;
     }
     if (promotion == null) {
       final configured = _map(pricing['fixedCosts'])[model];
@@ -200,7 +248,8 @@ final class _Rates {
   int startCount = 0;
   double? fixed;
   bool get v5 => model.startsWith('nai-v5-');
-  bool get v45 => model.startsWith('nai-v4.5-');
+  // dailyImageFamily groups the original V4 and V4.5 under one counter.
+  bool get v45 => model.startsWith('nai-v4.5-') || model.startsWith('nai-v4-');
   bool get daily => (v5 || v45) && policy['enabled'] == true;
   String get family => v5 ? 'v5' : 'v45';
   String get category => model.endsWith('-medium') ? 'v5Medium' : family;
@@ -209,6 +258,7 @@ final class _Rates {
     if (fixed != null) return fixed!;
     final special = promotion == null ? null : _map(promotion![category]);
     final override = special?[small ? 'smallEnabled' : 'baseEnabled'] == true;
+    // The server's *LimitBaseAff fields price small outputs of standard models.
     final feeKey = '$category${small ? 'Limit' : ''}BaseAff';
     final base = !v5 && !v45
         ? 1.0
@@ -217,15 +267,6 @@ final class _Rates {
         : _number(policy[feeKey]);
     final unit = _number((promotion ?? policy)['${family}AnlasCny']);
     if (!daily) return _round(base + anlas * unit / cny);
-    if (v45 && model.endsWith('-limit') && anlas == 0) {
-      if (override) return base;
-      final limit = _map(policy['v45LimitDaily']);
-      return _number(
-        limit[ordinal > _count(limit['afterImages'])
-            ? 'afterBaseAff'
-            : 'baseAff'],
-      );
-    }
     final tiers = policy[family];
     if (tiers is! List || tiers.isEmpty) {
       throw const LfnException('tiled_pricing');

@@ -254,7 +254,7 @@ class _SaveAsPresetDialogState extends ConsumerState<SaveAsPresetDialog> {
     _includeSize =
         widget.metadata.width != null && widget.metadata.height != null;
     _includeSampler = widget.metadata.sampler != null;
-    _includeModel = widget.metadata.model != null;
+    _includeModel = widget.metadata.effectiveModel != null;
     _includeSmea =
         widget.metadata.smea == true || widget.metadata.smeaDyn == true;
     _includeVibe = widget.metadata.vibeReferences.isNotEmpty;
@@ -409,7 +409,7 @@ class _SaveAsPresetDialogState extends ConsumerState<SaveAsPresetDialog> {
                 _buildCompactCheckbox(
                   label: l10n.generation_model,
                   value: _includeModel,
-                  hasData: widget.metadata.model != null,
+                  hasData: widget.metadata.effectiveModel != null,
                   onChanged: (v) => setState(() => _includeModel = v),
                 ),
                 _buildCompactCheckbox(

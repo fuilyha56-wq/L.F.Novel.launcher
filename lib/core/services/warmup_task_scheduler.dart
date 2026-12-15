@@ -50,6 +50,9 @@ class PhaseProgress {
   final WarmupPhase phase;
   final double progress; // 0.0 - 1.0
   final String currentTask;
+
+  /// 当前任务占本阶段进度的份额，供内部可计数的并行工作细分。
+  final double taskFraction;
   final bool isComplete;
   final String? error;
 
@@ -57,15 +60,16 @@ class PhaseProgress {
     required this.phase,
     required this.progress,
     required this.currentTask,
+    this.taskFraction = 0,
     this.isComplete = false,
     this.error,
   });
 
   factory PhaseProgress.initial(WarmupPhase phase) => PhaseProgress(
-        phase: phase,
-        progress: 0.0,
-        currentTask: 'warmup_preparing',
-      );
+    phase: phase,
+    progress: 0.0,
+    currentTask: 'warmup_preparing',
+  );
 }
 
 /// 带阶段划分的预热任务调度器
@@ -107,10 +111,12 @@ class WarmupTaskScheduler {
 
   /// 计算阶段总权重
   int _getPhaseWeight(WarmupPhase phase) {
-    final taskWeight =
-        _getTasksForPhase(phase).fold(0, (sum, t) => sum + t.weight);
-    final groupWeight =
-        _getGroupsForPhase(phase).fold(0, (sum, g) => sum + g.weight);
+    final taskWeight = _getTasksForPhase(
+      phase,
+    ).fold(0, (sum, t) => sum + t.weight);
+    final groupWeight = _getGroupsForPhase(
+      phase,
+    ).fold(0, (sum, g) => sum + g.weight);
     return taskWeight + groupWeight;
   }
 
@@ -146,6 +152,7 @@ class WarmupTaskScheduler {
         phase: phase,
         progress: completedWeight / totalWeight,
         currentTask: task.displayText,
+        taskFraction: task.weight / totalWeight,
       );
 
       await _executeTask(task);

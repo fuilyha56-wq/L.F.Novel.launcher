@@ -293,7 +293,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
       InteractiveActivityObserver(child: widget.child);
 }
 
-/// LFN（Love for NAI）官方启动器主应用
+/// Love for nai 启动器主应用
 /// 预加载已在 SplashScreen 完成
 class NAILauncherApp extends ConsumerWidget {
   const NAILauncherApp({super.key});

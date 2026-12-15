@@ -5,19 +5,23 @@ import 'package:crypto/crypto.dart';
 import 'gallery_item.dart';
 import 'gallery_source.dart';
 
-/// Local preferences narrow the site policy, never grant an extra rating.
+/// The site groups R17/R18 together. Keep the user's individual filters
+/// separate so that opening R17 on the site never selects R18 in the app.
 class LfnGalleryPolicy {
   const LfnGalleryPolicy({
-    this.ratings = const {'general', 'r13'},
+    this.ratings = defaults,
     this.restricted = false,
     this.gore = false,
     this.revision = 0,
   });
   static const levels = ['general', 'r13', 'r17', 'r18', 'r18g'];
+  static const defaults = {'general', 'r13', 'r17'};
   final Set<String> ratings;
   final bool restricted;
   final bool gore;
   final int revision;
+
+  String get queryRating => ratings.length == 1 ? ratings.single : 'all';
 
   bool available(String rating) => switch (rating) {
     'general' || 'r13' => true,
@@ -27,25 +31,47 @@ class LfnGalleryPolicy {
   };
 
   bool allows(String rating) => ratings.contains(rating) && available(rating);
-  static bool masked(String? rating) => rating != 'general' && rating != 'r13';
+
+  bool needsRestricted(Set<String> next, {bool enableR17 = false}) =>
+      !restricted &&
+      (next.contains('r18') || enableR17 && next.contains('r17'));
+
+  bool needsConfirmation(Set<String> next, {bool enableR17 = false}) =>
+      needsRestricted(next, enableR17: enableR17) ||
+      next.contains('r18g') && !gore;
 
   LfnGalleryPolicy withServer(Map<String, dynamic> policy) {
     final eligible =
         policy['signedIn'] == true && policy['restrictedAvailable'] == true;
     final allow = eligible && policy['showRestricted'] == true;
     final allowGore = eligible && policy['showR18G'] == true;
-    if (allow == restricted && allowGore == gore) return this;
-    final next = LfnGalleryPolicy(
+    final kept = {...ratings};
+    if (!allow) kept.remove('r18');
+    if (!allowGore) kept.remove('r18g');
+    if (allow == restricted &&
+        allowGore == gore &&
+        kept.length == ratings.length) {
+      return this;
+    }
+    return LfnGalleryPolicy(
+      ratings: kept.isEmpty ? defaults : Set.unmodifiable(kept),
       restricted: allow,
       gore: allowGore,
       revision: revision + 1,
     );
-    final kept = ratings.where(next.available).toSet();
-    if (kept.isEmpty) return next;
+  }
+
+  LfnGalleryPolicy select(Set<String> values) {
+    if (values.isEmpty || !values.every(levels.contains)) {
+      throw const FormatException('Invalid gallery selection');
+    }
+    if (ratings.length == values.length && ratings.containsAll(values)) {
+      return this;
+    }
     return LfnGalleryPolicy(
-      ratings: Set.unmodifiable(kept),
-      restricted: allow,
-      gore: allowGore,
+      ratings: Set.unmodifiable(values),
+      restricted: restricted,
+      gore: gore,
       revision: revision + 1,
     );
   }
@@ -54,13 +80,7 @@ class LfnGalleryPolicy {
     if (!available(rating)) return this;
     final values = {...ratings};
     if (!values.remove(rating)) values.add(rating);
-    if (!values.any(available)) return this;
-    return LfnGalleryPolicy(
-      ratings: Set.unmodifiable(values),
-      restricted: restricted,
-      gore: gore,
-      revision: revision + 1,
-    );
+    return values.any(available) ? select(values) : this;
   }
 }
 

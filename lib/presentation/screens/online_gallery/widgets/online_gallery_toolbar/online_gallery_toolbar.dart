@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/utils/localization_extension.dart';
 import '../../../../../data/models/online_gallery/danbooru_post.dart';
 import '../../../../adaptive/interaction_policy.dart';
+import '../../../../widgets/common/lfn_select.dart';
 import '../../../../widgets/common/menu_action_label.dart';
 import '../../../../providers/online_gallery_state.dart';
 
@@ -195,20 +196,16 @@ class _ToolbarSecondary extends StatelessWidget {
   }
 }
 
-double galleryToolbarControlHeightFor(BuildContext context) => max(
-  context.interactionPolicy.minimumControlExtent,
-  MediaQuery.textScalerOf(context).scale(16) + 20,
-);
+double galleryToolbarControlHeightFor(BuildContext context) =>
+    LfnSelect.controlHeightFor(context);
 
 double gallerySearchFieldHeightFor(BuildContext context) => max(
   context.interactionPolicy.minimumControlExtent,
   MediaQuery.textScalerOf(context).scale(16) + 16,
 );
 
-double gallerySecondaryToolbarHeightFor(BuildContext context) => max(
-  context.interactionPolicy.minimumControlExtent,
-  MediaQuery.textScalerOf(context).scale(16) + 20,
-);
+double gallerySecondaryToolbarHeightFor(BuildContext context) =>
+    galleryToolbarControlHeightFor(context);
 
 /// 模式切换按钮
 class OnlineGalleryModeButton extends StatelessWidget {
@@ -323,77 +320,16 @@ class OnlineGallerySourceDropdown extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return PopupMenuButton<GallerySourceId>(
-      key: const ValueKey('online-gallery-source-selector'),
-      tooltip: sources[selected] ?? selected.label,
-      onSelected: onChanged,
-      offset: Offset(0, galleryToolbarControlHeightFor(context) + 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      itemBuilder: (context) => sources.entries.map((e) {
-        final isSelected = selected == e.key;
-        return PopupMenuItem<GallerySourceId>(
-          value: e.key,
-          child: MenuActionLabel(
-            label: e.value,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            trailing: isSelected
-                ? Icon(Icons.check, size: 16, color: theme.colorScheme.primary)
-                : null,
-          ),
-        );
-      }).toList(),
-      child: Container(
-        height: galleryToolbarControlHeightFor(context),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.4,
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (expandLabel)
-              Expanded(
-                child: Text(
-                  selectedLabel ?? sources[selected] ?? selected.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              )
-            else
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxLabelWidth),
-                child: Text(
-                  selectedLabel ?? sources[selected] ?? selected.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            const SizedBox(width: 4),
-            Icon(
-              Icons.arrow_drop_down,
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LfnSelect<GallerySourceId>(
+    key: const ValueKey('online-gallery-source-selector'),
+    selected: selected,
+    options: sources,
+    selectedLabel: selectedLabel ?? sources[selected] ?? selected.label,
+    tooltip: sources[selected] ?? selected.label,
+    maxLabelWidth: maxLabelWidth,
+    expandLabel: expandLabel,
+    onChanged: onChanged,
+  );
 }
 
 /// 模糊匹配开关
@@ -609,6 +545,16 @@ class OnlineGalleryDateRangePopupState
   }
 }
 
+/// A source may attach a short, wrapping action to a rating (e.g. sign in).
+class GalleryRatingOption {
+  const GalleryRatingOption(this.value, this.label, {this.color, this.action});
+
+  final String value;
+  final String label;
+  final Color? color;
+  final String? action;
+}
+
 /// 评级下拉
 class OnlineGalleryRatingDropdown extends StatelessWidget {
   final Set<String> selectedRatings;
@@ -616,76 +562,102 @@ class OnlineGalleryRatingDropdown extends StatelessWidget {
   final Set<String> availableRatings;
   final bool compact;
 
+  /// Custom sources supply the complete menu, starting with `all`.
+  final List<GalleryRatingOption>? options;
+  // The site may not yet have enabled all the checked local preferences.
+  final Set<String>? effectiveRatings;
+  final String? buttonLabel;
+  final String? tooltip;
+  final String? notice;
+  final bool busy;
+
   const OnlineGalleryRatingDropdown({
     super.key,
     required this.selectedRatings,
     required this.onToggle,
     this.availableRatings = kAllRatings,
     this.compact = false,
+    this.options,
+    this.effectiveRatings,
+    this.buttonLabel,
+    this.tooltip,
+    this.notice,
+    this.busy = false,
   });
 
-  List<(String, String, Color?)> _getRatings(BuildContext context) => [
-    ('all', context.l10n.onlineGallery_all, null),
-    if (availableRatings.contains('g'))
-      ('g', context.l10n.onlineGallery_ratingGeneral, Colors.green),
-    if (availableRatings.contains('s'))
-      ('s', context.l10n.onlineGallery_ratingSensitive, Colors.amber),
-    if (availableRatings.contains('q'))
-      ('q', context.l10n.onlineGallery_ratingQuestionable, Colors.orange),
-    if (availableRatings.contains('e'))
-      ('e', context.l10n.onlineGallery_ratingExplicit, Colors.red),
-  ];
-
-  Color _ratingColor(String ratingCode) {
-    switch (ratingCode) {
-      case 'g':
-        return Colors.green;
-      case 's':
-        return Colors.amber;
-      case 'q':
-        return Colors.orange;
-      case 'e':
-        return Colors.red;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  Widget _buildRatingIndicator(ThemeData theme, List<String> selectedCodes) {
-    if (selectedCodes.isEmpty) return const SizedBox.shrink();
-
-    final visibleCount = min(3, selectedCodes.length);
-    final hasMore = selectedCodes.length > visibleCount;
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ...List.generate(visibleCount, (index) {
-          final code = selectedCodes[index];
-          return Padding(
-            padding: EdgeInsets.only(right: index == visibleCount - 1 ? 0 : 4),
-            child: Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: _ratingColor(code),
-                shape: BoxShape.circle,
-              ),
-            ),
-          );
-        }),
-        if (hasMore) ...[
-          const SizedBox(width: 4),
-          Text(
-            '+${selectedCodes.length - visibleCount}',
-            style: TextStyle(
-              fontSize: 10,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-              fontWeight: FontWeight.w600,
-            ),
+  List<GalleryRatingOption> _getRatings(BuildContext context) =>
+      options ??
+      [
+        GalleryRatingOption('all', context.l10n.onlineGallery_all),
+        if (availableRatings.contains('g'))
+          GalleryRatingOption(
+            'g',
+            context.l10n.onlineGallery_ratingGeneral,
+            color: Colors.green,
           ),
-        ],
-      ],
+        if (availableRatings.contains('s'))
+          GalleryRatingOption(
+            's',
+            context.l10n.onlineGallery_ratingSensitive,
+            color: Colors.amber,
+          ),
+        if (availableRatings.contains('q'))
+          GalleryRatingOption(
+            'q',
+            context.l10n.onlineGallery_ratingQuestionable,
+            color: Colors.orange,
+          ),
+        if (availableRatings.contains('e'))
+          GalleryRatingOption(
+            'e',
+            context.l10n.onlineGallery_ratingExplicit,
+            color: Colors.red,
+          ),
+      ];
+
+  Widget _dot(Color color) => Container(
+    width: 8,
+    height: 8,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
+
+  PopupMenuItem<String> _item(
+    ThemeData theme,
+    GalleryRatingOption option,
+    bool selected,
+  ) {
+    final label = MenuActionLabel(
+      leading: option.color == null ? null : _dot(option.color!),
+      label: option.label,
+      fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+      trailing: selected
+          ? Icon(Icons.check, size: 16, color: theme.colorScheme.primary)
+          : null,
+    );
+    return PopupMenuItem<String>(
+      value: option.value,
+      child: Semantics(
+        selected: selected,
+        child: option.action == null
+            ? label
+            : Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    label,
+                    Text(
+                      option.action!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      ),
     );
   }
 
@@ -693,99 +665,106 @@ class OnlineGalleryRatingDropdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ratings = _getRatings(context);
-    final isAllSelected = selectedRatings.containsAll(availableRatings);
-    final selectedCodesInOrder = [
-      'g',
-      's',
-      'q',
-      'e',
-    ].where(availableRatings.contains).where(selectedRatings.contains).toList();
-    final selectedSpecific = ratings
-        .where((r) => r.$1 != 'all' && selectedRatings.contains(r.$1))
+    final effective = effectiveRatings ?? selectedRatings;
+    final all = effective.containsAll(availableRatings);
+    final selected = ratings
+        .where(
+          (option) => option.color != null && effective.contains(option.value),
+        )
         .toList();
-    final current = isAllSelected
-        ? ratings.first
-        : (selectedSpecific.isNotEmpty
-              ? selectedSpecific.first
-              : ratings.first);
-
-    String buttonText() {
-      if (isAllSelected) return current.$2;
-      if (selectedSpecific.length == 1) return selectedSpecific.first.$2;
-      if (selectedSpecific.length > 1) {
-        return '${selectedSpecific.first.$2} +${selectedSpecific.length - 1}';
-      }
-      return current.$2;
-    }
-
+    final summary = all || selected.isEmpty
+        ? ratings.first.label
+        : selected.length == 1
+        ? selected.first.label
+        : '${selected.first.label} +${selected.length - 1}';
+    final label =
+        buttonLabel ??
+        (compact && !all && selected.isNotEmpty
+            ? selected.map((r) => r.value.toUpperCase()).join('/')
+            : summary);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return PopupMenuButton<String>(
       key: const ValueKey('online-gallery-rating-filter'),
+      enabled: !busy,
       onSelected: onToggle,
       offset: const Offset(0, 36),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      itemBuilder: (menuContext) => ratings.map((r) {
-        final isSelected = r.$1 == 'all'
-            ? isAllSelected
-            : selectedRatings.contains(r.$1);
-        return PopupMenuItem<String>(
-          value: r.$1,
-          child: MenuActionLabel(
-            leading: r.$3 == null
-                ? null
-                : Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: r.$3,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-            label: r.$2,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            trailing: isSelected
-                ? Icon(Icons.check, size: 16, color: theme.colorScheme.primary)
-                : null,
-          ),
-        );
-      }).toList(),
-      tooltip: buttonText(),
-      child: Container(
-        height: galleryToolbarControlHeightFor(context),
-        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.4,
-          ),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (current.$3 != null) ...[
-              _buildRatingIndicator(theme, selectedCodesInOrder),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              compact
-                  ? (isAllSelected || selectedCodesInOrder.isEmpty
-                        ? current.$2
-                        : selectedCodesInOrder
-                              .map((code) => code.toUpperCase())
-                              .join('/'))
-                  : buttonText(),
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.colorScheme.onSurfaceVariant,
+      // PopupMenuRoute accounts for safe padding but not for a visible IME.
+      menuPadding: keyboard > 0
+          ? EdgeInsets.only(top: 8, bottom: keyboard + 8)
+          : null,
+      itemBuilder: (_) => [
+        if (notice case final message?)
+          PopupMenuItem<String>(
+            enabled: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                message,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
             ),
-            SizedBox(width: compact ? 2 : 4),
+          ),
+        for (final option in ratings)
+          _item(
+            theme,
+            option,
+            option.value == 'all'
+                ? all
+                : selectedRatings.contains(option.value),
+          ),
+      ],
+      tooltip: tooltip ?? summary,
+      child: _button(context, label, all ? const [] : selected),
+    );
+  }
+
+  Widget _button(
+    BuildContext context,
+    String label,
+    List<GalleryRatingOption> selected,
+  ) {
+    final theme = Theme.of(context);
+    return Container(
+      height: galleryToolbarControlHeightFor(context),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (selected.isNotEmpty) ...[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [for (final option in selected) _dot(option.color!)],
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          SizedBox(width: compact ? 2 : 4),
+          if (busy)
+            const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
             Icon(
               Icons.arrow_drop_down,
               size: 16,
               color: theme.colorScheme.onSurfaceVariant,
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

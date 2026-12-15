@@ -172,7 +172,7 @@ function New-WindowsPackage([string]$BundlePath) {
     '/INPUTCHARSET'
     'UTF8'
     if ($LfnRelease) {
-      '/DAPP_NAME=Love for NAI'
+      '/DAPP_NAME=Love for nai 启动器'
       '/DPUBLISHER=LFN'
       '/DINSTALL_DIR=$LOCALAPPDATA\Programs\Love for NAI'
     }

@@ -184,6 +184,7 @@ flutter:
 
   assets:
     - assets/icons/Icon.png
+    - assets/icons/LICENSE
     - assets/icons/app_icon.ico
     - assets/icons/tray_icon.png
     - assets/icons/alert-triangle.svg

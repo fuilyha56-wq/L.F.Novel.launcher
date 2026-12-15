@@ -12,6 +12,12 @@ ImageParams resolveQueuedTaskParams(
   required ImageParams base,
   ImageParams? snapshotParams,
 }) {
+  if (task.hasUnavailableModel ||
+      (snapshotParams?.requestModel ?? task.model ?? base.requestModel)
+          .trim()
+          .isEmpty) {
+    throw const FormatException('Queue generation model unavailable');
+  }
   final negativePrompt = task.applyNegativePrompt
       ? task.negativePrompt
       : base.negativePrompt;

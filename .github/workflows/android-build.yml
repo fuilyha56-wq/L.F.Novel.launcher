@@ -105,7 +105,9 @@ jobs:
       - name: Verify generated files
         run: git diff --exit-code
 
-      - name: Build release-mode APK
+      - name: Build release-mode preview APK with a temporary debug signature
+        env:
+          LFN_PREVIEW_BUILD: 'true'
         run: flutter build apk --release
 
       - name: Verify and prepare APK artifact

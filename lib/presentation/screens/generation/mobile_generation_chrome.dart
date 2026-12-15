@@ -8,7 +8,6 @@ import '../../providers/generation/image_generation_selectors.dart';
 import '../../themes/design_tokens.dart';
 import '../../widgets/anlas/anlas_balance_chip.dart';
 import '../../widgets/anlas/opus_usage_chip.dart';
-import '../../widgets/common/anlas_cost_badge.dart';
 import '../../widgets/common/owned_scroll_controller.dart';
 import '../../widgets/common/themed_button.dart';
 import '../../widgets/common/themed_scaffold.dart';
@@ -77,9 +76,7 @@ class MobileGenerationChrome extends ConsumerWidget {
                 onPressed: controller.openParameterDrawer,
                 tooltip: context.l10n.generation_paramsSettings,
               ),
-              AgentChatEntryButton(
-                onPressed: controller.openAgentChat,
-              ),
+              AgentChatEntryButton(onPressed: controller.openAgentChat),
               IconButton(
                 key: const ValueKey('generation-history-drawer-action'),
                 icon: const Icon(Icons.history_rounded),
@@ -167,68 +164,72 @@ class MobileGenerationChrome extends ConsumerWidget {
             color: theme.colorScheme.surface,
             border: Border(top: BorderSide(color: theme.dividerColor)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                key: const ValueKey('generation-mobile-status-row'),
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  const Wrap(
-                    key: ValueKey('generation-mobile-balance-group'),
-                    spacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      OpusUsageChip(compact: true),
-                      AnlasBalanceChip(compact: true),
-                    ],
-                  ),
-                  Row(
-                    key: const ValueKey('generation-mobile-queue-actions'),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (data.showRandomTools)
-                        SizedBox.square(
-                          dimension: 44,
-                          child: RandomModeToggle(
-                            enabled: data.randomModeEnabled,
-                            compact: true,
+          child: _MobileActionViewport(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  key: const ValueKey('generation-mobile-status-row'),
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    const Wrap(
+                      key: ValueKey('generation-mobile-balance-group'),
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        OpusUsageChip(compact: true),
+                        AnlasBalanceChip(compact: true),
+                      ],
+                    ),
+                    Row(
+                      key: const ValueKey('generation-mobile-queue-actions'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (data.showRandomTools)
+                          SizedBox.square(
+                            dimension: 44,
+                            child: RandomModeToggle(
+                              enabled: data.randomModeEnabled,
+                              compact: true,
+                            ),
                           ),
+                        IconButton(
+                          key: const ValueKey(
+                            'generation-add-current-to-queue',
+                          ),
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size.square(44),
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.standard,
+                          ),
+                          onPressed: () =>
+                              controller.addCurrentPromptToQueue(context),
+                          icon: const Icon(Icons.playlist_add_rounded),
+                          tooltip: context.l10n.queue_addCurrentTask,
                         ),
-                      IconButton(
-                        key: const ValueKey('generation-add-current-to-queue'),
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size.square(44),
-                          padding: EdgeInsets.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.standard,
-                        ),
-                        onPressed: () =>
-                            controller.addCurrentPromptToQueue(context),
-                        icon: const Icon(Icons.playlist_add_rounded),
-                        tooltip: context.l10n.queue_addCurrentTask,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              _MobileGenerateButton(
-                isGenerating: data.isGenerating,
-                showCancel: data.isLauncherGenerating,
-                batchStatus: data.batchStatus,
-                cooldownRemainingSeconds: data.cooldownRemainingSeconds,
-                onGenerate: () => controller.generate(context),
-                onCancel: controller.cancelGeneration,
-                onSkipCurrent: controller.skipCurrentRequest,
-                showCost: !data.isUpscaleMode,
-                requiresLogin: data.requiresLogin,
-              ),
-            ],
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                _MobileGenerateButton(
+                  isGenerating: data.isGenerating,
+                  showCancel: data.isLauncherGenerating,
+                  batchStatus: data.batchStatus,
+                  cooldownRemainingSeconds: data.cooldownRemainingSeconds,
+                  onGenerate: () => controller.generate(context),
+                  onCancel: controller.cancelGeneration,
+                  onSkipCurrent: controller.skipCurrentRequest,
+                  showCost: !data.isUpscaleMode,
+                  requiresLogin: data.requiresLogin,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -246,6 +247,21 @@ class MobileGenerationChrome extends ConsumerWidget {
       bottomNavigationBar: _buildBottomBar(context, ref),
     );
   }
+}
+
+/// On short screens a wrapped price and a multi-line action can consume the
+/// entire scaffold. Keep Generate at the bottom and let the status area scroll.
+class _MobileActionViewport extends StatelessWidget {
+  const _MobileActionViewport({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * .5,
+    ),
+    child: SingleChildScrollView(primary: false, reverse: true, child: child),
+  );
 }
 
 class _FullscreenHeaderTitle extends StatelessWidget {
@@ -341,38 +357,22 @@ class _MobileGenerateButton extends StatelessWidget {
           index: _showCancelAction ? 1 : 0,
           alignment: Alignment.center,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (!isLoading) ...[
-                  Icon(
-                    requiresLogin
-                        ? Icons.login_rounded
-                        : cooldownRemainingSeconds > 0
-                        ? Icons.hourglass_bottom_outlined
-                        : Icons.auto_awesome,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Flexible(
-                  child: Text(
-                    showCancel
-                        ? context.l10n.generation_generate
-                        : requiresLogin
-                        ? context.l10n.auth_login
-                        : isGenerating
-                        ? context.l10n.generation_generating
-                        : cooldownRemainingSeconds > 0
-                        ? context.l10n.generation_cooldownRemaining(
-                            cooldownRemainingSeconds,
-                          )
-                        : context.l10n.generation_generate,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                if (showCost && !requiresLogin)
-                  AnlasCostBadge(isGenerating: isLoading),
-              ],
+            GenerationActionLabel(
+              label: showCancel
+                  ? context.l10n.generation_generate
+                  : requiresLogin
+                  ? context.l10n.auth_login
+                  : isGenerating
+                  ? context.l10n.generation_generating
+                  : cooldownRemainingSeconds > 0
+                  ? context.l10n.generation_cooldownRemaining(
+                      cooldownRemainingSeconds,
+                    )
+                  : context.l10n.generation_generate,
+              isLoading: isLoading,
+              requiresLogin: requiresLogin,
+              coolingDown: cooldownRemainingSeconds > 0,
+              showCost: showCost,
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

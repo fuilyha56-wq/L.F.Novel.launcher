@@ -187,7 +187,7 @@ class AgentChatPanelController extends ChangeNotifier {
         _snapshot = null;
         _pendingImages.clear();
         hideInlineImagePreview();
-        inputController.resetImageCountForSession();
+        inputController.syncImageCount(0);
       }
       messageImages.clear();
       messageImageSizes = Expando<Size>();
@@ -205,6 +205,27 @@ class AgentChatPanelController extends ChangeNotifier {
     } else if (contentChanged && _autoScroll) {
       scrollToBottom();
     }
+  }
+
+  /// Rehydrate the same draft on another surface without emitting edits
+  /// during build. Do not let cancel-edit resurrect a previous owner's bytes.
+  void syncImageDraft(
+    List<PendingAgentChatImage> images, {
+    required bool ownerChanged,
+  }) {
+    if (ownerChanged) {
+      _composerImagesBeforeEdit = null;
+      _composerTextBeforeEdit = null;
+      _editingUserMessageEntryId = null;
+    }
+    if (!ownerChanged && identical(_snapshot, images)) return;
+    hideInlineImagePreview();
+    _pendingImages
+      ..clear()
+      ..addAll(images);
+    _snapshot = images;
+    _revision++;
+    inputController.syncImageCount(images.length);
   }
 
   void syncComposerText(String text) {

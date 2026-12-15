@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../../core/constants/api_constants.dart';
 import '../../models/image/image_params.dart';
 import 'generation/lfn_generation.dart';
 import 'lfn_client.dart';
@@ -12,9 +13,10 @@ import 'tiled/lfn_tile_quote.dart';
 /// This account's public rates and private counters. Never persist either as
 /// an entitlement. The UI preview is advisory; dispatch obtains fresh snapshots.
 final class LfnBilling {
-  const LfnBilling(this.pricing, this.wallet);
+  const LfnBilling(this.pricing, this.wallet, {this.isPricingPending = false});
   final LfnJson pricing;
   final LfnJson wallet;
+  final bool isPricingPending;
 
   static Future<LfnBilling> load(
     LfnSession session, {
@@ -32,8 +34,66 @@ final class LfnBilling {
     return LfnBilling(responses.first, responses.last);
   }
 
+  /// A missing rate sheet must not hide a verified wallet. Only the read-only
+  /// display consumes this stream. Dispatch always awaits both responses above.
+  static Stream<LfnBilling> watchDisplay(
+    LfnSession session, {
+    required CancelToken cancelToken,
+  }) async* {
+    session.checkCurrent();
+    // Register the error handler immediately: the public endpoint can fail
+    // before the wallet returns, or even after its consumer has been disposed.
+    final pricing = _displayPricing(session, cancelToken);
+    final wallet = await session.client.get(
+      '/api/wallet',
+      cancelToken: cancelToken,
+    );
+    session.checkCurrent();
+    if (cancelToken.isCancelled) return;
+    yield LfnBilling(const {}, wallet, isPricingPending: true);
+    final (rates, failure) = await pricing;
+    session.checkCurrent();
+    if (cancelToken.isCancelled) return;
+    if (failure != null) {
+      final (error, stack) = failure;
+      if (error is! LfnException ||
+          error.status == 401 ||
+          error.code == 'session_changed' ||
+          error.code == 'cancelled') {
+        Error.throwWithStackTrace(error, stack);
+      }
+    }
+    // An empty rate sheet never yields a price, not even a free sample.
+    yield LfnBilling(rates, wallet);
+  }
+
+  static Future<(LfnJson, (Object, StackTrace)?)> _displayPricing(
+    LfnSession session,
+    CancelToken token,
+  ) async {
+    try {
+      final rates = await session.client.get(
+        '/api/public/credit-pricing',
+        cancelToken: token,
+      );
+      return (rates, null);
+    } catch (error, stack) {
+      return (const <String, dynamic>{}, (error, stack));
+    }
+  }
+
   double? get personalBalance => _balance('balance');
   double? get packageBalance => _balance('packageBalance');
+  double? get totalBalance {
+    final total = _balance('totalBalance');
+    if (total != null) return total;
+    final personal = personalBalance;
+    final package = packageBalance;
+    if (personal == null || package == null) return null;
+    final sum = personal + package;
+    return sum.isFinite ? sum : null;
+  }
+
   double? _balance(String key) {
     final aff = wallet['aff'];
     if (aff is! Map || aff['enabled'] != true) return null;
@@ -45,28 +105,37 @@ final class LfnBilling {
 
   /// nSamples here is the sample count of ONE concrete server request, not
   /// the number of independently seeded batches in the launcher's draft.
-  LfnTileQuote quote(ImageParams params, {String? wireId}) {
+  LfnTileQuote quote(ImageParams params, {String? wireId}) =>
+      estimate(params, wireId: wireId).requireAffCoverage();
+
+  LfnAffEstimate estimate(ImageParams params, {String? wireId}) {
     LfnGeneration.validateParameters(params);
-    final model = lfnBillingModel(
-      params.requestModel,
-      limited: params.lfnLimitTier,
-    );
+    if (pricing.isEmpty || isPricingPending) {
+      throw const LfnException('tiled_pricing');
+    }
+    final request = params.requestModel;
+    final model = lfnBillingModel(request);
+    if (wireId != null && wireId != model && wireId != request) {
+      throw const LfnException('model_unavailable');
+    }
     final charges = sampleCharges(params, model);
     final allowance = wallet['packageFreeAllowance'];
     final remaining = allowance is Map ? allowance['remaining'] : null;
-    final free =
-        remaining is int &&
-        remaining > 0 &&
+    final eligible =
         params.nSamples == 1 &&
         charges.first.small &&
-        params.steps <= 28 &&
-        RegExp(r'^nai-v4\.5-(full|curated)(-limit)?$').hasMatch(model) &&
+        params.effectiveSteps <= 28 &&
+        (model == 'nai-v4.5-full' || model == 'nai-v4.5-curated') &&
         params.action == ImageGenerationAction.generate &&
         params.sourceImage == null &&
         !params.hasCharacters &&
         !params.hasAnyVibeReferences &&
         !params.hasPreciseReferences &&
         !LfnGeneration.hasPaidExtras(params);
+    if (eligible && (remaining is! int || remaining < 0)) {
+      throw const LfnException('tiled_pricing');
+    }
+    final free = eligible && remaining is int && remaining > 0;
     final fixed = pricing['fixedCosts'];
     // Server checks an explicit wire price before its canonical fallback.
     final resolved =
@@ -79,7 +148,7 @@ final class LfnBilling {
             'fixedCosts': {...fixed, model: fixed[wireId]},
           }
         : pricing;
-    return LfnTileQuote.fromCharges(
+    return LfnTileQuote.estimateCharges(
       pricing: resolved,
       wallet: wallet,
       model: model,
@@ -94,16 +163,21 @@ final class LfnBilling {
     ImageParams p,
     String model,
   ) {
+    if (!ImageModels.supportedModels.contains(p.model) ||
+        !isLfnBillingModel(model)) {
+      throw const LfnException('model_unavailable');
+    }
     if (p.nSamples < 1 ||
         p.nSamples > 8 ||
         p.width < 1 ||
         p.height < 1 ||
-        p.steps < 1) {
+        p.effectiveSteps < 1) {
       throw const LfnException('unsupported_parameters');
     }
-    final pixels = math.max(65536, p.width * p.height);
+    final area = p.width * p.height;
+    final pixels = model.startsWith('nai-v4-') ? area : math.max(65536, area);
     final medium = model.endsWith('-medium');
-    final steps = medium ? 14 : p.steps;
+    final steps = medium ? 14 : p.effectiveSteps;
     final small = pixels <= 1048576 && steps <= 28;
     final pricingSteps = medium ? 14 / 1.06521739 : steps;
     final base =

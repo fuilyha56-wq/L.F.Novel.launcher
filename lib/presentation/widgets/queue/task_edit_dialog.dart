@@ -240,12 +240,13 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
   Widget _buildParametersSection(BuildContext context, ThemeData theme) {
     final l10n = context.l10n;
     final task = widget.task;
+    final model = task.visibleModel;
     final hasParameters =
         task.seed != null ||
         task.sampler != null ||
         task.steps != null ||
         task.cfgScale != null ||
-        task.model != null ||
+        model != null ||
         task.width != null ||
         task.height != null;
 
@@ -286,8 +287,7 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
             ),
             child: Column(
               children: [
-                if (task.model != null)
-                  _buildParamRow(l10n.queue_model, task.model!),
+                if (model != null) _buildParamRow(l10n.queue_model, model),
                 if (task.seed != null)
                   _buildParamRow(l10n.queue_seed, task.seed.toString()),
                 if (task.sampler != null)

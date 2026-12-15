@@ -35,7 +35,6 @@ class _AboutSettingsSectionState extends ConsumerState<AboutSettingsSection> {
 
     return SettingsPageLayout(
       title: context.l10n.settings_about,
-      description: context.l10n.app_subtitle,
       children: [
         SettingsCard(
           title: context.l10n.settings_aboutApplicationSection,

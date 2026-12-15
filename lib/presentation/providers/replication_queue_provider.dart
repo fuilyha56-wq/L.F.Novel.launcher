@@ -808,6 +808,9 @@ class ReplicationQueueNotifier extends _$ReplicationQueueNotifier {
       return (result: DuplicateTaskStatus.nothingToGenerate, enqueue: null);
     }
 
+    if (task.hasUnavailableModel) {
+      return (result: DuplicateTaskStatus.invalidSnapshot, enqueue: null);
+    }
     Map<String, dynamic>? generationSnapshot;
     if (task.generationSnapshot != null) {
       try {

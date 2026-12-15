@@ -90,11 +90,25 @@ final class TileJob {
   String status = 'submitting';
   int cursor = 0, completed, failed = 0, retrying = 0, retryAfter = 0;
   bool acknowledged = false;
+  // A private retry buffer may exist. This is never a delivery receipt.
+  bool awaitingVerification = false;
   bool get failedTerminal =>
       const {'error', 'cancelled', 'interrupted'}.contains(status);
   bool get terminal => status == 'done' || failedTerminal;
+
+  // A continuation buys a new job. Keep the frozen body for reconnect and
+  // delivery, but never replace a retired or missing model with a default.
+  String? get supportedModel {
+    final model = parameters['model'];
+    return model is String && LfnTileParameters.supported(model) ? model : null;
+  }
+
   bool get resumable =>
-      failedTerminal && id != null && archive != null && !acknowledged;
+      failedTerminal &&
+      id != null &&
+      archive != null &&
+      !acknowledged &&
+      supportedModel != null;
   int get remaining => plan.total - completed;
   Map<String, dynamic> get parameters =>
       body['parameters'] as Map<String, dynamic>;
@@ -142,6 +156,7 @@ final class TileJob {
     'archive': archive,
     'original': original,
     'savedPath': savedPath,
+    if (awaitingVerification) 'awaitingVerification': true,
     'acknowledged': acknowledged,
   };
 
@@ -180,6 +195,7 @@ final class TileJob {
           ..retrying = (data['retrying'] ?? 0)
           ..retryAfter = (data['retryAfter'] ?? 0)
           ..acknowledged = data['acknowledged']
+          ..awaitingVerification = data['awaitingVerification'] == true
           ..savedPath = data['savedPath'];
     // Older clients could persist a terminal status without the done event.
     // Re-read the durable events from zero, never submit a replacement job.
@@ -204,6 +220,7 @@ final class TileJob {
         job.retryAfter < 0 ||
         job.savedPath != null &&
             (job.savedPath!.trim().isEmpty || job.status != 'done') ||
+        job.awaitingVerification && job.status != 'done' ||
         job.status == 'done' && job.original == null ||
         job.original != null &&
             (job.remaining != 0 || !job.validOriginal(job.original!))) {

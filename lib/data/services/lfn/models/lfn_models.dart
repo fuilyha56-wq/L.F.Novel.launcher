@@ -16,64 +16,47 @@ const _aliases = <String, String>{
   ImageModels.animeDiffusionV45CuratedInpainting: 'nai-v4.5-curated-inpaint',
   ImageModels.animeDiffusionV4Full: 'nai-v4-full',
   ImageModels.animeDiffusionV4Curated: 'nai-v4-curated',
+  ImageModels.animeDiffusionV4FullInpainting: 'nai-v4-inpaint',
+  ImageModels.animeDiffusionV4CuratedInpainting: 'nai-v4-curated-inpaint',
   ImageModels.animeDiffusionV3: 'nai-v3',
   ImageModels.animeDiffusionV3Inpainting: 'nai-v3-inpaint',
   ImageModels.furryDiffusionV3: 'nai-v3-furry',
   ImageModels.furryDiffusionV3Inpainting: 'nai-v3-furry-inpaint',
 };
 
-const _limited = {
-  'nai-v5-full',
-  'nai-v5-curated',
-  'nai-v5-inpaint',
-  'nai-v4.5-full',
-  'nai-v4.5-curated',
-  'nai-v4.5-inpaint',
-};
+bool isLfnBillingModel(String id) => _aliases.containsValue(id);
 
-String lfnBillingModel(String native, {bool limited = false}) {
-  final alias = _aliases[native];
-  if (alias == null || (limited && !_limited.contains(alias))) {
-    throw const LfnException('model_unavailable');
-  }
-  return limited ? '$alias-limit' : alias;
+String lfnBillingModel(String native) =>
+    _aliases[native] ?? (throw const LfnException('model_unavailable'));
+
+String? _availableId(String request, Iterable<String> ids) {
+  final alias = _aliases[request];
+  if (alias == null) return null;
+  if (ids.contains(alias)) return alias;
+  return ids.contains(request) ? request : null;
 }
 
 Map<String, String> lfnVariants(Iterable<String> ids, {required bool infill}) {
   final available = ids.toSet();
   final variants = <String, String>{};
   for (final native in ImageModels.supportedModels) {
+    if (!_aliases.containsKey(native)) continue;
     final request = infill
         ? ImageModels.resolveInpaintingModel(native)
         : native;
-    final alias = _aliases[request];
-    // Never expose an implicit cross-family substitution (e.g. V5 Curated
-    // being silently downgraded to V4.5 Curated on an inpaint request).
-    if (alias == null ||
-        ImageModels.resolveBaseModel(request) != native ||
-        infill != ImageModels.isInpaintingModel(request)) {
-      continue;
-    }
-    if (available.contains(alias)) {
-      variants[native] = alias;
-    } else if (available.contains(request)) {
-      variants[native] = request;
-    }
-    if (_limited.contains(alias) && available.contains('$alias-limit')) {
-      variants['$native-limit'] = '$alias-limit';
-    }
+    final wireId = _availableId(request, available);
+    if (wireId != null) variants[native] = wireId;
   }
   return variants;
 }
 
 String resolveLfnModel(ImageParams params, Iterable<String> ids) {
-  final key = params.lfnLimitTier ? '${params.model}-limit' : params.model;
-  final wire = lfnVariants(
-    ids,
-    infill: params.action == ImageGenerationAction.infill,
-  )[key];
-  if (wire == null) throw const LfnException('model_unavailable');
-  return wire;
+  if (!ImageModels.supportedModels.contains(params.model) ||
+      !_aliases.containsKey(params.model)) {
+    throw const LfnException('model_unavailable');
+  }
+  return _availableId(params.requestModel, ids) ??
+      (throw const LfnException('model_unavailable'));
 }
 
 /// The server determines availability for the current account; do not infer it
@@ -96,6 +79,7 @@ List<String> parseLfnModels(Map<String, dynamic> data) {
         id.isNotEmpty &&
         id.trim() == id &&
         id.length <= 160 &&
+        !ImageModels.isExcludedModel(id) &&
         !RegExp(r'[\x00-\x1f\x7f]').hasMatch(id)) {
       ids.add(id);
     }

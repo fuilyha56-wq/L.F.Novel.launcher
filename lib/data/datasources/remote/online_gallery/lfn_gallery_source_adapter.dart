@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import '../../../../core/constants/api_constants.dart';
 import '../../../models/online_gallery/gallery_item.dart';
 import '../../../models/online_gallery/gallery_source.dart';
 import '../../../models/online_gallery/lfn_gallery.dart';
@@ -42,6 +43,9 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
         'page': page,
         'pageSize': 60,
         'sort': 'newest',
+        // LFN accepts one exact rating or `all`; for a multi-selection keep
+        // its native pagination/order, then apply the same filter as boards.
+        'rating': a.policy.queryRating,
         if (request.query.trim().isNotEmpty) 'q': request.query.trim(),
       },
       cancelToken: token,
@@ -149,7 +153,7 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
     final rating = row['rating'] as String;
     final approvedDetail =
         previous != null && version.isNotEmpty && row['hasOriginal'] != false;
-    final exportable = approvedDetail && !LfnGalleryPolicy.masked(rating);
+    final exportable = approvedDetail && a.policy.allows(rating);
     final metadata = <String, dynamic>{
       'origin': a.client.origin,
       'favoriteScope': a.favoriteScope,
@@ -279,8 +283,10 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
   });
 
   LfnJson _parameters(LfnJson data) => {
+    if (data['model'] case final String id
+        when !ImageModels.isExcludedModel(id))
+      'model': id,
     for (final key in [
-      'model',
       'sampler',
       'noise_schedule',
       'width',

@@ -12,6 +12,7 @@ import '../../../data/repositories/gallery_folder_repository.dart';
 import '../../../data/services/lfn/lfn_session.dart';
 import '../../../data/services/lfn/tiled/lfn_tiled_service.dart';
 import '../../adaptive/adaptive_layout.dart';
+import '../../providers/alias_resolver_service.dart';
 import '../../providers/lfn_generation_billing.dart';
 import '../../providers/lfn_models.dart';
 import '../../themes/design_tokens.dart';
@@ -20,6 +21,7 @@ import '../../widgets/app_branch_visibility.dart';
 import '../../widgets/common/themed_confirm_dialog.dart';
 import 'tiled_editor.dart';
 import 'tiled_media.dart';
+import 'tiled_prompts.dart';
 import 'tiled_task_panel.dart';
 
 final tiledServiceProvider = Provider.autoDispose
@@ -67,6 +69,7 @@ class _WorkbenchState extends ConsumerState<_Workbench> {
   final _progress = ValueNotifier<TileProgress?>(null);
   final _actionKey = GlobalKey();
   final _editorKey = GlobalKey();
+  final _promptKey = GlobalKey();
   final _sourceKey = GlobalKey();
   CancelToken? _token;
   TileJob? _pending;
@@ -205,9 +208,20 @@ class _WorkbenchState extends ConsumerState<_Workbench> {
     final previous = _pending;
     final api = widget.service;
     final ids = ref.read(lfnModelsProvider).asData?.value ?? const <String>[];
-    final model = previous?.parameters['model'] as String? ?? _draft.model(ids);
+    final model = previous == null
+        ? _draft.model(ids)
+        : previous.supportedModel;
     if (model == null) throw const LfnException('tiled_model');
-    final params = previous?.parameters ?? _draft.freeze(model);
+    // Resolve editor-only aliases and disabled tags just once, before review.
+    // Recoveries use the exact journaled request, never an edited library.
+    final params =
+        previous?.parameters ??
+        _draft.freeze(
+          model,
+          resolve: ref
+              .read(aliasResolverServiceProvider.notifier)
+              .resolveAliases,
+        );
     final source = _draft.source;
     final concurrency = _draft.concurrency;
     final plan = previous?.plan ?? _draft.plan!;
@@ -270,12 +284,14 @@ class _WorkbenchState extends ConsumerState<_Workbench> {
   Widget build(BuildContext context) => AdaptiveSlotLayout(
     builder: (context, areas) {
       final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-      final wide =
-          !areas.isCompact &&
-          areas.canFitSupportingPane(
-            mainMinimumWidth: 384 * textScale,
-            supportingMinimumWidth: 360 * textScale,
-          );
+      const gap = DesignTokens.spacingMd;
+      final pane = (344 * textScale).clamp(344.0, double.infinity);
+      final width = areas.workspaceContentMaxWidth;
+      final columns = width >= pane * 3 + gap * 2
+          ? 3
+          : width >= pane * 2 + gap
+          ? 2
+          : 1;
       return SingleChildScrollView(
         controller: _scroll,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -284,37 +300,53 @@ class _WorkbenchState extends ConsumerState<_Workbench> {
           vertical: DesignTokens.spacingMd,
         ),
         child: AdaptiveContentBounds(
-          maxWidth: wide
-              ? areas.workspaceContentMaxWidth
+          maxWidth: columns > 1
+              ? width
               : AdaptiveBreakpoints.readableContentMaxWidth,
           child: ListenableBuilder(
             listenable: _draft,
-            builder: (context, _) => _content(context, wide),
+            builder: (context, _) => _content(context, columns),
           ),
         ),
       );
     },
   );
 
-  Widget _content(BuildContext context, bool wide) {
+  Widget _content(BuildContext context, int columns) {
     final t = context.l10n;
     final locked = _busy || !_loaded || _pending != null;
-    final media = TiledSourcePanel(
-      key: _sourceKey,
-      draft: _draft,
-      pick: _select,
-      paste: () => _select(paste: true),
-      drop: (bytes) => _select(dropped: bytes),
-      onError: () {
-        if (_current && !_busy) {
-          setState(() => _failure = const LfnException('tiled_source'));
-        }
-      },
+    Widget editable(GlobalKey key, Widget child) => ExcludeFocus(
+      key: key,
+      excluding: locked,
+      child: IgnorePointer(ignoring: locked, child: child),
     );
-    final editor = TiledEditor(
-      key: _editorKey,
-      draft: _draft,
-      session: widget.session,
+    final media = editable(
+      _sourceKey,
+      TiledSourcePanel(
+        draft: _draft,
+        pick: _select,
+        paste: () => _select(paste: true),
+        drop: (bytes) => _select(dropped: bytes),
+        onError: () {
+          if (_current && !_busy) {
+            setState(() => _failure = const LfnException('tiled_source'));
+          }
+        },
+      ),
+    );
+    final prompts = editable(_promptKey, TiledPrompts(draft: _draft));
+    final parameters = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DesignTokens.spacingSm,
+      children: [
+        editable(
+          _editorKey,
+          TiledEditor(draft: _draft, session: widget.session),
+        ),
+        // Only the draft is locked. Recovery and cancellation stay reachable,
+        // directly below Advanced instead of below the tallest neighbouring pane.
+        Consumer(builder: (context, ref, _) => _actions(context, ref)),
+      ],
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -340,27 +372,29 @@ class _WorkbenchState extends ConsumerState<_Workbench> {
             ),
           ],
         ),
-        ExcludeFocus(
-          excluding: locked,
-          child: IgnorePointer(
-            ignoring: locked,
-            child: wide
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DesignTokens.spacingMd,
-                    children: [
-                      Expanded(child: media),
-                      Expanded(child: editor),
-                    ],
-                  )
-                : Column(
+        if (columns == 1) ...[
+          media,
+          prompts,
+          parameters,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: DesignTokens.spacingMd,
+            children: [
+              Expanded(child: parameters),
+              if (columns == 3) ...[
+                Expanded(child: prompts),
+                Expanded(child: media),
+              ] else
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: DesignTokens.spacingSm,
-                    children: [media, editor],
+                    children: [media, prompts],
                   ),
+                ),
+            ],
           ),
-        ),
-        Consumer(builder: (context, ref, _) => _actions(context, ref)),
       ],
     );
   }
@@ -372,7 +406,7 @@ class _WorkbenchState extends ConsumerState<_Workbench> {
     final models = ref.watch(lfnModelsProvider);
     final ready =
         _loaded &&
-        _draft.plan?.fitsDelivery == true &&
+        _draft.source != null &&
         _draft.validSeed &&
         _draft.model(models.asData?.value ?? const []) != null &&
         !models.isLoading;
@@ -385,7 +419,7 @@ class _WorkbenchState extends ConsumerState<_Workbench> {
           Semantics(
             liveRegion: true,
             child: Text(
-              tileFailure(context, error),
+              tileFailure(context, error, pending: job),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),

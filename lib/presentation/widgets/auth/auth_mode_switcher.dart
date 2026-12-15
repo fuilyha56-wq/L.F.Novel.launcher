@@ -47,16 +47,16 @@ class AuthModeSwitcher extends ConsumerWidget {
                 : l10n.auth_credentialsLoginUnavailable,
           ),
           AuthChoice(
-            AuthMode.thirdParty,
-            'auth_mode_third_party',
-            l10n.auth_thirdPartyLogin,
-            icon: Icons.public_outlined,
-          ),
-          AuthChoice(
             AuthMode.lfn,
             'auth_mode_lfn',
             l10n.lfnAuthLabel,
             icon: Icons.account_circle_outlined,
+          ),
+          AuthChoice(
+            AuthMode.thirdParty,
+            'auth_mode_third_party',
+            l10n.auth_thirdPartyLogin,
+            icon: Icons.public_outlined,
           ),
         ],
       ),

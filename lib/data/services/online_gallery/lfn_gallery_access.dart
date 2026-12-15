@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../../core/constants/storage_keys.dart';
+import '../../../core/storage/local_storage_service.dart';
 import '../../models/online_gallery/gallery_item.dart';
 import '../../models/online_gallery/gallery_source.dart';
 import '../../models/online_gallery/lfn_gallery.dart';
@@ -13,9 +15,27 @@ import '../lfn/lfn_client.dart';
 /// One lifetime per active gallery source and identity. Nothing here is a disk
 /// cache: the last visible consumer releases the transfer and its result.
 class LfnGalleryAccess {
-  LfnGalleryAccess({this.session, LfnClient? guest})
-    : client = session?.client ?? guest ?? LfnClient(LfnClient.defaultOrigin);
+  LfnGalleryAccess({
+    this.session,
+    LfnClient? guest,
+    LocalStorageService? storage,
+  }) : _storage = storage,
+       client = session?.client ?? guest ?? LfnClient(LfnClient.defaultOrigin) {
+    final saved = storage?.getSetting<Object>(_ratingKey);
+    if (saved is String) {
+      final values = saved.split(',').toSet();
+      if (values.every(LfnGalleryPolicy.levels.contains) &&
+          (session != null || !values.any(const {'r18', 'r18g'}.contains))) {
+        _policy = LfnGalleryPolicy(ratings: Set.unmodifiable(values));
+      }
+    }
+  }
 
+  final LocalStorageService? _storage;
+  String get _ratingKey =>
+      '${StorageKeys.lfnGalleryRatingsPrefix}$favoriteScope';
+  static const _preference = '/api/gallery/preference';
+  CancelToken? _saving;
   final LfnSession? session;
   final LfnClient client;
   static int _serial = 0;
@@ -58,6 +78,66 @@ class LfnGalleryAccess {
   void updateServerPolicy(LfnJson value) =>
       _applyPolicy(policy.withServer(session == null ? const {} : value));
 
+  /// Only a user action can enable a site group. Deselecting a level is
+  /// local, so it never disables a sibling rating or changes other devices.
+  Future<void> applyRatings(
+    Set<String> next, {
+    bool adultConfirmed = false,
+    bool enableR17 = false,
+  }) async {
+    final expected = scope;
+    check(expected);
+    if (_saving != null) throw const LfnException('gallery_preference_busy');
+    final requested = Set<String>.unmodifiable(next);
+    var selected = policy.select(requested);
+    final openRestricted = policy.needsRestricted(
+      requested,
+      enableR17: enableR17,
+    );
+    final openGore = requested.contains('r18g') && !policy.gore;
+    final token = CancelToken();
+    _saving = token;
+    try {
+      if (openRestricted || openGore) {
+        if (session == null) {
+          throw const LfnException('unauthenticated', status: 401);
+        }
+        if (!adultConfirmed) {
+          throw const LfnException('gallery_adult_required', status: 403);
+        }
+        final response = await client.post(
+          _preference,
+          data: <String, dynamic>{
+            if (openRestricted) 'showRestricted': true,
+            if (openGore) 'showR18G': true,
+            'adultConfirmed': adultConfirmed,
+          },
+          cancelToken: token,
+        );
+        check(expected, token);
+        selected = selected.withServer(response);
+        if ((openRestricted && !selected.restricted) ||
+            (openGore && !selected.gore) ||
+            !selected.ratings.containsAll(requested)) {
+          updateServerPolicy(response);
+          throw const LfnException(
+            'gallery_restricted_unavailable',
+            status: 403,
+          );
+        }
+      }
+      if (identical(selected, _policy)) return;
+      await _storage?.setSetting(
+        _ratingKey,
+        LfnGalleryPolicy.levels.where(requested.contains).join(','),
+      );
+      check(expected, token);
+      _applyPolicy(selected);
+    } finally {
+      _saving = null;
+    }
+  }
+
   void toggleRating(String rating) => _applyPolicy(policy.toggle(rating));
 
   void _applyPolicy(LfnGalleryPolicy next) {
@@ -70,10 +150,7 @@ class LfnGalleryAccess {
   Future<void> refreshPolicy(CancelToken token) async {
     final expected = scope;
     check(expected, token);
-    final value = await client.get(
-      '/api/gallery/preference',
-      cancelToken: token,
-    );
+    final value = await client.get(_preference, cancelToken: token);
     check(expected, token);
     updateServerPolicy(value);
   }
@@ -100,14 +177,10 @@ class LfnGalleryAccess {
 
   bool _canPreview(GalleryItem item, bool large) =>
       allows(item) &&
-      (large
-          ? item.rawSourceMetadata['approvedDetail'] == true
-          : !LfnGalleryPolicy.masked(item.rating));
+      (!large || item.rawSourceMetadata['approvedDetail'] == true);
 
   bool canExport(GalleryItem item) =>
-      _canPreview(item, true) &&
-      item.rawSourceMetadata['hasOriginal'] == true &&
-      !LfnGalleryPolicy.masked(item.rating);
+      _canPreview(item, true) && item.rawSourceMetadata['hasOriginal'] == true;
 
   static String path(String id) {
     if (id.trim().isEmpty || id == '.' || id == '..') {
@@ -242,6 +315,7 @@ class LfnGalleryAccess {
 
   void dispose() {
     _disposed = true;
+    _saving?.cancel();
     onPolicyChanged = null;
     cancelImages();
     if (session == null) client.close();

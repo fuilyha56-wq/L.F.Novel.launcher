@@ -497,32 +497,17 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
+        Image.asset(
+          'assets/icons/Icon.png',
           width: 80,
           height: 80,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Icon(
-            Icons.auto_awesome,
-            size: 40,
-            color: theme.colorScheme.primary,
-          ),
+          excludeFromSemantics: true,
         ),
         const SizedBox(height: 20),
         Text(
           context.l10n.app_title,
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.bold,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          context.l10n.app_subtitle,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
           ),
           textAlign: TextAlign.center,
         ),

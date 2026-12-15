@@ -194,9 +194,7 @@ class _DesktopWindowHeaderState extends State<DesktopWindowHeader>
         key: const ValueKey('desktop-window-header-divider'),
         decoration: BoxDecoration(
           border: Border(
-            bottom: BorderSide(
-              color: colors.onSurface.withValues(alpha: 0.10),
-            ),
+            bottom: BorderSide(color: colors.onSurface.withValues(alpha: 0.10)),
           ),
         ),
         child: SizedBox(
@@ -230,7 +228,8 @@ class _DesktopWindowHeaderState extends State<DesktopWindowHeader>
                                   ),
                                   width: 24,
                                   height: 24,
-                                  filterQuality: FilterQuality.none,
+                                  filterQuality: FilterQuality.medium,
+                                  excludeFromSemantics: true,
                                 ),
                                 const SizedBox(width: 8),
                                 Flexible(

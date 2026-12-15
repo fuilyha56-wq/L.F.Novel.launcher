@@ -73,12 +73,16 @@ class ModelSection extends ConsumerWidget {
       final model = ref.watch(
         generationParamsNotifierProvider.select((params) => params.model),
       );
-      selectorModel = ImageModels.selectorModel(model);
+      final group = ImageModels.selectorModel(model);
+      selectorModel = group.isEmpty ? null : group;
       choices = ImageModels.visibleModels(current: selectorModel);
     }
     void select(String? value) {
-      if (value == null || value == selectorModel) return;
+      if (!context.mounted || value == null || value == selectorModel) return;
       if (binding == null) {
+        if (ref.read(lfnSessionProvider) != null || !choices.contains(value)) {
+          return;
+        }
         ref.read(generationParamsNotifierProvider.notifier).updateModel(value);
         return;
       }
@@ -96,10 +100,9 @@ class ModelSection extends ConsumerWidget {
           children: [
             ParamSectionTitle(context.l10n.generation_model),
             const SizedBox(width: 12),
-            if (binding == null)
-              const Expanded(child: ModelOptionControls())
-            else if (selectorModel != null && binding.options != null)
-              Expanded(child: ModelOptionControls(binding: binding.options)),
+            if (selectorModel != null &&
+                (binding == null || binding.options != null))
+              Expanded(child: ModelOptionControls(binding: binding?.options)),
           ],
         ),
         const SizedBox(height: 8),
@@ -130,42 +133,45 @@ class _LfnModelSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final remote = ref.watch(lfnModelsProvider);
-    final ids = remote.asData?.value ?? const <String>[];
+    final ids = session.isCurrent ? currentLfnModelIds(remote) : null;
     final current = ref.watch(
       generationParamsNotifierProvider.select(
         (p) => (
-          id: p.lfnLimitTier ? '${p.model}-limit' : p.model,
+          id: p.model,
           mode: p.modelMode,
           furry: p.capabilities.hasFurryMode,
           infill: p.action == ImageGenerationAction.infill,
         ),
       ),
     );
-    final catalog = bindLfnModels(session, ids, infill: current.infill);
+    final catalog = bindLfnModels(
+      session,
+      ids ?? const [],
+      infill: current.infill,
+    );
     final group = catalog.groupFor(current.id);
     final variants = group == null ? const <String>[] : catalog.variants(group);
+    bool sessionMatches() =>
+        context.mounted &&
+        session.isCurrent &&
+        identical(ref.read(lfnSessionProvider), session);
+
     bool accepts(String id) {
-      if (!context.mounted ||
-          !session.isCurrent ||
-          !identical(ref.read(lfnSessionProvider), session)) {
-        return false;
-      }
-      final live = ref.read(lfnModelsProvider).asData?.value;
-      final infill =
-          ref.read(generationParamsNotifierProvider).action ==
-          ImageGenerationAction.infill;
-      return live != null &&
-          bindLfnModels(
-                session,
-                live,
-                infill: infill,
-              ).resolve(catalog.scope, id) !=
-              null;
+      if (!sessionMatches()) return false;
+      final live = currentLfnModelIds(ref.read(lfnModelsProvider));
+      final params = ref.read(generationParamsNotifierProvider);
+      if (live == null || params.model != current.id) return false;
+      final active = bindLfnModels(
+        session,
+        live,
+        infill: params.action == ImageGenerationAction.infill,
+      );
+      return active.resolve(catalog.scope, id) != null;
     }
 
     void select(ModelScope scope, String id) {
       if (scope == catalog.scope && accepts(id)) {
-        ref.read(generationParamsNotifierProvider.notifier).updateLfnModel(id);
+        ref.read(generationParamsNotifierProvider.notifier).updateModel(id);
       }
     }
 
@@ -190,10 +196,13 @@ class _LfnModelSection extends ConsumerWidget {
                       .updateModelMode(mode);
                 }
               },
-              setEffort: (effort) => select(
-                catalog.scope,
-                ImageModels.withEffort(current.id, effort),
-              ),
+              setEffort: (effort) {
+                if (accepts(ImageModels.withEffort(current.id, effort))) {
+                  ref
+                      .read(generationParamsNotifierProvider.notifier)
+                      .updateEffort(effort);
+                }
+              },
             ),
           ),
         ),
@@ -202,7 +211,9 @@ class _LfnModelSection extends ConsumerWidget {
         else if (catalog.groups.isEmpty)
           TextButton.icon(
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => ref.invalidate(lfnModelsProvider),
+            onPressed: () {
+              if (sessionMatches()) ref.invalidate(lfnModelsProvider);
+            },
             label: Text(context.l10n.lfnModelsRetry),
           )
         else if (group == null)

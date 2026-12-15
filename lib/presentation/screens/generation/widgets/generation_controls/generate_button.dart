@@ -103,7 +103,11 @@ class GenerateButtonWithCost extends ConsumerWidget {
             )
           : Row(
               mainAxisSize: MainAxisSize.min,
-              children: [skipButton, const SizedBox(width: 8), primaryButton],
+              children: [
+                Flexible(child: skipButton),
+                const SizedBox(width: 8),
+                Flexible(child: primaryButton),
+              ],
             ),
     );
   }
@@ -159,27 +163,14 @@ class GenerateButtonWithCost extends ConsumerWidget {
           index: _showCancelAction ? 1 : 0,
           alignment: Alignment.center,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!isLoading) ...[
-                  Icon(
-                    requiresLogin
-                        ? Icons.login_rounded
-                        : cooldownRemainingSeconds > 0
-                        ? Icons.hourglass_bottom_outlined
-                        : Icons.auto_awesome,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Text(
-                  showCancel
-                      ? context.l10n.generation_generate
-                      : _generateLabelText(context),
-                ),
-                if (showCost && !requiresLogin)
-                  AnlasCostBadge(isGenerating: isLoading),
-              ],
+            GenerationActionLabel(
+              label: showCancel
+                  ? context.l10n.generation_generate
+                  : _generateLabelText(context),
+              isLoading: isLoading,
+              requiresLogin: requiresLogin,
+              coolingDown: cooldownRemainingSeconds > 0,
+              showCost: showCost,
             ),
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -189,13 +180,56 @@ class GenerateButtonWithCost extends ConsumerWidget {
                 else
                   const Icon(Icons.stop_circle_outlined),
                 const SizedBox(width: 8),
-                Text(context.l10n.common_cancel),
+                Flexible(child: Text(context.l10n.common_cancel)),
               ],
             ),
           ],
         ),
         style: ThemedButtonStyle.filled,
       ),
+    );
+  }
+}
+
+/// Measure the action and its cost as distinct runs. The desktop footer also
+/// measures the natural width first, so this must work unbounded as well.
+class GenerationActionLabel extends StatelessWidget {
+  const GenerationActionLabel({
+    super.key,
+    required this.label,
+    required this.isLoading,
+    required this.requiresLogin,
+    required this.coolingDown,
+    required this.showCost,
+  });
+
+  final String label;
+  final bool isLoading, requiresLogin, coolingDown, showCost;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!isLoading) ...[
+              Icon(
+                requiresLogin
+                    ? Icons.login_rounded
+                    : coolingDown
+                    ? Icons.hourglass_bottom_outlined
+                    : Icons.auto_awesome,
+              ),
+              const SizedBox(width: 8),
+            ],
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+          ],
+        ),
+        if (showCost && !requiresLogin) AnlasCostBadge(isGenerating: isLoading),
+      ],
     );
   }
 }

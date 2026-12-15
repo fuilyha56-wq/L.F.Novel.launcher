@@ -22,7 +22,7 @@ Map<String, dynamic> manualInpaintDraftJson(InpaintDraft draft) => {
   'draftId': draft.id,
   'status': draft.status.name,
   'prompt': draft.parameterSnapshot['prompt'],
-  'params': draft.parameterSnapshot,
+  'params': visibleGenerationSnapshot(draft.parameterSnapshot),
   if (draft.parameterSnapshot['_agentSourceReference'] case final Map value)
     'sourceReference': value,
   'source': draft.source.toJson(),
@@ -45,6 +45,9 @@ Map<String, dynamic> buildManualInpaintParameterSnapshot(
       throw const FormatException('params must be an object.');
     }
     snapshot.addAll(overrides);
+  }
+  if (hasUnavailableGenerationModel(snapshot)) {
+    throw const FormatException('Inpaint model unavailable');
   }
   snapshot['prompt'] = prompt;
   snapshot['action'] = ImageGenerationAction.infill.name;

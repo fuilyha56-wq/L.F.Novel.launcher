@@ -139,6 +139,8 @@ jobs:
 
       - name: Build Android packages with the runner debug certificate
         if: runner.os == 'Linux'
+        env:
+          LFN_PREVIEW_BUILD: 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -192,7 +194,7 @@ jobs:
         run: |
           set -euo pipefail
           app='build/macos/Build/Products/Release/Love for NAI.app'
-          plutil -replace CFBundleName -string 'Love for NAI' "$app/Contents/Info.plist"
+          plutil -replace CFBundleName -string 'Love for nai 启动器' "$app/Contents/Info.plist"
           executable="$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
           lipo -info "$app/Contents/MacOS/$executable"
           lipo -info "$app/Contents/MacOS/nai_launcher_mcp"

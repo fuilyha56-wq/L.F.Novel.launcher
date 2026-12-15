@@ -7,12 +7,10 @@ import '../../../data/services/lfn/lfn_session.dart';
 import '../../../data/services/lfn/tiled/lfn_tiled_service.dart';
 import '../../providers/lfn_models.dart';
 import '../../themes/design_tokens.dart';
-import '../../widgets/common/horizontal_segmented_control.dart';
 import '../../widgets/common/labeled_slider_rows.dart';
 import '../../widgets/common/themed_dropdown.dart';
 import '../../widgets/common/themed_input.dart';
 import '../generation/widgets/generation_param_sections.dart';
-import '../generation/widgets/generation_segmented_toggle.dart';
 import '../generation/widgets/prompt_input_controller.dart';
 import '../settings/widgets/settings_card.dart';
 
@@ -49,8 +47,6 @@ final class TiledDraft extends ChangeNotifier {
     if (model.endsWith('-medium')) {
       steps = 14;
       sampler = LfnTileParameters.samplers.first;
-    } else if (model.endsWith('-limit')) {
-      steps = steps.clamp(1, 28);
     }
     selected = model;
   });
@@ -64,14 +60,17 @@ final class TiledDraft extends ChangeNotifier {
     sampler = LfnTileParameters.samplers.first;
   });
 
-  Map<String, dynamic> freeze(String model) => {
+  Map<String, dynamic> freeze(
+    String model, {
+    required String Function(String) resolve,
+  }) => {
     'model': model,
     'steps': steps,
     'scale': cfg,
     'strength': strength,
     'sampler': sampler,
-    'prompt': prompt.promptController.text,
-    'negative_prompt': prompt.negativeController.text,
+    'prompt': resolve(prompt.promptController.text),
+    'negative_prompt': resolve(prompt.negativeController.text),
     if (parsedSeed != null) 'seed': parsedSeed,
   };
 
@@ -186,55 +185,10 @@ class TiledEditor extends ConsumerWidget {
                   ),
                 ],
               ),
-              _Prompts(draft: draft),
             ],
           ),
         ),
         _Advanced(draft: draft, model: model),
-      ],
-    );
-  }
-}
-
-class _Prompts extends StatelessWidget {
-  const _Prompts({required this.draft});
-  final TiledDraft draft;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.l10n;
-    final controller = draft.prompt;
-    final negative = controller.isNegativeMode;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DesignTokens.spacingXs,
-      children: [
-        HorizontalSegmentedControl(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: GenerationSegmentedToggle<bool>(
-              semanticLabel: t.prompt_positive,
-              segments: [
-                GenerationSegment(value: false, label: t.prompt_positive),
-                GenerationSegment(value: true, label: t.prompt_negative),
-              ],
-              selected: negative,
-              onChanged: (v) => draft.edit(() => controller.setNegativeMode(v)),
-            ),
-          ),
-        ),
-        ThemedInput(
-          key: ValueKey('lfn-tile-prompt-$negative'),
-          semanticLabel: negative ? t.prompt_negative : t.prompt_positive,
-          controller: negative
-              ? controller.negativeController
-              : controller.promptController,
-          focusNode: negative
-              ? controller.negativeFocusNode
-              : controller.promptFocusNode,
-          minLines: 3,
-          maxLines: 7,
-        ),
       ],
     );
   }
@@ -324,7 +278,7 @@ class _Advanced extends StatelessWidget {
 
   Widget _sliders(BuildContext context, bool medium) {
     final t = context.l10n;
-    final maxSteps = model?.endsWith('-limit') == true ? 28.0 : 50.0;
+    const maxSteps = 50.0;
     return LabeledSliderRows(
       sliders: [
         LabeledSlider.editable(

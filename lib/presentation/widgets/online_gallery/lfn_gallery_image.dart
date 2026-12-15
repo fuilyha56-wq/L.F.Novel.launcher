@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/online_gallery/gallery_item.dart';
-import '../../../data/models/online_gallery/lfn_gallery.dart';
 import '../../../data/services/online_gallery/lfn_gallery_access.dart';
 import '../../providers/online_gallery_dependencies.dart';
 import '../../providers/online_gallery_provider.dart';
@@ -35,9 +34,6 @@ class LfnGalleryImage extends ConsumerWidget {
         Icons.visibility_off_outlined,
         context.l10n.lfnGalleryUnavailable,
       );
-    }
-    if (!large && LfnGalleryPolicy.masked(item.rating)) {
-      return _Placeholder(Icons.lock_outline, context.l10n.lfnGalleryMasked);
     }
     return _Frame(
       key: ValueKey((item.detailStableKey, large, decodeWidth)),

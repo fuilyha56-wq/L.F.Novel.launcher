@@ -10,6 +10,7 @@ import '../../../core/agent/harness/env/dart_io_execution_env.dart';
 import '../../../core/agent/harness/harness_result.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
+import '../../../core/services/anlas_calculator.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/decoded_image_size.dart';
 import '../../../core/utils/focused_inpaint_utils.dart';
@@ -209,6 +210,9 @@ class ManualInpaintToolbox implements InpaintDraftAuthoringHost {
     Map<String, dynamic> snapshot,
     Uint8List? mask,
   ) {
+    if (hasUnavailableGenerationModel(snapshot)) {
+      return Future.value(AnlasCalculator.invalidCost);
+    }
     final storedBatchSize = snapshot['_agentBatchSize'];
     final batchSize = storedBatchSize is int && storedBatchSize > 0
         ? storedBatchSize

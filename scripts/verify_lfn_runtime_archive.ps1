@@ -204,6 +204,7 @@ if ($isApk) {
 Assert-RequiredFiles $assets @(
   'AssetManifest.bin', 'FontManifest.json', 'NativeAssetsManifest.json', 'NOTICES.Z',
   'assets/databases/manifest.json', 'assets/databases/tag_catalog.db',
+  'assets/icons/LICENSE', 'assets/icons/Icon.png', 'assets/icons/app_icon.ico', 'assets/icons/tray_icon.png',
   'assets/data/opencc/TSCharacters.txt', 'assets/data/opencc/LICENSE', 'assets/icons/ai_brands/LICENSE',
   'assets/data/tokenizers/qwen35_bpe.txt.gz', 'assets/data/tokenizers/t5_spiece.model',
   'assets/model3d_editor/editor.html', 'assets/model3d_editor/editor.js', 'assets/model3d_editor/mannequin.js'

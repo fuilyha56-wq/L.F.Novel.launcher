@@ -7,34 +7,60 @@ import 'menu_action_label.dart';
 /// epoch and export policy at execution. No callback implies no menu entry.
 @immutable
 class ImageOutputActions {
-  const ImageOutputActions({this.copy, this.saveClean, this.publishLfn});
+  const ImageOutputActions({
+    this.copy,
+    this.saveClean,
+    this.publishLfn,
+    this.sendToAgent,
+  });
 
   final VoidCallback? copy;
   final VoidCallback? saveClean;
   final VoidCallback? publishLfn;
+  final VoidCallback? sendToAgent;
 
-  bool get hasExtra => saveClean != null || publishLfn != null;
+  bool get hasExtra =>
+      saveClean != null || publishLfn != null || sendToAgent != null;
   bool get isEmpty => !hasExtra && copy == null;
 
   /// PopupMenuItem dismisses the route before onTap. No second onSelected
   /// dispatch: these entries also fit the existing compact overflow enum.
   List<PopupMenuEntry<T>> entries<T>(BuildContext context) {
     final l10n = context.l10n;
-    PopupMenuItem<T> item(String key, IconData icon, String label, VoidCallback f) =>
-        PopupMenuItem<T>(
-          key: ValueKey(key),
-          onTap: f,
-          child: MenuActionLabel(leading: Icon(icon), label: label, iconSize: 24),
-        );
+    PopupMenuItem<T> item(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback f,
+    ) => PopupMenuItem<T>(
+      key: ValueKey(key),
+      onTap: f,
+      child: MenuActionLabel(leading: Icon(icon), label: label, iconSize: 24),
+    );
     return [
       if (copy case final action?)
         item('image-copy', Icons.copy, l10n.shortcut_action_copy_image, action),
       if (saveClean case final action?)
-        item('image-save-clean', Icons.file_copy_outlined,
-            l10n.detail_exportCleanCopy, action),
+        item(
+          'image-save-clean',
+          Icons.file_copy_outlined,
+          l10n.detail_exportCleanCopy,
+          action,
+        ),
       if (publishLfn case final action?)
-        item('image-publish-lfn', Icons.cloud_upload_outlined,
-            l10n.detail_publishLfn, action),
+        item(
+          'image-publish-lfn',
+          Icons.cloud_upload_outlined,
+          l10n.detail_publishLfn,
+          action,
+        ),
+      if (sendToAgent case final action?)
+        item(
+          'image-send-to-agent',
+          Icons.smart_toy_outlined,
+          l10n.lfnSendToAgent,
+          action,
+        ),
     ];
   }
 

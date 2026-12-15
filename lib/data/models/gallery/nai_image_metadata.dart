@@ -216,13 +216,22 @@ abstract class NaiImageMetadata with _$NaiImageMetadata {
 
   /// 用于导入/展示的模型 ID。Source 是官方图片的模型来源，优先级高于旧缓存中的 model；
   /// 旧版本缓存的 model 不含家族归类，最后再补。
-  String? get effectiveModel => sourceModel ?? model ?? sourceDefaultModel;
+  String? get effectiveModel =>
+      _excludedModel ? null : sourceModel ?? model ?? sourceDefaultModel;
+
+  /// 旧缓存的原始来源仅用于留档，不作为已下架模型的显示兜底。
+  String? get visibleSource => _excludedModel ? null : source;
+
+  bool get _excludedModel =>
+      ImageModels.isExcludedModel(source ?? '') ||
+      ImageModels.isExcludedModel(model ?? '');
 
   /// 可以直接用于生成的模型 ID，取值顺序同 [effectiveModel]；都无法识别时为 null。
-  String? get importableModel =>
-      ImageModels.importableModelId(sourceModel) ??
-      ImageModels.importableModelId(model) ??
-      ImageModels.importableModelId(sourceDefaultModel);
+  String? get importableModel => _excludedModel
+      ? null
+      : ImageModels.importableModelId(sourceModel) ??
+            ImageModels.importableModelId(model) ??
+            ImageModels.importableModelId(sourceDefaultModel);
 
   /// 生成时使用的 Anime / Furry 模式，模型没有该模式或无法判断时为 null。
   ImageModelMode? get modelMode {
@@ -236,6 +245,8 @@ abstract class NaiImageMetadata with _$NaiImageMetadata {
   }
 
   NaiImageMetadata upgradeFromRawJsonIfNeeded() {
+    // Keep the stored attribution for provenance, never promote it to a family.
+    if (_excludedModel) return this;
     final sourceResolvedModel = sourceModel;
     final base = sourceResolvedModel != null && model != sourceResolvedModel
         ? copyWith(model: sourceResolvedModel)

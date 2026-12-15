@@ -25,6 +25,8 @@ import '../../adaptive/adaptive_layout.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../providers/watermark_settings_provider.dart';
 import '../../router/app_routes.dart';
+import '../../themes/core/layered_surface_style.dart';
+import '../../widgets/common/themed_confirm_dialog.dart';
 import '../derivatives/derivative_copy_save_run.dart';
 import '../derivatives/derivative_copy_saver.dart';
 import 'watermark_draft.dart';
@@ -648,6 +650,22 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     );
   }
 
+  Future<void> _resetDraft() async {
+    final preset = _draft.preset;
+    final l = context.l10n;
+    final confirmed = await ThemedConfirmDialog.show(
+      context: context,
+      title: l.watermark_reset,
+      content: l.lfnPresetsResetDraft,
+      confirmText: l.common_reset,
+      icon: Icons.restart_alt,
+      type: ThemedConfirmDialogType.danger,
+    );
+    if (confirmed && mounted && !_saving && _draft.preset == preset) {
+      _draft.reset();
+    }
+  }
+
   Widget _buildActions() {
     final ready =
         _sourceImage != null &&
@@ -657,7 +675,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
         !_saving;
     final l10n = context.l10n;
     return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      color: sectionSurfaceColor(Theme.of(context).colorScheme),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: LayoutBuilder(
@@ -677,9 +695,11 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
                   onPressed: ready && _draft.canRedo ? _draft.redo : null,
                   icon: const Icon(Icons.redo),
                 ),
+                const SizedBox(height: 24, child: VerticalDivider(width: 24)),
                 IconButton(
+                  key: const ValueKey('watermark-draft-reset'),
                   tooltip: l10n.watermark_reset,
-                  onPressed: ready ? _draft.reset : null,
+                  onPressed: ready ? _resetDraft : null,
                   icon: const Icon(Icons.restart_alt),
                 ),
                 const Spacer(),

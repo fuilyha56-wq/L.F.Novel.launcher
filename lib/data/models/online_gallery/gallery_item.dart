@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../../core/constants/api_constants.dart';
 import '../gallery/nai_image_metadata.dart';
 import 'ai_tag_generation_info.dart';
 import 'artist_chain.dart';
@@ -56,15 +57,24 @@ class GalleryMedia {
   final NaiImageMetadata? promptMetadata;
   final Map<String, dynamic> metadata;
 
-  Map<String, dynamic> generationParametersFor(GallerySourceId source) =>
-      source == GallerySourceId.lfn &&
-          metadata['parametersLocked'] == false &&
-          metadata['promptMode'] == 'full' &&
-          metadata['parameters'] is Map<String, dynamic>
-      ? metadata['parameters'] as Map<String, dynamic>
-      : source == GallerySourceId.aiTag
-      ? AiTagGenerationInfo.mediaGenerationParameters(metadata)
-      : const {};
+  Map<String, dynamic> generationParametersFor(GallerySourceId source) {
+    if (source == GallerySourceId.aiTag) {
+      return AiTagGenerationInfo.mediaGenerationParameters(metadata);
+    }
+    final params = metadata['parameters'];
+    if (source != GallerySourceId.lfn ||
+        metadata['parametersLocked'] != false ||
+        metadata['promptMode'] != 'full' ||
+        params is! Map<String, dynamic>) {
+      return const {};
+    }
+    // Favorites can contain cached settings from an older adapter.
+    if (params['model'] case final String id
+        when ImageModels.isExcludedModel(id)) {
+      return {...params}..remove('model');
+    }
+    return params;
+  }
 
   List<GalleryCharacterPrompt> get characterPrompts {
     final data = promptMetadata;

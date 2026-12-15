@@ -1,54 +1,13 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/utils/localization_extension.dart';
 import '../../../../../data/models/online_gallery/lfn_gallery.dart';
-import '../../../../providers/online_gallery_dependencies.dart';
 import '../../../../providers/online_gallery_provider.dart';
+import '../../../../themes/core/layered_surface_style.dart';
+import '../../../../widgets/common/lfn_select.dart';
 
-class LfnRatingControl extends ConsumerWidget {
-  const LfnRatingControl({super.key, required this.compact});
-  final bool compact;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    ref.watch(onlineGalleryNotifierProvider.select((s) => s.lfnScope));
-    final policy = ref.watch(lfnGalleryAccessProvider).policy;
-    final enabled = LfnGalleryPolicy.levels
-        .where(policy.allows)
-        .map((v) => v == 'general' ? 'G' : v.toUpperCase())
-        .join('/');
-    return PopupMenuButton<String>(
-      key: const ValueKey('online-gallery-rating-filter'),
-      tooltip: '${l.lfnGalleryRating}: $enabled · ${l.lfnGalleryPolicy}',
-      onSelected: ref
-          .read(onlineGalleryNotifierProvider.notifier)
-          .toggleLfnRating,
-      itemBuilder: (_) => [
-        PopupMenuItem<String>(enabled: false, child: Text(l.lfnGalleryPolicy)),
-        for (final key in LfnGalleryPolicy.levels)
-          CheckedPopupMenuItem(
-            value: key,
-            checked: policy.allows(key),
-            enabled: policy.available(key),
-            child: Text(key == 'general' ? 'G' : key.toUpperCase()),
-          ),
-      ],
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: 44,
-          minHeight: 44,
-          maxWidth: compact ? 88 : 148,
-        ),
-        child: Center(
-          child: Text(enabled, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      ),
-    );
-  }
-}
+export 'lfn_rating_control.dart' show LfnRatingControl;
 
 class LfnActivityControls extends ConsumerWidget {
   const LfnActivityControls({
@@ -89,6 +48,7 @@ class LfnActivityControls extends ConsumerWidget {
       ),
       if (activity != null) ...[
         _choice(
+          'campaign',
           l.lfnGalleryEvent,
           activity.campaign.id,
           {for (final c in activity.campaigns) c.id: '${c.name} · ${c.phase}'},
@@ -100,6 +60,7 @@ class LfnActivityControls extends ConsumerWidget {
         ),
         if (activity.periods.isNotEmpty)
           _choice(
+            'period',
             l.lfnGalleryPeriod,
             activity.period,
             activity.periods,
@@ -107,6 +68,7 @@ class LfnActivityControls extends ConsumerWidget {
           ),
         if (activity.boards.isNotEmpty)
           _choice(
+            'board',
             l.lfnGalleryStandings,
             activity.boardId,
             activity.boards,
@@ -114,20 +76,28 @@ class LfnActivityControls extends ConsumerWidget {
           ),
         if (state.lfnActivityChanged)
           TextButton(
-            onPressed: () {
-              saveScroll();
-              service.open();
-            },
+            onPressed: state.isLoading
+                ? null
+                : () {
+                    saveScroll();
+                    service.open();
+                  },
             child: Text(l.lfnGalleryUpdated),
           ),
       ],
     ];
     return wrap
-        ? Wrap(spacing: 8, runSpacing: 8, children: controls)
-        : Row(mainAxisSize: MainAxisSize.min, children: controls);
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: controls,
+          )
+        : Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: controls);
   }
 
   Widget _choice(
+    String id,
     String label,
     String value,
     Map<String, String> options,
@@ -135,36 +105,26 @@ class LfnActivityControls extends ConsumerWidget {
     Set<String> disabled = const {},
   }) {
     final text = '$label · ${options[value] ?? value}';
-    return PopupMenuButton<String>(
+    final select = LfnSelect<String>(
+      key: ValueKey('lfn-activity-$id'),
+      selected: value,
+      options: options,
+      disabled: disabled,
+      selectedLabel: wrap ? null : text,
+      expandLabel: wrap,
       tooltip: text,
-      enabled: !state.isLoading,
-      initialValue: value,
-      itemBuilder: (_) => [
-        for (final e in options.entries)
-          PopupMenuItem(
-            value: e.key,
-            enabled: !disabled.contains(e.key),
-            child: Text(e.value),
-          ),
-      ],
-      onSelected: (v) {
-        if (v != value) {
-          saveScroll();
-          change(v);
-        }
-      },
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44, maxWidth: 200),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            const Icon(Icons.arrow_drop_down),
-          ],
-        ),
-      ),
+      onChanged: state.isLoading
+          ? null
+          : (next) {
+              saveScroll();
+              change(next);
+            },
+    );
+    if (!wrap) return select;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [Text(label), select],
     );
   }
 }
@@ -172,51 +132,35 @@ class LfnActivityControls extends ConsumerWidget {
 class LfnActivityHeader extends StatelessWidget {
   const LfnActivityHeader({super.key, required this.activity});
   final LfnActivity activity;
-  static double height(BuildContext context) =>
-      math.max(76.0, MediaQuery.textScalerOf(context).scale(16) * 3.5 + 24);
+
+  // The grid also uses this exact one-line extent for anchors and page jumps.
+  static double height(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleSmall;
+    final size = MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14);
+    return (size * (style?.height ?? 1.5)).ceilToDouble() + 16;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
-    final a = activity;
-    final metric = switch (a.legacyMetric) {
-      'uses' => l.lfnGalleryUses,
-      'downloads' => l.lfnGalleryDownloads,
-      _ => l.lfnGalleryLikes,
-    };
+    final cutoff = activity.cutoff.trim();
     final summary = [
-      a.campaign.name,
-      if (a.cutoff.isNotEmpty) '${l.lfnGalleryEnds} ${a.cutoff}',
-      if (a.frozen.isNotEmpty) '${l.lfnGalleryFrozen} ${a.frozen}',
-      if (a.settled.isNotEmpty) '${l.lfnGallerySettled} ${a.settled}',
+      activity.campaign.name,
+      if (cutoff.isNotEmpty) '${context.l10n.lfnGalleryEnds} $cutoff',
     ].join('   ·   ');
-    final rules = [
-      if (a.legacyMetric.isNotEmpty)
-        '${l.lfnGalleryLegacy} · $metric ≥ ${a.minimumScore}'
-      else ...[
-        l.lfnGalleryRules,
-        for (final e in a.scoring.entries)
-          '${e.key == "likes" ? l.lfnGalleryLikes : l.lfnGalleryUses} × ${e.value}',
-        '${l.onlineGallery_score} ≥ ${a.minimumScore}',
-      ],
-      if (a.rewards.isNotEmpty)
-        '${l.lfnGalleryReward} · ${a.rewards.join(" / ")}',
-    ].join('   ');
     final theme = Theme.of(context);
     return SizedBox(
       height: height(context),
       child: Material(
-        color: theme.colorScheme.surfaceContainerLow,
+        color: sectionSurfaceColor(theme.colorScheme),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(summary, style: theme.textTheme.titleSmall),
-              Text(rules, style: theme.textTheme.bodySmall),
-            ],
+          child: Center(
+            child: Text(
+              summary,
+              maxLines: 1,
+              style: theme.textTheme.titleSmall,
+            ),
           ),
         ),
       ),

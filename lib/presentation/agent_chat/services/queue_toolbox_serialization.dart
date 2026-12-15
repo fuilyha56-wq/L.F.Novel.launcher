@@ -23,7 +23,7 @@ Map<String, dynamic> replicationTaskJson(
   if (full) 'negative_prompt': task.negativePrompt,
   'source': task.source.name,
   'created_at': task.createdAt.toIso8601String(),
-  'model': task.model,
+  'model': task.visibleModel,
   'sampler': task.sampler,
   'steps': task.steps,
   'scale': task.cfgScale,

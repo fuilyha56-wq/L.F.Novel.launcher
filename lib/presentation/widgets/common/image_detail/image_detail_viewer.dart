@@ -20,6 +20,7 @@ import '../../../../core/utils/image_share_sanitizer.dart';
 import '../../../../core/utils/window_focus_tracker.dart';
 import '../../../../core/windowing/workspace_side_panel_contract.dart';
 import '../../../adaptive/adaptive_presenter.dart';
+import '../../../agent_chat/widgets/agent_image_attachment.dart';
 import '../../../providers/share_image_settings_provider.dart';
 import '../../lfn/lfn_image_outputs.dart';
 import '../../../screens/mosaic/mosaic_editor_launcher.dart';
@@ -73,7 +74,7 @@ class ImageDetailCallbacks {
   /// 加入相簿回调；提供后顶栏出现「加入相簿」按钮
   final Future<void> Function(ImageDetailData image)? onAddToAlbum;
 
-  /// 在图片上点右键时，除收藏、复制图像外要显示的菜单项；提供后右键才有菜单
+  /// 右键菜单的附加操作；可复制的原图已内置「发送到智能体」。
   final List<ImageCardAction> Function(
     BuildContext context,
     ImageDetailData image,
@@ -495,7 +496,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
     );
   }
 
-  Future<void> _showImageContextMenu(Offset position) {
+  Future<void> _showImageContextMenu(Offset position, ImageCardAction? agent) {
     final image = _currentImage;
     final outputs = _outputs(image);
     final l10n = context.l10n;
@@ -532,7 +533,11 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
           invoke: outputs!.copy,
         ),
       if (outputs != null && image.showSaveAsButton) ...outputs.extraActions,
-      ...?widget.callbacks?.contextMenuActions?.call(context, image),
+      if (agent != null) agent,
+      for (final action
+          in widget.callbacks?.contextMenuActions?.call(context, image) ??
+              const <ImageCardAction>[])
+        if (agent == null || action.id != agent.id) action,
       if (widget.callbacks?.contextMenuActions == null &&
           widget.callbacks?.onDelete != null)
         ImageCardAction(
@@ -853,6 +858,17 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
   Widget build(BuildContext context) {
     LfnImageOutputs.watchScope(ref);
     final pageError = _deletePageError;
+    final output = pageError == null && _images.isNotEmpty
+        ? _outputs(_currentImage)
+        : null;
+    final agent = output == null
+        ? null
+        : agentImageAttachmentAction(
+            ref: ref,
+            fileName: output.fileName,
+            loadOriginal: output.loadBytes,
+            isCurrent: output.isCurrent,
+          );
     final viewer = PageShortcuts(
       contextType: ShortcutContext.viewer,
       shortcuts: _viewerShortcuts,
@@ -878,6 +894,8 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
                 final showSideMetadata = constraints.maxWidth >= 1100;
                 if (!showSideMetadata || !widget.showMetadataPanel) {
                   return _buildMainContent(
+                    agent: agent,
+                    output: output,
                     showMetadataAction: widget.showMetadataPanel,
                     availableHeight: constraints.maxHeight,
                   );
@@ -895,6 +913,8 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
                   children: [
                     Expanded(
                       child: _buildMainContent(
+                        agent: agent,
+                        output: output,
                         showMetadataAction: false,
                         availableHeight: constraints.maxHeight,
                       ),
@@ -929,6 +949,8 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
   }
 
   Widget _buildMainContent({
+    required ImageCardAction? agent,
+    required LfnImageOutputs? output,
     required bool showMetadataAction,
     required double availableHeight,
   }) {
@@ -940,7 +962,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
         current.showCopyButton ||
         current.showSaveButton ||
         current.showSaveAsButton;
-    final menu = _outputs(current)?.menu;
+    final menu = output?.menu;
     final revision = _mediaRevision;
     bool stillHere() =>
         mounted &&
@@ -1000,12 +1022,10 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
                   : () => _deleteImage(data),
               onSecondaryTap:
                   widget.callbacks?.contextMenuActions != null ||
-                      (widget.callbacks != null &&
-                          data.showCopyButton &&
-                          data.showSaveAsButton)
+                      (agent != null && data.showCopyButton)
                   ? (position) {
                       if (identical(data, _currentImage)) {
-                        unawaited(_showImageContextMenu(position));
+                        unawaited(_showImageContextMenu(position, agent));
                       }
                     }
                   : null,
@@ -1051,6 +1071,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
             onCopyImage: menu?.copy,
             onSaveClean: current.showSaveAsButton ? menu?.saveClean : null,
             onPublishLfn: current.showSaveAsButton ? menu?.publishLfn : null,
+            onSendToAgent: agent?.invoke,
             onShare:
                 canExport && PlatformCapabilities.current.supportsNativeShare
                 ? () {

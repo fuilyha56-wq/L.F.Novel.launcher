@@ -2,27 +2,23 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../../core/constants/api_constants.dart';
-import '../../../../core/enums/image_model_mode.dart';
 import '../../../../core/enums/precise_ref_type.dart';
+import '../../../../core/network/request_builders/nai_image_request_builder.dart';
 import '../../../../core/network/request_builders/precise_reference_limit_exception.dart';
 import '../../../../core/network/request_builders/reference_strength_normalization.dart';
-import '../../../../core/utils/character_center_resolver.dart';
 import '../../../../core/utils/decoded_image_size.dart';
 import '../../../../core/utils/exif_orientation.dart';
 import '../../../../core/utils/image_file_signature.dart';
-import '../../../../core/utils/novelai_auto_text.dart';
 import '../../../../core/utils/prompt_effective_params.dart';
-import '../../../../core/utils/prompt_semantics_utils.dart';
 import '../../../models/image/image_params.dart';
 import '../lfn_client.dart';
 
-/// Maps the prepared launcher snapshot, not a NovelAI transport body. In
-/// particular, this route never uploads files to the official NAI cache or
-/// starts a separate paid Vibe encoding request.
+/// Cookie transport for a standard NovelAI request. The website receives
+/// flat controls and original masks; it owns composition and final signing.
 final class LfnGenerationRequest {
-  LfnGenerationRequest._(this.path, this._fields);
+  LfnGenerationRequest._(this._fields);
 
-  final String path;
+  String get path => '/api/images/operate';
   final LfnJson _fields;
   static const _maxBody = 25 * 1024 * 1024;
   static const _maxEmbedding = 16 * 1024 * 1024;
@@ -31,7 +27,6 @@ final class LfnGenerationRequest {
   // nai-image-limits.ts: the job API accepts 30, but those are *multiple*
   // upstream batches. This service submits only one price-approved batch.
   static int maxSamples(ImageParams params) {
-    if (params.lfnLimitTier) return 1;
     final pixels = params.width * params.height;
     if (pixels <= 360448) return 8;
     if (pixels <= 409600) return 6;
@@ -58,66 +53,42 @@ final class LfnGenerationRequest {
     if (!ImageModels.supportedModels.contains(p.model)) {
       throw const LfnException('model_unavailable');
     }
-    final maxPixels = p.lfnLimitTier ? 1048576 : 3145728;
     if (p.width < 64 ||
         p.width > 49152 ||
         p.width % 64 != 0 ||
         p.height < 64 ||
         p.height > 49152 ||
         p.height % 64 != 0 ||
-        p.width * p.height > maxPixels ||
+        p.width * p.height > 3145728 ||
         p.nSamples < 1 ||
         p.nSamples > maxSamples(p) ||
         p.effectiveSteps < 1 ||
-        p.effectiveSteps > (p.lfnLimitTier ? 28 : 50) ||
+        p.effectiveSteps > 50 ||
         !p.scale.isFinite ||
         p.scale <= 0 ||
-        !_unit(p.cfgRescale) ||
+        (p.capabilities.supportsCfgRescale && !_unit(p.cfgRescale)) ||
         p.seed < -1 ||
         p.seed > 0xffffffff ||
         p.seed == 0) {
       // LFN treats 0 as random. Only the launcher's -1 means random.
       throw _unsupported;
     }
-    if ((p.paramsVersion != 3 &&
-            p.paramsVersion != p.capabilities.paramsVersion) ||
-        !Samplers.allSamplers.contains(p.sampler) ||
-        !NoiseSchedules.all.contains(p.noiseSchedule) ||
-        (p.isV4Model && p.sampler.contains('ddim')) ||
-        p.noiseSchedule != p.effectiveNoiseSchedule ||
-        UcPresets.toTagHint(p.ucPreset) == null ||
-        (p.qualityToggle &&
-            !QualityTags.tiersForModel(p.model).contains(p.qualityTier)) ||
-        (p.modelMode == ImageModelMode.furry && !p.capabilities.hasFurryMode)) {
-      throw _unsupported;
-    }
-    // Either server transport can be selected by /operate. Do not depend on
-    // a field that the native-stream path would silently drop.
-    if (p.smea ||
-        p.smeaDyn ||
+    // Validate only settings that survive the same model normalization as
+    // NovelAI. /operate can use either upstream; never sell an option the
+    // native path would silently discard.
+    if (!Samplers.allSamplers.contains(p.effectiveSampler) ||
+        !NoiseSchedules.all.contains(p.effectiveNoiseSchedule) ||
         p.effectiveSmea ||
-        p.decrisp ||
-        p.varietyPlus ||
-        p.transparentBackground ||
-        !p.straightAlpha ||
-        p.e2eUpscale ||
-        p.upscaledEnhance ||
-        !p.addOriginalImage ||
-        p.inpaintMaskClosingIterations != 0 ||
-        p.inpaintMaskExpansionIterations != 0 ||
-        p.characters.length > p.capabilities.maxCharacters ||
-        (p.useCoords && !p.capabilities.supportsCharacterPositioning) ||
-        (p.isEnhanceRequest && p.action != ImageGenerationAction.img2img)) {
-      throw _unsupported;
-    }
-    if (p.usesFixedSettings &&
-        (p.cfgRescale != 0 ||
-            p.hasPreciseReferences ||
-            p.hasAnyVibeReferences ||
-            p.negativePrompt.isNotEmpty ||
-            p.ucPreset != UcPresets.heavyApiValue ||
-            p.omitUcPresetTagHint ||
-            p.characters.any((c) => c.negativePrompt.isNotEmpty))) {
+        (p.isV3Model && (p.decrisp || p.varietyPlus)) ||
+        p.effectiveTransparentBackground ||
+        (p.capabilities.supportsTransparentBackground && !p.straightAlpha) ||
+        p.effectiveE2eUpscale ||
+        p.effectiveUpscaledEnhance ||
+        (!p.addOriginalImage && p.action != ImageGenerationAction.infill) ||
+        (p.action == ImageGenerationAction.infill &&
+            (p.inpaintMaskClosingIterations != 0 ||
+                p.inpaintMaskExpansionIterations != 0)) ||
+        p.characters.length > p.capabilities.maxCharacters) {
       throw _unsupported;
     }
     _validateImages(p);
@@ -175,9 +146,10 @@ final class LfnGenerationRequest {
     final precise = p.enabledPreciseReferences;
     final infill = p.action == ImageGenerationAction.infill;
     final caps = p.requestPreciseReferenceCapabilities;
+    // The website accepts V5 references only at High effort.
     if (precise.isNotEmpty &&
-        (vibes.isNotEmpty ||
-            p.lfnLimitTier ||
+        (p.usesFixedSettings ||
+            vibes.isNotEmpty ||
             !caps.supported ||
             (infill && !caps.availableInInpainting) ||
             precise.length > PreciseReferenceLimitException.maxReferences)) {
@@ -278,7 +250,10 @@ final class LfnGenerationRequest {
         if (p.hasPreciseReferences)
           'references': [
             for (final ref in p.enabledPreciseReferences)
-              _precise(ref, ImageModels.isV5Model(p.model)),
+              _precise(
+                ref,
+                p.requestPreciseReferenceCapabilities.supportsOutfit,
+              ),
           ],
       };
     }
@@ -319,113 +294,59 @@ final class LfnGenerationRequest {
   }
 
   static LfnGenerationRequest _prepare(ImageParams p) {
-    final operation = operationFor(p);
-    // A gateway suffix appended after a mix separator or a Text: marker
-    // becomes part of the wrong prompt. Compose those requests locally.
-    final plain =
-        operation == 'generate' &&
-        !p.hasCharacters &&
-        !p.useCoords &&
-        p.qualityToggle &&
-        p.qualityTier == QualityTags.standardTier &&
-        p.ucPreset == UcPresets.heavyApiValue &&
-        !p.omitQualityTagHint &&
-        !p.omitUcPresetTagHint &&
-        !p.usesFixedSettings &&
-        !p.prompt.contains(QualityTags.promptMixSeparator) &&
-        !QualityTags.textRenderMarker.hasMatch(p.prompt) &&
-        !(p.capabilities.supportsAutoText &&
-            NovelAiAutoText.quotedRanges(p.prompt).isNotEmpty) &&
-        !UcPresets.containsNsfwTag(p.prompt);
-    return LfnGenerationRequest._(
-      plain ? '/api/images/generate' : '/api/images/operate',
-      {
-        ..._promptFields(p, plain),
-        'width': p.width,
-        'height': p.height,
-        'steps': p.effectiveSteps,
-        'scale': p.scale,
-        'sampler': p.effectiveSampler,
-        'noise_schedule': p.effectiveNoiseSchedule,
-        if (!p.usesFixedSettings) 'cfg_rescale': p.cfgRescale,
-        if (p.seed != -1) 'seed': p.seed,
-        'n': p.nSamples,
-        'n_samples': p.nSamples,
-        if (!plain) ...{
-          'operation': operation,
-          'response_format': 'b64_json',
-          if (p.sourceImage != null) ...{
-            'image': _image(p.sourceImage!),
-            'strength': p.strength,
-            'noise': p.noise,
-          },
-          if (p.maskImage != null) ...{
-            'mask': _image(p.maskImage!),
-            'inpaintImg2ImgStrength': p.inpaintStrength,
-          },
-          ..._referenceFields(p),
-        },
+    final plan = NAIImageRequestPlan(params: p);
+    final request = plan.prepare();
+    final parameters = request.requestParameters;
+    // Never send a nested parameters/extra_params object or controlnet_strength:
+    // the site counts those as paid extras even for a plain text request.
+    return LfnGenerationRequest._({
+      'operation': operationFor(p),
+      'response_format': 'b64_json',
+      'prompt': request.effectivePrompt,
+      'negative_prompt': request.effectiveNegativePrompt,
+      // Presets have already been applied once by the common builder.
+      'qualityToggle': false,
+      'ucPreset':
+          plan.params.capabilities.fixedSettings?.ucPreset ??
+          UcPresets.noneApiValue,
+      'n': parameters['n_samples'],
+      for (final key in const [
+        'width',
+        'height',
+        'scale',
+        'sampler',
+        'steps',
+        'seed',
+        'n_samples',
+        'cfg_rescale',
+        'noise_schedule',
+        'skip_cfg_above_sigma',
+        'tag_hint_qt',
+        'tag_hint_uc_preset',
+        'use_coords',
+        'characterPrompts',
+        'v4_prompt',
+        'v4_negative_prompt',
+        'prefer_brownian',
+        'deliberate_euler_ancestral_bug',
+        'strength',
+        'noise',
+        'extra_noise_seed',
+      ])
+        if (parameters.containsKey(key)) key: parameters[key],
+      if (p.sourceImage != null) 'image': _image(p.sourceImage!),
+      if (p.maskImage != null) ...{
+        'mask': _image(p.maskImage!),
+        'inpaintImg2ImgStrength': parameters['img2img']?['strength'] ?? 1.0,
       },
-    );
-  }
-
-  static LfnJson _promptFields(ImageParams p, bool plain) {
-    final characters = <LfnJson>[];
-    final autoText = <NovelAiAutoTextCharacter>[];
-    for (final (index, character) in p.characters.indexed) {
-      final center = CharacterCenterResolver.resolve(
-        character,
-        index: index,
-        total: p.characters.length,
-        useCoords: p.useCoords,
-      );
-      characters.add({
-        'prompt': character.prompt,
-        'negativePrompt': character.negativePrompt,
-        'center': {'x': center.x, 'y': center.y},
-      });
-      autoText.add(
-        NovelAiAutoTextCharacter(
-          prompt: character.prompt,
-          centerX: center.x,
-          centerY: center.y,
-        ),
-      );
-    }
-    final text = buildPromptSemanticsSnapshot(
-      prompt: p.prompt,
-      negativePrompt: p.negativePrompt,
-      model: p.model,
-      qualityToggle: !plain && p.qualityToggle,
-      ucPreset: p.ucPreset,
-      qualityTier: p.qualityTier,
-      isEnhanceRequest: p.shouldApplyEnhancePromptAddition,
-      characters: autoText,
-      useCoords: p.useCoords,
-      modelMode: p.modelMode,
-    );
-    return {
-      'prompt': text.effectivePrompt,
-      // Plain gateway requests use the site's Heavy preset. Only precompose
-      // UC when /operate can explicitly opt out of server-side injection.
-      'negative_prompt': plain
-          ? p.negativePrompt
-          : p.usesFixedSettings
-          ? ''
-          : text.effectiveNegativePrompt,
-      if (!plain) ...{
-        'qualityToggle': false,
-        'ucPreset': p.usesFixedSettings
-            ? UcPresets.heavyApiValue
-            : UcPresets.noneApiValue,
-        if (p.usesFixedSettings) 'tag_hint_uc_preset': 2,
-        if (p.isV4Model) 'use_coords': p.useCoords,
-        if (characters.isNotEmpty) 'characterPrompts': characters,
-      },
-    };
+      ..._referenceFields(p),
+    });
   }
 
   LfnJson forModel(String wireId) {
+    if (wireId.trim().isEmpty || ImageModels.isExcludedModel(wireId)) {
+      throw const LfnException('model_unavailable');
+    }
     final body = {'model': wireId, ..._fields};
     if (utf8.encode(jsonEncode(body)).length > _maxBody) throw _unsupported;
     return body;

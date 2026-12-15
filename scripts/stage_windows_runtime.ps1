@@ -11,6 +11,8 @@ function Get-LfnRequiredRuntime {
     'data/flutter_assets/FontManifest.json', 'data/flutter_assets/NativeAssetsManifest.json',
     'data/flutter_assets/NOTICES.Z', 'data/flutter_assets/assets/databases/tag_catalog.db',
     'data/flutter_assets/assets/databases/manifest.json', 'data/flutter_assets/assets/icons/ai_brands/LICENSE',
+    'data/flutter_assets/assets/icons/LICENSE', 'data/flutter_assets/assets/icons/Icon.png',
+    'data/flutter_assets/assets/icons/app_icon.ico', 'data/flutter_assets/assets/icons/tray_icon.png',
     'data/flutter_assets/assets/data/opencc/TSCharacters.txt', 'data/flutter_assets/assets/data/opencc/LICENSE',
     'data/flutter_assets/assets/data/tokenizers/qwen35_bpe.txt.gz', 'data/flutter_assets/assets/data/tokenizers/t5_spiece.model',
     'data/flutter_assets/assets/model3d_editor/editor.html', 'data/flutter_assets/assets/model3d_editor/editor.js',
@@ -40,7 +42,7 @@ function Test-LfnRuntimePath([string]$Path) {
   return (
     $asset -match '^(AssetManifest\.bin|FontManifest\.json|NativeAssetsManifest\.json|NOTICES\.Z)$' -or
     $asset -match '^fonts/.+\.(ttf|otf)$|^shaders/.+\.frag$' -or
-    $asset -match '^assets/icons/(ai_brands/LICENSE|.+\.(ico|png|webp|svg))$|^assets/sounds/.+\.(mp3|ogg|wav)$' -or
+    $asset -match '^assets/icons/(LICENSE|ai_brands/LICENSE|.+\.(ico|png|webp|svg))$|^assets/sounds/.+\.(mp3|ogg|wav)$' -or
     $asset -match '^assets/databases/(manifest\.json|tag_catalog\.db)$' -or
     $asset -match '^assets/data/[^/]+\.json$|^assets/data/opencc/(LICENSE|TSCharacters\.txt)$' -or
     $asset -match '^assets/data/tokenizers/[^/]+\.(model|txt\.gz)$' -or

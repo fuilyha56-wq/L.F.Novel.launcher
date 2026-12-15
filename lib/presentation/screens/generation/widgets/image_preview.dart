@@ -729,6 +729,7 @@ class _ImagePreviewWidgetState extends ConsumerState<ImagePreviewWidget> {
           ? () => GenerationSaveService.saveImageAs(context, ref, image)
           : null,
       enableCopyAction: image.canSave,
+      agentAttachmentName: canUseAsInput ? _previewImageFileName(image) : null,
       statusBadgeLabel: isFailedSnapshot
           ? context.l10n.generation_failedStreamSnapshot
           : image.postprocessError != null

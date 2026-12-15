@@ -131,19 +131,25 @@ class OnlineGalleryDetailLauncher {
                 child: Text(l10n.lfnGalleryUnavailable),
               );
             }
+            // LFN publishes one original per work. Bind the draft destination
+            // in this Consumer, not inside a descendant's menu callback.
+            final original = detail.media.singleOrNull;
+            final outputs =
+                access != null &&
+                    original?.metadata['hasOriginal'] == true &&
+                    access.canExport(item)
+                ? LfnImageOutputs.online(
+                    context: ctx,
+                    ref: dialogRef,
+                    isCurrent: () => ctx.mounted && access.canExport(item),
+                    loadBytes: () => _verifiedLfnBytes(ctx, access, item),
+                  )
+                : null;
             return GalleryDetailDialog(
               embedded: true,
-              imageOutputs: access == null
+              imageOutputs: outputs == null
                   ? null
-                  : (media) => LfnImageOutputs.online(
-                      context: ctx,
-                      ref: dialogRef,
-                      isCurrent: () =>
-                          ctx.mounted &&
-                          access.canExport(item) &&
-                          media.metadata['hasOriginal'] == true,
-                      loadBytes: () => _verifiedLfnBytes(ctx, access, item),
-                    ),
+                  : (media) => identical(media, original) ? outputs : null,
               item: item,
               detail: detail,
               isFavorited: isFavorited,

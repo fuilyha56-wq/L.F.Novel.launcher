@@ -142,13 +142,18 @@ class ImageModels {
     furryDiffusion: 'Furry Diffusion',
   };
 
+  /// 旧快照和远端目录不应把已移除的模型重新带回选择器或请求。
+  static bool isExcludedModel(String id) => id.toLowerCase().contains('limit');
+
   /// 模型选择器可见的模型列表。
   ///
   /// [current] 是当前选中的模型：它可能来自元数据导入等非常规途径，
   /// 必须保留在候选项里，否则下拉框会因为 value 不在列表中而断言失败。
   static List<String> visibleModels({String? current}) {
     final normalized = current == null ? null : selectorModel(current);
-    if (normalized != null && !allModels.contains(normalized)) {
+    if (normalized != null &&
+        normalized.isNotEmpty &&
+        !allModels.contains(normalized)) {
       return [normalized, ...allModels];
     }
     return allModels;
@@ -177,6 +182,7 @@ class ImageModels {
 
   /// 切到指定档位后的模型；当前模型没有档位时原样返回。
   static String withEffort(String model, GenerationEffort effort) {
+    if (isExcludedModel(model)) return '';
     return switch (effort) {
       GenerationEffort.medium => _mediumEffortVariants[model] ?? model,
       GenerationEffort.high => _highEffortModels[model] ?? model,
@@ -188,6 +194,7 @@ class ImageModels {
   /// 测试期的 `custom` 可能残留在持久化选择或旧图元数据里，
   /// 统一归一到 V5 Curated（测试站部署对应 curated 权重）。
   static String migrateLegacyModel(String model) {
+    if (isExcludedModel(model)) return '';
     if (model == v5StagingKey) return animeDiffusionV5Curated;
     return model;
   }
@@ -204,20 +211,23 @@ class ImageModels {
       ModelCapabilityRegistry.of(model).promptStructure == PromptStructure.v4;
 
   /// 判断是否为 V4.5 家族。
-  static bool isV45Model(String model) => model.contains('diffusion-4-5');
+  static bool isV45Model(String model) =>
+      model.contains('diffusion-4-5') && !isExcludedModel(model);
 
   /// 判断是否为 V5 家族，包含测试期的历史模型键。
   static bool isV5Model(String model) =>
-      model.contains('diffusion-5') || model == v5StagingKey;
+      model == v5StagingKey ||
+      (model.contains('diffusion-5') && !isExcludedModel(model));
 
   /// 判断是否为 Inpainting 模型
-  static bool isInpaintingModel(String model) => model.contains('inpainting');
+  static bool isInpaintingModel(String model) =>
+      model.contains('inpainting') && !isExcludedModel(model);
 
   /// 将设置界面使用的基础模型转换为实际的 Inpainting 请求模型。
   static String resolveInpaintingModel(String rawModel) {
     // 测试期的 custom 键兜底归一，避免掉进 default 分支的 V3 权重。
     final model = migrateLegacyModel(rawModel);
-    if (isInpaintingModel(model)) return model;
+    if (model.isEmpty || isInpaintingModel(model)) return model;
     if (!ModelCapabilityRegistry.of(model).hasInpaintingVariant) return model;
 
     return switch (model) {
@@ -236,6 +246,7 @@ class ImageModels {
 
   /// 将 Inpainting 请求模型还原为设置界面对应的基础模型。
   static String resolveBaseModel(String model) {
+    if (isExcludedModel(model)) return '';
     return switch (model) {
       animeDiffusionV5FullInpainting => animeDiffusionV5Full,
       animeDiffusionV5FullMediumInpainting => animeDiffusionV5FullMedium,

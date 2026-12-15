@@ -44,6 +44,7 @@ class SelectableImageCard extends ConsumerStatefulWidget {
     this.hoverEffectsEnabled = true,
     this.shareWarmupEnabled = true,
     this.enableCopyAction = true,
+    this.agentAttachmentName,
     this.statusBadgeLabel,
     this.statusBadgeTooltip,
     this.dragPreparationReady = true,
@@ -109,6 +110,10 @@ class SelectableImageCard extends ConsumerStatefulWidget {
   final bool hoverEffectsEnabled;
   final bool shareWarmupEnabled;
   final bool enableCopyAction;
+
+  /// For original generation previews only. Other cards keep their resource
+  /// reference action, and internal drags always keep their own payload.
+  final String? agentAttachmentName;
   final String? statusBadgeLabel;
   final String? statusBadgeTooltip;
   final bool dragPreparationReady;
@@ -291,6 +296,7 @@ class _SelectableImageCardState extends ConsumerState<SelectableImageCard>
             capabilities: capabilities,
             coordinator: coordinator,
             onAddToAgent: ImageCardActionScope.maybeOf(context)?.onAddToAgent,
+            agentAttachmentName: widget.agentAttachmentName,
           )
         : const <ImageCardAction>[];
     return ImageCardActionRegion(

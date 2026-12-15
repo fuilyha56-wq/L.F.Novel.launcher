@@ -128,8 +128,7 @@ class ImageGenerationCoordinator {
         final batchSeed = command.materializeRandomSeed
             ? command.totalImages == 1 && currentParams.seed != -1
                   ? currentParams.seed
-                  : _random.nextInt(randomSeedExclusiveUpperBound) +
-                        (paidRequest == null ? 0 : 1)
+                  : _random.nextInt(randomSeedExclusiveUpperBound)
             : currentParams.seed == -1
             ? -1
             : currentParams.seed + batch;

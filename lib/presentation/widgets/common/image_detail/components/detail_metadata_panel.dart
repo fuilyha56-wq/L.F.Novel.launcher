@@ -569,7 +569,7 @@ class _MetadataContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayModel = metadata.effectiveModel ?? metadata.source;
+    final displayModel = metadata.effectiveModel ?? metadata.visibleSource;
     final resolution =
         _encodedSizeLabel(actualImageSize) ?? metadata.sizeString;
 

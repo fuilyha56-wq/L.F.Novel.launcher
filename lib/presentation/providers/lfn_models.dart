@@ -10,12 +10,13 @@ final lfnModelsProvider = FutureProvider<List<String>>((ref) async {
   return session == null ? const <String>[] : loadLfnModels(session);
 }, retry: (_, _) => null);
 
-String generationModelLabel(String id) {
-  final limited = id.endsWith('-limit');
-  final native = limited ? id.substring(0, id.length - 6) : id;
-  final name = ImageModels.modelDisplayNames[native] ?? native;
-  return limited ? '$name · Limit' : name;
-}
+/// A refresh can carry data from a previous account. Never offer it for use.
+List<String>? currentLfnModelIds(AsyncValue<List<String>> models) =>
+    models.isLoading || models.hasError ? null : models.asData?.value;
+
+String generationModelLabel(String id) => ImageModels.isExcludedModel(id)
+    ? ''
+    : ImageModels.modelDisplayNames[id] ?? id;
 
 ActiveModelCatalog bindLfnModels(
   LfnSession session,

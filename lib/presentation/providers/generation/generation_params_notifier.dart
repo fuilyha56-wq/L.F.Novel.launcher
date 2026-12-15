@@ -194,47 +194,22 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     bool persist = true,
     bool followDefaults = true,
   }) {
-    _applyModel(
-      model,
-      persist: persist,
-      followDefaults: followDefaults,
-      lfnLimitTier: false,
-    );
-  }
-
-  /// 仅接收当前账号目录已校验的完整变体 ID，模型和计费档位一次写入。
-  void updateLfnModel(String id) {
-    const suffix = '-limit';
-    final limited = id.endsWith(suffix);
-    final model = limited ? id.substring(0, id.length - suffix.length) : id;
-    _applyModel(
-      model,
-      persist: true,
-      followDefaults:
-          ImageModels.selectorModel(state.model) !=
-          ImageModels.selectorModel(model),
-      lfnLimitTier: limited,
-    );
-  }
-
-  void _applyModel(
-    String model, {
-    required bool persist,
-    required bool followDefaults,
-    required bool lfnLimitTier,
-  }) {
+    // 导入和临时工作流也走此入口；失效 ID 不替换已有选择或写入采样存档。
+    if (model.trim().isEmpty || ImageModels.isExcludedModel(model)) return;
     final previous = state;
     final memory = ModelSamplingMemory(_storage);
-    final switchesSlot =
-        ModelSamplingMemory.slotOf(previous.model) !=
-        ModelSamplingMemory.slotOf(model);
-    if (persist && switchesSlot) memory.remember(previous);
+    final previousSlot = ModelSamplingMemory.slotOf(previous.model);
+    final switchesSlot = previousSlot != ModelSamplingMemory.slotOf(model);
+    if (persist && switchesSlot && previousSlot.isNotEmpty) {
+      memory.remember(previous);
+    }
 
     final remembered = followDefaults && switchesSlot
         ? memory.recall(model)
         : null;
-    var next = previous.copyWith(model: model, lfnLimitTier: lfnLimitTier);
-    if (followDefaults) {
+    var next = previous.copyWith(model: model);
+    // 精确 ID 也可能只是在同一模型的 Effort 之间切换，保留未生效的用户参数。
+    if (followDefaults && switchesSlot) {
       next =
           remembered?.applyTo(next) ??
           _applyModelSwitchFollowUps(next, from: previous.model);

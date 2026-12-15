@@ -1,4 +1,4 @@
-﻿#include <flutter/dart_project.h>
+#include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
@@ -13,7 +13,7 @@ constexpr const wchar_t kSingleInstanceMutexName[] =
     L"NAI_Launcher_SingleInstance_Mutex";
 constexpr const wchar_t kFlutterRunnerWindowClassName[] =
     L"FLUTTER_RUNNER_WIN32_WINDOW";
-constexpr const wchar_t kLauncherWindowTitle[] = L"Love for NAI";
+constexpr const wchar_t kLauncherWindowTitle[] = L"Love for nai 启动器";
 constexpr const wchar_t kWakeUpMessageName[] =
     L"NAI_Launcher_WakeUp_Message";
 constexpr DWORD kExistingWindowWaitTimeoutMs = 3000;

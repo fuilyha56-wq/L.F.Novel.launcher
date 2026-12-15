@@ -393,7 +393,7 @@ class _OnlineGalleryContentPresenter {
         ? AiTagGenerationInfo.tryFromMediaMetadata(targetMedia.metadata)
         : null;
     final aiTagBadge = post.sourceId == GallerySourceId.aiTag
-        ? aiTagInfo?.modelBadgeLabel(fallbackType: post.aiType) ?? post.aiType
+        ? AiTagGenerationInfo.visibleBadge(aiTagInfo, post.aiType)
         : null;
     final aiTagTransferConfiguration = aiTagInfo == null
         ? null

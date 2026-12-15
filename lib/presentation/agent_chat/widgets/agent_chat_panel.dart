@@ -19,6 +19,7 @@ import 'agent_chat_panel_controller.dart';
 import 'agent_chat_panel_coordinator.dart';
 import 'agent_chat_panel_view_data.dart';
 import 'agent_chat_reading_preferences.dart';
+import 'agent_image_attachment.dart';
 import 'agent_resource_drop_region.dart';
 import 'agent_chat_status.dart';
 import 'agent_chat_question_card.dart';
@@ -81,6 +82,7 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
       ref: ref,
       controller: _controller,
       isMounted: () => mounted,
+      isImageDraftCurrent: _isImageDraftCurrent,
     );
     widget.focusRequest?.addListener(_scheduleRequestedFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -102,14 +104,34 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
     }
   }
 
+  AgentImageOwner? _owner;
+  List<PendingAgentChatImage> _seenImages = const [];
+
+  bool _isImageDraftCurrent() =>
+      mounted &&
+      (_seenImages.isEmpty || _owner?.isCurrent == true) &&
+      _owner == ref.read(agentImageOwnerProvider) &&
+      identical(_seenImages, ref.read(agentImageDraftProvider));
+
   void _refresh() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final images = _controller.pendingImages;
+    if (!identical(images, _seenImages) && _isImageDraftCurrent()) {
+      final chat = ref.read(agentChatNotifierProvider);
+      if (!chat.sessionTransitioning &&
+          chat.activeSessionId == _controller.draftSessionId) {
+        _seenImages = images;
+        ref.read(agentImageDraftProvider.notifier).replace(images);
+      }
+    }
+    setState(() {});
   }
 
   void _syncComposerDraft() {
     final live = ref.read(agentChatNotifierProvider);
     if (live.sessionTransitioning ||
-        live.activeSessionId != _controller.draftSessionId) {
+        live.activeSessionId != _controller.draftSessionId ||
+        !_isImageDraftCurrent()) {
       return;
     }
     ref
@@ -139,7 +161,6 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(agentChatNotifierProvider);
     final config = ref.watch(promptAssistantConfigProvider);
     final agentSettings = ref.watch(agentSettingsProvider);
     final webAccess = ref.watch(webAccessConfigProvider);
@@ -153,9 +174,15 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
             source: 'generation_history',
             resourceId: currentCanvasId,
           );
+    final owner = ref.watch(agentImageOwnerProvider);
+    final ownerChanged = _owner != null && _owner != owner;
+    _owner = owner;
+    _seenImages = ref.watch(agentImageDraftProvider);
+    final state = ref.watch(agentChatNotifierProvider);
     _controller
       ..attachOverlayContext(context)
       ..observe(state)
+      ..syncImageDraft(_seenImages, ownerChanged: ownerChanged)
       ..syncComposerText(state.composerText);
     _coordinator.currentCanvasReference = currentCanvasReference;
     final commands = _commands;

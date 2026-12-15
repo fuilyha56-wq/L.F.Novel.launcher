@@ -203,12 +203,10 @@ jobs:
 
   build-windows:
     name: Build Windows x64 (Portable + Setup)
-    # A trusted tag may use a prewarmed runner configured by repository vars.
-    runs-on: ${{ vars.WINDOWS_FLUTTER_RUNNER || 'windows-2022' }}
+    # Import private keys only on an ephemeral GitHub-hosted runner.
+    runs-on: windows-2022
     needs: prepare
     environment: lfn-signing
-    env:
-      WINDOWS_CACHE_NAMESPACE: ${{ vars.WINDOWS_FLUTTER_RUNNER != '' && 'lfn-self-hosted' || 'lfn-hosted' }}
 
     steps:
       - &require_signing_approval
@@ -249,6 +247,8 @@ jobs:
             /android/
             /installer/windows/nai_launcher.nsi
             /scripts/build_mcp_cli.ps1
+            /scripts/build_macos_mcp.sh
+            /scripts/sign_macos_release.sh
             /scripts/package_windows_release.ps1
             /scripts/prepare_bundled_database.ps1
             /scripts/sign_windows_binary.ps1
@@ -304,12 +304,9 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: ${{ vars.WINDOWS_FLUTTER_SDK_CACHE || 'true' }}
-          pub-cache: ${{ vars.WINDOWS_PUB_CACHE || 'true' }}
-          pub-cache-key: "${{ env.WINDOWS_CACHE_NAMESPACE }}-flutter-pub-:os:-:channel:-:version:-:arch:-:hash:"
+          cache: false
+          pub-cache: false
 
-      # Cache tools and dependencies only. Code generation and application
-      # binaries must come from the current runtime-only checkout.
       - name: Setup NuGet
         uses: NuGet/setup-nuget@v4
         with:
@@ -327,12 +324,7 @@ jobs:
         shell: pwsh
         run: ./scripts/verify_flutter_sources.ps1
 
-      - name: Resolve dependencies from cache
-        if: steps.flutter.outputs.PUB-CACHE-HIT == 'true'
-        run: flutter pub get --enforce-lockfile --offline
-
-      - name: Resolve dependencies from network
-        if: steps.flutter.outputs.PUB-CACHE-HIT != 'true'
+      - name: Resolve dependencies
         run: flutter pub get --enforce-lockfile
 
       - name: Validate bundled autocomplete databases
@@ -405,31 +397,16 @@ jobs:
             throw 'The release tag no longer points at the reviewed commit.'
           }
 
-      - name: Sign Windows application
+      - name: Sign Windows application and runtime helpers
         shell: pwsh
-        env:
-          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
-          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+        env: &windows_signing
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 || secrets.WINDOWS_SIGNING_CERT_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD || secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_BASE64)) {
-            if ($env:WINDOWS_SIGNING_CERT_PASSWORD) { throw 'Incomplete Windows signing configuration.' }
-            Write-Host 'Windows signing certificate is not configured; skipping application signing.'
-            exit 0
-          }
-          $certificatePath = Join-Path $env:RUNNER_TEMP "lfn-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.pfx"
-          if (!$env:WINDOWS_SIGNING_CERT_PASSWORD) { throw 'Missing Windows certificate password.' }
-          [IO.File]::WriteAllBytes(
-            $certificatePath,
-            [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERT_BASE64)
-          )
-          ./scripts/sign_windows_binary.ps1 `
-            -Path @(
-              'build/windows/x64/runner/Release/nai_launcher.exe',
-              'build/windows/x64/runner/Release/nai_launcher_mcp.exe'
-            ) `
-            -CertificatePath $certificatePath `
-            -CertificatePassword $env:WINDOWS_SIGNING_CERT_PASSWORD
+          $files = 'nai_launcher.exe','nai_launcher_mcp.exe','aaalice_dlss_probe.exe','aaalice_dlss_worker.exe','aaalice_nvngx.dll','nai_png_codec.dll'
+          $paths = @($files | ForEach-Object { "build/windows/x64/runner/Release/$_" })
+          ./scripts/sign_windows_binary.ps1 -Path $paths
+          Get-FileHash -LiteralPath $paths -Algorithm SHA256 | ConvertTo-Json | Set-Content -LiteralPath "$env:RUNNER_TEMP/lfn-signed.json"
 
       - name: Package Windows artifacts
         shell: pwsh
@@ -439,34 +416,29 @@ jobs:
             -Version '${{ needs.prepare.outputs.version }}' `
             -SkipFlutterBuild -LfnRelease
 
-      - name: Verify Windows portable package
+      - name: Verify Windows portable package and signed payloads
         shell: pwsh
         run: |
-          ./scripts/verify_windows_portable_package.ps1 `
-            -ArchivePath 'dist/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Portable.zip' `
-            -ExpectedVersion '${{ needs.prepare.outputs.version }}'
+          $zip = 'dist/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Portable.zip'
+          ./scripts/verify_windows_portable_package.ps1 -ArchivePath $zip -ExpectedVersion '${{ needs.prepare.outputs.version }}' -LfnRelease
+          $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $zip).Path)
+          try {
+            $signed = Get-Content -Raw -LiteralPath "$env:RUNNER_TEMP/lfn-signed.json" | ConvertFrom-Json
+            if ($signed.Count -ne 6) { throw 'Missing signed runtime files.' }
+            foreach ($file in $signed) {
+              $stream = $archive.GetEntry([IO.Path]::GetFileName($file.Path)).Open()
+              try {
+                if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -cne $file.Hash) {
+                  throw 'The packaged executable differs from its signed input.'
+                }
+              } finally { $stream.Dispose() }
+            }
+          } finally { $archive.Dispose() }
 
       - name: Sign Windows installer
         shell: pwsh
-        env:
-          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $certificatePath = Join-Path $env:RUNNER_TEMP "lfn-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.pfx"
-          if (!(Test-Path -LiteralPath $certificatePath)) {
-            if ($env:WINDOWS_SIGNING_CERT_PASSWORD) { throw 'Missing Windows certificate for installer.' }
-            Write-Host 'Windows signing certificate is not configured; skipping installer signing.'
-            exit 0
-          }
-          ./scripts/sign_windows_binary.ps1 `
-            -Path 'dist/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Setup.exe' `
-            -CertificatePath $certificatePath `
-            -CertificatePassword $env:WINDOWS_SIGNING_CERT_PASSWORD
-
-      - name: Remove signing certificate
-        if: ${{ always() }}
-        shell: pwsh
-        run: Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP "lfn-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.pfx") -Force -ErrorAction SilentlyContinue
+        env: *windows_signing
+        run: ./scripts/sign_windows_binary.ps1 -Path 'dist/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Setup.exe'
 
       - name: Check Windows runtime archive
         shell: pwsh
@@ -481,10 +453,58 @@ jobs:
             dist/LFN_Windows_x64_${{ needs.prepare.outputs.version }}_Portable.zip
           if-no-files-found: error
 
+  # Build only the Intel MCP slice here. This job has no signing environment.
+  build-macos-intel-mcp:
+    name: Build native Intel MCP slice
+    runs-on: macos-26-intel
+    needs: prepare
+    timeout-minutes: 35
+    outputs:
+      digest: ${{ steps.intel.outputs.digest }}
+      artifact: ${{ steps.intel.outputs.artifact }}
+    steps:
+      - name: Checkout the same immutable release commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.release_sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: *runtime_sources
+      - name: Verify native source
+        run: test "$(git rev-parse --verify HEAD)" = '${{ needs.prepare.outputs.release_sha }}'
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: false
+          pub-cache: false
+      - name: Verify official Flutter dependency sources
+        shell: pwsh
+        run: ./scripts/verify_flutter_sources.ps1
+      - name: Build and fingerprint the x86_64 executable
+        id: intel
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          MCP_EXPECTED_ARCH=x86_64 bash scripts/build_macos_mcp.sh "$RUNNER_TEMP/nai_launcher_mcp"
+          echo "digest=$(shasum -a 256 "$RUNNER_TEMP/nai_launcher_mcp" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          echo "artifact=lfn-mcp-x64-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Transfer only the Intel executable to the signing runner
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.intel.outputs.artifact }}
+          path: ${{ runner.temp }}/nai_launcher_mcp
+          if-no-files-found: error
+          retention-days: 1
+
   build-macos:
     name: Build macOS
     runs-on: macos-latest
-    needs: prepare
+    needs: [prepare, build-macos-intel-mcp]
+    timeout-minutes: 90
     environment: lfn-signing
 
     steps:
@@ -518,7 +538,8 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          cache: false
+          pub-cache: false
 
       - name: Prepare CocoaPods
         run: pod --version
@@ -564,25 +585,39 @@ jobs:
             "--dart-define=ONEDRIVE_MACOS_REDIRECT_URI=$ONEDRIVE_MACOS_REDIRECT_URI" \
             "--dart-define=ONEDRIVE_TENANT_ID=$ONEDRIVE_TENANT_ID"
 
-      - name: Build MCP CLI
-        shell: pwsh
+      - name: Download the matching native Intel MCP slice
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.build-macos-intel-mcp.outputs.artifact }}
+          path: ${{ runner.temp }}/mcp-intel
+
+      - name: Build and validate the universal MCP CLI
+        shell: bash
+        env:
+          EXPECTED_DIGEST: ${{ needs.build-macos-intel-mcp.outputs.digest }}
         run: |
-          $dir = 'build/macos/Build/Products/Release'
-          $bundles = @(Get-ChildItem -LiteralPath $dir -Directory -Filter '*.app')
-          if ($bundles.Count -ne 1) { throw 'Expected exactly one macOS app.' }
-          if ($bundles[0].Name -cne 'Love for NAI.app') {
-            Rename-Item -LiteralPath $bundles[0].FullName -NewName 'Love for NAI.app'
-          }
-          ./scripts/build_mcp_cli.ps1 -OutputPath "$dir/Love for NAI.app/Contents/MacOS/nai_launcher_mcp"
+          set -euo pipefail
+          intel="$RUNNER_TEMP/mcp-intel/nai_launcher_mcp"
+          [[ "$EXPECTED_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$(shasum -a 256 "$intel" | awk '{print $1}')" == "$EXPECTED_DIGEST" ]]
+          dir='build/macos/Build/Products/Release'
+          apps=("$dir"/*.app)
+          [[ ${#apps[@]} -eq 1 && -d "${apps[0]}" ]]
+          app="$dir/Love for NAI.app"
+          if [[ "${apps[0]}" != "$app" ]]; then mv "${apps[0]}" "$app"; fi
+          MCP_EXPECTED_ARCH=arm64 bash scripts/build_macos_mcp.sh "$app/Contents/MacOS/nai_launcher_mcp" "$intel"
 
       - *verify_release_tag
 
-      - name: Re-sign macOS bundle with the bundled CLI
-        run: |
-          app='build/macos/Build/Products/Release/Love for NAI.app'
-          plutil -replace CFBundleName -string 'Love for NAI' "$app/Contents/Info.plist"
-          codesign --force --deep --sign - "$app"
-          codesign --verify --deep --strict "$app"
+      - name: Sign macOS with Developer ID, notarize and staple
+        shell: bash
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_NOTARIZATION_APPLE_ID: ${{ secrets.MACOS_NOTARIZATION_APPLE_ID }}
+          MACOS_NOTARIZATION_TEAM_ID: ${{ secrets.MACOS_NOTARIZATION_TEAM_ID }}
+          MACOS_NOTARIZATION_PASSWORD: ${{ secrets.MACOS_NOTARIZATION_PASSWORD }}
+        run: bash scripts/sign_macos_release.sh 'build/macos/Build/Products/Release/Love for NAI.app'
 
       - name: Package macOS artifact
         run: |
@@ -647,7 +682,8 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          cache: false
+          pub-cache: false
 
       - name: Verify official Flutter dependency sources
         shell: pwsh
@@ -682,10 +718,11 @@ jobs:
       - name: Prepare Android signing
         id: signing
         env:
-          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
+          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD || secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           if [[ -z "$ANDROID_SIGNING_KEYSTORE_BASE64" || \
@@ -707,8 +744,8 @@ jobs:
               -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" |
               openssl dgst -sha256 -r | awk '{print tolower($1)}'
           )"
-          if [[ ! "$expected_signer_sha256" =~ ^[0-9a-f]{64}$ ]]; then
-            echo 'Unable to derive the Android release signer digest.' >&2
+          if [[ ! "$ANDROID_SIGNER_SHA256" =~ ^[A-Fa-f0-9]{64}$ || "$expected_signer_sha256" != "${ANDROID_SIGNER_SHA256,,}" ]]; then
+            echo 'Missing or mismatched Android release certificate fingerprint.' >&2
             exit 1
           fi
           echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
@@ -716,9 +753,11 @@ jobs:
 
       - name: Build signed Android APKs
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          LFN_PRODUCTION_BUILD: 'true'
+          GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.configuration-cache=false'
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD || secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_SIGNING_KEY_PASSWORD }}
           GOOGLE_DRIVE_ANDROID_CLIENT_ID: ${{ vars.GOOGLE_DRIVE_ANDROID_CLIENT_ID }}
           ONEDRIVE_ANDROID_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
           ONEDRIVE_ANDROID_REDIRECT_URI: ${{ vars.ONEDRIVE_ANDROID_REDIRECT_URI }}
@@ -741,6 +780,8 @@ jobs:
           set -euo pipefail
           apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$apksigner"
+          zipalign="$(dirname "$apksigner")/zipalign"
+          test -x "$zipalign"
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$aapt"
 
@@ -757,7 +798,12 @@ jobs:
             apk="build/app/outputs/flutter-apk/app-${abi}-release.apk"
             test -s "$apk"
 
+            "$zipalign" -c 4 "$apk"
             verification="$("$apksigner" verify --verbose --print-certs "$apk" 2>&1)"
+            if ! grep -Eq '^Verified using v2 scheme .*: true$' <<< "$verification"; then
+              echo "Android release APK ($abi) must support APK Signature Scheme v2 for API 24+." >&2
+              exit 1
+            fi
             printf 'Checking %s\n' "$abi"
             signer_count="$(
               sed -nE 's/^Number of signers: ([0-9]+)$/\1/p' \
@@ -783,7 +829,7 @@ jobs:
               echo "Android release APK ($abi) signer does not match the configured keystore." >&2
               exit 1
             fi
-            if grep -qi 'CN=Android Debug' <<< "$verification"; then
+            if grep -Eqi 'CN[[:space:]]*=[[:space:]]*Android Debug' <<< "$verification"; then
               echo "Android release APK ($abi) was signed with the debug certificate." >&2
               exit 1
             fi
@@ -804,7 +850,7 @@ jobs:
 
             out_apk="dist/LFN_Android_${expected_version}_${abi}.apk"
             cp "$apk" "$out_apk"
-            test -s "$out_apk"
+            cmp "$apk" "$out_apk"
           done
 
       - name: Remove Android signing key

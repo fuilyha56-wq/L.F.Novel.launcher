@@ -81,7 +81,7 @@ final class LfnTileSource {
 
   static Future<LfnTileSource> fromFile(File file) async {
     final length = await file.length();
-    if (length < 1 || length > 6 * 1024 * 1024 * 1024) {
+    if (length < 1 || length > LfnTilePlan.sourceBudgetBytes) {
       throw const LfnException('tiled_source');
     }
     final path = file.path;
@@ -308,9 +308,6 @@ Future<void> registerTileOriginal(LfnSession session, TileJob job) async {
 /// the shared artifact service verifies the issuer and atomically commits it.
 Future<void> validateTileOriginal(TileJob job, Uint8List bytes) async {
   final path = job.original;
-  if (bytes.length > LfnArtifacts.maxOriginalBytes) {
-    throw const LfnException('tiled_size', status: 413);
-  }
   if (path == null ||
       !job.validOriginal(path) ||
       bytes.length < 57 ||

@@ -53,15 +53,15 @@ class NAIImageRequestBuildResult {
   final NovelAiInpaintMaskArtifacts? inpaintMaskArtifacts;
 }
 
-class NAIImageRequestBuilder {
-  NAIImageRequestBuilder({
-    required ImageParams params,
-    required this.encodeVibe,
-  }) : params = params.resolveFixedSettings(),
-       _preciseReferences = resolveSendablePreciseReferences(params);
+/// The common request before image conversion, Vibe encoding or transport.
+/// Gateways accepting original masks can consume this stage without invoking
+/// the official account's upload/encoding services.
+class NAIImageRequestPlan {
+  NAIImageRequestPlan({required ImageParams params})
+    : params = params.resolveFixedSettings(),
+      _preciseReferences = resolveSendablePreciseReferences(params);
 
   final ImageParams params;
-  final EncodeVibeFn encodeVibe;
   final List<PreciseReference> _preciseReferences;
 
   Map<String, dynamic> buildBaseParameters({
@@ -310,6 +310,150 @@ class NAIImageRequestBuilder {
     }, growable: false);
   }
 
+  void _validate(String sampler) {
+    if (params.model.trim().isEmpty ||
+        ImageModels.isExcludedModel(params.model)) {
+      throw ArgumentError('Generation model unavailable');
+    }
+    if (_preciseReferences.length >
+        PreciseReferenceLimitException.maxReferences) {
+      throw const PreciseReferenceLimitException();
+    }
+    PromptEditDocument.requireEffective(params.prompt, field: 'prompt');
+    PromptEditDocument.requireEffective(
+      params.negativePrompt,
+      field: 'negativePrompt',
+    );
+    for (var i = 0; i < params.characters.length; i++) {
+      PromptEditDocument.requireEffective(
+        params.characters[i].prompt,
+        field: 'characters[$i].prompt',
+      );
+      PromptEditDocument.requireEffective(
+        params.characters[i].negativePrompt,
+        field: 'characters[$i].negativePrompt',
+      );
+    }
+    if (sampler.isEmpty) {
+      throw ArgumentError.value(sampler, 'sampler', 'Sampler cannot be empty');
+    }
+
+    final characterLimit = params.capabilities.maxCharacters;
+    if (params.characters.isNotEmpty && characterLimit == 0) {
+      throw ArgumentError.value(
+        params.characters.length,
+        'characters',
+        'Model ${params.model} does not support character prompts',
+      );
+    }
+    if (params.characters.length > characterLimit) {
+      throw ArgumentError.value(
+        params.characters.length,
+        'characters',
+        'Model ${params.model} supports at most $characterLimit characters',
+      );
+    }
+    if (params.useCoords) {
+      for (var index = 0; index < params.characters.length; index++) {
+        final character = params.characters[index];
+        final x = character.positionX;
+        final y = character.positionY;
+        if (x == null ||
+            y == null ||
+            !x.isFinite ||
+            !y.isFinite ||
+            x < 0 ||
+            x > 1 ||
+            y < 0 ||
+            y > 1) {
+          throw ArgumentError.value(
+            character,
+            'characters[$index]',
+            'Coordinate mode requires finite x/y centers between 0 and 1',
+          );
+        }
+      }
+    }
+  }
+
+  ({
+    int seed,
+    String effectivePrompt,
+    String effectiveNegativePrompt,
+    String requestModel,
+    Map<String, dynamic> requestParameters,
+  })
+  prepare({String? sampler, bool isStream = false}) {
+    final requestSampler = sampler ?? params.effectiveSampler;
+    _validate(requestSampler);
+    final seed = params.seed == -1 ? Random().nextInt(4294967295) : params.seed;
+
+    final baseModel = ImageModels.resolveBaseModel(params.model);
+    final requestModel = params.requestModel;
+    final promptSemantics = buildPromptSemanticsSnapshot(
+      prompt: params.prompt,
+      negativePrompt: params.negativePrompt,
+      model: baseModel,
+      qualityToggle: params.qualityToggle,
+      ucPreset: params.ucPreset,
+      isEnhanceRequest: params.shouldApplyEnhancePromptAddition,
+      transparentBackground: params.transparentBackground,
+      qualityTier: params.qualityTier,
+      characters: _buildAutoTextCharacters(),
+      useCoords: params.useCoords,
+      modelMode: params.modelMode,
+    );
+    final effectivePrompt = promptSemantics.effectivePrompt;
+    final effectiveNegativePrompt = promptSemantics.effectiveNegativePrompt;
+
+    final requestParameters = buildBaseParameters(
+      sampler: requestSampler,
+      seed: seed,
+      effectiveNegativePrompt: effectiveNegativePrompt,
+      isStream: isStream,
+    );
+    if (params.isV4Model) {
+      buildV4Parameters(
+        requestParameters,
+        effectivePrompt: effectivePrompt,
+        effectiveNegativePrompt: effectiveNegativePrompt,
+      );
+    }
+
+    final hasSource =
+        params.sourceImage != null &&
+        (params.action == ImageGenerationAction.img2img ||
+            (params.action == ImageGenerationAction.infill &&
+                params.maskImage != null));
+    if (hasSource) {
+      requestParameters['strength'] = params.strength;
+      requestParameters['noise'] = params.noise;
+      requestParameters['extra_noise_seed'] = seed - 1;
+      if (params.action == ImageGenerationAction.img2img) {
+        requestParameters['color_correct'] = false;
+      } else if (ImageModels.supportsImg2ImgInpainting(requestModel) &&
+          params.inpaintStrength != 1.0) {
+        requestParameters['img2img'] = {
+          'strength': params.inpaintStrength,
+          'color_correct': true,
+        };
+      }
+    }
+    return (
+      seed: seed,
+      effectivePrompt: effectivePrompt,
+      effectiveNegativePrompt: effectiveNegativePrompt,
+      requestModel: requestModel,
+      requestParameters: requestParameters,
+    );
+  }
+}
+
+class NAIImageRequestBuilder extends NAIImageRequestPlan {
+  NAIImageRequestBuilder({required super.params, required this.encodeVibe});
+
+  final EncodeVibeFn encodeVibe;
+
   Future<Map<int, String>> buildVibeTransferParameters(
     Map<String, dynamic> requestParameters, {
     required bool isStream,
@@ -520,102 +664,18 @@ class NAIImageRequestBuilder {
     required String sampler,
     bool isStream = false,
   }) async {
-    if (_preciseReferences.length >
-        PreciseReferenceLimitException.maxReferences) {
-      throw const PreciseReferenceLimitException();
-    }
-    PromptEditDocument.requireEffective(params.prompt, field: 'prompt');
-    PromptEditDocument.requireEffective(
-      params.negativePrompt,
-      field: 'negativePrompt',
-    );
-    for (var i = 0; i < params.characters.length; i++) {
-      PromptEditDocument.requireEffective(
-        params.characters[i].prompt,
-        field: 'characters[$i].prompt',
-      );
-      PromptEditDocument.requireEffective(
-        params.characters[i].negativePrompt,
-        field: 'characters[$i].negativePrompt',
-      );
-    }
-    if (sampler.isEmpty) {
-      throw ArgumentError.value(sampler, 'sampler', 'Sampler cannot be empty');
-    }
-
-    final characterLimit = params.capabilities.maxCharacters;
-    if (params.characters.isNotEmpty && characterLimit == 0) {
-      throw ArgumentError.value(
-        params.characters.length,
-        'characters',
-        'Model ${params.model} does not support character prompts',
-      );
-    }
-    if (params.characters.length > characterLimit) {
-      throw ArgumentError.value(
-        params.characters.length,
-        'characters',
-        'Model ${params.model} supports at most $characterLimit characters',
-      );
-    }
-    if (params.useCoords) {
-      for (var index = 0; index < params.characters.length; index++) {
-        final character = params.characters[index];
-        final x = character.positionX;
-        final y = character.positionY;
-        if (x == null ||
-            y == null ||
-            !x.isFinite ||
-            !y.isFinite ||
-            x < 0 ||
-            x > 1 ||
-            y < 0 ||
-            y > 1) {
-          throw ArgumentError.value(
-            character,
-            'characters[$index]',
-            'Coordinate mode requires finite x/y centers between 0 and 1',
-          );
-        }
-      }
-    }
-
-    final seed = params.seed == -1 ? Random().nextInt(4294967295) : params.seed;
-
-    final baseModel = ImageModels.resolveBaseModel(params.model);
-    final requestModel = params.requestModel;
-    final promptSemantics = buildPromptSemanticsSnapshot(
-      prompt: params.prompt,
-      negativePrompt: params.negativePrompt,
-      model: baseModel,
-      qualityToggle: params.qualityToggle,
-      ucPreset: params.ucPreset,
-      isEnhanceRequest: params.shouldApplyEnhancePromptAddition,
-      transparentBackground: params.transparentBackground,
-      qualityTier: params.qualityTier,
-      characters: _buildAutoTextCharacters(),
-      useCoords: params.useCoords,
-      modelMode: params.modelMode,
-    );
-    final effectivePrompt = promptSemantics.effectivePrompt;
-    final effectiveNegativePrompt = promptSemantics.effectiveNegativePrompt;
-
-    final requestParameters = buildBaseParameters(
+    final (
+      :seed,
+      :effectivePrompt,
+      :effectiveNegativePrompt,
+      :requestModel,
+      :requestParameters,
+    ) = prepare(
       sampler: sampler,
-      seed: seed,
-      effectiveNegativePrompt: effectiveNegativePrompt,
       isStream: isStream,
     );
     Uint8List? normalizedSourceImageBytes;
     NovelAiInpaintMaskArtifacts? inpaintMaskArtifacts;
-
-    if (params.isV4Model) {
-      buildV4Parameters(
-        requestParameters,
-        effectivePrompt: effectivePrompt,
-        effectiveNegativePrompt: effectiveNegativePrompt,
-      );
-    }
 
     if (params.action == ImageGenerationAction.img2img &&
         params.sourceImage != null) {
@@ -624,9 +684,6 @@ class NAIImageRequestBuilder {
       );
       normalizedSourceImageBytes = normalizedSource;
       requestParameters['image'] = base64Encode(normalizedSource);
-      requestParameters['strength'] = params.strength;
-      requestParameters['noise'] = params.noise;
-      requestParameters['color_correct'] = false;
     }
 
     if (params.action == ImageGenerationAction.infill &&
@@ -654,20 +711,6 @@ class NAIImageRequestBuilder {
       requestParameters['mask'] = base64Encode(
         inpaintMaskArtifacts.requestMaskBytes,
       );
-      requestParameters['strength'] = params.strength;
-      requestParameters['noise'] = params.noise;
-      if (ImageModels.supportsImg2ImgInpainting(requestModel) &&
-          params.inpaintStrength != 1.0) {
-        requestParameters['img2img'] = {
-          'strength': params.inpaintStrength,
-          'color_correct': true,
-        };
-      }
-    }
-
-    if (requestParameters.containsKey('image')) {
-      // 官网对带底图的请求固定 extra_noise_seed = seed - 1，缺发时服务端自选加噪种子，同种子无法复现。
-      requestParameters['extra_noise_seed'] = seed - 1;
     }
 
     final vibeEncodingMap = await buildVibeTransferParameters(

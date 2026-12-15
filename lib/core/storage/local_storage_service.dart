@@ -156,16 +156,17 @@ class LocalStorageService {
 
   /// 获取默认模型
   String getDefaultModel() {
-    return getSetting<String>(
-          StorageKeys.defaultModel,
-          defaultValue: _fallbackModel,
-        ) ??
-        _fallbackModel;
+    final model =
+        getSetting<String>(StorageKeys.defaultModel) ?? _fallbackModel;
+    return ImageModels.migrateLegacyModel(model);
   }
 
   /// 保存默认模型
   Future<void> setDefaultModel(String model) async {
-    await setSetting(StorageKeys.defaultModel, model);
+    await setSetting(
+      StorageKeys.defaultModel,
+      ImageModels.migrateLegacyModel(model),
+    );
   }
 
   /// 获取默认采样器

@@ -22,6 +22,8 @@ class TiledRecovery extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.l10n;
     final plan = job.plan;
+    final model = job.supportedModel;
+    final modelLabel = model ?? '${t.generation_model} · ${t.common_disabled}';
     return SettingsCard(
       title: t.lfnTiledRecovery,
       icon: Icons.history,
@@ -30,9 +32,7 @@ class TiledRecovery extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DesignTokens.spacingXs,
         children: [
-          Text(
-            '${job.parameters['model']} · ${plan.outputWidth} × ${plan.outputHeight}',
-          ),
+          Text('$modelLabel · ${plan.outputWidth} × ${plan.outputHeight}'),
           Text('${t.lfnTiledGrid} ${job.completed} / ${plan.total}'),
           if (job.failed > 0) Text('${t.lfnTiledFailedCount} ${job.failed}'),
           if (!job.terminal && job.retrying > 0)
@@ -40,7 +40,7 @@ class TiledRecovery extends StatelessWidget {
           if (job.savedPath != null) SelectableText(job.savedPath!),
           if (job.status == 'cancelled')
             Text(t.lfnTiledCancelled)
-          else if (job.failedTerminal)
+          else if (job.failedTerminal && model != null)
             Text(t.lfnTiledInterrupted),
           if (!job.terminal || job.status == 'done')
             FilledButton(
@@ -120,7 +120,7 @@ class TiledProgressView extends StatelessWidget {
   }
 }
 
-String tileFailure(BuildContext context, Object error) {
+String tileFailure(BuildContext context, Object error, {TileJob? pending}) {
   final t = context.l10n;
   if (error is! LfnException) return t.lfnTiledError;
   if (error.status == 401) return t.lfnTiledSignIn;
@@ -129,7 +129,7 @@ String tileFailure(BuildContext context, Object error) {
   return switch (error.code) {
     'tiled_source' || 'tiled_offset' => t.lfnTiledSourceError,
     'tiled_geometry' => t.lfnTiledGeometryError,
-    'tiled_size' => t.lfnTiledSizeError,
+    'tiled_size' when pending?.status == 'done' => t.lfnTiledSizeError,
     'tiled_balance' => t.lfnTiledBalanceError,
     'tiled_capacity' => t.lfnTiledCapacityError,
     'ambiguous_billing' => t.lfnPayAmbiguous,
@@ -138,6 +138,8 @@ String tileFailure(BuildContext context, Object error) {
     'tiled_model' => t.lfnTiledModelError,
     'tiled_ack' || 'tiled_original' => t.lfnTiledSaveError,
     'tiled_busy' || 'tiled_pending' => t.lfnTiledBusy,
+    'tiled_failed' when pending != null && pending.supportedModel == null =>
+      t.generation_generationFailed,
     'tiled_failed' => t.lfnTiledInterrupted,
     'tiled_expired' => t.lfnTiledExpired,
     'tiled_uncertain' => t.lfnTiledUncertain,

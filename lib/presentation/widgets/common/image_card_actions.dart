@@ -14,6 +14,7 @@ import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/watermark/watermark_derivative_registry.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../agent_chat/widgets/agent_image_attachment.dart';
 import '../../providers/mosaic_settings_provider.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../providers/copy_drag_watermark_provider.dart';
@@ -61,6 +62,7 @@ class ImageCardActionCatalog {
     required ImageCardCapabilities capabilities,
     required ImageCardActionCoordinator coordinator,
     ImageCardCallback? onAddToAgent,
+    String? agentAttachmentName,
   }) {
     final l10n = AppLocalizations.of(context);
     if (l10n == null) return const <ImageCardAction>[];
@@ -164,14 +166,26 @@ class ImageCardActionCatalog {
           },
         );
         actions.addAll(outputs.extraActions);
+        if (agentAttachmentName != null && bytes != null && bytes.isNotEmpty) {
+          actions.add(
+            agentImageAttachmentAction(
+              ref: coordinator.ref,
+              fileName: agentAttachmentName,
+              loadOriginal: () async => bytes,
+              isCurrent: outputs.isCurrent,
+            ),
+          );
+        }
       }
     }
-    add(
-      ImageCardActionId.addToAgent,
-      Icons.smart_toy_outlined,
-      l10n.agentChat_addResource,
-      onAddToAgent,
-    );
+    if (agentAttachmentName == null) {
+      add(
+        ImageCardActionId.addToAgent,
+        Icons.smart_toy_outlined,
+        l10n.agentChat_addResource,
+        onAddToAgent,
+      );
+    }
     add(
       ImageCardActionId.shareDiscord,
       Icons.send_rounded,

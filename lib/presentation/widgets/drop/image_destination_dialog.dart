@@ -834,9 +834,9 @@ class _MetadataSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final modelLabel = metadata.visibleSource ?? metadata.effectiveModel;
     final facts = <String>[
-      if ((metadata.source ?? metadata.effectiveModel)?.isNotEmpty ?? false)
-        metadata.source ?? metadata.effectiveModel!,
+      if (modelLabel != null && modelLabel.isNotEmpty) modelLabel,
       if (metadata.width != null && metadata.height != null)
         '${metadata.width} × ${metadata.height}',
       if (metadata.steps != null) 'Steps ${metadata.steps}',
@@ -874,9 +874,8 @@ class _MetadataSummary extends StatelessWidget {
                 .map(
                   (fact) => _MetadataPill(
                     label: fact,
-                    modelId:
-                        fact == (metadata.source ?? metadata.effectiveModel)
-                        ? metadata.effectiveModel ?? metadata.source
+                    modelId: fact == modelLabel
+                        ? metadata.effectiveModel ?? modelLabel
                         : null,
                   ),
                 )

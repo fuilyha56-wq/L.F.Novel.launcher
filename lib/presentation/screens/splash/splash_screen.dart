@@ -98,9 +98,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _buildLogo(primaryColor),
+                        _buildLogo(),
                         const SizedBox(height: 24),
-                        _buildTitle(theme, primaryColor),
+                        _buildTitle(theme),
                         const SizedBox(height: 48),
                         _buildProgressSection(
                           theme,
@@ -153,76 +153,24 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     );
   }
 
-  Widget _buildLogo(Color primaryColor) {
-    return AnimatedBuilder(
-      animation: _breathAnimation,
-      builder: (context, child) {
-        return Transform.scale(
-          scale: _breathAnimation.value,
-          child: Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [primaryColor, primaryColor.withValues(alpha: 0.6)],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: primaryColor.withValues(
-                    alpha: _glowAnimation.value * 0.5,
-                  ),
-                  blurRadius: 40,
-                  spreadRadius: 5,
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.auto_awesome,
-              size: 56,
-              color: Colors.white,
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Widget _buildLogo() => ScaleTransition(
+    scale: _breathAnimation,
+    child: Image.asset(
+      'assets/icons/Icon.png',
+      width: 120,
+      height: 120,
+      excludeFromSemantics: true,
+    ),
+  );
 
-  Widget _buildTitle(ThemeData theme, Color primaryColor) {
-    final lighterColor = Color.lerp(primaryColor, Colors.white, 0.4)!;
-
-    return Column(
-      children: [
-        ShaderMask(
-          shaderCallback: (bounds) => LinearGradient(
-            colors: [primaryColor, lighterColor],
-          ).createShader(bounds),
-          child: Text(
-            context.l10n.app_title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-              letterSpacing: 2,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          context.l10n.app_subtitle,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-            letterSpacing: 1,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildTitle(ThemeData theme) => Text(
+    context.l10n.app_title,
+    textAlign: TextAlign.center,
+    style: theme.textTheme.headlineMedium?.copyWith(
+      fontWeight: FontWeight.bold,
+      color: theme.colorScheme.onSurface,
+    ),
+  );
 
   Widget _buildProgressSection(
     ThemeData theme,

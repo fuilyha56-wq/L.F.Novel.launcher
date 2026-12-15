@@ -381,6 +381,8 @@ class StorageKeys {
       'online_gallery_output_filter_tags';
   static const String onlineGalleryBrowsingSessionV1 =
       'online_gallery_browsing_session_v1';
+  // Device-local display filters, keyed by the LFN site and owner digest.
+  static const String lfnGalleryRatingsPrefix = 'lfn_gallery_ratings_v1:';
   static const String quickTagCloudFavoritesV1 = 'quick_tag_cloud_favorites_v1';
   static const String quickTagCloudRecentV1 = 'quick_tag_cloud_recent_v1';
   static const String quickTagCloudContentAccessV1 =

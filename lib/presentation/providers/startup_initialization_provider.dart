@@ -10,6 +10,7 @@ import '../../core/network/system_proxy_http_overrides.dart';
 import '../../core/platform/platform_capabilities.dart';
 import '../../core/services/data_migration_service.dart';
 import '../../core/services/file_export_service.dart';
+import '../../core/services/warmup/startup_stage.dart';
 import '../../core/shortcuts/shortcut_storage.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/hive_startup_box_opener.dart';
@@ -66,6 +67,14 @@ class StartupInitializationTasks {
   final Future<void> Function() initializeMainShellData;
   final Future<void> Function() runDeferredDataMaintenance;
 }
+
+// 生命周期与启动容器一致，Splash 重建或重试不会重复启动未结束的服务。
+final startupStagesProvider = Provider(
+  (ref) => (
+    services: StartupStage('criticalServices'),
+    shell: StartupStage('mainShellData'),
+  ),
+);
 
 final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
   (ref) {
@@ -154,110 +163,103 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
         }
       },
       initializeCriticalServices: () async {
+        final services = ref.read(startupStagesProvider).services;
+        final blobs = ref.read(replicationQueueBlobStoreProvider);
         final hivePath = await HiveStorageHelper.instance.getPath();
-        await Future.wait([
-          HiveStartupBoxOpener.openLazyBox<dynamic>(
+        if (!ref.mounted) return;
+        // 旧版 gallery / tags 已无 Hive 消费者；不要把旧文件整箱解码到主 isolate。
+        await services.runParallel({
+          'history': () => HiveStartupBoxOpener.openLazyBox<dynamic>(
             StorageKeys.historyBox,
             hivePath: hivePath,
           ),
-          HiveStartupBoxOpener.openBox(
-            StorageKeys.galleryBox,
-            hivePath: hivePath,
-          ),
-          HiveStartupBoxOpener.openBox(
+          'localFavorites': () => HiveStartupBoxOpener.openBox(
             StorageKeys.localFavoritesBox,
             hivePath: hivePath,
           ),
-          HiveStartupBoxOpener.openBox(StorageKeys.tagsBox, hivePath: hivePath),
-          HiveStartupBoxOpener.openBox(
+          'statisticsCache': () => HiveStartupBoxOpener.openBox(
             StorageKeys.statisticsCacheBox,
             hivePath: hivePath,
           ),
-          HiveStartupBoxOpener.openBox(
-            StorageKeys.collectionsBox,
-            hivePath: hivePath,
-          ),
-          prepareReplicationQueue(
-            hivePath: hivePath,
-            blobStore: ref.read(replicationQueueBlobStoreProvider),
-          ),
-          ImageMetadataService().initialize(),
-          ScanStateManager.instance.initialize(),
-          ShortcutStorage().init(),
-        ]);
-        await CollectionRepository.instance.initialize();
+          'collections': () async {
+            await HiveStartupBoxOpener.openBox(
+              StorageKeys.collectionsBox,
+              hivePath: hivePath,
+            );
+            await CollectionRepository.instance.initialize();
+          },
+          'replicationQueue': () =>
+              prepareReplicationQueue(hivePath: hivePath, blobStore: blobs),
+          'metadata': () => ImageMetadataService().initialize(),
+          'scanState': () => ScanStateManager.instance.initialize(),
+          'shortcuts': () => ShortcutStorage().init(),
+        });
       },
       initializeMainShellData: () async {
         // Only create first-view futures here. Local gallery and category
         // enumeration start at gallery entry; statistics load on visibility.
-        final accountManager = ref.read(
-          accountManagerNotifierProvider.notifier,
-        );
-        final accountLoad = accountManager.whenLoaded;
-        final vibeInitialization = ref
-            .read(vibeLibraryNotifierProvider.notifier)
-            .initialize();
-        final preciseRefInitialization = ref
-            .read(preciseRefLibraryNotifierProvider.notifier)
-            .initialize();
-        final layoutState = ref.read(layoutStateNotifierProvider);
-        final agentChatInitialization =
-            ref
+        final shell = ref.read(startupStagesProvider).shell;
+        final accountLoad = ref
+            .read(accountManagerNotifierProvider.notifier)
+            .whenLoaded;
+        // 仅头像与认证依赖账号。其他任务创建时就监听异常，不等账号读完才挂 Future.wait。
+        await shell.runParallel({
+          'avatars': () async {
+            await accountLoad;
+            if (!ref.mounted) return;
+            await AvatarImageCache.instance.preload(
+              ref
+                  .read(accountManagerNotifierProvider)
+                  .accounts
+                  .map((account) => account.avatarPath)
+                  .whereType<String>()
+                  .where((path) => path.isNotEmpty),
+            );
+          },
+          'auth': () async {
+            await accountLoad;
+            if (!ref.mounted) return;
+            await ref.read(authNotifierProvider.notifier).whenInitialized;
+          },
+          'vibes': () =>
+              ref.read(vibeLibraryNotifierProvider.notifier).initialize(),
+          'preciseRefs': () =>
+              ref.read(preciseRefLibraryNotifierProvider.notifier).initialize(),
+          'agentChat': () async {
+            final layoutState = ref.read(layoutStateNotifierProvider);
+            if (ref
                 .read(agentChatDockProvider)
                 .chatVisibleAtStartup(
                   rightPanelExpanded: layoutState.rightPanelExpanded,
-                )
-            ? ref.read(agentChatNotifierProvider.notifier).ensureInitialized()
-            : Future<void>.value();
-        final generationStateRestore = ref
-            .read(generationParamsNotifierProvider.notifier)
-            .restoreGenerationState();
-        final generationHistoryRestore = ref
-            .read(imageGenerationNotifierProvider.notifier)
-            .restoreFirstHistoryPage();
-        final randomPresetLoad = ref
-            .read(randomPresetNotifierProvider.notifier)
-            .whenLoaded;
-        final tagLibraryLoad = ref
-            .read(tagLibraryNotifierProvider.notifier)
-            .whenLoaded;
-        final officialWordlists = ref.read(officialWordlistDataProvider.future);
-        final randomTagLibrary = ref.read(randomTagLibraryDataProvider.future);
-        final tagGroupCache = ref.read(tagGroupCacheServiceProvider).init();
-
-        // 这些包含同步本地解码；提前创建可避免首次切页时集中占用 UI isolate。
-        ref.read(fixedTagsNotifierProvider);
-        ref.read(tagLibraryPageNotifierProvider);
-        ref.read(characterPromptNotifierProvider);
-        ref.read(onlineGalleryNotifierProvider);
-
-        await accountLoad;
-        final avatarPreload = AvatarImageCache.instance.preload(
-          ref
-              .read(accountManagerNotifierProvider)
-              .accounts
-              .map((account) => account.avatarPath)
-              .whereType<String>()
-              .where((path) => path.isNotEmpty),
-        );
-        final authInitialization = ref
-            .read(authNotifierProvider.notifier)
-            .whenInitialized;
-
-        await Future.wait([
-          vibeInitialization,
-          preciseRefInitialization,
-          agentChatInitialization,
-          generationStateRestore,
-          generationHistoryRestore,
-          randomPresetLoad,
-          tagLibraryLoad,
-          officialWordlists,
-          randomTagLibrary,
-          tagGroupCache,
-          avatarPreload,
-          authInitialization,
-        ]);
+                )) {
+              await ref
+                  .read(agentChatNotifierProvider.notifier)
+                  .ensureInitialized();
+            }
+          },
+          'generationState': () => ref
+              .read(generationParamsNotifierProvider.notifier)
+              .restoreGenerationState(),
+          'historyPage': () => ref
+              .read(imageGenerationNotifierProvider.notifier)
+              .restoreFirstHistoryPage(),
+          'randomPresets': () =>
+              ref.read(randomPresetNotifierProvider.notifier).whenLoaded,
+          'tagLibrary': () =>
+              ref.read(tagLibraryNotifierProvider.notifier).whenLoaded,
+          'officialWordlists': () =>
+              ref.read(officialWordlistDataProvider.future),
+          'randomTagLibrary': () =>
+              ref.read(randomTagLibraryDataProvider.future),
+          'tagGroupCache': () => ref.read(tagGroupCacheServiceProvider).init(),
+          'viewState': () async {
+            // 这些包含同步本地解码；提前创建可避免首次切页时集中占用 UI isolate。
+            ref.read(fixedTagsNotifierProvider);
+            ref.read(tagLibraryPageNotifierProvider);
+            ref.read(characterPromptNotifierProvider);
+            ref.read(onlineGalleryNotifierProvider);
+          },
+        });
       },
       runDeferredDataMaintenance: () async {
         // 索引未就绪的成员路径会进入 pending，由扫描协调器后续补绑。

@@ -161,10 +161,28 @@ class AppLocalizationsZh extends AppLocalizations {
       '本站可能从 AFF 切换到 NewAPI 扣费，已暂停提交。请联系站点管理员确认该账号仅使用 AFF 结算。';
 
   @override
+  String get lfnSendToAgent => '发送到智能体';
+
+  @override
+  String get lfnPresetsManageMenu => '管理预设';
+
+  @override
+  String get lfnPresetsResetDraft => '用默认预设替换当前编辑内容吗？可撤销。';
+
+  @override
   String get lfnPayTitle => '确认 LFN 生图';
 
   @override
-  String get lfnPayEstimate => '单次请求预估';
+  String get lfnPayEstimate => '预估消耗';
+
+  @override
+  String get lfnPayEstimateOnly => '仅估算按 AFF 结算时的费用，当前账号可能改用 NewAPI 结算。';
+
+  @override
+  String get lfnPayPackageDebit => '预计扣除图包';
+
+  @override
+  String get lfnPayPersonalDebit => '预计扣除个人余额';
 
   @override
   String get lfnPaySteps => '步';
@@ -210,7 +228,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnGalleryRating => 'LFN 分级';
 
   @override
-  String get lfnGalleryPolicy => '仅在本机筛选，仍遵循站点可见范围。';
+  String get lfnGalleryPolicy => '默认 G、R13、R17。筛选按站点和账号保存在本机。';
+
+  @override
+  String get lfnGalleryEnable => '开启';
+
+  @override
+  String get lfnGalleryEnableR17 => '开启站点 R17';
+
+  @override
+  String get lfnGalleryAdultConfirm => '点击开启即确认已满 18 岁，并同意在 LFN 账号开启对应分组。';
+
+  @override
+  String get lfnGalleryR18Warning => '站点将 R17 和 R18 一起开启，启动器可分别筛选。';
+
+  @override
+  String get lfnGalleryGoreWarning => 'R18G 可能含血腥、暴力或恐怖画面。';
+
+  @override
+  String get lfnGallerySiteUnavailable => '当前站点尚未开放该分级。';
+
+  @override
+  String get lfnGallerySaveFailed => '分级设置未保存，请重试。';
 
   @override
   String get lfnGallerySearch => '标题、作者或标签';
@@ -240,18 +279,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnGalleryEnds => '截止';
 
   @override
-  String get lfnGalleryFrozen => '已冻结';
-
-  @override
-  String get lfnGallerySettled => '已结算';
-
-  @override
-  String get lfnGalleryLegacy => '旧周榜指标';
-
-  @override
-  String get lfnGalleryRules => '计分规则';
-
-  @override
   String get lfnGalleryReward => '奖励档位';
 
   @override
@@ -265,9 +292,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lfnGalleryUnavailable => '作品暂不可用';
-
-  @override
-  String get lfnGalleryMasked => '受限内容 · 打开详情查看';
 
   @override
   String get lfnGalleryLocked => '参数未公开';
@@ -342,13 +366,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnTiledSchedule => '噪声计划固定为 native。实际并发会按 LFN 当前容量下调。';
 
   @override
-  String get lfnTiledSourceError => '请选择可读取的 PNG、JPEG 或 WebP 图片。';
+  String get lfnTiledSourceError => '请选择能正常读取且尺寸符合站点要求的 PNG、JPEG 或 WebP 图片。';
 
   @override
   String get lfnTiledGeometryError => '服务端识别的尺寸有变化，请检查图片方向并重新选择。';
 
   @override
-  String get lfnTiledSizeError => '原件可能超出 25 MiB 验签上限，请调低倍率或选择更小的图片。';
+  String get lfnTiledSizeError => '原件超出验签上限，已保留任务。请仅重试交付，无需重新绘制。';
 
   @override
   String get lfnTiledModelError => '请选择当前账号可用的 LFN 图像模型。';
@@ -447,7 +471,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lfnTiledForgetWarning =>
-      '移除记录后本机将失去恢复入口。这不会停止服务端任务或取消扣费，重新提交会另行计费。';
+      '移除记录将清除本机待验签副本并失去恢复入口。这不会停止服务端任务或取消扣费，重新提交会另行计费。';
 
   @override
   String get lfnTiledWindow => '恢复窗口通常从提交起算 3 分钟。重新连接不会创建新任务。';
@@ -972,10 +996,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get generation_enhancementFinalizing => '合成并编码图像…';
 
   @override
-  String get app_title => 'LFN（Love for NAI）官方启动器';
-
-  @override
-  String get app_subtitle => 'LFN 原生创作工具 · NovelAI 第三方客户端';
+  String get app_title => 'Love for nai 启动器';
 
   @override
   String get settings_lfnRoadmap =>
@@ -5850,6 +5871,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get warmup_checkAndRecoverData => '检查数据完整性...';
+
+  @override
+  String get warmup_criticalServicesTimeout =>
+      '初始化本地服务超时。重试会继续等待当前任务；若一直没有进展，请重启应用。';
 
   @override
   String get warmup_group_dataSourceInitialization => '初始化数据源服务...';
@@ -16938,10 +16963,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '本站可能從 AFF 切換到 NewAPI 扣費，已暫停提交。請聯絡網站管理員確認該帳號僅使用 AFF 結算。';
 
   @override
+  String get lfnSendToAgent => '傳送到智慧體';
+
+  @override
+  String get lfnPresetsManageMenu => '管理預設';
+
+  @override
+  String get lfnPresetsResetDraft => '用預設範本取代目前編輯的內容嗎？可以復原。';
+
+  @override
   String get lfnPayTitle => '確認 LFN 生圖';
 
   @override
-  String get lfnPayEstimate => '單次請求預估';
+  String get lfnPayEstimate => '預估消耗';
+
+  @override
+  String get lfnPayEstimateOnly => '僅估算以 AFF 結算的費用，目前帳號可能改用 NewAPI 結算。';
+
+  @override
+  String get lfnPayPackageDebit => '預計扣除圖包';
+
+  @override
+  String get lfnPayPersonalDebit => '預計扣除個人餘額';
 
   @override
   String get lfnPaySteps => '步';
@@ -16987,7 +17030,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnGalleryRating => 'LFN 分級';
 
   @override
-  String get lfnGalleryPolicy => '僅在本機篩選，仍遵循網站可見範圍。';
+  String get lfnGalleryPolicy => '預設 G、R13、R17。篩選依站台和帳號儲存在本機。';
+
+  @override
+  String get lfnGalleryEnable => '開啟';
+
+  @override
+  String get lfnGalleryEnableR17 => '開啟站台 R17';
+
+  @override
+  String get lfnGalleryAdultConfirm => '點選開啟即確認已滿 18 歲，並同意在 LFN 帳號開啟對應群組。';
+
+  @override
+  String get lfnGalleryR18Warning => '站台會同時開啟 R17 和 R18，啟動器可分別篩選。';
+
+  @override
+  String get lfnGalleryGoreWarning => 'R18G 可能含血腥、暴力或恐怖畫面。';
+
+  @override
+  String get lfnGallerySiteUnavailable => '目前站台尚未開放此分級。';
+
+  @override
+  String get lfnGallerySaveFailed => '分級設定未儲存，請重試。';
 
   @override
   String get lfnGallerySearch => '標題、作者或標籤';
@@ -17017,18 +17081,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnGalleryEnds => '截止';
 
   @override
-  String get lfnGalleryFrozen => '已凍結';
-
-  @override
-  String get lfnGallerySettled => '已結算';
-
-  @override
-  String get lfnGalleryLegacy => '舊週榜指標';
-
-  @override
-  String get lfnGalleryRules => '計分規則';
-
-  @override
   String get lfnGalleryReward => '獎勵級距';
 
   @override
@@ -17042,9 +17094,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lfnGalleryUnavailable => '作品暫時無法使用';
-
-  @override
-  String get lfnGalleryMasked => '受限內容 · 開啟詳情檢視';
 
   @override
   String get lfnGalleryLocked => '參數未公開';
@@ -17120,13 +17169,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnTiledSchedule => '雜訊排程固定為 native。實際並行數會依 LFN 目前容量下調。';
 
   @override
-  String get lfnTiledSourceError => '請選擇可讀取的 PNG、JPEG 或 WebP 圖片。';
+  String get lfnTiledSourceError => '請選擇能正常讀取且尺寸符合站台要求的 PNG、JPEG 或 WebP 圖片。';
 
   @override
   String get lfnTiledGeometryError => '伺服器識別的尺寸有變化，請檢查圖片方向並重新選擇。';
 
   @override
-  String get lfnTiledSizeError => '原件可能超出 25 MiB 驗證上限，請降低倍率或選擇較小的圖片。';
+  String get lfnTiledSizeError => '原件超出驗證上限，已保留工作。請僅重試交付，無需重新繪製。';
 
   @override
   String get lfnTiledModelError => '請選擇目前帳號可用的 LFN 圖像模型。';
@@ -17225,7 +17274,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lfnTiledForgetWarning =>
-      '移除記錄後本機將失去復原入口。這不會停止伺服器任務或取消扣款，重新送出會另行計費。';
+      '移除記錄將清除本機待驗證副本並失去復原入口。這不會停止伺服器任務或取消扣款，重新送出會另行計費。';
 
   @override
   String get lfnTiledWindow => '復原期限通常從送出起算 3 分鐘。重新連線不會建立新任務。';
@@ -17751,10 +17800,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get generation_enhancementFinalizing => '合成並編碼影像…';
 
   @override
-  String get app_title => 'LFN（Love for NAI）官方啟動器';
-
-  @override
-  String get app_subtitle => 'LFN 原生創作工具 · NovelAI 第三方客戶端';
+  String get app_title => 'Love for nai 啟動器';
 
   @override
   String get settings_lfnRoadmap =>
@@ -22630,6 +22676,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get warmup_checkAndRecoverData => '檢查資料完整性...';
+
+  @override
+  String get warmup_criticalServicesTimeout =>
+      '初始化本機服務逾時。重試會繼續等待目前的工作；若長時間沒有進展，請重新啟動應用程式。';
 
   @override
   String get warmup_group_dataSourceInitialization => '初始化資料來源服務...';

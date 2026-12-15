@@ -28,7 +28,7 @@ class AgentChatInputController extends TextEditingController {
 
   // Session switches happen during the panel build. The matching text is
   // synchronized by the panel itself; don't dispatch a stale composer change.
-  void resetImageCountForSession() => _imageCount = 0;
+  void syncImageCount(int count) => _imageCount = count;
 
   /// Publish token highlights and the text as one editing transaction.
   void setDraft(TextEditingValue next, int count) {

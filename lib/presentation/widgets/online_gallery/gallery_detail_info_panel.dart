@@ -124,9 +124,8 @@ class GalleryDetailInfoPanel extends StatelessWidget {
         currentMedia?.metadata['software']?.toString() ??
         viewModel.item.aiType;
     final aiTagModelBadge = isAiTag
-        ? aiTagInfo?.modelBadgeLabel(fallbackType: aiTagImageType) ??
-              aiTagImageType
-        : null;
+        ? AiTagGenerationInfo.visibleBadge(aiTagInfo, aiTagImageType)
+        : viewModel.detail.item.aiType;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -316,9 +315,8 @@ class GalleryDetailInfoPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildItemBadges(ThemeData theme, {String? aiTypeLabel}) {
+  Widget _buildItemBadges(ThemeData theme, {required String? aiTypeLabel}) {
     final item = viewModel.detail.item;
-    final resolvedAiType = aiTypeLabel ?? item.aiType;
     final stats = <({IconData icon, String label, String value, Color accent})>[
       if (item.viewCount != null)
         (
@@ -351,8 +349,8 @@ class GalleryDetailInfoPanel extends StatelessWidget {
     ];
     final badges = <Widget>[
       if (item.rank != null) Chip(label: Text('#${item.rank}')),
-      if (resolvedAiType?.trim().isNotEmpty == true)
-        Chip(label: Text(resolvedAiType!.trim())),
+      if (aiTypeLabel?.trim().isNotEmpty == true)
+        Chip(label: Text(aiTypeLabel!.trim())),
       if (item.mediaCount > 1)
         Chip(label: Text(viewModel.labels.multipleImages(item.mediaCount))),
     ];

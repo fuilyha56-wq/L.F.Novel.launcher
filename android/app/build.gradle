@@ -12,7 +12,7 @@ if (signingPropertiesFile.exists()) {
 }
 
 def releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH") ?: signingProperties.getProperty("storeFile")
-def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: signingProperties.getProperty("storePassword")
+def releaseStorePassword = System.getenv("ANDROID_STORE_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: signingProperties.getProperty("storePassword")
 def releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: signingProperties.getProperty("keyAlias")
 def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: signingProperties.getProperty("keyPassword")
 def hasReleaseSigning = [
@@ -21,6 +21,26 @@ def hasReleaseSigning = [
     releaseKeyAlias,
     releaseKeyPassword,
 ].every { it != null && !it.trim().isEmpty() }
+
+// Only the explicit preview channel may sign a release-mode APK with a debug key.
+// Leave sync and debug/profile variants usable on machines without a keystore.
+def previewBuild = System.getenv("LFN_PREVIEW_BUILD") == "true"
+def productionBuild = System.getenv("LFN_PRODUCTION_BUILD") == "true"
+if (productionBuild && (previewBuild || !hasReleaseSigning)) {
+    throw new GradleException("Production APKs require a complete release signing configuration.")
+}
+if (hasReleaseSigning && !previewBuild && !file(releaseStorePath).isFile()) {
+    throw new GradleException("Release keystore file is missing.")
+}
+if (!hasReleaseSigning && !previewBuild) {
+    tasks.configureEach { task ->
+        if (task.name == "preReleaseBuild") {
+            task.doFirst {
+                throw new GradleException("Configure Android release credentials or select the explicit preview channel.")
+            }
+        }
+    }
+}
 
 android {
     namespace = "com.aaalice.nai_launcher"
@@ -46,7 +66,7 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseSigning) {
+        if (hasReleaseSigning && !previewBuild) {
             release {
                 storeFile = file(releaseStorePath)
                 storePassword = releaseStorePassword
@@ -58,8 +78,11 @@ android {
 
     buildTypes {
         release {
-            // Local release builds stay installable; release CI requires production credentials.
-            signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+            if (previewBuild) {
+                signingConfig = signingConfigs.debug
+            } else if (hasReleaseSigning) {
+                signingConfig = signingConfigs.release
+            }
         }
     }
 }

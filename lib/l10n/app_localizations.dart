@@ -401,6 +401,24 @@ abstract class AppLocalizations {
   /// **'This site may switch from AFF to NewAPI billing. No request was submitted. The site must enforce AFF billing for this account.'**
   String get lfnPayAmbiguous;
 
+  /// No description provided for @lfnSendToAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to agent'**
+  String get lfnSendToAgent;
+
+  /// No description provided for @lfnPresetsManageMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage presets'**
+  String get lfnPresetsManageMenu;
+
+  /// No description provided for @lfnPresetsResetDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace your edits with the default preset? You can undo this.'**
+  String get lfnPresetsResetDraft;
+
   /// No description provided for @lfnPayTitle.
   ///
   /// In en, this message translates to:
@@ -410,8 +428,26 @@ abstract class AppLocalizations {
   /// No description provided for @lfnPayEstimate.
   ///
   /// In en, this message translates to:
-  /// **'Estimate per request'**
+  /// **'Estimated cost'**
   String get lfnPayEstimate;
+
+  /// No description provided for @lfnPayEstimateOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This estimate assumes AFF billing. Your account may be billed through NewAPI instead.'**
+  String get lfnPayEstimateOnly;
+
+  /// No description provided for @lfnPayPackageDebit.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated package charge'**
+  String get lfnPayPackageDebit;
+
+  /// No description provided for @lfnPayPersonalDebit.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated personal charge'**
+  String get lfnPayPersonalDebit;
 
   /// No description provided for @lfnPaySteps.
   ///
@@ -500,8 +536,50 @@ abstract class AppLocalizations {
   /// No description provided for @lfnGalleryPolicy.
   ///
   /// In en, this message translates to:
-  /// **'Local filter only. Site visibility still applies.'**
+  /// **'G, R13 and R17 are selected by default. Filters are saved on this device per site and account.'**
   String get lfnGalleryPolicy;
+
+  /// No description provided for @lfnGalleryEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get lfnGalleryEnable;
+
+  /// No description provided for @lfnGalleryEnableR17.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable R17 on the site'**
+  String get lfnGalleryEnableR17;
+
+  /// No description provided for @lfnGalleryAdultConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'By enabling a group, you confirm you are 18 or older and agree to enable it on your LFN account.'**
+  String get lfnGalleryAdultConfirm;
+
+  /// No description provided for @lfnGalleryR18Warning.
+  ///
+  /// In en, this message translates to:
+  /// **'The site enables R17 and R18 together. Filter them separately in the launcher.'**
+  String get lfnGalleryR18Warning;
+
+  /// No description provided for @lfnGalleryGoreWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'R18G may include gore, violence or horror.'**
+  String get lfnGalleryGoreWarning;
+
+  /// No description provided for @lfnGallerySiteUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This site has not enabled this rating.'**
+  String get lfnGallerySiteUnavailable;
+
+  /// No description provided for @lfnGallerySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the ratings. Try again.'**
+  String get lfnGallerySaveFailed;
 
   /// No description provided for @lfnGallerySearch.
   ///
@@ -557,30 +635,6 @@ abstract class AppLocalizations {
   /// **'Ends'**
   String get lfnGalleryEnds;
 
-  /// No description provided for @lfnGalleryFrozen.
-  ///
-  /// In en, this message translates to:
-  /// **'Frozen'**
-  String get lfnGalleryFrozen;
-
-  /// No description provided for @lfnGallerySettled.
-  ///
-  /// In en, this message translates to:
-  /// **'Settled'**
-  String get lfnGallerySettled;
-
-  /// No description provided for @lfnGalleryLegacy.
-  ///
-  /// In en, this message translates to:
-  /// **'Weekly metric'**
-  String get lfnGalleryLegacy;
-
-  /// No description provided for @lfnGalleryRules.
-  ///
-  /// In en, this message translates to:
-  /// **'Scoring rules'**
-  String get lfnGalleryRules;
-
   /// No description provided for @lfnGalleryReward.
   ///
   /// In en, this message translates to:
@@ -610,12 +664,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unavailable'**
   String get lfnGalleryUnavailable;
-
-  /// No description provided for @lfnGalleryMasked.
-  ///
-  /// In en, this message translates to:
-  /// **'Restricted · Open details to view'**
-  String get lfnGalleryMasked;
 
   /// No description provided for @lfnGalleryLocked.
   ///
@@ -758,7 +806,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledSourceError.
   ///
   /// In en, this message translates to:
-  /// **'Choose a readable PNG, JPEG or WebP image.'**
+  /// **'Choose a readable PNG, JPEG or WebP image with dimensions supported by the site.'**
   String get lfnTiledSourceError;
 
   /// No description provided for @lfnTiledGeometryError.
@@ -770,7 +818,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledSizeError.
   ///
   /// In en, this message translates to:
-  /// **'The original may exceed the 25 MiB verification limit. Reduce the scale or choose a smaller image.'**
+  /// **'The original exceeds the verification limit. Your task is saved. Retry delivery only; no need to generate again.'**
   String get lfnTiledSizeError;
 
   /// No description provided for @lfnTiledModelError.
@@ -962,7 +1010,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledForgetWarning.
   ///
   /// In en, this message translates to:
-  /// **'Removing this record ends local recovery. It does not stop the server or cancel charges. A new job will be billed separately.'**
+  /// **'Removing this record deletes any local copy awaiting verification and ends recovery on this device. It does not stop the server or cancel charges. A new job will be billed separately.'**
   String get lfnTiledForgetWarning;
 
   /// No description provided for @lfnTiledWindow.
@@ -1994,14 +2042,8 @@ abstract class AppLocalizations {
   /// No description provided for @app_title.
   ///
   /// In en, this message translates to:
-  /// **'LFN (Love for NAI) Official Launcher'**
+  /// **'Love for nai Launcher'**
   String get app_title;
-
-  /// No description provided for @app_subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Native LFN tools · Third-party NovelAI client'**
-  String get app_subtitle;
 
   /// No description provided for @settings_lfnRoadmap.
   ///
@@ -10905,6 +10947,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Checking data integrity...'**
   String get warmup_checkAndRecoverData;
+
+  /// No description provided for @warmup_criticalServicesTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Local services are taking too long to start. Retry to keep waiting for the current task. If there is still no progress, restart the app.'**
+  String get warmup_criticalServicesTimeout;
 
   /// No description provided for @warmup_group_dataSourceInitialization.
   ///

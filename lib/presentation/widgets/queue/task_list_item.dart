@@ -796,8 +796,7 @@ class QueueTaskDetailView extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final parameters = <(String, String)>[
-      if (task.model?.trim().isNotEmpty == true)
-        (l10n.queue_model, task.model!.trim()),
+      if (task.visibleModel case final id?) (l10n.queue_model, id.trim()),
       if (task.seed != null) (l10n.queue_seed, '${task.seed}'),
       if (task.sampler?.trim().isNotEmpty == true)
         (l10n.queue_sampler, task.sampler!.trim()),

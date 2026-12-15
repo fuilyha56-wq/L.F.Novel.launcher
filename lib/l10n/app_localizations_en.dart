@@ -180,10 +180,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'This site may switch from AFF to NewAPI billing. No request was submitted. The site must enforce AFF billing for this account.';
 
   @override
+  String get lfnSendToAgent => 'Send to agent';
+
+  @override
+  String get lfnPresetsManageMenu => 'Manage presets';
+
+  @override
+  String get lfnPresetsResetDraft =>
+      'Replace your edits with the default preset? You can undo this.';
+
+  @override
   String get lfnPayTitle => 'Confirm LFN generation';
 
   @override
-  String get lfnPayEstimate => 'Estimate per request';
+  String get lfnPayEstimate => 'Estimated cost';
+
+  @override
+  String get lfnPayEstimateOnly =>
+      'This estimate assumes AFF billing. Your account may be billed through NewAPI instead.';
+
+  @override
+  String get lfnPayPackageDebit => 'Estimated package charge';
+
+  @override
+  String get lfnPayPersonalDebit => 'Estimated personal charge';
 
   @override
   String get lfnPaySteps => 'steps';
@@ -237,7 +257,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lfnGalleryPolicy =>
-      'Local filter only. Site visibility still applies.';
+      'G, R13 and R17 are selected by default. Filters are saved on this device per site and account.';
+
+  @override
+  String get lfnGalleryEnable => 'Enable';
+
+  @override
+  String get lfnGalleryEnableR17 => 'Enable R17 on the site';
+
+  @override
+  String get lfnGalleryAdultConfirm =>
+      'By enabling a group, you confirm you are 18 or older and agree to enable it on your LFN account.';
+
+  @override
+  String get lfnGalleryR18Warning =>
+      'The site enables R17 and R18 together. Filter them separately in the launcher.';
+
+  @override
+  String get lfnGalleryGoreWarning =>
+      'R18G may include gore, violence or horror.';
+
+  @override
+  String get lfnGallerySiteUnavailable =>
+      'This site has not enabled this rating.';
+
+  @override
+  String get lfnGallerySaveFailed => 'Could not save the ratings. Try again.';
 
   @override
   String get lfnGallerySearch => 'Title, author or tags';
@@ -267,18 +312,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnGalleryEnds => 'Ends';
 
   @override
-  String get lfnGalleryFrozen => 'Frozen';
-
-  @override
-  String get lfnGallerySettled => 'Settled';
-
-  @override
-  String get lfnGalleryLegacy => 'Weekly metric';
-
-  @override
-  String get lfnGalleryRules => 'Scoring rules';
-
-  @override
   String get lfnGalleryReward => 'Reward tiers';
 
   @override
@@ -292,9 +325,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lfnGalleryUnavailable => 'Unavailable';
-
-  @override
-  String get lfnGalleryMasked => 'Restricted · Open details to view';
 
   @override
   String get lfnGalleryLocked => 'Parameters not public';
@@ -377,7 +407,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lfnTiledSourceError =>
-      'Choose a readable PNG, JPEG or WebP image.';
+      'Choose a readable PNG, JPEG or WebP image with dimensions supported by the site.';
 
   @override
   String get lfnTiledGeometryError =>
@@ -385,7 +415,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lfnTiledSizeError =>
-      'The original may exceed the 25 MiB verification limit. Reduce the scale or choose a smaller image.';
+      'The original exceeds the verification limit. Your task is saved. Retry delivery only; no need to generate again.';
 
   @override
   String get lfnTiledModelError => 'Select an available LFN image model.';
@@ -489,7 +519,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lfnTiledForgetWarning =>
-      'Removing this record ends local recovery. It does not stop the server or cancel charges. A new job will be billed separately.';
+      'Removing this record deletes any local copy awaiting verification and ends recovery on this device. It does not stop the server or cancel charges. A new job will be billed separately.';
 
   @override
   String get lfnTiledWindow =>
@@ -1066,10 +1096,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Compositing and encoding image…';
 
   @override
-  String get app_title => 'LFN (Love for NAI) Official Launcher';
-
-  @override
-  String get app_subtitle => 'Native LFN tools · Third-party NovelAI client';
+  String get app_title => 'Love for nai Launcher';
 
   @override
   String get settings_lfnRoadmap =>
@@ -6162,6 +6189,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get warmup_checkAndRecoverData => 'Checking data integrity...';
+
+  @override
+  String get warmup_criticalServicesTimeout =>
+      'Local services are taking too long to start. Retry to keep waiting for the current task. If there is still no progress, restart the app.';
 
   @override
   String get warmup_group_dataSourceInitialization =>

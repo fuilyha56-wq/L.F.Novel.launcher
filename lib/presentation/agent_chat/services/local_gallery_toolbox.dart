@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/agent/agent_types.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
+import '../../../core/constants/api_constants.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../data/services/gallery/gallery_filter_service.dart';
 import '../../../data/services/gallery/unified_gallery_service.dart';
@@ -152,7 +153,11 @@ class LocalGalleryToolbox {
         'prompt': metadata?.prompt,
         'negative_prompt': metadata?.negativePrompt,
         'seed': metadata?.seed,
-        'model': metadata?.model,
+        'model':
+            ImageModels.isExcludedModel(metadata?.source ?? '') ||
+                ImageModels.isExcludedModel(metadata?.model ?? '')
+            ? null
+            : metadata?.model,
         'sampler': metadata?.sampler,
         'steps': metadata?.steps,
         'scale': metadata?.scale,

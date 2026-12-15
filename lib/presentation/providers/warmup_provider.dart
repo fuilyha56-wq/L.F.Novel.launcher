@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/database/database.dart';
 import '../../core/enums/warmup_phase.dart';
+import '../../core/services/warmup/startup_stage.dart';
 import '../../core/services/warmup_task_scheduler.dart';
 import '../../core/utils/app_logger.dart';
 import 'startup_initialization_provider.dart';
@@ -100,9 +101,15 @@ class WarmupNotifier extends _$WarmupNotifier {
   late WarmupTaskScheduler _scheduler;
   Completer<void> _completer = Completer<void>();
   bool _isRunning = false;
+  bool _databaseReady = false;
+  bool _databaseFailed = false;
+  double _taskFraction = 0;
+  late Completer<void> _disposed;
 
   @override
   WarmupState build() {
+    _disposed = Completer<void>();
+    ref.onDispose(_disposed.complete);
     _scheduler = WarmupTaskScheduler();
     _registerTasks();
     return WarmupState.initial();
@@ -113,13 +120,14 @@ class WarmupNotifier extends _$WarmupNotifier {
 
   /// Splash 首帧完成后才开始关键初始化。
   void start() {
-    if (_isRunning || state.isComplete) return;
+    if (_isRunning || state.isComplete || state.error != null) return;
     unawaited(_startWarmup());
   }
 
   // ===== 任务实现方法 =====
 
   Future<void> _initializeRuntimeConfiguration() async {
+    if (_databaseReady) return;
     AppLogger.i('开始运行时配置...', 'Warmup');
     await ref
         .read(startupInitializationTasksProvider)
@@ -128,14 +136,18 @@ class WarmupNotifier extends _$WarmupNotifier {
   }
 
   Future<void> _runDataMigration() async {
+    if (_databaseReady) return;
     AppLogger.i('开始数据迁移阶段...', 'Warmup');
-    final tasks = ref.read(startupInitializationTasksProvider);
+    final owner = ref;
+    final tasks = owner.read(startupInitializationTasksProvider);
     final result = await tasks.runDataMigration((stage, progress) {
+      if (!owner.mounted) return;
       state = state.copyWith(
         subTaskMessage: '$stage (${(progress * 100).toInt()}%)',
       );
     });
 
+    if (!owner.mounted) return;
     state = state.copyWith(clearSubTaskMessage: true);
 
     if (!result.isSuccess) {
@@ -147,31 +159,61 @@ class WarmupNotifier extends _$WarmupNotifier {
   }
 
   Future<void> _initializeDatabase() async {
+    if (_databaseReady) return;
     AppLogger.i('开始数据库初始化...', 'Warmup');
-    await ref.read(startupInitializationTasksProvider).initializeDatabase();
+    try {
+      await ref.read(startupInitializationTasksProvider).initializeDatabase();
+      _databaseReady = true;
+      _databaseFailed = false;
+    } catch (_) {
+      _databaseFailed = true;
+      rethrow;
+    }
     AppLogger.i('数据库初始化完成', 'Warmup');
   }
 
-  Future<void> _initializeCriticalServices() async {
-    AppLogger.i('开始关键服务初始化...', 'Warmup');
-    await ref
-        .read(startupInitializationTasksProvider)
-        .initializeCriticalServices();
-    AppLogger.i('关键服务初始化完成', 'Warmup');
+  Future<void> _initializeCriticalServices() => _waitForStage(
+    ref.read(startupStagesProvider).services,
+    ref.read(startupInitializationTasksProvider).initializeCriticalServices,
+  );
+
+  Future<void> _initializeMainShellData() => _waitForStage(
+    ref.read(startupStagesProvider).shell,
+    ref.read(startupInitializationTasksProvider).initializeMainShellData,
+  );
+
+  // 限时的是本次等待而非底层 I/O，避免 timeout 后重试并发打开或迁移同一份文件。
+  Future<void> _waitForStage(
+    StartupStage stage,
+    Future<void> Function() start,
+  ) async {
+    final initial = state.progress;
+    final owner = ref;
+    try {
+      await stage.waitFor(
+        start,
+        timeout: const Duration(seconds: 30),
+        disposed: _disposed.future,
+        report: (done, total) {
+          if (!owner.mounted) return;
+          state = state.copyWith(
+            progress: WarmupProgress(
+              progress: initial.progress + _taskFraction * done / total,
+              currentTask: initial.currentTask,
+            ),
+            subTaskMessage: '$done / $total',
+          );
+        },
+      );
+    } on StartupWaitTimeout {
+      throw const WarmupLocalizedException('warmup_criticalServicesTimeout');
+    }
   }
 
-  Future<void> _initializeMainShellData() async {
-    AppLogger.i('开始主页交互数据初始化...', 'Warmup');
-    await ref
-        .read(startupInitializationTasksProvider)
-        .initializeMainShellData();
-    AppLogger.i('主页交互数据初始化完成', 'Warmup');
-  }
-
-  /// 重试预加载。失败的数据库 FutureProvider 必须失效后重新创建实例。
+  /// 仅失效失败的数据库；若其后的服务仍在启动，不重复执行前置迁移。
   void retry() {
-    if (_isRunning) return;
-    ref.invalidate(databaseManagerProvider);
+    if (_isRunning || state.error == null) return;
+    if (_databaseFailed) ref.invalidate(databaseManagerProvider);
     _scheduler = WarmupTaskScheduler();
     _completer = Completer<void>();
     state = WarmupState.initial();
@@ -214,7 +256,7 @@ class WarmupNotifier extends _$WarmupNotifier {
     _scheduler.registerTask(
       PhasedWarmupTask(
         name: 'warmup_criticalServices',
-        displayName: 'warmup_group_basicUI',
+        displayName: 'warmup_group_dataSourceInitialization',
         phase: WarmupPhase.critical,
         weight: 2,
         timeout: Duration.zero,
@@ -237,8 +279,13 @@ class WarmupNotifier extends _$WarmupNotifier {
   Future<void> _startWarmup() async {
     if (_isRunning) return;
     _isRunning = true;
+    final owner = ref;
+    final scheduler = _scheduler;
+    final completer = _completer;
     try {
-      await for (final progress in _scheduler.runPhase(WarmupPhase.critical)) {
+      await for (final progress in scheduler.runPhase(WarmupPhase.critical)) {
+        if (!owner.mounted) return;
+        _taskFraction = progress.taskFraction;
         state = state.copyWith(
           progress: WarmupProgress(
             progress: progress.progress,
@@ -249,19 +296,21 @@ class WarmupNotifier extends _$WarmupNotifier {
         );
       }
 
+      if (!owner.mounted) return;
       state = WarmupState.complete();
       AppLogger.i('Warmup completed; entering main application', 'Warmup');
     } catch (e, stack) {
       AppLogger.e('Warmup failed', e, stack, 'Warmup');
+      if (!owner.mounted) return;
       state = state.copyWith(
         error: e.toString(),
         progress: WarmupProgress.error(e.toString()),
+        clearSubTaskMessage: true,
       );
     } finally {
+      scheduler.clear();
       _isRunning = false;
-      if (!_completer.isCompleted) {
-        _completer.complete();
-      }
+      if (!completer.isCompleted) completer.complete();
     }
   }
 }

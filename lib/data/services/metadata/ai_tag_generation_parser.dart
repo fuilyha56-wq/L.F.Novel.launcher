@@ -488,8 +488,12 @@ class AiTagGenerationParser {
     final displayName = modelId == null
         ? null
         : ImageModels.modelDisplayNames[modelId];
-    final model = source?.trim().isNotEmpty == true
-        ? source!.trim()
+    final name = source?.trim() ?? '';
+    final model =
+        name.isNotEmpty &&
+            !ImageModels.isExcludedModel(name) &&
+            !ImageModels.isExcludedModel(comment['model']?.toString() ?? '')
+        ? name
         : (displayName ?? modelId);
     final sourceHash = source == null
         ? null

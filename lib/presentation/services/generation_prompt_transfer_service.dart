@@ -142,6 +142,7 @@ class GenerationTransferConfiguration {
   }
 
   static String? _resolveModel(AiTagGenerationInfo info) {
+    if (info.hasExcludedModel) return null;
     for (final candidate in [info.extra['Model ID'], info.model]) {
       final model = candidate?.trim();
       if (model != null && ImageModels.supportedModels.contains(model)) {

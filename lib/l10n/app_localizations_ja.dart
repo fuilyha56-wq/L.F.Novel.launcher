@@ -169,10 +169,29 @@ class AppLocalizationsJa extends AppLocalizations {
       'このサイトでは AFF から NewAPI 課金に切り替わる可能性があるため、送信を停止しました。管理者に AFF のみでの決済をご確認ください。';
 
   @override
+  String get lfnSendToAgent => 'エージェントに送る';
+
+  @override
+  String get lfnPresetsManageMenu => 'プリセットを管理';
+
+  @override
+  String get lfnPresetsResetDraft => '編集中の内容を既定のプリセットで置き換えますか？元に戻せます。';
+
+  @override
   String get lfnPayTitle => 'LFN 画像生成の確認';
 
   @override
-  String get lfnPayEstimate => '1 リクエストの見積もり';
+  String get lfnPayEstimate => '消費見込み';
+
+  @override
+  String get lfnPayEstimateOnly =>
+      'AFF で決済する場合の見積もりです。このアカウントでは NewAPI で決済される場合があります。';
+
+  @override
+  String get lfnPayPackageDebit => 'パックからの引き落とし見込み';
+
+  @override
+  String get lfnPayPersonalDebit => '個人残高からの引き落とし見込み';
 
   @override
   String get lfnPaySteps => 'ステップ';
@@ -219,7 +238,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnGalleryRating => 'LFN レーティング';
 
   @override
-  String get lfnGalleryPolicy => '端末上の絞り込みです。サイトの公開範囲が優先されます。';
+  String get lfnGalleryPolicy =>
+      '初期設定は G・R13・R17 です。絞り込みはサイトとアカウントごとにこの端末に保存されます。';
+
+  @override
+  String get lfnGalleryEnable => '有効にする';
+
+  @override
+  String get lfnGalleryEnableR17 => 'サイトで R17 を有効にする';
+
+  @override
+  String get lfnGalleryAdultConfirm =>
+      '有効にすると、18 歳以上であることを確認し、LFN アカウントで該当グループの表示に同意したことになります。';
+
+  @override
+  String get lfnGalleryR18Warning =>
+      'サイトでは R17 と R18 が同時に有効になります。ランチャーでは個別に選択できます。';
+
+  @override
+  String get lfnGalleryGoreWarning => 'R18G には流血、暴力、恐怖の描写が含まれる場合があります。';
+
+  @override
+  String get lfnGallerySiteUnavailable => 'このサイトではこのレーティングはまだ利用できません。';
+
+  @override
+  String get lfnGallerySaveFailed => 'レーティングを保存できませんでした。再試行してください。';
 
   @override
   String get lfnGallerySearch => 'タイトル・作者・タグ';
@@ -249,18 +292,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnGalleryEnds => '締切';
 
   @override
-  String get lfnGalleryFrozen => '確定';
-
-  @override
-  String get lfnGallerySettled => '精算済み';
-
-  @override
-  String get lfnGalleryLegacy => '旧週間指標';
-
-  @override
-  String get lfnGalleryRules => '集計ルール';
-
-  @override
   String get lfnGalleryReward => '報酬区分';
 
   @override
@@ -274,9 +305,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lfnGalleryUnavailable => '作品を表示できません';
-
-  @override
-  String get lfnGalleryMasked => '制限あり · 詳細で表示';
 
   @override
   String get lfnGalleryLocked => 'パラメータ非公開';
@@ -355,14 +383,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnTiledSchedule => 'ノイズスケジュールは native 固定です。空き容量に応じて同時処理数が下がります。';
 
   @override
-  String get lfnTiledSourceError => '読み取り可能な PNG、JPEG または WebP 画像を選択してください。';
+  String get lfnTiledSourceError =>
+      'サイトでサポートされているサイズの、読み取り可能な PNG、JPEG または WebP 画像を選択してください。';
 
   @override
   String get lfnTiledGeometryError => 'サーバーが認識した寸法が異なります。向きを確認して選び直してください。';
 
   @override
   String get lfnTiledSizeError =>
-      '原本が検証上限の 25 MiB を超える可能性があります。倍率を下げるか、小さな画像を選んでください。';
+      '原本が検証できるサイズを超えたため、ジョブを保持しました。再生成せず、受け取りだけを再試行してください。';
 
   @override
   String get lfnTiledModelError => '現在のアカウントで利用できる LFN 画像モデルを選択してください。';
@@ -461,7 +490,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lfnTiledForgetWarning =>
-      '削除するとこの端末から再接続できなくなります。サーバー処理や課金は停止しません。新規ジョブは別料金です。';
+      '削除するとこの端末の検証待ちのコピーが消去され、再接続できなくなります。サーバー処理や課金は停止しません。新規ジョブは別料金です。';
 
   @override
   String get lfnTiledWindow => '復元期限は通常、送信から 3 分間です。再接続で新しいジョブは作成されません。';
@@ -994,10 +1023,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get generation_enhancementFinalizing => '画像を合成・エンコード中…';
 
   @override
-  String get app_title => 'LFN（Love for NAI）公式ランチャー';
-
-  @override
-  String get app_subtitle => 'LFN のネイティブ制作ツール · NovelAI のサードパーティ製クライアント';
+  String get app_title => 'Love for nai ランチャー';
 
   @override
   String get settings_lfnRoadmap =>
@@ -5966,6 +5992,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get warmup_checkAndRecoverData => 'データの整合性をチェックしています...';
+
+  @override
+  String get warmup_criticalServicesTimeout =>
+      'ローカルサービスの初期化がタイムアウトしました。再試行すると現在の処理の完了を待ちます。進まない場合はアプリを再起動してください。';
 
   @override
   String get warmup_group_dataSourceInitialization =>

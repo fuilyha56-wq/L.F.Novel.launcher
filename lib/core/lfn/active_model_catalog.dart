@@ -1,3 +1,5 @@
+import '../constants/api_constants.dart';
+
 /// The account coordinator owns this key. Views only select a model.
 typedef ModelScope = ({
   String accountId,
@@ -10,7 +12,12 @@ typedef ModelScope = ({
 
 /// [id] is the exact model variant, [group] its display family, and
 /// [wireId] the server ID. Populate from an explicit alias table.
-typedef BoundModel = ({ModelScope scope, String id, String group, String wireId});
+typedef BoundModel = ({
+  ModelScope scope,
+  String id,
+  String group,
+  String wireId,
+});
 
 final class ActiveModelCatalog {
   ActiveModelCatalog._(this.scope, this._models);
@@ -34,7 +41,10 @@ final class ActiveModelCatalog {
           option.id.isEmpty ||
           option.group.isEmpty ||
           option.wireId.isEmpty ||
-          !supportedIds.contains(option.id)) {
+          !supportedIds.contains(option.id) ||
+          ImageModels.isExcludedModel(option.id) ||
+          ImageModels.isExcludedModel(option.group) ||
+          ImageModels.isExcludedModel(option.wireId)) {
         continue;
       }
       final previous = models[option.id];
@@ -49,9 +59,8 @@ final class ActiveModelCatalog {
   final ModelScope scope;
   final Map<String, BoundModel> _models;
 
-  List<String> get groups => List.unmodifiable(
-    _models.values.map((option) => option.group).toSet(),
-  );
+  List<String> get groups =>
+      List.unmodifiable(_models.values.map((option) => option.group).toSet());
 
   List<String> variants(String group) => List.unmodifiable(
     _models.values.where((m) => m.group == group).map((m) => m.id),

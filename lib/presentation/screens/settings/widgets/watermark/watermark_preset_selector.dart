@@ -5,7 +5,7 @@ import '../../../../../core/utils/localization_extension.dart';
 import '../../../../../data/models/watermark/watermark_library.dart';
 import '../../../../../data/models/watermark/watermark_preset.dart';
 import '../../../../providers/watermark_settings_provider.dart';
-import '../../../../themes/core/layered_surface_style.dart';
+import '../../../../widgets/common/lfn_select.dart';
 
 String watermarkPresetLabel(BuildContext context, WatermarkPreset preset) =>
     preset.id == 'v1' && preset.name == 'Default'
@@ -29,65 +29,37 @@ class WatermarkPresetSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = context.l10n;
+    final title = active ? l10n.lfnPresetsActive : l10n.lfnPresetsTitle;
+    String label(WatermarkPreset preset) {
+      final name = watermarkPresetLabel(context, preset);
+      return dirty && preset.id == selected ? '* $name' : name;
+    }
+
+    final name = label(library.byId(selected));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          active ? l10n.lfnPresetsActive : l10n.lfnPresetsTitle,
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 4),
-        Material(
-          color: controlSurfaceColor(theme.colorScheme),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                isExpanded: true,
-                itemHeight: null,
-                value: selected,
-                onChanged: onChanged == null
-                    ? null
-                    : (id) {
-                        if (id != null && id != selected) onChanged!(id);
-                      },
-                items: [
-                  for (final p in library.presets)
-                    DropdownMenuItem(
-                      value: p.id,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          children: [
-                            if (p.id == library.activeId)
-                              Icon(
-                                Icons.check,
-                                semanticLabel: l10n.lfnPresetsActive,
-                              ),
-                            if (p.id == library.defaultId)
-                              Icon(
-                                Icons.bookmark_border,
-                                semanticLabel: l10n.common_default,
-                              ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                '${watermarkPresetLabel(context, p)}${dirty && selected == p.id ? ' *' : ''}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+        Text(title, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        LfnSelect<String>(
+          key: const ValueKey('watermark-preset-select'),
+          selected: selected,
+          selectedLabel: name,
+          tooltip: '$title · $name',
+          expandLabel: true,
+          onChanged: onChanged,
+          options: {
+            for (final preset in library.presets)
+              preset.id: [
+                label(preset),
+                if (preset.id == library.activeId) l10n.lfnPresetsActive,
+                if (preset.id == library.defaultId &&
+                    watermarkPresetLabel(context, preset) !=
+                        l10n.common_default)
+                  l10n.common_default,
+              ].join(' · '),
+          },
         ),
       ],
     );

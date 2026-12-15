@@ -32,6 +32,7 @@ import '../services/agent_chat_session_controller.dart';
 import 'agent_chat_panel_controller.dart';
 import 'agent_chat_panel_view_data.dart';
 import 'agent_chat_resource_widgets.dart';
+import 'agent_image_attachment.dart';
 
 /// Translates typed UI commands into notifier, session, model, permission and
 /// attachment operations. Widgets never reach into Riverpod or panel State.
@@ -40,6 +41,7 @@ class AgentChatPanelCoordinator {
     required WidgetRef ref,
     required AgentChatPanelController controller,
     required bool Function() isMounted,
+    this.isImageDraftCurrent,
   }) : _ref = ref,
        _controller = controller,
        _isMounted = isMounted;
@@ -47,6 +49,7 @@ class AgentChatPanelCoordinator {
   final WidgetRef _ref;
   final AgentChatPanelController _controller;
   final bool Function() _isMounted;
+  final bool Function()? isImageDraftCurrent;
 
   AgentChatResourceReference? _currentCanvasReference;
   bool _clipboardPasteInFlight = false;
@@ -134,7 +137,11 @@ class AgentChatPanelCoordinator {
   // A provider change can precede the panel's next build (or a hidden panel
   // may not rebuild). Both the displayed draft and the live session must match.
   bool _currentSession(String session) {
-    if (!_isMounted() || session != _controller.draftSessionId) return false;
+    if (!_isMounted() ||
+        session != _controller.draftSessionId ||
+        isImageDraftCurrent?.call() == false) {
+      return false;
+    }
     final current = _ref.read(agentChatNotifierProvider);
     return !current.sessionTransitioning && current.activeSessionId == session;
   }
@@ -199,6 +206,7 @@ class AgentChatPanelCoordinator {
         _isMounted() &&
         context.mounted &&
         _controller.draftRevision == revision &&
+        isImageDraftCurrent?.call() != false &&
         _ref.read(agentChatNotifierProvider).activeSessionId ==
             state.activeSessionId;
     bool canDispatch() =>
@@ -300,7 +308,7 @@ class AgentChatPanelCoordinator {
         return;
       }
       if (file.size > AgentChatInlineImagePolicy.maxBytes) {
-        _showImageRejection(
+        showAgentImageRejection(
           context,
           file.name,
           AgentChatInlineImageRejection.tooLarge,
@@ -341,7 +349,7 @@ class AgentChatPanelCoordinator {
       }
       if (AgentChatInlineImagePolicy.check(bytes)
           case AgentChatInlineImageRejected(:final reason)) {
-        _showImageRejection(context, file.name, reason);
+        showAgentImageRejection(context, file.name, reason);
         continue;
       }
       budget -= bytes.length;
@@ -415,46 +423,19 @@ class AgentChatPanelCoordinator {
         AgentChatInlineImagePolicy.maxDraftBytes -
         _controller.pendingImageBytes;
     for (final file in files) {
-      switch (AgentChatInlineImagePolicy.check(file.bytes)) {
-        case AgentChatInlineImageAccepted(:final mimeType):
-          if (file.bytes.length > budget) {
-            AppToast.error(
-              context,
-              '${file.fileName}: ${context.l10n.lfnAgentDraftLimit}',
-            );
-            continue;
-          }
-          budget -= file.bytes.length;
-          admitted.add(
-            PendingAgentChatImage(
-              name: file.fileName,
-              bytes: file.bytes,
-              mimeType: mimeType,
-            ),
-          );
-        case AgentChatInlineImageRejected(:final reason):
-          _showImageRejection(context, file.fileName, reason);
-      }
+      final image = admitAgentChatImage(
+        context,
+        name: file.fileName,
+        bytes: file.bytes,
+        budget: budget,
+      );
+      if (image == null) continue;
+      budget -= image.bytes.length;
+      admitted.add(image);
     }
     if (admitted.isEmpty) return;
     _controller.addPendingImages(admitted, capturedRevision: revision);
     if (requestFocus) _controller.inputFocus.requestFocus();
-  }
-
-  void _showImageRejection(
-    BuildContext context,
-    String fileName,
-    AgentChatInlineImageRejection reason,
-  ) {
-    final l10n = context.l10n;
-    AppToast.error(context, switch (reason) {
-      AgentChatInlineImageRejection.tooLarge => l10n.agentChat_imageTooLarge(
-        fileName,
-        AgentChatInlineImagePolicy.maxMegabytes,
-      ),
-      AgentChatInlineImageRejection.unsupportedFormat =>
-        l10n.agentChat_unsupportedImageFormat(fileName),
-    });
   }
 
   Future<void> _attachCurrentCanvas(

@@ -1,21 +1,148 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/services/character_conversion_service.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/image/image_params.dart';
 import '../../data/services/lfn/lfn_billing.dart';
 import '../../data/services/lfn/lfn_session.dart';
+import '../../data/services/lfn/models/lfn_models.dart';
+import '../../data/services/lfn/tiled/lfn_tile_quote.dart';
 import '../adaptive/adaptive_presenter.dart';
 import '../adaptive/content_sized_adaptive_form.dart';
 import '../router/app_router_config.dart';
+import 'character_prompt_provider.dart';
+import 'generation/generation_params_notifier.dart';
+import 'generation/generation_settings_notifiers.dart';
 import 'generation/image_generation_coordinator.dart';
+import 'generation/image_workflow_controller.dart';
 import 'lfn_models.dart';
 
-final lfnBillingProvider = FutureProvider<LfnBilling?>((ref) async {
-  final session = ref.watch(lfnSessionProvider);
-  if (session == null) return null;
-  return LfnBilling.load(session);
+/// A fresh login gets a fresh stream, even if it reuses the same account ID.
+/// Riverpod can retain previous events on refresh, so keep those events and
+/// cancellation scoped to the session instance, never the account name.
+final lfnBillingProvider = StreamProvider.autoDispose
+    .family<LfnBilling, LfnSession>(_watchBilling, retry: (_, _) => null);
+
+Stream<LfnBilling> _watchBilling(Ref ref, LfnSession session) {
+  if (!identical(session, ref.watch(lfnSessionProvider)) ||
+      !session.isCurrent) {
+    return const Stream.empty();
+  }
+  final token = CancelToken();
+  void refresh() {
+    if (ref.mounted) ref.invalidateSelf();
+  }
+
+  var expiry = Timer(const Duration(seconds: 30), refresh);
+  ref.onDispose(() {
+    expiry.cancel();
+    token.cancel();
+  });
+  return LfnBilling.watchDisplay(session, cancelToken: token).where((snapshot) {
+    if (!ref.mounted ||
+        token.isCancelled ||
+        !session.isCurrent ||
+        !identical(session, ref.read(lfnSessionProvider))) {
+      return false;
+    }
+    if (!snapshot.isPricingPending) {
+      expiry.cancel();
+      expiry = Timer(_refreshAfter(snapshot.pricing), refresh);
+    }
+    return true;
+  });
+}
+
+// Follow the server clock, even on a client with a different date or timezone.
+Duration _refreshAfter(LfnJson pricing) {
+  final now = pricing['serverTime'];
+  final change = pricing['nextChangeAt'];
+  if (now is! int || now < 0) return const Duration(seconds: 30);
+  const day = Duration.millisecondsPerDay;
+  final midnight = day - (now + 8 * Duration.millisecondsPerHour) % day;
+  final next = change is int && change > now && change - now < midnight
+      ? change - now
+      : midnight;
+  return Duration(milliseconds: next.clamp(1000, 30000).toInt());
+}
+
+/// Riverpod retains previous data on refresh. Never surface that account's
+/// balance or quote during a pending refresh, an error or a session transition.
+final lfnDisplayBillingProvider = Provider.autoDispose<AsyncValue<LfnBilling?>>(
+  (ref) {
+    final session = ref.watch(lfnSessionProvider);
+    if (session == null || !session.isCurrent) return const AsyncData(null);
+    final state = ref.watch(lfnBillingProvider(session));
+    if (state.isLoading) return const AsyncLoading();
+    if (state.hasError) return AsyncError(state.error!, state.stackTrace!);
+    return state;
+  },
+);
+
+final _lfnDraftProvider = FutureProvider.autoDispose<ImageParams?>((ref) async {
+  final params = ref.watch(
+    generationParamsNotifierProvider.select(
+      (p) => p.copyWith(prompt: '', nSamples: 1),
+    ),
+  );
+  final samples = ref.watch(imagesPerRequestProvider);
+  final config = ref.watch(characterPromptNotifierProvider);
+  final workflow = ref.watch(
+    imageWorkflowControllerProvider.select(
+      (state) =>
+          (upscale: state.isUpscale, focused: state.focusedInpaintEnabled),
+    ),
+  );
+  if (workflow.upscale) return null;
+  if (workflow.focused && params.isInpainting) {
+    throw const LfnException('focused_crop');
+  }
+
+  final ready = Completer<void>();
+  final timer = Timer(const Duration(milliseconds: 180), ready.complete);
+  ref.onDispose(() {
+    timer.cancel();
+    if (!ready.isCompleted) ready.complete();
+  });
+  await ready.future;
+  if (!ref.mounted) return null;
+  final characters = CharacterConversionService().convert(
+    config,
+    resolveAliases: false,
+  );
+  return params.copyWith(
+    nSamples: samples,
+    characters: characters.characters,
+    useCoords: characters.useCoords,
+  );
 }, retry: (_, _) => null);
+
+final lfnAffEstimateProvider =
+    Provider.autoDispose<AsyncValue<LfnAffEstimate?>>((ref) {
+      final session = ref.watch(lfnSessionProvider);
+      if (session == null || !session.isCurrent) return const AsyncData(null);
+      final snapshot = ref.watch(lfnDisplayBillingProvider);
+      final models = ref.watch(lfnModelsProvider);
+      final draft = ref.watch(_lfnDraftProvider);
+      for (final state in <AsyncValue<Object?>>[snapshot, models, draft]) {
+        if (state.isLoading) return const AsyncLoading();
+        if (state.hasError) return AsyncError(state.error!, state.stackTrace!);
+      }
+      final billing = snapshot.asData?.value;
+      final params = draft.asData?.value;
+      if (billing == null || params == null) return const AsyncData(null);
+      if (billing.isPricingPending) return const AsyncLoading();
+      try {
+        final model = resolveLfnModel(params, models.requireValue);
+        return AsyncData(billing.estimate(params, wireId: model));
+      } on LfnException catch (error, stack) {
+        return AsyncError(error, stack);
+      }
+    });
 
 String formatLfnAff(num value) =>
     '${value.toStringAsFixed(4).replaceFirst(RegExp(r'\.?0+$'), '')} AFF';
@@ -43,8 +170,8 @@ final lfnPaymentApprovalProvider = Provider<LfnPaymentApproval>((ref) {
             '$model · ${params.width} × ${params.height} · ${params.effectiveSteps} ${l.lfnPaySteps} × ${quote.requests}',
           ),
           const SizedBox(height: 16),
-          Text('${l.lfnPayPackage}: ${formatLfnAff(quote.packageAff)}'),
-          Text('${l.lfnPayPersonal}: ${formatLfnAff(quote.personalAff)}'),
+          Text('${l.lfnPayPackageDebit}: ${formatLfnAff(quote.packageAff)}'),
+          Text('${l.lfnPayPersonalDebit}: ${formatLfnAff(quote.personalAff)}'),
           Text(
             '${l.lfnPayEstimate}: ${formatLfnAff(quote.totalAff)}',
             style: Theme.of(panel).textTheme.titleMedium,

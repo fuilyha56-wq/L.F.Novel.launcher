@@ -32,6 +32,7 @@ class DetailTopBar extends StatelessWidget {
   final VoidCallback? onCopyImage;
   final VoidCallback? onSaveClean;
   final VoidCallback? onPublishLfn;
+  final VoidCallback? onSendToAgent;
   final VoidCallback? onShare;
   final VoidCallback? onWatermark;
   final VoidCallback? onMosaic;
@@ -58,6 +59,7 @@ class DetailTopBar extends StatelessWidget {
     this.onCopyImage,
     this.onSaveClean,
     this.onPublishLfn,
+    this.onSendToAgent,
     this.onShare,
     this.onWatermark,
     this.onMosaic,
@@ -72,6 +74,7 @@ class DetailTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final metadata = currentImage.metadata;
+    final model = metadata?.effectiveModel;
 
     return Container(
       padding: EdgeInsets.only(
@@ -115,10 +118,10 @@ class DetailTopBar extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  if (metadata?.model != null &&
+                  if (model != null &&
                       MediaQuery.textScalerOf(context).scale(1) <= 1.1)
                     Text(
-                      metadata!.model!,
+                      model,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -144,6 +147,7 @@ class DetailTopBar extends StatelessWidget {
                 onCopyImage: onCopyImage,
                 onSaveClean: onSaveClean,
                 onPublishLfn: onPublishLfn,
+                onSendToAgent: onSendToAgent,
                 onShare: onShare,
                 onWatermark: onWatermark,
                 onMosaic: onMosaic,
@@ -188,6 +192,7 @@ class _DetailTopBarActions extends ConsumerWidget {
     this.onCopyImage,
     this.onSaveClean,
     this.onPublishLfn,
+    this.onSendToAgent,
     this.onShare,
     this.onWatermark,
     this.onMosaic,
@@ -209,6 +214,7 @@ class _DetailTopBarActions extends ConsumerWidget {
   final VoidCallback? onCopyImage;
   final VoidCallback? onSaveClean;
   final VoidCallback? onPublishLfn;
+  final VoidCallback? onSendToAgent;
   final VoidCallback? onShare;
   final VoidCallback? onWatermark;
   final VoidCallback? onMosaic;
@@ -272,6 +278,7 @@ class _DetailTopBarActions extends ConsumerWidget {
       copy: onCopyImage,
       saveClean: onSaveClean,
       publishLfn: onPublishLfn,
+      sendToAgent: onSendToAgent,
     );
     if (compact) {
       final overflowActions = <PopupMenuEntry<_DetailOverflowAction>>[

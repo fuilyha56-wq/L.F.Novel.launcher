@@ -495,6 +495,7 @@ class ModelCapabilityRegistry {
   static ModelCapabilities of(String model) {
     final exact = tryOf(model);
     if (exact != null) return exact;
+    if (ImageModels.isExcludedModel(model)) return v1;
 
     if (model.contains('diffusion-5')) {
       if (model.contains('full-medium')) return v5FullMedium;

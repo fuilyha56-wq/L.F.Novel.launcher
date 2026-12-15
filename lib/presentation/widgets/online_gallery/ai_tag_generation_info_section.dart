@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/constants/api_constants.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/online_gallery/ai_tag_generation_info.dart';
 import '../common/app_toast.dart';
@@ -28,7 +29,8 @@ class AiTagGenerationInfoSection extends StatelessWidget {
     }
 
     final l10n = context.l10n;
-    final hasModel = info.model != null && info.model!.trim().isNotEmpty;
+    final excluded = info.hasExcludedModel;
+    final hasModel = !excluded && info.model?.trim().isNotEmpty == true;
     if (hasModel) {
       rows.add(
         _AiTagInfoRow(
@@ -91,12 +93,11 @@ class AiTagGenerationInfoSection extends StatelessWidget {
     if (info.smea == true || info.smeaDyn == true) {
       addRow(l10n.gallery_metaSmea, info.smeaDyn == true ? 'DYN' : 'ON');
     }
-    if (info.software != null && info.software!.trim().isNotEmpty) {
-      addRow('Software', info.software!.trim());
-    }
+    final software = info.software?.trim() ?? '';
+    if (!ImageModels.isExcludedModel(software)) addRow('Software', software);
 
     // Extra (Module 1/2, Version, RNG, etc.)
-    for (final e in info.extra.entries) {
+    for (final e in info.visibleExtras.entries) {
       if (e.value.trim().isEmpty) continue;
       final normalizedKey = e.key.trim().toLowerCase().replaceAll(
         RegExp(r'[\s_-]'),
@@ -112,7 +113,7 @@ class AiTagGenerationInfoSection extends StatelessWidget {
 
     final subtitle = imageTypeLabel?.trim().isNotEmpty == true
         ? imageTypeLabel!.trim()
-        : info.software?.trim() ?? '';
+        : software;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,7 +131,7 @@ class AiTagGenerationInfoSection extends StatelessWidget {
                 ),
               ),
             ),
-            if (subtitle.isNotEmpty)
+            if (subtitle.isNotEmpty && !ImageModels.isExcludedModel(subtitle))
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(

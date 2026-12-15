@@ -381,12 +381,6 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
     }
   }
 
-  void toggleLfnRating(String rating) {
-    if (state.activeSourceId != GallerySourceId.lfn) return;
-    final access = ref.read(lfnGalleryAccessProvider);
-    access.toggleRating(rating);
-  }
-
   @override
   OnlineGalleryState build() {
     ref.keepAlive();

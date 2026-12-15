@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../core/constants/api_constants.dart';
+
 /// Structured generation info extracted from aitag.win `ai_json` / `prompt_text`.
 ///
 /// Mirrors what the web site renders per-image (Model, LoRA, Sampler,
@@ -31,7 +33,11 @@ class AiTagGenerationInfo {
     this.negativePrompt,
     required this.prettyJson,
     required this.rawJson,
-  });
+    bool excludedMediaModel = false,
+  }) : _excludedMediaModel = excludedMediaModel;
+
+  // Derived from sibling fields in GalleryMedia; never written to raw metadata.
+  final bool _excludedMediaModel;
 
   final String? software;
   final String? model;
@@ -118,21 +124,59 @@ class AiTagGenerationInfo {
 
   static Map<String, dynamic> mediaGenerationParameters(
     Map<String, dynamic> metadata,
-  ) => {
-    for (final entry in metadata.entries)
-      if (_flatMediaParameters.contains(entry.key)) entry.key: entry.value,
-    if (tryFromMediaMetadata(metadata) case final info?)
-      _mediaKey: info._generationParameters,
+  ) {
+    final info = tryFromMediaMetadata(metadata);
+    final excluded = info?.hasExcludedModel ?? _hasExcludedAlias(metadata);
+    return {
+      for (final entry in metadata.entries)
+        if (_flatMediaParameters.contains(entry.key) &&
+            !(excluded && _modelKeys.contains(entry.key)))
+          entry.key: entry.value,
+      if (info != null)
+        _mediaKey: excluded
+            ? (info._generationParameters
+                ..remove('model')
+                ..remove('software')
+                ..['extra'] = info._nonModelExtras)
+            : info._generationParameters,
+    };
+  }
+
+  static const _modelKeys = {
+    'model',
+    'source_model',
+    'aiTagModel',
+    'software',
+    'aiTagImageType',
   };
 
   static const _flatMediaParameters = {
-    'seed', 'sampler', 'steps', 'scale', 'model', 'software', 'source_model',
-    'aiTagImageType', 'aiTagModel', 'aiTagModelHash', 'aiTagVae', 'aiTagSampler',
+    'seed',
+    'sampler',
+    'steps',
+    'scale',
+    'model',
+    'software',
+    'source_model',
+    'aiTagImageType',
+    'aiTagModel',
+    'aiTagModelHash',
+    'aiTagVae',
+    'aiTagSampler',
   };
   static const _mediaKey = 'aiTag';
 
-  factory AiTagGenerationInfo.fromJson(Map<String, dynamic> json) {
+  static bool _hasExcludedAlias(Map<String, dynamic> metadata) =>
+      _modelKeys.any(
+        (key) => ImageModels.isExcludedModel(metadata[key]?.toString() ?? ''),
+      );
+
+  factory AiTagGenerationInfo.fromJson(
+    Map<String, dynamic> json, {
+    bool excludedMediaModel = false,
+  }) {
     return AiTagGenerationInfo(
+      excludedMediaModel: excludedMediaModel,
       software: json['software'] as String?,
       model: json['model'] as String?,
       modelHash: json['modelHash'] as String?,
@@ -174,26 +218,16 @@ class AiTagGenerationInfo {
     Map<String, dynamic> metadata,
   ) {
     final raw = metadata[_mediaKey];
-    if (raw is Map) {
-      try {
-        return AiTagGenerationInfo.fromJson(Map<String, dynamic>.from(raw));
-      } catch (_) {
-        return null;
-      }
+    try {
+      final decoded = raw is String && raw.isNotEmpty ? jsonDecode(raw) : raw;
+      if (decoded is! Map) return null;
+      return AiTagGenerationInfo.fromJson(
+        Map<String, dynamic>.from(decoded),
+        excludedMediaModel: _hasExcludedAlias(metadata),
+      );
+    } catch (_) {
+      return null;
     }
-    if (raw is String && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map) {
-          return AiTagGenerationInfo.fromJson(
-            Map<String, dynamic>.from(decoded),
-          );
-        }
-      } catch (_) {
-        return null;
-      }
-    }
-    return null;
   }
 
   String get sizeString {
@@ -203,8 +237,44 @@ class AiTagGenerationInfo {
     return '';
   }
 
+  /// Cached image metadata may predate catalog filtering.
+  bool get hasExcludedModel =>
+      _excludedMediaModel ||
+      ImageModels.isExcludedModel(software ?? '') ||
+      ImageModels.isExcludedModel(model ?? '') ||
+      extra.entries.any(
+        (e) => _isModelKey(e.key) && ImageModels.isExcludedModel(e.value),
+      );
+
+  static bool _isModelKey(String key) => const {
+    'model',
+    'modelid',
+    'unet',
+  }.contains(key.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]'), ''));
+
+  Map<String, String> get _nonModelExtras => {
+    for (final e in extra.entries)
+      if (!_isModelKey(e.key)) e.key: e.value,
+  };
+
+  Map<String, String> get visibleExtras =>
+      hasExcludedModel ? _nonModelExtras : extra;
+
+  /// The grid may only have a type label while detail metadata loads.
+  static String? visibleBadge(AiTagGenerationInfo? info, String? fallbackType) {
+    final label =
+        (info?.modelBadgeLabel(fallbackType: fallbackType) ?? fallbackType)
+            ?.trim();
+    return label == null || label.isEmpty || ImageModels.isExcludedModel(label)
+        ? null
+        : label;
+  }
+
   /// Compact model label for gallery badges without rewriting raw metadata.
   String modelBadgeLabel({String? fallbackType}) {
+    if (hasExcludedModel || ImageModels.isExcludedModel(fallbackType ?? '')) {
+      return '';
+    }
     final descriptor = [
       fallbackType,
       software,

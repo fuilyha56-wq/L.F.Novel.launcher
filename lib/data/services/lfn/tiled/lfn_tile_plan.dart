@@ -4,13 +4,27 @@ import 'dart:typed_data';
 import 'package:nai_launcher/core/lfn/tile_layout_v2.dart';
 import 'package:nai_launcher/core/utils/decoded_image_size.dart';
 
-import '../artifacts/lfn_artifacts.dart';
 import '../lfn_session.dart';
 
 /// Only plans the grid. LFN performs the actual crop, generation and signing.
 final class LfnTilePlan {
   LfnTilePlan(this.width, this.height, this.scale)
-    : layout = TileLayoutV2(width, height, scale);
+    : layout = TileLayoutV2(width, height, scale) {
+    // The source endpoint prepares a 256px tiled TIFF. Even an otherwise
+    // empty account cannot admit more blocks than this. Bound work for forged
+    // image headers before per-request billing; never estimate output bytes.
+    const edge = 256;
+    const blockBytes = edge * edge * 4 + 1024;
+    const blocks = (sourceBudgetBytes - _mib) ~/ blockBytes;
+    final across = (width + edge - 1) ~/ edge;
+    final down = (height + edge - 1) ~/ edge;
+    if (width > (96 * _mib) ~/ (edge * 4) || across > blocks ~/ down) {
+      throw const LfnException('tiled_source');
+    }
+  }
+
+  static const _mib = 1024 * 1024;
+  static const sourceBudgetBytes = 6 * 1024 * _mib;
 
   factory LfnTilePlan.fromBytes(Uint8List source, int scale) {
     final size = DecodedImageSize.readHeader(source);
@@ -25,17 +39,6 @@ final class LfnTilePlan {
   int get rows => layout.rows;
   int get columns => layout.columns;
   int get total => layout.count;
-
-  /// The verification endpoint accepts 25 MiB. Do not sell an output on the
-  /// assumption that its pixels will compress well. Allow scanlines, zlib and
-  /// signature overhead; the actual byte length is checked again on download.
-  bool get fitsDelivery =>
-      outputHeight <=
-      (LfnArtifacts.maxOriginalBytes - 1024 * 1024) ~/ (4 * outputWidth + 64);
-
-  void validateDelivery() {
-    if (!fitsDelivery) throw const LfnException('tiled_size', status: 413);
-  }
 }
 
 abstract final class LfnTileParameters {
@@ -58,10 +61,18 @@ abstract final class LfnTileParameters {
   };
   static const suffix =
       ', preserve the source composition, subject identity, colors, and local geometry; continue details naturally across the crop edges';
-  static final _models = RegExp(
-    r'^nai-(?:v5-full-medium|v(?:5|4\.5)-(?:full|curated)(?:-limit)?|v4-(?:full|curated)|v3(?:-furry)?)$',
-  );
-  static bool supported(String model) => _models.hasMatch(model);
+  static const models = [
+    'nai-v5-full',
+    'nai-v5-full-medium',
+    'nai-v5-curated',
+    'nai-v4.5-full',
+    'nai-v4.5-curated',
+    'nai-v4-full',
+    'nai-v4-curated',
+    'nai-v3',
+    'nai-v3-furry',
+  ];
+  static bool supported(String model) => models.contains(model);
   static bool validSeed(Object? seed) =>
       seed == null ||
       (seed is int && seed >= -9007199254740991 && seed <= 9007199254740991);
@@ -95,7 +106,7 @@ abstract final class LfnTileParameters {
     final steps = raw['steps'] ?? (medium ? 14 : 28);
     if (steps is! int ||
         steps < 1 ||
-        steps > (model.endsWith('-limit') ? 28 : 50) ||
+        steps > 50 ||
         (medium && (steps != 14 || sampler != samplers.first))) {
       throw const LfnException('tiled_parameters');
     }

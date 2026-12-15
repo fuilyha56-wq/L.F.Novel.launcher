@@ -27,7 +27,7 @@ const _properties = <String, dynamic>{
   'image_path': {'type': 'string', 'minLength': 1},
   'attachment_index': {'type': 'integer', 'minimum': 1},
   'factor': {'type': 'integer', 'minimum': 2, 'maximum': 6},
-  'model': {'type': 'string'},
+  'model': {'type': 'string', 'enum': LfnTileParameters.models},
   'prompt': {'type': 'string'},
   'negative_prompt': {'type': 'string'},
   'steps': {'type': 'integer', 'minimum': 1, 'maximum': 50},
@@ -305,7 +305,7 @@ final class TiledUpscaleToolbox {
       final (bytes, label) = await _load(args);
       _guard(session, chat, token);
       final source = await LfnTileSource.fromBytes(bytes);
-      final plan = source.plan(factor)..validateDelivery();
+      final plan = source.plan(factor);
       final root = await galleryRoot();
       if (root == null || root.isEmpty) {
         throw const LfnException('artifact_gallery_missing');

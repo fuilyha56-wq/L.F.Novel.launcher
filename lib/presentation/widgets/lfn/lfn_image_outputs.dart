@@ -14,6 +14,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/services/auth_provider.dart';
 import '../../../data/services/lfn/artifacts/lfn_clean_copy.dart';
 import '../../../data/services/lfn/lfn_session.dart';
+import '../../agent_chat/widgets/agent_image_attachment.dart';
 import '../../providers/copy_drag_watermark_provider.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../screens/creator_studio/lfn_publish_sheet.dart';
@@ -79,14 +80,32 @@ final class LfnImageOutputs {
     required WidgetRef ref,
     required Future<Uint8List> Function() loadBytes,
     required bool Function() isCurrent,
-  }) => LfnImageOutputs(
-    context: context,
-    ref: ref,
-    media: context,
-    loadBytes: loadBytes,
-    isCurrent: isCurrent,
-    allowPublish: false,
-  ).menu;
+  }) {
+    final outputs = LfnImageOutputs(
+      context: context,
+      ref: ref,
+      media: context,
+      loadBytes: loadBytes,
+      isCurrent: isCurrent,
+      allowPublish: false,
+    );
+    final agent = agentImageAttachmentAction(
+      ref: ref,
+      fileName: 'LFN',
+      loadOriginal: loadBytes,
+      isCurrent: outputs._live,
+    );
+    return outputs._menu(
+      sendToAgent: () async {
+        if (!outputs._live() || !_busy.add(outputs.media)) return;
+        try {
+          await agent.invoke();
+        } finally {
+          _busy.remove(outputs.media);
+        }
+      },
+    );
+  }
 
   /// Read original disk bytes only. Check both the captured gallery revision
   /// and the file state after the read; never use a thumbnail as fallback.
@@ -120,7 +139,10 @@ final class LfnImageOutputs {
 
   Future<void> copy() => _run(_Action.copy);
 
-  ImageOutputActions get menu => ImageOutputActions(
+  ImageOutputActions get menu => _menu();
+
+  ImageOutputActions _menu({VoidCallback? sendToAgent}) => ImageOutputActions(
+    sendToAgent: sendToAgent,
     copy: () => unawaited(_run(_Action.copy)),
     saveClean: () => unawaited(_run(_Action.clean)),
     publishLfn: allowPublish ? () => unawaited(_run(_Action.publish)) : null,

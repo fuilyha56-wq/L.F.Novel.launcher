@@ -22,6 +22,9 @@ class WarmupMessageLocalizer {
   }
 
   static String localizeError(AppLocalizations l10n, String message) {
+    if (message == 'warmup_criticalServicesTimeout') {
+      return l10n.warmup_criticalServicesTimeout;
+    }
     const dataMigrationPrefix = 'warmup_dataMigrationFailed|';
     if (message.startsWith(dataMigrationPrefix)) {
       return l10n.warmup_dataMigrationFailed(

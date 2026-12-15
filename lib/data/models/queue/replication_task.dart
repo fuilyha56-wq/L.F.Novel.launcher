@@ -1,7 +1,9 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/constants/api_constants.dart';
 import '../character/character_prompt.dart';
+import '../image/image_params.dart' show hasUnavailableGenerationModel;
 import 'replication_task_status.dart';
 
 part 'replication_task.freezed.dart';
@@ -193,6 +195,18 @@ abstract class ReplicationTask with _$ReplicationTask {
 
   factory ReplicationTask.fromJson(Map<String, dynamic> json) =>
       _$ReplicationTaskFromJson(json);
+
+  /// A missing override inherits the page model. A retired one must never do so.
+  bool get hasUnavailableModel {
+    final id = model;
+    if (id != null && (id.trim().isEmpty || ImageModels.isExcludedModel(id))) {
+      return true;
+    }
+    final params = generationSnapshot?['params'];
+    return params is Map && hasUnavailableGenerationModel(params);
+  }
+
+  String? get visibleModel => hasUnavailableModel ? null : model;
 }
 
 /// 复刻任务列表 wrapper（用于 Hive JSON 存储）

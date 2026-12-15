@@ -10,6 +10,7 @@ import '../artifacts/lfn_artifacts.dart';
 import '../lfn_billing.dart';
 import '../lfn_session.dart';
 import '../models/lfn_models.dart';
+import 'lfn_pending_tile.dart';
 import 'lfn_tile_job.dart';
 import 'lfn_tile_plan.dart';
 import 'lfn_tile_quote.dart';
@@ -26,6 +27,7 @@ class LfnTiledService {
   LfnTiledService(
     this.session, {
     TileJournal? journal,
+    PendingTileOriginal? pendingOriginal,
     Future<String> Function(LfnSession, Uint8List)? saveOriginal,
     Future<void> Function(LfnSession, TileJob)? registerOriginal,
     Future<void> Function(LfnSession, TileJob, bool)? checkReceipt,
@@ -37,6 +39,7 @@ class LfnTiledService {
                jsonEncode([session.origin, session.accountId, session.ownerId]),
              ),
            ),
+       _pendingOriginal = pendingOriginal ?? const PendingTileOriginal(),
        _saveOriginal = saveOriginal ?? LfnArtifacts.saveOriginal,
        _registerOriginal = registerOriginal ?? registerTileOriginal,
        _checkReceipt = checkReceipt ?? checkTileReceipt,
@@ -47,6 +50,7 @@ class LfnTiledService {
   /// Only the UI instance toggles this. Detaching never sends a DELETE.
   bool observing = true;
   final TileJournal _journal;
+  final PendingTileOriginal _pendingOriginal;
   final Future<String> Function(LfnSession, Uint8List) _saveOriginal;
   final Future<void> Function(LfnSession, TileJob) _registerOriginal;
   final Future<void> Function(LfnSession, TileJob, bool) _checkReceipt;
@@ -70,12 +74,20 @@ class LfnTiledService {
     return saved;
   }
 
-  /// Remove only the local pointer after an explicit decision. This never
-  /// cancels a remote job, ACKs an unverified image, or submits a new job.
+  /// Explicit dismissal also discards the local pending verification buffer.
+  /// Never cancel a remote job, delete a verified original or issue an ACK here.
   Future<void> forget(String key) => _exclusive(() async {
     final job = await pending();
-    if (job?.key == key) await _journal.clear();
+    if (job != null && job.key == key) await _clearDelivery(job);
   });
+
+  Future<void> _clearDelivery(TileJob job) async {
+    if (job.awaitingVerification) {
+      await _pendingOriginal.clear(_journal.scope, job);
+      session.checkCurrent();
+    }
+    await _journal.clear();
+  }
 
   Future<T> _exclusive<T>(Future<T> Function() work) async {
     session.checkCurrent();
@@ -96,10 +108,7 @@ class LfnTiledService {
     required LfnTilePlan plan,
     required Map<String, dynamic> parameters,
     CancelToken? cancelToken,
-  }) {
-    plan.validateDelivery();
-    return _quote(plan.total, normalizeParameters(parameters), cancelToken);
-  }
+  }) => _quote(plan.total, normalizeParameters(parameters), cancelToken);
 
   Future<LfnTileQuote> estimateResume(TileJob job, {CancelToken? cancelToken}) {
     if (!job.resumable) throw const LfnException('tiled_expired');
@@ -175,7 +184,6 @@ class LfnTiledService {
     LfnTileQuote? approvedQuote,
   }) async {
     _check(cancelToken);
-    LfnTilePlan.fromBytes(source, scale).validateDelivery();
     return runSource(
       source: await LfnTileSource.fromBytes(source),
       scale: scale,
@@ -195,7 +203,7 @@ class LfnTiledService {
     CancelToken? cancelToken,
     void Function(TileProgress)? onStatus,
   }) => _exclusive(() async {
-    final plan = source.plan(scale)..validateDelivery();
+    final plan = source.plan(scale);
     final frozen = normalizeParameters(parameters);
     if (approvedQuote == null || approvedQuote.requests != plan.total) {
       throw const LfnException('tiled_price_changed');
@@ -270,7 +278,6 @@ class LfnTiledService {
     await _snapshot(old, cancelToken);
     if (old.status == 'done') return _deliver(old, onStatus);
     if (!old.resumable) throw const LfnException('tiled_expired');
-    old.plan.validateDelivery();
     final concurrency = await _preflight(
       old.remaining,
       old.parameters,
@@ -553,6 +560,60 @@ class LfnTiledService {
     throw const LfnException('tiled_uncertain');
   }
 
+  Future<String> _saveDownloaded(
+    TileJob job,
+    String url,
+    void Function(TileProgress)? report,
+  ) async {
+    report?.call(job.progress(TileStage.downloading));
+    session.checkCurrent();
+    final cached = job.awaitingVerification
+        ? await _pendingOriginal.read(_journal.scope, job)
+        : null;
+    session.checkCurrent();
+    final bytes =
+        cached ??
+        (await _client.bytes(url, headers: job.headers)).asUnmodifiableView();
+    session.checkCurrent();
+    if (cached == null) await validateTileOriginal(job, bytes);
+    session.checkCurrent();
+    report?.call(job.progress(TileStage.saving));
+    session.checkCurrent();
+    try {
+      // Apply the issuer's limit only to the actual encoded PNG. Neither the
+      // download hash nor a previously staged file authorizes a gallery save.
+      return await _saveOriginal(session, bytes);
+    } on LfnException catch (error) {
+      if (error.status != 413) rethrow;
+      session.checkCurrent();
+      if (cached == null) {
+        try {
+          await _pendingOriginal.retain(
+            _journal.scope,
+            job,
+            bytes,
+            checkpoint: () async {
+              // Checkpoint before writing so a crash leaves the server retry
+              // and the local cleanup path discoverable.
+              session.checkCurrent();
+              if (!job.awaitingVerification) {
+                job.awaitingVerification = true;
+                await _journal.save(job);
+                session.checkCurrent();
+              }
+            },
+          );
+        } on LfnException {
+          rethrow;
+        } on Exception {
+          throw const LfnException('artifact_save');
+        }
+      }
+      session.checkCurrent();
+      throw const LfnException('tiled_size', status: 413);
+    }
+  }
+
   Future<String> _deliver(
     TileJob job,
     void Function(TileProgress)? report,
@@ -564,15 +625,7 @@ class LfnTiledService {
     }
     final restored = job.savedPath != null;
     if (!restored) {
-      report?.call(job.progress(TileStage.downloading));
-      session.checkCurrent();
-      final bytes = await _client.bytes(url, headers: job.headers);
-      session.checkCurrent();
-      await validateTileOriginal(job, bytes);
-      session.checkCurrent();
-      report?.call(job.progress(TileStage.saving));
-      session.checkCurrent();
-      final path = await _saveOriginal(session, bytes);
+      final path = await _saveDownloaded(job, url, report);
       if (path.trim().isEmpty) throw const LfnException('artifact_save');
       // The shared saver committed under the old session atomically. Preserve
       // that receipt in its own scope even if a switch just completed.
@@ -583,7 +636,12 @@ class LfnTiledService {
       session.checkCurrent();
       if (restored) {
         report?.call(job.progress(TileStage.saving));
-        await _checkReceipt(session, job, true);
+        try {
+          await _checkReceipt(session, job, true);
+        } on LfnException catch (error) {
+          if (error.status != 413) rethrow;
+          throw const LfnException('tiled_size', status: 413);
+        }
         session.checkCurrent();
       }
       await _registerOriginal(session, job);
@@ -602,7 +660,7 @@ class LfnTiledService {
       throw const LfnException('artifact_index');
     }
     session.checkCurrent();
-    await _journal.clear();
+    await _clearDelivery(job);
     session.checkCurrent();
     return job.savedPath!;
   }

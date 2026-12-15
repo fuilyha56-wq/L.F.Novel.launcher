@@ -409,7 +409,11 @@ class OnlineGalleryScreenController extends ChangeNotifier {
 
     var target = _viewportOffset.pixels;
     final stableKey = _viewportAnchorStableKey;
-    if (stableKey != null) {
+    // At the top the banner itself is the anchor. Translating the first card
+    // by the new line height would otherwise scroll a scaled banner offscreen.
+    final keepBannerVisible =
+        !scopeChanged && headerChanged && headerHeight > 0 && target == 0;
+    if (!keepBannerVisible && stableKey != null) {
       final index = viewportTracker.indexOfStableKey(posts, stableKey);
       if (index != null && index < layout.childCount) {
         target =
