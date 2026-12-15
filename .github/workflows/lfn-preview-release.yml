@@ -1,0 +1,124 @@
+name: LFN verified test downloads
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful main run of LFN packages (build only)
+        required: true
+        type: string
+      commit:
+        description: Full commit SHA of that build
+        required: true
+        type: string
+
+# Test downloads never use a v* tag, an updater manifest or signing credentials.
+permissions: {}
+concurrency:
+  group: lfn-preview-release
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.repository == 'fuilyha56-wq/L.F.Novel.launcher' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify immutable build archives, attach packages and verify the draft before publishing
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_ID: ${{ inputs.run_id }}
+          BUILD_SHA: ${{ inputs.commit }}
+        run: |
+          import base64, hashlib, json, os, pathlib, re, shutil, subprocess, zipfile
+
+          repo = os.environ['GH_REPO']
+          sha = os.environ['BUILD_SHA']
+          run_id = os.environ['BUILD_ID']
+          def require(ok, message):
+              if not ok:
+                  raise SystemExit(message)
+          require(re.fullmatch(r'[0-9]+', run_id) and re.fullmatch('[0-9a-f]{40}', sha), 'Invalid build reference')
+          def api(path, *args):
+              return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{path}',*args]))
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+          path = f'actions/runs/{run_id}'
+          run = api(path)
+          require(run['conclusion'] == 'success' and run['event'] == 'workflow_dispatch' and
+                  run['path'] == '.github/workflows/lfn-packages.yml' and run['head_branch'] == 'main' and
+                  run['head_sha'] == sha and run['head_repository']['full_name'] == repo, 'Not a successful main build')
+          compare = api(f'compare/{sha}...{os.environ["GITHUB_SHA"]}')
+          require(compare['status'] in ('ahead','identical') and all(f['filename'] in
+                  ('CHANGELOG.md','.github/workflows/lfn-preview-release.yml') for f in compare['files']),
+                  'Application changed after build; rebuild from main')
+          pub = base64.b64decode(api(f'contents/pubspec.yaml?ref={sha}')['content']).decode()
+          version = re.search(r'^version: (\d+\.\d+\.\d+)\+(\d+)$', pub, re.M)
+          require(version, 'Missing stable build version')
+          name, number = version.groups()
+          v = f'{name}+{number}'
+          tag = f'preview-{name}-build{number}'
+          matrix = {
+              'Android': {f'LFN_Android_{v}_{abi}_Preview.apk' for abi in ('arm64-v8a','armeabi-v7a','x86_64')},
+              'Windows': {f'LFN_Windows_x64_{v}_Portable.zip', f'LFN_Windows_x64_{v}_Setup.exe'},
+              'macOS': {f'LFN_macOS_{v}_Portable.zip'},
+          }
+          artifacts = api(path + '/artifacts')
+          require(artifacts['total_count'] == 3, 'Expected three verified platform archives')
+          packages = pathlib.Path('packages')
+          packages.mkdir()
+          for platform, expected in matrix.items():
+              item, = [a for a in artifacts['artifacts'] if a['name'] == f'LFN-{platform}-Preview-{sha}']
+              require(not item['expired'] and 0 < item['size_in_bytes'] < 2**31, 'Expired or invalid archive')
+              archive = pathlib.Path(platform + '.zip')
+              with archive.open('xb') as dest:
+                  subprocess.run(['gh','api',f'repos/{repo}/actions/artifacts/{item["id"]}/zip'], stdout=dest, check=True)
+              require(archive.stat().st_size == item['size_in_bytes'] and 'sha256:' + digest(archive) == item['digest'], 'Archive digest mismatch')
+              with zipfile.ZipFile(archive) as z:
+                  require(sorted(z.namelist()) == sorted(expected), 'Wrong archive contents')
+                  for filename in expected:
+                      require(2**20 < z.getinfo(filename).file_size < 2**30, 'Invalid binary size')
+                      target = packages / filename
+                      with z.open(filename) as src, target.open('xb') as out:
+                          shutil.copyfileobj(src, out)
+                      if target.suffix == '.exe':
+                          with target.open('rb') as binary:
+                              require(binary.read(2) == b'MZ', 'Invalid Windows binary')
+                      else:
+                          with zipfile.ZipFile(target) as package:
+                              require(package.testzip() is None, 'Invalid package CRC')
+          files = sorted(packages.iterdir())
+          require(len(files) == 6, 'Missing binaries')
+          checksums = packages / 'checksums.txt'
+          checksums.write_text(''.join(f'{digest(f)}  {f.name}\n' for f in files), encoding='utf8')
+          print(checksums.read_text())
+          expected = {f.name:(f.stat().st_size,'sha256:' + digest(f)) for f in files + [checksums]}
+          notes = (f'**仅供安装测试，非正式签名版。** [构建记录]({run["html_url"]}) · `{sha}`\n\n'
+                   '请从下方 Assets 下载对应平台的安装包，而不是 Source code。Windows 提供安装版和便携版；'
+                   'Android 真机一般选择 arm64-v8a，x86_64 适用于对应架构的模拟器。\n\n'
+                   'Android 使用临时调试证书，可能与已安装版本签名不一致，请先备份数据或使用独立测试设备。'
+                   'Windows 未进行正式代码签名，macOS 使用临时签名、未经公证。未配置云盘 OAuth。本次下载不进入自动更新。')
+          releases = api('releases?per_page=100')
+          require(not any(r['tag_name'] == tag for r in releases), 'Preview already exists; no overwrites')
+          require(not api(f'git/matching-refs/tags/{tag}'), 'Tag already exists')
+          subprocess.run(['gh','release','create',tag,'--target',sha,'--prerelease','--draft','--latest=false',
+                          '--title',f'Love for NAI {v} · 安装测试包','--notes',notes,*map(str,files),str(checksums)],check=True)
+          draft, = [r for r in api('releases?per_page=100') if r['tag_name'] == tag]
+          def verify(release, is_draft):
+              require(release['draft'] == is_draft and release['prerelease'] and release['tag_name'] == tag and
+                      release['target_commitish'] == sha, 'Unexpected release target')
+              items = release['assets']
+              require(len(items) == len(expected) and all(a['state'] == 'uploaded' for a in items) and
+                      {a['name']:(a['size'],a['digest']) for a in items} == expected, 'Attachment verification failed')
+          verify(draft, True)
+          published = api(f'releases/{draft["id"]}', '-X','PATCH','-F','draft=false','-F','prerelease=true','-f','make_latest=false')
+          verify(published, False)
+          require(api(f'git/ref/tags/{tag}')['object']['sha'] == sha, 'Unexpected preview tag')
+          print(published['html_url'])
