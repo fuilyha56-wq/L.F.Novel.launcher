@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/localization_extension.dart';
-import '../../adaptive/window_size_class.dart';
 import '../../agent_chat/widgets/agent_chat_entry_button.dart';
 import '../../providers/generation/image_generation_selectors.dart';
 import '../../themes/design_tokens.dart';
@@ -87,15 +86,19 @@ class MobileGenerationChrome extends ConsumerWidget {
     );
   }
 
+  double _drawerWidth(BuildContext context) {
+    final width =
+        MediaQuery.sizeOf(context).width -
+        MediaQuery.paddingOf(context).horizontal;
+    return (width * 0.9).clamp(0.0, 520.0).toDouble();
+  }
+
   Widget? _buildParameterDrawer(BuildContext context) {
     if (data.isPromptMaximized || controller.agentFullScreen) return null;
     final theme = Theme.of(context);
     return Drawer(
       key: const ValueKey('generation-parameters-drawer'),
-      width: (AdaptiveWindowMetrics.of(context).usableSize.width * 0.9).clamp(
-        0.0,
-        520.0,
-      ),
+      width: _drawerWidth(context),
       child: SafeArea(
         child: Column(
           children: [
@@ -138,10 +141,7 @@ class MobileGenerationChrome extends ConsumerWidget {
     if (data.isPromptMaximized || controller.agentFullScreen) return null;
     return Drawer(
       key: const ValueKey('generation-history-drawer'),
-      width: (AdaptiveWindowMetrics.of(context).usableSize.width * 0.9).clamp(
-        0.0,
-        520.0,
-      ),
+      width: _drawerWidth(context),
       child: SafeArea(
         child: HistoryPanel(
           onClose: controller.closeHistoryDrawer,

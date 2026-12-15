@@ -48,7 +48,7 @@ class AgentToolPermissionController {
     if (_policy != null &&
         (!identical(_policy, registry.policy) ||
             !identical(_catalog, registry.catalog))) {
-      // Invalidate an unused grant, not an already submitted paid job.
+      // Invalidate an unused grant without interrupting a running local save.
       if (tiledUpscaleToolbox?.revokePending() == true) {
         final id = _activeApprovalToolCallId;
         if (id != null) resolveApproval(id, false);
@@ -195,7 +195,7 @@ class AgentToolPermissionController {
   ) async {
     const blocked = BeforeToolCallResult(
       block: true,
-      reason: 'A current, explicit upload and price confirmation is required.',
+      reason: 'Each local PNG save requires a current user confirmation.',
     );
     final tiled = tiledUpscaleToolbox;
     if (tiled == null ||
@@ -227,7 +227,7 @@ class AgentToolPermissionController {
       return BeforeToolCallResult(
         block: true,
         reason:
-            '$code: No job submitted. Check the LFN session, source, delivery size and pricing.',
+            '$code: No local upscale started. Check the image, output size and gallery folder.',
       );
     }
     final completer = Completer<bool>();
@@ -239,8 +239,8 @@ class AgentToolPermissionController {
     try {
       await writeAudit(
         id: '$id.decision',
-        summary: 'tiled_upscale upload, generation and gallery create',
-        result: AgentPermissionDecision.confirmCharge,
+        summary: 'tiled_upscale local enhancement and gallery create',
+        result: AgentPermissionDecision.ask,
       );
       if (!_isMounted() ||
           !identical(_policy, policy) ||
@@ -257,8 +257,6 @@ class AgentToolPermissionController {
           toolCallId: id,
           toolName: TiledUpscaleToolbox.name,
           args: item.summary,
-          estimatedAnlas: item.quote.anlas,
-          tiledQuote: item.quote,
         ),
       );
       final approved = await completer.future.timeout(
@@ -273,7 +271,7 @@ class AgentToolPermissionController {
           tiled.resolve(item, true);
       await writeAudit(
         id: '$id.approval',
-        summary: 'tiled_upscale upload and price confirmation',
+        summary: 'tiled_upscale one-time local save confirmation',
         result: accepted
             ? AgentPermissionDecision.allow
             : AgentPermissionDecision.block,
@@ -286,7 +284,7 @@ class AgentToolPermissionController {
         accepted = false;
         return blocked;
       }
-      _toolDecisions[id] = AgentPermissionDecision.confirmCharge;
+      _toolDecisions[id] = AgentPermissionDecision.ask;
       return null;
     } finally {
       signal?.removeListener(abort);

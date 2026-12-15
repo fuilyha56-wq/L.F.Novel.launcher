@@ -473,111 +473,106 @@ class _MobileFullscreenToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      key: const ValueKey('generation_prompt_mobile_workbench'),
-      builder: (context, constraints) {
-        final typeSwitch = PromptTypeSwitch(
-          controller: controller,
-          commands: commands,
-          expand: true,
-          compact: true,
-        );
-        Widget buildWorkbench(Widget editorArea) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            typeSwitch,
-            const SizedBox(height: 8),
-            editorArea,
-            footer,
-            const SizedBox(height: 8),
-            SizedBox(
-              key: const ValueKey('generation_prompt_mobile_context_bar'),
-              height: 48,
+    final typeSwitch = PromptTypeSwitch(
+      controller: controller,
+      commands: commands,
+      expand: true,
+      compact: true,
+    );
+    final contextBar = SizedBox(
+      key: const ValueKey('generation_prompt_mobile_context_bar'),
+      height: 48,
+      child: Row(
+        children: [
+          Expanded(
+            child: HorizontalActionStrip(
+              minimumExtent: 48,
+              scrollKey: const ValueKey(
+                'generation_prompt_mobile_secondary_scroll',
+              ),
+              hintKey: const ValueKey(
+                'generation_prompt_mobile_secondary_scroll_hint',
+              ),
               child: Row(
+                key: const ValueKey('generation_prompt_mobile_secondary_row'),
                 children: [
-                  Expanded(
-                    child: HorizontalActionStrip(
-                      minimumExtent: 48,
-                      scrollKey: const ValueKey(
-                        'generation_prompt_mobile_secondary_scroll',
-                      ),
-                      hintKey: const ValueKey(
-                        'generation_prompt_mobile_secondary_scroll_hint',
-                      ),
-                      child: Row(
-                        key: const ValueKey(
-                          'generation_prompt_mobile_secondary_row',
-                        ),
-                        children: [
-                          _MobilePromptToolbarAction(
-                            actionKey: const ValueKey(
-                              'generation_prompt_mobile_character_action',
-                            ),
-                            child: CharacterPromptButton(
-                              onManage: commands.showMobileCharacterManager,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const _MobilePromptToolbarAction(
-                            actionKey: ValueKey(
-                              'generation_prompt_mobile_fixed_tags_action',
-                            ),
-                            child: FixedTagsButton(),
-                          ),
-                          const SizedBox(width: 6),
-                          _MobilePromptToolbarAction(
-                            actionKey: const ValueKey(
-                              'generation_prompt_mobile_quality_action',
-                            ),
-                            child: QualityTagsSelector(model: model),
-                          ),
-                          const SizedBox(width: 6),
-                          _MobilePromptToolbarAction(
-                            actionKey: const ValueKey(
-                              'generation_prompt_mobile_uc_action',
-                            ),
-                            child: UcPresetSelector(model: model),
-                          ),
-                          const SizedBox(width: 6),
-                          _MobilePromptToolbarAction(
-                            actionKey: const ValueKey(
-                              'generation_prompt_mobile_bottom_actions',
-                            ),
-                            child: PromptInputBottomActions(
-                              controller: controller,
-                              commands: commands,
-                              showClearButton: false,
-                            ),
-                          ),
-                        ],
-                      ),
+                  _MobilePromptToolbarAction(
+                    actionKey: const ValueKey(
+                      'generation_prompt_mobile_character_action',
+                    ),
+                    child: CharacterPromptButton(
+                      onManage: commands.showMobileCharacterManager,
                     ),
                   ),
-                  SizedBox.square(
-                    key: const ValueKey(
-                      'generation_prompt_mobile_clear_action',
+                  const SizedBox(width: 6),
+                  const _MobilePromptToolbarAction(
+                    actionKey: ValueKey(
+                      'generation_prompt_mobile_fixed_tags_action',
                     ),
-                    dimension: 48,
-                    child: PromptEditorToolbar(
-                      config: PromptEditorToolbarConfig.mainEditor.copyWith(
-                        showRandomButton: false,
-                        showFullscreenButton: false,
-                        showSettingsButton: false,
-                      ),
-                      onClearPressed: controller.isNegativeMode
-                          ? commands.clearNegativePrompt
-                          : commands.clearPrompt,
+                    child: FixedTagsButton(),
+                  ),
+                  const SizedBox(width: 6),
+                  _MobilePromptToolbarAction(
+                    actionKey: const ValueKey(
+                      'generation_prompt_mobile_quality_action',
+                    ),
+                    child: QualityTagsSelector(model: model),
+                  ),
+                  const SizedBox(width: 6),
+                  _MobilePromptToolbarAction(
+                    actionKey: const ValueKey(
+                      'generation_prompt_mobile_uc_action',
+                    ),
+                    child: UcPresetSelector(model: model),
+                  ),
+                  const SizedBox(width: 6),
+                  _MobilePromptToolbarAction(
+                    actionKey: const ValueKey(
+                      'generation_prompt_mobile_bottom_actions',
+                    ),
+                    child: PromptInputBottomActions(
+                      controller: controller,
+                      commands: commands,
+                      showClearButton: false,
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        );
-
-        if (constraints.maxHeight >= 240) {
-          return buildWorkbench(Expanded(child: editor));
-        }
+          ),
+          SizedBox.square(
+            key: const ValueKey('generation_prompt_mobile_clear_action'),
+            dimension: 48,
+            child: PromptEditorToolbar(
+              config: PromptEditorToolbarConfig.mainEditor.copyWith(
+                showRandomButton: false,
+                showFullscreenButton: false,
+                showSettingsButton: false,
+              ),
+              onClearPressed: controller.isNegativeMode
+                  ? commands.clearNegativePrompt
+                  : commands.clearPrompt,
+            ),
+          ),
+        ],
+      ),
+    );
+    Widget buildWorkbench(Widget editorArea) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        typeSwitch,
+        const SizedBox(height: 8),
+        editorArea,
+        footer,
+        const SizedBox(height: 8),
+        contextBar,
+      ],
+    );
+    final expanded = buildWorkbench(Expanded(child: editor));
+    return LayoutBuilder(
+      key: const ValueKey('generation_prompt_mobile_workbench'),
+      builder: (context, constraints) {
+        if (constraints.maxHeight >= 240) return expanded;
         return SingleChildScrollView(
           child: buildWorkbench(
             SizedBox(

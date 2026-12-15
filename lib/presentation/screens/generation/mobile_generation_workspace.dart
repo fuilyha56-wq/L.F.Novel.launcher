@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/localization_extension.dart';
+import '../../adaptive/keyboard_viewport.dart';
 import '../../providers/generation/image_generation_selectors.dart';
 import '../../providers/image_generation_provider.dart';
 import '../../themes/theme_extension.dart';
@@ -44,6 +45,27 @@ class _MobileGenerationWorkspaceState extends State<MobileGenerationWorkspace> {
     final theme = Theme.of(context);
     final controller = widget.controller;
     final data = widget.data;
+    // 高度动画期间，复用当前分支的编辑器及摘要；仅断点切换时改变 active。
+    late final embeddedPrompt = PromptInputWidget(
+      key: widget.promptInputKey,
+      controller: widget.promptInputController,
+      compact: true,
+    );
+    late final hiddenPrompt = PromptInputWidget(
+      key: widget.promptInputKey,
+      controller: widget.promptInputController,
+      compact: true,
+      active: false,
+    );
+    late final launcher = MobileCollapsedPromptLauncher(
+      key: _collapsedPromptLauncherKey,
+      prompt: data.promptSummary,
+      characterCount: data.enabledCharacterCount,
+      qualityEnabled: data.qualityEnabled,
+      negativePresetLabel: data.negativePresetLabel,
+      fixedTagCount: data.fixedTagCount,
+      onTap: controller.openPromptEditor,
+    );
     return KeyboardDismissRegion(
       child: MobileWorkspaceMotion(
         active: !controller.agentFullScreen,
@@ -110,12 +132,7 @@ class _MobileGenerationWorkspaceState extends State<MobileGenerationWorkspace> {
                                       child: Padding(
                                         key: controller.embeddedPromptKey,
                                         padding: const EdgeInsets.all(12),
-                                        child: PromptInputWidget(
-                                          key: widget.promptInputKey,
-                                          controller:
-                                              widget.promptInputController,
-                                          compact: true,
-                                        ),
+                                        child: embeddedPrompt,
                                       ),
                                     ),
                                   ),
@@ -137,12 +154,7 @@ class _MobileGenerationWorkspaceState extends State<MobileGenerationWorkspace> {
                                 width: constraints.maxWidth,
                                 height:
                                     160 * textScale.clamp(1.0, 3.0).toDouble(),
-                                child: PromptInputWidget(
-                                  key: widget.promptInputKey,
-                                  controller: widget.promptInputController,
-                                  compact: true,
-                                  active: false,
-                                ),
+                                child: hiddenPrompt,
                               ),
                             ),
                           ),
@@ -150,15 +162,7 @@ class _MobileGenerationWorkspaceState extends State<MobileGenerationWorkspace> {
                             child: _VerticalGenerationPreview(
                               viewportSize: constraints.biggest,
                               showProgress: data.batchStatus.isGenerating,
-                              launcher: MobileCollapsedPromptLauncher(
-                                key: _collapsedPromptLauncherKey,
-                                prompt: data.promptSummary,
-                                characterCount: data.enabledCharacterCount,
-                                qualityEnabled: data.qualityEnabled,
-                                negativePresetLabel: data.negativePresetLabel,
-                                fixedTagCount: data.fixedTagCount,
-                                onTap: controller.openPromptEditor,
-                              ),
+                              launcher: launcher,
                             ),
                           ),
                         ],
@@ -252,7 +256,7 @@ class MobileWorkspaceMotion extends StatelessWidget {
             opacity: active ? 1 : 0,
             duration: duration,
             curve: appTheme.standardCurve,
-            child: child,
+            child: RetainedViewport(active: active, child: child),
           ),
         ),
       ),

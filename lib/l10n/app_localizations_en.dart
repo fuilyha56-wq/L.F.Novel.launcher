@@ -379,11 +379,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnArtifactsBusy => 'This image is already being processed.';
 
   @override
-  String get lfnTiledTitle => 'Tiled upscale';
+  String get lfnTiledTitle => 'Local tiled upscale & redraw';
 
   @override
-  String get lfnTiledSignIn =>
-      'Switch to a signed-in LFN account to upscale images.';
+  String get localTileRedraw => 'Tiled redraw';
+
+  @override
+  String get localTileRedrawStart => 'Start local redraw';
+
+  @override
+  String get localTileRedrawPick => 'Choose local SD 1.5 folder';
+
+  @override
+  String get localTileRedrawHint =>
+      'Choose an SD 1.5 ONNX folder containing tokenizer, text_encoder, unet, vae_encoder and vae_decoder. FP32 DDIM runs on this CPU and needs substantial RAM. Each prompt uses the first 75 CLIP tokens.';
+
+  @override
+  String get localTileRedrawError =>
+      'Local redraw failed. Check the SD 1.5 ONNX folder, model format and free RAM.';
+
+  @override
+  String get localTileSeedError =>
+      'Leave the seed blank or enter an integer from 0 to 4294967295.';
+
+  @override
+  String get localTileRedrawing => 'Redrawing tiles on this device';
 
   @override
   String get lfnTiledScale => 'Magnification';
@@ -393,157 +413,64 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lfnTiledLayout =>
-      'LFN renders each tile at 1024 × 1024, with up to 32 px of context on each side. Only the center is kept.';
+      'Tiles are upscaled and merged on this device, then saved as a new PNG. No sign-in or upload.';
 
   @override
-  String get lfnTiledSettings => 'Tile generation';
+  String get lfnTiledSettings => 'Upscale settings';
 
   @override
-  String get lfnTiledConcurrency => 'Max parallel tiles';
+  String get localTileStart => 'Start local upscale';
 
   @override
-  String get lfnTiledSchedule =>
-      'Native noise schedule. LFN may lower concurrency based on available capacity.';
+  String get localTileStrength => 'Enhancement strength';
+
+  @override
+  String get localTileBuiltIn => 'Built-in detail enhancement';
+
+  @override
+  String get localTileChooseModel => 'Choose a local ONNX model';
+
+  @override
+  String get localTileModelHint =>
+      'Use the built-in algorithm or an RGB NCHW FP32 ONNX upscaler. At zero strength only bicubic interpolation is used.';
 
   @override
   String get lfnTiledSourceError =>
-      'Choose a readable PNG, JPEG or WebP image with dimensions supported by the site.';
-
-  @override
-  String get lfnTiledGeometryError =>
-      'The prepared image dimensions changed. Check the orientation and select the image again.';
+      'Choose a readable, still PNG, JPEG or WebP image.';
 
   @override
   String get lfnTiledSizeError =>
-      'The original exceeds the verification limit. Your task is saved. Retry delivery only; no need to generate again.';
+      'Source limit: 128 MiB, 33.55 megapixels, up to 16,384 pixels per side.';
 
   @override
-  String get lfnTiledModelError => 'Select an available LFN image model.';
+  String get lfnTiledModelError =>
+      'The model could not run. Choose a compatible ONNX upscaler or use the built-in algorithm.';
 
   @override
-  String get lfnTiledSeedError =>
-      'Enter an integer between −9007199254740991 and 9007199254740991, or leave blank.';
+  String get lfnTiledRunning => 'Upscaling and merging on this device';
 
   @override
-  String get lfnTiledCapacityError =>
-      'No slots are available for this model and step count. Try again later.';
+  String get lfnTiledSaving => 'Saving PNG';
 
   @override
-  String get lfnTiledReview => 'Review cost';
+  String get lfnTiledSaved => 'Saved to your local gallery';
 
   @override
-  String get lfnTiledEstimate => 'Estimated charge';
+  String get lfnTiledCancelJob => 'Cancel task';
 
   @override
-  String get lfnTiledConfirm => 'Confirm and start';
-
-  @override
-  String get lfnTiledApproval =>
-      'The source and prompts will be sent to LFN. This estimate uses current rates, not a locked price. Each tile is billed separately. Cancelling does not refund completed tiles.';
-
-  @override
-  String get lfnTiledPersonal => 'Personal';
-
-  @override
-  String get lfnTiledPackage => 'Package';
-
-  @override
-  String get lfnTiledBalanceError => 'Not enough AFF. No job was submitted.';
-
-  @override
-  String get lfnTiledPricingError =>
-      'The rate or balance could not be verified. Check the estimate again.';
-
-  @override
-  String get lfnTiledPriceChanged =>
-      'The estimate changed before submission. Review it again.';
-
-  @override
-  String get lfnTiledUpload => 'Preparing source';
-
-  @override
-  String get lfnTiledSubmitting => 'Submitting job';
-
-  @override
-  String get lfnTiledQueued => 'Queued on LFN';
-
-  @override
-  String get lfnTiledRunning => 'Rendering tiles';
-
-  @override
-  String get lfnTiledFailedCount => 'Failed';
-
-  @override
-  String get lfnTiledRetrying => 'Retrying';
-
-  @override
-  String get lfnTiledCancelling => 'Checking cancellation';
-
-  @override
-  String get lfnTiledDownload => 'Downloading original';
-
-  @override
-  String get lfnTiledSaving => 'Verifying and saving original';
-
-  @override
-  String get lfnTiledAck => 'Confirming delivery';
-
-  @override
-  String get lfnTiledSaved => 'Verified original saved to your gallery';
-
-  @override
-  String get lfnTiledInterrupted =>
-      'The job stopped. Check the progress before continuing.';
-
-  @override
-  String get lfnTiledCancelJob => 'Cancel job';
-
-  @override
-  String get lfnTiledCancelled =>
-      'Cancelled. Completed tiles may still be billed.';
-
-  @override
-  String get lfnTiledRecovery => 'Previous job';
-
-  @override
-  String get lfnTiledReattach => 'Reconnect';
-
-  @override
-  String get lfnTiledResume => 'Review remaining tiles';
-
-  @override
-  String get lfnTiledRetrySave => 'Retry delivery only';
-
-  @override
-  String get lfnTiledForget => 'Remove local record';
-
-  @override
-  String get lfnTiledForgetWarning =>
-      'Removing this record deletes any local copy awaiting verification and ends recovery on this device. It does not stop the server or cancel charges. A new job will be billed separately.';
-
-  @override
-  String get lfnTiledWindow =>
-      'Recovery is time-limited, normally 3 minutes from submission. Reconnecting does not submit a new job.';
-
-  @override
-  String get lfnTiledExpired =>
-      'The server no longer has this job or source. Check the gallery and billing history before starting over.';
-
-  @override
-  String get lfnTiledUncertain =>
-      'Status unknown. Reconnect to check the same job before submitting another.';
+  String get lfnTiledCancelled => 'Cancelled. The source is unchanged.';
 
   @override
   String get lfnTiledSaveError =>
-      'Delivery is incomplete. Check the gallery folder and retry delivery without regenerating.';
+      'Check the gallery folder permissions and available disk space.';
 
   @override
-  String get lfnTiledBusy =>
-      'An LFN upscale is already active. Refresh to see its status.';
+  String get lfnTiledBusy => 'Another local upscale is running.';
 
   @override
   String get lfnTiledError =>
-      'The operation failed. Check your connection and retry.';
+      'Local upscale failed. Check the source or try a smaller scale.';
 
   @override
   String get lfnAgentDraftLimit =>
@@ -554,58 +481,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Image preparation failed. Your draft is still here.';
 
   @override
-  String get lfnAgentModelSearch => 'Search by model name or ID';
-
-  @override
-  String get lfnAgentModelHelp =>
-      'Manage bindings under Integrations → Model services.';
-
-  @override
-  String get lfnAgentRouting =>
-      'Pick a model for each task. Manage task bindings under Model services.';
-
-  @override
-  String get lfnAgentBindTasks => 'Assign this service to tasks';
-
-  @override
-  String get lfnAgentBindHelp =>
-      'Choose a task, then a model. Only that task’s binding changes.';
-
-  @override
-  String get lfnAgentBindModel => 'Assign model';
-
-  @override
-  String get lfnAgentBindFailed =>
-      'Could not save this binding. Check the current service and try again.';
-
-  @override
-  String get lfnAgentBindDone => 'Task binding saved.';
-
-  @override
-  String get lfnAgentTiled => 'LFN tiled upscale';
+  String get lfnAgentTiled => 'Local tiled upscale';
 
   @override
   String get lfnAgentUpload =>
-      'Upload this original to LFN for a tiled redraw and save the verified result in your local gallery? Cancellation may still incur charges for work already done.';
+      'Upscale this image on this device and save a new PNG in the local gallery?';
 
   @override
-  String get lfnAgentRequests => 'Tile requests';
-
-  @override
-  String get lfnAgentCharge => 'Estimated total';
-
-  @override
-  String get lfnAgentPackage => 'Package';
-
-  @override
-  String get lfnAgentPersonal => 'Personal';
+  String get lfnAgentRequests => 'Tiles';
 
   @override
   String get lfnAgentApprove => 'Approve once';
-
-  @override
-  String get lfnAgentNoBinding =>
-      'No model is bound. Open Model services, select an enabled service and choose Assign this service to tasks.';
 
   @override
   String get lfnCreatorTitle => 'LFN Creator Studio';
@@ -8682,6 +8568,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get promptAssistant_taskRoutingSubtitle =>
+      'Bind optimize, translate, reverse prompt, and character replacement to different providers and models';
+
+  @override
+  String get promptAssistant_provider => 'Provider';
+
+  @override
+  String get promptAssistant_noModelsPullFirst =>
+      'No models yet. Add some in Model services first';
+
+  @override
   String get promptAssistant_taskRouting => 'Task Routing';
 
   @override
@@ -16210,6 +16107,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get agentSettings_noModel =>
       'No chat model is available. Add a provider and its models in Integrations > Model services first.';
+
+  @override
+  String get agentSettings_providerModel => 'Provider / model';
+
+  @override
+  String get agentSettings_modelManagedInIntegrations =>
+      'Providers, API keys, and models are managed in Integrations > Model services.';
 
   @override
   String get agentSettings_pendingMatch => 'pending match';

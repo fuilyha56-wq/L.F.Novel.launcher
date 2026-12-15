@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import '../../../core/lfn/lfn_model_migration.dart';
 import '../../../core/storage/replication_queue_blob_store.dart';
 import '../../../core/utils/focused_inpaint_utils.dart';
 import '../image/image_params.dart';
@@ -148,7 +149,9 @@ abstract final class ReplicationTaskGenerationSnapshot {
     final ImageParams params;
     try {
       params = ImageParams.fromJson(
-        Map<String, dynamic>.from(snapshot['params'] as Map),
+        visibleGenerationSnapshot(
+          Map<String, dynamic>.from(snapshot['params'] as Map),
+        ),
       );
     } catch (error) {
       throw FormatException('Invalid queue generation snapshot', error);
@@ -194,7 +197,9 @@ abstract final class ReplicationTaskGenerationSnapshot {
         if (value is! PendingSnapshotBlob) QueueBlobRef.parse(value);
       }
       final params = ImageParams.fromJson(
-        Map<String, dynamic>.from(snapshot['params'] as Map),
+        visibleGenerationSnapshot(
+          Map<String, dynamic>.from(snapshot['params'] as Map),
+        ),
       );
       int count(String key) =>
           snapshot[key] is List ? (snapshot[key] as List).length : 0;
@@ -381,7 +386,9 @@ abstract final class ReplicationTaskGenerationSnapshot {
 
   static ImageParams _decode(Map<String, dynamic> snapshot) {
     final params = ImageParams.fromJson(
-      Map<String, dynamic>.from(snapshot['params'] as Map),
+      visibleGenerationSnapshot(
+        Map<String, dynamic>.from(snapshot['params'] as Map),
+      ),
     );
     final transient = snapshot['transient'] is Map
         ? Map<String, dynamic>.from(snapshot['transient'] as Map)

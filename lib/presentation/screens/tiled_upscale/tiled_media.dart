@@ -4,14 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
-import '../../../data/services/lfn/tiled/lfn_tiled_service.dart';
 import '../../themes/design_tokens.dart';
 import '../../widgets/common/horizontal_segmented_control.dart';
 import '../../widgets/common/image_detail/file_image_detail_data.dart';
 import '../../widgets/common/image_detail/image_detail_viewer.dart';
 import '../../widgets/common/image_picker_card/image_picker_card.dart';
 import '../../widgets/common/image_viewport_surface.dart';
-import '../../widgets/common/themed_confirm_dialog.dart';
 import '../generation/widgets/generation_param_sections.dart';
 import '../generation/widgets/generation_segmented_toggle.dart';
 import '../settings/widgets/settings_card.dart';
@@ -47,7 +45,8 @@ class TiledSourcePanel extends StatelessWidget {
             ImagePickerCard(
               key: const Key('lfn-tile-source'),
               label: t.tagLibrary_selectImage,
-              icon: Icons.upload_file_outlined,
+              icon: Icons.add_photo_alternate_outlined,
+              allowRemoteImages: false,
               centerHorizontalContent: true,
               height: 128,
               enableGlowEffect: false,
@@ -55,16 +54,11 @@ class TiledSourcePanel extends StatelessWidget {
               onImageSelected: (bytes, _, _) => drop(bytes),
               onError: (_) => onError(),
             )
-          else if (source.previewBytes != null)
+          else
             _Preview(
               file: null,
               bytes: source.previewBytes,
               label: t.img2img_sourceImage,
-            )
-          else
-            Text(
-              '${source.size.$1} × ${source.size.$2} · ${source.file!.uri.pathSegments.last}',
-              style: theme.textTheme.bodyMedium,
             ),
           Wrap(
             alignment: WrapAlignment.center,
@@ -99,13 +93,13 @@ class TiledSourcePanel extends StatelessWidget {
               ),
             ),
           ),
-          if (plan != null) ...[
+          if (source != null && plan != null) ...[
             Text(
-              '${plan.width} × ${plan.height}  →  ${plan.outputWidth} × ${plan.outputHeight}',
+              '${source.size.$1} × ${source.size.$2}  →  ${plan.outputWidth} × ${plan.outputHeight}',
               style: theme.textTheme.titleMedium,
             ),
             Text(
-              '${t.lfnTiledGrid}   ${plan.columns} × ${plan.rows} = ${plan.total}',
+              '${t.lfnTiledGrid}   ${plan.columns} × ${plan.rows} = ${plan.count}',
             ),
           ],
           Text(
@@ -121,20 +115,22 @@ class TiledSourcePanel extends StatelessWidget {
 }
 
 class TiledResult extends StatelessWidget {
-  const TiledResult({super.key, required this.path});
+  const TiledResult({super.key, required this.path, this.seed});
   final String path;
+  final int? seed;
 
   @override
   Widget build(BuildContext context) {
     final t = context.l10n;
     return SettingsCard(
       title: t.lfnTiledSaved,
-      icon: Icons.verified_outlined,
+      icon: Icons.photo_library_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DesignTokens.spacingXs,
         children: [
           _Preview(file: File(path), label: t.lfnTiledSaved),
+          if (seed != null) SelectableText('${t.generation_seed}: $seed'),
           SelectableText(path, style: Theme.of(context).textTheme.bodySmall),
           FilledButton.tonal(
             onPressed: () => ImageDetailViewer.show(
@@ -150,54 +146,73 @@ class TiledResult extends StatelessWidget {
   }
 }
 
-class _Preview extends StatelessWidget {
+class _Preview extends StatefulWidget {
   const _Preview({required this.file, required this.label, this.bytes});
   final File? file;
   final Uint8List? bytes;
   final String label;
 
   @override
-  Widget build(BuildContext context) {
-    final ImageProvider provider = file == null
-        ? MemoryImage(bytes!)
-        : FileImage(file!);
-    return SizedBox(
-      height: 264,
-      child: ImageViewportSurface(
-        child: Image(
-          image: ResizeImage(
-            provider,
-            width: 1024,
-            height: 1024,
-            policy: ResizeImagePolicy.fit,
+  State<_Preview> createState() => _PreviewState();
+}
+
+class _PreviewState extends State<_Preview> {
+  late Widget _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    _preview = _buildPreview();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Preview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.file?.path != widget.file?.path ||
+        !identical(oldWidget.bytes, widget.bytes) ||
+        oldWidget.label != widget.label) {
+      _preview = _buildPreview();
+    }
+  }
+
+  // Keep the bounded image subtree stable while controls and IME metrics change.
+  Widget _buildPreview() {
+    final ImageProvider provider = widget.file == null
+        ? MemoryImage(widget.bytes!)
+        : FileImage(widget.file!);
+    return RepaintBoundary(
+      child: SizedBox(
+        height: 264,
+        child: ImageViewportSurface(
+          child: Image(
+            image: ResizeImage(
+              provider,
+              width: 1024,
+              height: 1024,
+              policy: ResizeImagePolicy.fit,
+            ),
+            fit: BoxFit.contain,
+            semanticLabel: widget.label,
+            frameBuilder: (context, child, frame, synchronous) {
+              if (synchronous || frame != null) return child;
+              return Center(
+                child: SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(
+                    color: ImageViewportSurface.foreground,
+                    semanticsLabel: context.l10n.common_loading,
+                  ),
+                ),
+              );
+            },
+            errorBuilder: (context, _, _) =>
+                Center(child: Text(context.l10n.lfnTiledSourceError)),
           ),
-          fit: BoxFit.contain,
-          semanticLabel: label,
-          errorBuilder: (context, _, _) =>
-              Center(child: Text(context.l10n.lfnTiledSourceError)),
         ),
       ),
     );
   }
-}
 
-Future<bool> confirmTileEstimate(
-  BuildContext context,
-  LfnTileQuote quote,
-  LfnTilePlan plan,
-  String model,
-  String account,
-) {
-  final t = context.l10n;
-  return ThemedConfirmDialog.show(
-    context: context,
-    title: t.lfnTiledEstimate,
-    confirmText: t.lfnTiledConfirm,
-    content:
-        '$account · $model\n'
-        '${plan.outputWidth} × ${plan.outputHeight} · ${t.lfnTiledGrid} ${quote.requests}\n'
-        '${quote.totalAff} AFF · ${quote.anlas} Anlas\n'
-        '${t.lfnTiledPackage} ${quote.packageAff} AFF\n'
-        '${t.lfnTiledPersonal} ${quote.personalAff} AFF\n\n${t.lfnTiledApproval}',
-  );
+  @override
+  Widget build(BuildContext context) => _preview;
 }

@@ -11,6 +11,7 @@ import '../../core/services/interactive_work_gate.dart';
 import '../../core/shortcuts/default_shortcuts.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/localization_extension.dart';
+import '../adaptive/keyboard_viewport.dart';
 import '../adaptive/window_size_class.dart';
 import '../agent_chat/widgets/agent_question_notifications.dart';
 import '../../data/services/auth_provider.dart';
@@ -278,7 +279,10 @@ class _MainShellState extends ConsumerState<MainShell> {
                 node: _branchFocusScope(index),
                 child: AppBranchVisibility(
                   isVisible: isActive,
-                  child: TickerMode(enabled: isActive, child: child),
+                  child: TickerMode(
+                    enabled: isActive,
+                    child: RetainedViewport(active: isActive, child: child),
+                  ),
                 ),
               )
             : const SizedBox.shrink();
@@ -332,29 +336,28 @@ class _MainShellState extends ConsumerState<MainShell> {
       ),
     );
 
+    // Height-only changes must not rebuild either shell or its navigators.
+    // Desktop rail / dock can leave a mobile-width generation pane, too.
+    final desktop = KeyboardVisibilityScope(
+      child: DesktopShell(
+        navigationShell: widget.navigationShell,
+        content: shortcutEnabledContent,
+        panelOverlayKey: _panelOverlayKey,
+      ),
+    );
+    final mobile = MobileShell(
+      navigationShell: widget.navigationShell,
+      branchCanHandlePop: _branchCanHandlePop[currentIndex] ?? false,
+      content: shortcutEnabledContent,
+      panelOverlayKey: _panelOverlayKey,
+    );
     return AgentQuestionNotifications(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final mediaQuery = MediaQuery.of(context);
           final safeUsableWidth =
-              (constraints.maxWidth - mediaQuery.padding.horizontal)
-                  .clamp(0.0, double.infinity)
-                  .toDouble();
+              constraints.maxWidth - MediaQuery.paddingOf(context).horizontal;
           final sizeClass = WindowSizeClass.fromWidth(safeUsableWidth);
-          if (sizeClass.isExpandedOrWider) {
-            return DesktopShell(
-              navigationShell: widget.navigationShell,
-              content: shortcutEnabledContent,
-              panelOverlayKey: _panelOverlayKey,
-            );
-          }
-
-          return MobileShell(
-            navigationShell: widget.navigationShell,
-            branchCanHandlePop: _branchCanHandlePop[currentIndex] ?? false,
-            content: shortcutEnabledContent,
-            panelOverlayKey: _panelOverlayKey,
-          );
+          return sizeClass.isExpandedOrWider ? desktop : mobile;
         },
       ),
     );

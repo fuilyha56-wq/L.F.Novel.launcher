@@ -4,8 +4,6 @@ import '../../../core/constants/api_constants.dart';
 import '../../../core/enums/generation_effort.dart';
 import '../../../core/enums/image_model_mode.dart';
 import '../../../data/models/image/image_params.dart';
-import '../../../data/services/lfn/lfn_session.dart';
-import '../../providers/lfn_models.dart';
 import '../../providers/image_generation_provider.dart';
 import 'defined_agent_tool.dart';
 
@@ -24,51 +22,22 @@ class GenerationSettingsService {
     'variety_plus',
   ];
 
-  // Null denotes the native catalog. An LFN account with no current list has
-  // zero choices, never the native fallback. Only exact operation variants
-  // advertised for the current account may be selected.
-  Set<String>? _accountModels(ImageParams params) {
-    final session = _ref.read(lfnSessionProvider);
-    if (session == null) return null;
-    if (!session.isCurrent) return const <String>{};
-    final ids = currentLfnModelIds(_ref.read(lfnModelsProvider));
-    if (ids == null) return const <String>{};
-    final catalog = bindLfnModels(
-      session,
-      ids,
-      infill: params.action == ImageGenerationAction.infill,
-    );
-    return catalog.groups.expand(catalog.variants).toSet();
-  }
-
-  bool _isAvailable(String id, Set<String>? available) =>
-      id.isNotEmpty &&
-      !ImageModels.isExcludedModel(id) &&
-      (available == null || available.contains(id));
-
   Map<String, dynamic> settingsJson() {
     final params = _ref.read(generationParamsNotifierProvider);
-    final available = _accountModels(params);
-    final current = params.model;
-    final valid = _isAvailable(current, available);
     return {
-      'model': valid ? current : null,
-      'effort': valid ? ImageModels.effortOf(current)?.name : null,
+      'model': params.model,
+      'effort': ImageModels.effortOf(params.model)?.name,
       'model_mode': params.modelMode.name,
-      'model_mode_applies': valid && params.capabilities.hasFurryMode,
-      if (valid && params.usesFixedSettings)
-        'locked_by_effort': _fixedSettingFields,
+      'model_mode_applies': params.capabilities.hasFurryMode,
+      if (params.usesFixedSettings) 'locked_by_effort': _fixedSettingFields,
       'available_models': [
-        for (final id in available ?? ImageModels.allModels)
+        for (final id in ImageModels.allModels)
           {
             'id': id,
-            'name': generationModelLabel(id),
+            'name': ImageModels.modelDisplayNames[id] ?? id,
             if (ImageModels.effortOf(id) != null)
               'efforts': [
-                for (final effort in GenerationEffort.values)
-                  if (available == null ||
-                      available.contains(ImageModels.withEffort(id, effort)))
-                    effort.name,
+                for (final effort in GenerationEffort.values) effort.name,
               ],
           },
       ],
@@ -106,9 +75,60 @@ class GenerationSettingsService {
     final notifier = _ref.read(generationParamsNotifierProvider.notifier);
     final applied = <String, dynamic>{};
 
-    // 模型切换可能恢复采样设置；先校验并提交模型，再用显式字段覆盖。
-    final error = _applyModelSettings(args, notifier, applied);
-    if (error != null) return error;
+    // model 先应用（切换模型可能联动 steps/scale 默认值），随后显式字段覆盖。
+    // 支持友好别名（v5 / v4.5 curated / v3 等），解析失败时列出可选模型。
+    final model = (args['model'] as String?)?.trim();
+    String? resolvedModel;
+    if (model != null && model.isNotEmpty) {
+      resolvedModel = _resolveModelId(model);
+      if (resolvedModel == null) {
+        return agentToolError(
+          'unknown_model',
+          'Unknown model "$model". Available models: '
+              '${ImageModels.supportedModels.join(", ")}.',
+        );
+      }
+    }
+    final rawEffort = (args['effort'] as String?)?.trim();
+    final effort = GenerationEffort.tryParse(rawEffort);
+    if (rawEffort != null && rawEffort.isNotEmpty && effort == null) {
+      return agentToolError(
+        'unknown_effort',
+        'Unknown effort "$rawEffort". Use "medium" or "high".',
+      );
+    }
+    final targetModel =
+        resolvedModel ?? _ref.read(generationParamsNotifierProvider).model;
+    if (effort != null && ImageModels.effortOf(targetModel) == null) {
+      return agentToolError(
+        'effort_unavailable',
+        'Model $targetModel has no effort levels. Only '
+            '${ImageModels.animeDiffusionV5Full} supports medium/high.',
+      );
+    }
+    final rawModelMode = (args['model_mode'] as String?)?.trim();
+    final modelMode = rawModelMode == null || rawModelMode.isEmpty
+        ? null
+        : ImageModelMode.values.asNameMap()[rawModelMode];
+    if (rawModelMode != null && rawModelMode.isNotEmpty && modelMode == null) {
+      return agentToolError(
+        'unknown_model_mode',
+        'Unknown model_mode "$rawModelMode". Use "anime" or "furry".',
+      );
+    }
+
+    if (resolvedModel != null) {
+      notifier.updateModel(resolvedModel);
+      applied['model'] = resolvedModel;
+    }
+    if (effort != null) {
+      notifier.updateEffort(effort);
+      applied['effort'] = effort.name;
+    }
+    if (modelMode != null) {
+      notifier.updateModelMode(modelMode);
+      applied['model_mode'] = modelMode.name;
+    }
     final sampler = (args['sampler'] as String?)?.trim();
     if (sampler != null && sampler.isNotEmpty) {
       notifier.updateSampler(sampler);
@@ -169,7 +189,8 @@ class GenerationSettingsService {
             'get_generation_settings for valid field names.',
       );
     }
-    // 生成设置同步写入，趁账号与操作作用域尚未切换就读取本次结果。
+    // updateXxx 经 Future.microtask 写入 state，冲刷后再回读生效值。
+    await Future<void>.delayed(Duration.zero);
     return agentToolJsonResult({
       'ok': true,
       'applied': applied,
@@ -177,80 +198,9 @@ class GenerationSettingsService {
     });
   }
 
-  AgentToolResult? _applyModelSettings(
-    Map<String, dynamic> args,
-    GenerationParamsNotifier notifier,
-    Map<String, dynamic> applied,
-  ) {
-    final params = _ref.read(generationParamsNotifierProvider);
-    final available = _accountModels(params);
-    final hasModel = args.containsKey('model');
-    var target = params.model;
-    if (hasModel) {
-      final id = _resolveModelId(args['model'], available);
-      if (id == null) {
-        return agentToolError(
-          'unknown_model',
-          'Unknown model. Available models: '
-              '${(available ?? ImageModels.supportedModels).join(", ")}.',
-        );
-      }
-      target = id;
-    }
-    final rawEffort = (args['effort'] as String?)?.trim();
-    final effort = GenerationEffort.tryParse(rawEffort);
-    if (rawEffort != null && effort == null) {
-      return agentToolError(
-        'unknown_effort',
-        'Unknown effort "$rawEffort". Use "medium" or "high".',
-      );
-    }
-    final variant = effort == null
-        ? target
-        : ImageModels.withEffort(target, effort);
-    if ((effort != null || args.containsKey('model_mode')) &&
-        (!_isAvailable(target, available) ||
-            !_isAvailable(variant, available))) {
-      return agentToolError(
-        'model_unavailable',
-        'Use only an available model and effort from get_generation_settings.',
-      );
-    }
-    if (effort != null && ImageModels.effortOf(target) == null) {
-      return agentToolError(
-        'effort_unavailable',
-        'Model $target has no effort levels. Only '
-            '${ImageModels.animeDiffusionV5Full} supports medium/high.',
-      );
-    }
-    final rawModelMode = (args['model_mode'] as String?)?.trim();
-    final modelMode = ImageModelMode.values.asNameMap()[rawModelMode];
-    if (rawModelMode != null && modelMode == null) {
-      return agentToolError(
-        'unknown_model_mode',
-        'Unknown model_mode "$rawModelMode". Use "anime" or "furry".',
-      );
-    }
-
-    // 同时指定模型和 Effort 时只提交最终变体，避免监听者看到中间模型。
-    if (hasModel) {
-      notifier.updateModel(variant);
-      applied['model'] = variant;
-    } else if (effort != null) {
-      notifier.updateEffort(effort);
-    }
-    if (effort != null) applied['effort'] = effort.name;
-    if (modelMode != null) {
-      notifier.updateModelMode(modelMode);
-      applied['model_mode'] = modelMode.name;
-    }
-    return null;
-  }
-
-  /// 账号目录逐字匹配 ID；只有原生目录支持别名与显示名子串。
-  String? _resolveModelId(Object? input, Set<String>? available) {
-    if (input is! String || !_isAvailable(input, available)) return null;
-    if (available != null) return input;
+  /// 把用户/模型给出的模型称呼解析为确切模型 ID：
+  /// 精确 ID → 常见别名 → 显示名/ID 子串匹配。
+  String? _resolveModelId(String input) {
     final normalized = input.trim().toLowerCase();
     if (normalized.isEmpty) {
       return null;

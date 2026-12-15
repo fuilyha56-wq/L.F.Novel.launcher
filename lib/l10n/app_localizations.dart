@@ -758,14 +758,50 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledTitle.
   ///
   /// In en, this message translates to:
-  /// **'Tiled upscale'**
+  /// **'Local tiled upscale & redraw'**
   String get lfnTiledTitle;
 
-  /// No description provided for @lfnTiledSignIn.
+  /// No description provided for @localTileRedraw.
   ///
   /// In en, this message translates to:
-  /// **'Switch to a signed-in LFN account to upscale images.'**
-  String get lfnTiledSignIn;
+  /// **'Tiled redraw'**
+  String get localTileRedraw;
+
+  /// No description provided for @localTileRedrawStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start local redraw'**
+  String get localTileRedrawStart;
+
+  /// No description provided for @localTileRedrawPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose local SD 1.5 folder'**
+  String get localTileRedrawPick;
+
+  /// No description provided for @localTileRedrawHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an SD 1.5 ONNX folder containing tokenizer, text_encoder, unet, vae_encoder and vae_decoder. FP32 DDIM runs on this CPU and needs substantial RAM. Each prompt uses the first 75 CLIP tokens.'**
+  String get localTileRedrawHint;
+
+  /// No description provided for @localTileRedrawError.
+  ///
+  /// In en, this message translates to:
+  /// **'Local redraw failed. Check the SD 1.5 ONNX folder, model format and free RAM.'**
+  String get localTileRedrawError;
+
+  /// No description provided for @localTileSeedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the seed blank or enter an integer from 0 to 4294967295.'**
+  String get localTileSeedError;
+
+  /// No description provided for @localTileRedrawing.
+  ///
+  /// In en, this message translates to:
+  /// **'Redrawing tiles on this device'**
+  String get localTileRedrawing;
 
   /// No description provided for @lfnTiledScale.
   ///
@@ -782,271 +818,109 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledLayout.
   ///
   /// In en, this message translates to:
-  /// **'LFN renders each tile at 1024 × 1024, with up to 32 px of context on each side. Only the center is kept.'**
+  /// **'Tiles are upscaled and merged on this device, then saved as a new PNG. No sign-in or upload.'**
   String get lfnTiledLayout;
 
   /// No description provided for @lfnTiledSettings.
   ///
   /// In en, this message translates to:
-  /// **'Tile generation'**
+  /// **'Upscale settings'**
   String get lfnTiledSettings;
 
-  /// No description provided for @lfnTiledConcurrency.
+  /// No description provided for @localTileStart.
   ///
   /// In en, this message translates to:
-  /// **'Max parallel tiles'**
-  String get lfnTiledConcurrency;
+  /// **'Start local upscale'**
+  String get localTileStart;
 
-  /// No description provided for @lfnTiledSchedule.
+  /// No description provided for @localTileStrength.
   ///
   /// In en, this message translates to:
-  /// **'Native noise schedule. LFN may lower concurrency based on available capacity.'**
-  String get lfnTiledSchedule;
+  /// **'Enhancement strength'**
+  String get localTileStrength;
+
+  /// No description provided for @localTileBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in detail enhancement'**
+  String get localTileBuiltIn;
+
+  /// No description provided for @localTileChooseModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a local ONNX model'**
+  String get localTileChooseModel;
+
+  /// No description provided for @localTileModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the built-in algorithm or an RGB NCHW FP32 ONNX upscaler. At zero strength only bicubic interpolation is used.'**
+  String get localTileModelHint;
 
   /// No description provided for @lfnTiledSourceError.
   ///
   /// In en, this message translates to:
-  /// **'Choose a readable PNG, JPEG or WebP image with dimensions supported by the site.'**
+  /// **'Choose a readable, still PNG, JPEG or WebP image.'**
   String get lfnTiledSourceError;
-
-  /// No description provided for @lfnTiledGeometryError.
-  ///
-  /// In en, this message translates to:
-  /// **'The prepared image dimensions changed. Check the orientation and select the image again.'**
-  String get lfnTiledGeometryError;
 
   /// No description provided for @lfnTiledSizeError.
   ///
   /// In en, this message translates to:
-  /// **'The original exceeds the verification limit. Your task is saved. Retry delivery only; no need to generate again.'**
+  /// **'Source limit: 128 MiB, 33.55 megapixels, up to 16,384 pixels per side.'**
   String get lfnTiledSizeError;
 
   /// No description provided for @lfnTiledModelError.
   ///
   /// In en, this message translates to:
-  /// **'Select an available LFN image model.'**
+  /// **'The model could not run. Choose a compatible ONNX upscaler or use the built-in algorithm.'**
   String get lfnTiledModelError;
-
-  /// No description provided for @lfnTiledSeedError.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter an integer between −9007199254740991 and 9007199254740991, or leave blank.'**
-  String get lfnTiledSeedError;
-
-  /// No description provided for @lfnTiledCapacityError.
-  ///
-  /// In en, this message translates to:
-  /// **'No slots are available for this model and step count. Try again later.'**
-  String get lfnTiledCapacityError;
-
-  /// No description provided for @lfnTiledReview.
-  ///
-  /// In en, this message translates to:
-  /// **'Review cost'**
-  String get lfnTiledReview;
-
-  /// No description provided for @lfnTiledEstimate.
-  ///
-  /// In en, this message translates to:
-  /// **'Estimated charge'**
-  String get lfnTiledEstimate;
-
-  /// No description provided for @lfnTiledConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm and start'**
-  String get lfnTiledConfirm;
-
-  /// No description provided for @lfnTiledApproval.
-  ///
-  /// In en, this message translates to:
-  /// **'The source and prompts will be sent to LFN. This estimate uses current rates, not a locked price. Each tile is billed separately. Cancelling does not refund completed tiles.'**
-  String get lfnTiledApproval;
-
-  /// No description provided for @lfnTiledPersonal.
-  ///
-  /// In en, this message translates to:
-  /// **'Personal'**
-  String get lfnTiledPersonal;
-
-  /// No description provided for @lfnTiledPackage.
-  ///
-  /// In en, this message translates to:
-  /// **'Package'**
-  String get lfnTiledPackage;
-
-  /// No description provided for @lfnTiledBalanceError.
-  ///
-  /// In en, this message translates to:
-  /// **'Not enough AFF. No job was submitted.'**
-  String get lfnTiledBalanceError;
-
-  /// No description provided for @lfnTiledPricingError.
-  ///
-  /// In en, this message translates to:
-  /// **'The rate or balance could not be verified. Check the estimate again.'**
-  String get lfnTiledPricingError;
-
-  /// No description provided for @lfnTiledPriceChanged.
-  ///
-  /// In en, this message translates to:
-  /// **'The estimate changed before submission. Review it again.'**
-  String get lfnTiledPriceChanged;
-
-  /// No description provided for @lfnTiledUpload.
-  ///
-  /// In en, this message translates to:
-  /// **'Preparing source'**
-  String get lfnTiledUpload;
-
-  /// No description provided for @lfnTiledSubmitting.
-  ///
-  /// In en, this message translates to:
-  /// **'Submitting job'**
-  String get lfnTiledSubmitting;
-
-  /// No description provided for @lfnTiledQueued.
-  ///
-  /// In en, this message translates to:
-  /// **'Queued on LFN'**
-  String get lfnTiledQueued;
 
   /// No description provided for @lfnTiledRunning.
   ///
   /// In en, this message translates to:
-  /// **'Rendering tiles'**
+  /// **'Upscaling and merging on this device'**
   String get lfnTiledRunning;
-
-  /// No description provided for @lfnTiledFailedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed'**
-  String get lfnTiledFailedCount;
-
-  /// No description provided for @lfnTiledRetrying.
-  ///
-  /// In en, this message translates to:
-  /// **'Retrying'**
-  String get lfnTiledRetrying;
-
-  /// No description provided for @lfnTiledCancelling.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking cancellation'**
-  String get lfnTiledCancelling;
-
-  /// No description provided for @lfnTiledDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading original'**
-  String get lfnTiledDownload;
 
   /// No description provided for @lfnTiledSaving.
   ///
   /// In en, this message translates to:
-  /// **'Verifying and saving original'**
+  /// **'Saving PNG'**
   String get lfnTiledSaving;
-
-  /// No description provided for @lfnTiledAck.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirming delivery'**
-  String get lfnTiledAck;
 
   /// No description provided for @lfnTiledSaved.
   ///
   /// In en, this message translates to:
-  /// **'Verified original saved to your gallery'**
+  /// **'Saved to your local gallery'**
   String get lfnTiledSaved;
-
-  /// No description provided for @lfnTiledInterrupted.
-  ///
-  /// In en, this message translates to:
-  /// **'The job stopped. Check the progress before continuing.'**
-  String get lfnTiledInterrupted;
 
   /// No description provided for @lfnTiledCancelJob.
   ///
   /// In en, this message translates to:
-  /// **'Cancel job'**
+  /// **'Cancel task'**
   String get lfnTiledCancelJob;
 
   /// No description provided for @lfnTiledCancelled.
   ///
   /// In en, this message translates to:
-  /// **'Cancelled. Completed tiles may still be billed.'**
+  /// **'Cancelled. The source is unchanged.'**
   String get lfnTiledCancelled;
-
-  /// No description provided for @lfnTiledRecovery.
-  ///
-  /// In en, this message translates to:
-  /// **'Previous job'**
-  String get lfnTiledRecovery;
-
-  /// No description provided for @lfnTiledReattach.
-  ///
-  /// In en, this message translates to:
-  /// **'Reconnect'**
-  String get lfnTiledReattach;
-
-  /// No description provided for @lfnTiledResume.
-  ///
-  /// In en, this message translates to:
-  /// **'Review remaining tiles'**
-  String get lfnTiledResume;
-
-  /// No description provided for @lfnTiledRetrySave.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry delivery only'**
-  String get lfnTiledRetrySave;
-
-  /// No description provided for @lfnTiledForget.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove local record'**
-  String get lfnTiledForget;
-
-  /// No description provided for @lfnTiledForgetWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Removing this record deletes any local copy awaiting verification and ends recovery on this device. It does not stop the server or cancel charges. A new job will be billed separately.'**
-  String get lfnTiledForgetWarning;
-
-  /// No description provided for @lfnTiledWindow.
-  ///
-  /// In en, this message translates to:
-  /// **'Recovery is time-limited, normally 3 minutes from submission. Reconnecting does not submit a new job.'**
-  String get lfnTiledWindow;
-
-  /// No description provided for @lfnTiledExpired.
-  ///
-  /// In en, this message translates to:
-  /// **'The server no longer has this job or source. Check the gallery and billing history before starting over.'**
-  String get lfnTiledExpired;
-
-  /// No description provided for @lfnTiledUncertain.
-  ///
-  /// In en, this message translates to:
-  /// **'Status unknown. Reconnect to check the same job before submitting another.'**
-  String get lfnTiledUncertain;
 
   /// No description provided for @lfnTiledSaveError.
   ///
   /// In en, this message translates to:
-  /// **'Delivery is incomplete. Check the gallery folder and retry delivery without regenerating.'**
+  /// **'Check the gallery folder permissions and available disk space.'**
   String get lfnTiledSaveError;
 
   /// No description provided for @lfnTiledBusy.
   ///
   /// In en, this message translates to:
-  /// **'An LFN upscale is already active. Refresh to see its status.'**
+  /// **'Another local upscale is running.'**
   String get lfnTiledBusy;
 
   /// No description provided for @lfnTiledError.
   ///
   /// In en, this message translates to:
-  /// **'The operation failed. Check your connection and retry.'**
+  /// **'Local upscale failed. Check the source or try a smaller scale.'**
   String get lfnTiledError;
 
   /// No description provided for @lfnAgentDraftLimit.
@@ -1061,101 +935,29 @@ abstract class AppLocalizations {
   /// **'Image preparation failed. Your draft is still here.'**
   String get lfnAgentPrepareFailed;
 
-  /// No description provided for @lfnAgentModelSearch.
-  ///
-  /// In en, this message translates to:
-  /// **'Search by model name or ID'**
-  String get lfnAgentModelSearch;
-
-  /// No description provided for @lfnAgentModelHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage bindings under Integrations → Model services.'**
-  String get lfnAgentModelHelp;
-
-  /// No description provided for @lfnAgentRouting.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick a model for each task. Manage task bindings under Model services.'**
-  String get lfnAgentRouting;
-
-  /// No description provided for @lfnAgentBindTasks.
-  ///
-  /// In en, this message translates to:
-  /// **'Assign this service to tasks'**
-  String get lfnAgentBindTasks;
-
-  /// No description provided for @lfnAgentBindHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a task, then a model. Only that task’s binding changes.'**
-  String get lfnAgentBindHelp;
-
-  /// No description provided for @lfnAgentBindModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Assign model'**
-  String get lfnAgentBindModel;
-
-  /// No description provided for @lfnAgentBindFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not save this binding. Check the current service and try again.'**
-  String get lfnAgentBindFailed;
-
-  /// No description provided for @lfnAgentBindDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Task binding saved.'**
-  String get lfnAgentBindDone;
-
   /// No description provided for @lfnAgentTiled.
   ///
   /// In en, this message translates to:
-  /// **'LFN tiled upscale'**
+  /// **'Local tiled upscale'**
   String get lfnAgentTiled;
 
   /// No description provided for @lfnAgentUpload.
   ///
   /// In en, this message translates to:
-  /// **'Upload this original to LFN for a tiled redraw and save the verified result in your local gallery? Cancellation may still incur charges for work already done.'**
+  /// **'Upscale this image on this device and save a new PNG in the local gallery?'**
   String get lfnAgentUpload;
 
   /// No description provided for @lfnAgentRequests.
   ///
   /// In en, this message translates to:
-  /// **'Tile requests'**
+  /// **'Tiles'**
   String get lfnAgentRequests;
-
-  /// No description provided for @lfnAgentCharge.
-  ///
-  /// In en, this message translates to:
-  /// **'Estimated total'**
-  String get lfnAgentCharge;
-
-  /// No description provided for @lfnAgentPackage.
-  ///
-  /// In en, this message translates to:
-  /// **'Package'**
-  String get lfnAgentPackage;
-
-  /// No description provided for @lfnAgentPersonal.
-  ///
-  /// In en, this message translates to:
-  /// **'Personal'**
-  String get lfnAgentPersonal;
 
   /// No description provided for @lfnAgentApprove.
   ///
   /// In en, this message translates to:
   /// **'Approve once'**
   String get lfnAgentApprove;
-
-  /// No description provided for @lfnAgentNoBinding.
-  ///
-  /// In en, this message translates to:
-  /// **'No model is bound. Open Model services, select an enabled service and choose Assign this service to tasks.'**
-  String get lfnAgentNoBinding;
 
   /// No description provided for @lfnCreatorTitle.
   ///
@@ -15319,6 +15121,24 @@ abstract class AppLocalizations {
   /// **'Connection failed: {error}'**
   String promptAssistant_webAccessTestFailed(Object error);
 
+  /// No description provided for @promptAssistant_taskRoutingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bind optimize, translate, reverse prompt, and character replacement to different providers and models'**
+  String get promptAssistant_taskRoutingSubtitle;
+
+  /// No description provided for @promptAssistant_provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider'**
+  String get promptAssistant_provider;
+
+  /// No description provided for @promptAssistant_noModelsPullFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'No models yet. Add some in Model services first'**
+  String get promptAssistant_noModelsPullFirst;
+
   /// No description provided for @promptAssistant_taskRouting.
   ///
   /// In en, this message translates to:
@@ -28069,6 +27889,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No chat model is available. Add a provider and its models in Integrations > Model services first.'**
   String get agentSettings_noModel;
+
+  /// No description provided for @agentSettings_providerModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider / model'**
+  String get agentSettings_providerModel;
+
+  /// No description provided for @agentSettings_modelManagedInIntegrations.
+  ///
+  /// In en, this message translates to:
+  /// **'Providers, API keys, and models are managed in Integrations > Model services.'**
+  String get agentSettings_modelManagedInIntegrations;
 
   /// No description provided for @agentSettings_pendingMatch.
   ///

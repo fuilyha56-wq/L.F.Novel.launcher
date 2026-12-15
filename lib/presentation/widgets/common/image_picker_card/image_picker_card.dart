@@ -57,6 +57,7 @@ class ImagePickerCard extends StatefulWidget {
 
   /// 是否启用拖拽上传
   final bool enableDragDrop;
+  final bool allowRemoteImages;
 
   /// 紧凑横排时将图标与文案作为一个整体居中。
   final bool centerHorizontalContent;
@@ -102,6 +103,7 @@ class ImagePickerCard extends StatefulWidget {
     this.height = 100,
     this.enableGlowEffect = true,
     this.enableDragDrop = true,
+    this.allowRemoteImages = true,
     this.centerHorizontalContent = false,
     this.selectedImage,
     this.selectedPath,
@@ -410,14 +412,16 @@ class _ImagePickerCardState extends State<ImagePickerCard> {
 
   /// 包装拖拽支持
   Widget _wrapWithDropRegion(Widget child) {
+    final policy = CardDropPolicy(
+      allowMultiple: widget.allowMultiple,
+      allowRemoteImages: widget.allowRemoteImages,
+    );
     return DropRegion(
       formats: cardDropFormats,
       hitTestBehavior: HitTestBehavior.opaque,
       onDropOver: (event) {
         if (event.session.allowedOperations.contains(DropOperation.copy) &&
-            CardDropPolicy(
-              allowMultiple: widget.allowMultiple,
-            ).accepts(event.session.items)) {
+            policy.accepts(event.session.items)) {
           if (!_isDragOver) {
             setState(() => _isDragOver = true);
           }
@@ -449,7 +453,10 @@ class _ImagePickerCardState extends State<ImagePickerCard> {
       resources = await readCardDrop(
         context,
         event.session.items,
-        policy: CardDropPolicy(allowMultiple: widget.allowMultiple),
+        policy: CardDropPolicy(
+          allowMultiple: widget.allowMultiple,
+          allowRemoteImages: widget.allowRemoteImages,
+        ),
       );
     } catch (error) {
       if (!mounted) return;

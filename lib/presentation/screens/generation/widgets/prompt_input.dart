@@ -255,40 +255,39 @@ class _FullPromptInput extends StatelessWidget {
                 )
               : null,
         );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (viewData.isMaximized &&
-            (useMobileWorkbench || constraints.maxWidth < 600)) {
-          return PromptInputToolbar(
+    final mobile = viewData.isMaximized
+        ? PromptInputToolbar(
             controller: controller,
             commands: commands,
             viewData: viewData,
             mobileFullscreen: true,
             mobileEditor: editor,
             mobileFooter: buildFooter(),
-          );
-        }
-        return Column(
-          mainAxisSize: viewData.autoGrow ? MainAxisSize.min : MainAxisSize.max,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: constraints.maxWidth,
-              child: PromptInputToolbar(
-                controller: controller,
-                commands: commands,
-                viewData: viewData,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Flexible(
-              fit: viewData.autoGrow ? FlexFit.loose : FlexFit.tight,
-              child: editor,
-            ),
-            buildFooter(includeBottomActions: true),
-          ],
-        );
-      },
+          )
+        : null;
+    if (useMobileWorkbench && mobile != null) return mobile;
+
+    final standard = Column(
+      mainAxisSize: viewData.autoGrow ? MainAxisSize.min : MainAxisSize.max,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PromptInputToolbar(
+          controller: controller,
+          commands: commands,
+          viewData: viewData,
+        ),
+        const SizedBox(height: 8),
+        Flexible(
+          fit: viewData.autoGrow ? FlexFit.loose : FlexFit.tight,
+          child: editor,
+        ),
+        buildFooter(includeBottomActions: true),
+      ],
+    );
+    if (mobile == null) return standard;
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.maxWidth < 600 ? mobile : standard,
     );
   }
 }
@@ -396,17 +395,72 @@ class _CompactPromptInput extends StatelessWidget {
   final PromptInputViewData viewData;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final negative = controller.isNegativeMode;
-
-      final showModeSwitch = constraints.maxHeight >= 180;
-      final footerHeight = PromptFooterStyle.height(
-        context,
-      ).clamp(kMinInteractiveDimension, double.infinity);
-      final minimumHeight =
-          PromptInputEditor.minimumHeight(context) + footerHeight + 4;
-      return SingleChildScrollView(
+  Widget build(BuildContext context) {
+    final negative = controller.isNegativeMode;
+    final footerHeight = PromptFooterStyle.height(
+      context,
+    ).clamp(kMinInteractiveDimension, double.infinity);
+    final minimumHeight =
+        PromptInputEditor.minimumHeight(context) + footerHeight + 4;
+    final modeSwitch = ListenableBuilder(
+      listenable: Listenable.merge([
+        controller.promptController,
+        controller.negativeController,
+      ]),
+      builder: (context, _) => _CompactPromptModeSwitch(
+        negative: negative,
+        positiveCount: controller.promptCount,
+        negativeCount: controller.negativePromptCount,
+        onChanged: commands.setNegativeMode,
+      ),
+    );
+    final editor = Expanded(
+      child: PromptInputEditor(
+        key: editorKey,
+        controller: controller,
+        commands: commands,
+        viewData: viewData,
+        compact: true,
+      ),
+    );
+    final footer = PromptInputFooter(
+      target: negative
+          ? PromptTokenCountTarget.negative
+          : PromptTokenCountTarget.positive,
+      topPadding: 4,
+      assistant: assistant,
+      leading: Row(
+        key: const ValueKey('generation_prompt_compact_actions'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if ((negative
+                  ? controller.negativeController
+                  : controller.promptController)
+              .text
+              .isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.clear, size: 20),
+              tooltip: context.l10n.common_clear,
+              onPressed: negative
+                  ? commands.clearNegativePrompt
+                  : commands.clearPrompt,
+            ),
+        ],
+      ),
+      trailing: viewData.showMaximizeButton
+          ? IconButton(
+              constraints: const BoxConstraints.tightFor(
+                width: kMinInteractiveDimension,
+                height: kMinInteractiveDimension,
+              ),
+              icon: const Icon(Icons.fullscreen),
+              tooltip: context.l10n.tooltip_fullscreenEdit,
+              onPressed: commands.toggleMaximize,
+            )
+          : null,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
         key: const ValueKey('generation_prompt_compact_scroll'),
         primary: false,
         child: SizedBox(
@@ -414,71 +468,16 @@ class _CompactPromptInput extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (showModeSwitch) ...[
-                ListenableBuilder(
-                  listenable: Listenable.merge([
-                    controller.promptController,
-                    controller.negativeController,
-                  ]),
-                  builder: (context, _) => _CompactPromptModeSwitch(
-                    negative: negative,
-                    positiveCount: controller.promptCount,
-                    negativeCount: controller.negativePromptCount,
-                    onChanged: commands.setNegativeMode,
-                  ),
-                ),
+              if (constraints.maxHeight >= 180) ...[
+                modeSwitch,
                 const SizedBox(height: 6),
               ],
-              Expanded(
-                child: PromptInputEditor(
-                  key: editorKey,
-                  controller: controller,
-                  commands: commands,
-                  viewData: viewData,
-                  compact: true,
-                ),
-              ),
-
-              PromptInputFooter(
-                target: negative
-                    ? PromptTokenCountTarget.negative
-                    : PromptTokenCountTarget.positive,
-                topPadding: 4,
-                assistant: assistant,
-                leading: Row(
-                  key: const ValueKey('generation_prompt_compact_actions'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if ((negative
-                            ? controller.negativeController
-                            : controller.promptController)
-                        .text
-                        .isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.clear, size: 20),
-                        tooltip: context.l10n.common_clear,
-                        onPressed: negative
-                            ? commands.clearNegativePrompt
-                            : commands.clearPrompt,
-                      ),
-                  ],
-                ),
-                trailing: viewData.showMaximizeButton
-                    ? IconButton(
-                        constraints: const BoxConstraints.tightFor(
-                          width: kMinInteractiveDimension,
-                          height: kMinInteractiveDimension,
-                        ),
-                        icon: const Icon(Icons.fullscreen),
-                        tooltip: context.l10n.tooltip_fullscreenEdit,
-                        onPressed: commands.toggleMaximize,
-                      )
-                    : null,
-              ),
+              editor,
+              footer,
             ],
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }

@@ -11,7 +11,6 @@ import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../prompt_assistant/services/prompt_assistant_api_client.dart';
 import '../../prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
 import '../../prompt_assistant/services/prompt_assistant_service.dart';
-import 'bound_text_models.dart';
 import 'defined_agent_tool.dart';
 import 'generation_workspace_path_resolver.dart';
 import 'agent_resource_resolver.dart';
@@ -33,11 +32,21 @@ class GenerationInterrogationService {
     required AgentSettings settings,
     required PromptAssistantConfigState promptAssistant,
   }) {
-    return BoundTextModels.selectedChatProvider(
-          promptAssistant,
-          settings.chat.modelReference,
-        )?.allowImageInput ==
-        true;
+    final reference = settings.chat.modelReference;
+    if (!reference.isConfigured) return false;
+    final provider = promptAssistant.providers
+        .where((item) => item.id == reference.providerId && item.enabled)
+        .firstOrNull;
+    if (provider == null || !provider.allowImageInput) return false;
+    return promptAssistant
+        .modelsForProviderTask(
+          providerId: reference.providerId,
+          taskType: AssistantTaskType.chat,
+        )
+        .any(
+          (model) =>
+              !model.isPlaceholder && model.name == reference.model.trim(),
+        );
   }
 
   Future<AgentToolResult> interrogate(
@@ -82,11 +91,14 @@ class GenerationInterrogationService {
     final config = _ref.read(promptAssistantConfigProvider);
     final agentSettings = _ref.read(agentSettingsProvider).settings;
     final modelReference = agentSettings.chat.modelReference;
-    final chatProvider = BoundTextModels.selectedChatProvider(
-      config,
-      modelReference,
+    final chatProviderId = modelReference.providerId;
+    final chatProvider = config.providers
+        .where((p) => p.id == chatProviderId && p.enabled)
+        .firstOrNull;
+    final chatCapable = agentChatSupportsImage(
+      settings: agentSettings,
+      promptAssistant: config,
     );
-    final chatCapable = chatProvider?.allowImageInput == true;
     final reverseProviderId = config.routing.providerIdFor(
       AssistantTaskType.reverse,
     );
@@ -250,7 +262,7 @@ class GenerationInterrogationService {
         request: PromptAssistantRequest(
           sessionId: sessionId,
           provider: provider,
-          model: modelReference.model.trim(),
+          model: modelReference.model,
           systemPrompt:
               'Reverse-engineer the image as a NovelAI prompt. Strictly '
               'output one single-line English comma-separated prompt. Do '

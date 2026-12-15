@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../agent_chat/services/bound_text_models.dart';
+import '../../../widgets/common/provider_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/extensions/list_sort_extensions.dart';
@@ -97,8 +97,8 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
         SettingsCard(
           key: const ValueKey('prompt-assistant-routing-section'),
           title: context.l10n.promptAssistant_taskRouting,
-          description: context.l10n.lfnAgentRouting,
-          child: _buildRouting(context, state, notifier, ref),
+          description: context.l10n.promptAssistant_taskRoutingSubtitle,
+          child: _buildRouting(context, state, notifier),
         ),
         const SizedBox(height: 16),
         SettingsCard(
@@ -114,8 +114,16 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
     BuildContext context,
     PromptAssistantConfigState state,
     PromptAssistantConfigNotifier notifier,
-    WidgetRef ref,
   ) {
+    final providerItems = state.providers
+        .map(
+          (p) => DropdownMenuItem(
+            value: p.id,
+            child: ProviderNameLabel(provider: p),
+          ),
+        )
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -130,7 +138,7 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
                     state: state,
                     notifier: notifier,
                     taskType: taskType,
-                    ref: ref,
+                    providerItems: providerItems,
                   ),
                 )
                 .toList();
@@ -169,22 +177,17 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
     required PromptAssistantConfigState state,
     required PromptAssistantConfigNotifier notifier,
     required AssistantTaskType taskType,
-    required WidgetRef ref,
+    required List<DropdownMenuItem<String>> providerItems,
   }) {
-    final catalog = BoundTextModels.forTask(state, taskType);
-    final provider = catalog.provider;
-    final providerId = provider?.id ?? '';
+    final providerId = state.routing.providerIdFor(taskType);
     final modelName = state.routing.modelFor(taskType);
-    final models = catalog.models;
-    bool valid(String model) {
-      if (!context.mounted || !ref.context.mounted) return false;
-      final current = ref.read(promptAssistantConfigProvider);
-      return current.routing.modelFor(taskType) == modelName &&
-          current.routing.providerIdFor(taskType) ==
-              state.routing.providerIdFor(taskType) &&
-          BoundTextModels.forTask(current, taskType).accepts(providerId, model);
-    }
-
+    final models = state.modelsForProviderTask(
+      providerId: providerId,
+      taskType: taskType,
+    );
+    final provider = state.providers
+        .where((provider) => provider.id == providerId)
+        .firstOrNull;
     final modelOptions =
         models
             .map(
@@ -194,15 +197,22 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
                 value: model.name,
                 title: _modelLabel(provider, model),
                 tooltip: model.name,
-                searchTerms: [model.name],
+                searchTerms: [providerId, model.name],
               ),
             )
             .toList()
           ..sortByKey((option) => option.title.toLowerCase());
+    final hasRealModel = models.any(
+      (m) => m.name.trim().isNotEmpty && m.name.trim() != 'default-model',
+    );
     final useCurrentModel =
-        state.routing.providerIdFor(taskType) == providerId &&
-        catalog.accepts(providerId, modelName);
-    final modelValue = useCurrentModel ? modelName : null;
+        models.any((m) => m.name == modelName) &&
+        !(modelName.trim() == 'default-model' && hasRealModel);
+    final modelValue = useCurrentModel
+        ? modelName
+        : models.isNotEmpty
+        ? models.first.name
+        : null;
 
     return _buildTaskRouteCard(
       context: context,
@@ -215,16 +225,12 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
         value: useCurrentModel
             ? state.routing.thinkingFor(taskType)
             : AssistantThinkingLevel.automatic,
-        onChanged: (level) async {
-          if (modelValue != null && valid(modelValue)) {
-            await notifier.setTaskThinkingLevel(
-              taskType,
-              providerId,
-              modelValue,
-              level,
-            );
-          }
-        },
+        onChanged: (level) => notifier.setTaskThinkingLevel(
+          taskType,
+          providerId,
+          modelValue!,
+          level,
+        ),
         onConfigure: provider == null || modelValue == null
             ? null
             : () => showEditModelForm(
@@ -233,20 +239,48 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
                 models.firstWhere((m) => m.name == modelValue),
               ),
       ),
+      providerValue: providerItems.any((item) => item.value == providerId)
+          ? providerId
+          : null,
+      providerItems: providerItems,
+      onProviderChanged: (value) {
+        if (value == null) return;
+        final providerModels = state.modelsForProviderTask(
+          providerId: value,
+          taskType: taskType,
+        );
+        final firstModel = providerModels.isNotEmpty
+            ? providerModels.first
+            : ModelConfig(
+                providerId: value,
+                name: 'default-model',
+                displayName: 'default-model',
+                forTask: taskType,
+              );
+        unawaited(notifier.upsertModel(firstModel.copyWith(forTask: taskType)));
+        notifier.setRouting(
+          state.routing.copyWithTask(
+            taskType: taskType,
+            providerId: value,
+            model: firstModel.name,
+          ),
+        );
+      },
       modelValue: modelValue,
       modelOptions: modelOptions,
       onModelChanged: modelOptions.isEmpty
           ? null
           : (value) {
-              if (value == null || !valid(value)) return;
-              final current = ref.read(promptAssistantConfigProvider);
-              unawaited(
-                notifier.setRouting(
-                  current.routing.copyWithTask(
-                    taskType: taskType,
-                    providerId: providerId,
-                    model: value,
-                  ),
+              if (value == null) return;
+              final selectedModel = models.firstWhere(
+                (model) => model.name == value,
+              );
+              unawaited(notifier.upsertModel(selectedModel));
+              notifier.setRouting(
+                state.routing.copyWithTask(
+                  taskType: taskType,
+                  providerId: providerId,
+                  model: value,
                 ),
               );
             },
@@ -258,6 +292,9 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
     required String title,
     required String modelPickerKeyPrefix,
     required Widget thinkingField,
+    required String? providerValue,
+    required List<DropdownMenuItem<String>> providerItems,
+    required ValueChanged<String?> onProviderChanged,
     required String? modelValue,
     required List<ModelPickerOption<String>> modelOptions,
     required ValueChanged<String?>? onModelChanged,
@@ -278,16 +315,27 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: providerValue,
+            isExpanded: true,
+            items: providerItems,
+            onChanged: onProviderChanged,
+            decoration: InputDecoration(
+              labelText: context.l10n.promptAssistant_provider,
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 8),
           SearchableModelPickerField<String>(
             keyPrefix: modelPickerKeyPrefix,
             pickerTitle: context.l10n.agentChat_modelPickerTitle,
             searchLabel: context.l10n.agentChat_searchModels,
-            searchHint: context.l10n.lfnAgentModelSearch,
+            searchHint: context.l10n.agentChat_searchModelsHint,
             clearSearchTooltip: context.l10n.agentChat_clearModelSearch,
             emptyMessage: context.l10n.agentChat_noModelResults,
             options: modelOptions,
             selectedId: modelValue,
-            emptyLabel: context.l10n.agentChat_noModel,
+            emptyLabel: context.l10n.promptAssistant_noModelsPullFirst,
             enabled: onModelChanged != null,
             onSelected: (value) => onModelChanged?.call(value),
             decoration: InputDecoration(
@@ -296,7 +344,6 @@ class PromptAssistantSettingsSection extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
-          if (modelOptions.isEmpty) Text(context.l10n.lfnAgentNoBinding),
           thinkingField,
         ],
       ),

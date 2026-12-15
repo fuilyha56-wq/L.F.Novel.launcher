@@ -341,10 +341,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnArtifactsBusy => '正在处理这张图片，请稍候。';
 
   @override
-  String get lfnTiledTitle => '分块超分';
+  String get lfnTiledTitle => '本地分块超分与重绘';
 
   @override
-  String get lfnTiledSignIn => '请切换到已登录的 LFN 账号使用分块超分。';
+  String get localTileRedraw => '分块重绘';
+
+  @override
+  String get localTileRedrawStart => '开始本地重绘';
+
+  @override
+  String get localTileRedrawPick => '选择本地 SD 1.5 模型目录';
+
+  @override
+  String get localTileRedrawHint =>
+      '选择 SD 1.5 的 ONNX 目录，需包含 tokenizer、text_encoder、unet、vae_encoder 和 vae_decoder。使用 FP32 和 DDIM，在本机 CPU 上运行，内存需求较高。正负提示词各取前 75 个 CLIP 词元。';
+
+  @override
+  String get localTileRedrawError => '本地重绘失败。请检查 SD 1.5 ONNX 模型目录、格式和可用内存。';
+
+  @override
+  String get localTileSeedError => '种子请留空或输入 0 至 4294967295 的整数。';
+
+  @override
+  String get localTileRedrawing => '正在本机重绘分块';
 
   @override
   String get lfnTiledScale => '放大倍率';
@@ -353,143 +372,59 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnTiledGrid => '分块数';
 
   @override
-  String get lfnTiledLayout =>
-      'LFN 按 1024 × 1024 逐块绘制，每侧最多参考 32 像素的相邻内容，拼接时只保留核心区域。';
+  String get lfnTiledLayout => '在本机分块放大并拼合，另存为 PNG。无需登录，不上传图片。';
 
   @override
-  String get lfnTiledSettings => '分块绘制';
+  String get lfnTiledSettings => '超分设置';
 
   @override
-  String get lfnTiledConcurrency => '并发上限';
+  String get localTileStart => '开始本地超分';
 
   @override
-  String get lfnTiledSchedule => '噪声计划固定为 native。实际并发会按 LFN 当前容量下调。';
+  String get localTileStrength => '增强强度';
 
   @override
-  String get lfnTiledSourceError => '请选择能正常读取且尺寸符合站点要求的 PNG、JPEG 或 WebP 图片。';
+  String get localTileBuiltIn => '内置细节增强';
 
   @override
-  String get lfnTiledGeometryError => '服务端识别的尺寸有变化，请检查图片方向并重新选择。';
+  String get localTileChooseModel => '选择本地 ONNX 模型';
 
   @override
-  String get lfnTiledSizeError => '原件超出验签上限，已保留任务。请仅重试交付，无需重新绘制。';
+  String get localTileModelHint =>
+      '可直接使用内置算法，或选择 RGB、NCHW、FP32 格式的 ONNX 超分模型。强度为 0 时仅使用双三次插值。';
 
   @override
-  String get lfnTiledModelError => '请选择当前账号可用的 LFN 图像模型。';
+  String get lfnTiledSourceError => '请选择可读取的 PNG、JPEG 或 WebP 静态图片。';
 
   @override
-  String get lfnTiledSeedError =>
-      '请输入 −9007199254740991 至 9007199254740991 的整数，或留空。';
+  String get lfnTiledSizeError => '源图上限：128 MiB、3355 万像素，单边不超过 16384 像素。';
 
   @override
-  String get lfnTiledCapacityError => '当前模型和步数暂无可用容量，请稍后重试。';
+  String get lfnTiledModelError => '模型读取或推理失败。请选择兼容的本地 ONNX 超分模型，或使用内置算法。';
 
   @override
-  String get lfnTiledReview => '查看费用';
+  String get lfnTiledRunning => '正在本机放大并拼合';
 
   @override
-  String get lfnTiledEstimate => '预计费用';
+  String get lfnTiledSaving => '正在保存 PNG';
 
   @override
-  String get lfnTiledConfirm => '确认并开始';
-
-  @override
-  String get lfnTiledApproval =>
-      '源图和提示词将发送至 LFN。此为当前费率估算，不锁价。每块单独计费，取消后已完成的分块仍会计费。';
-
-  @override
-  String get lfnTiledPersonal => '个人余额';
-
-  @override
-  String get lfnTiledPackage => '图包抵扣';
-
-  @override
-  String get lfnTiledBalanceError => 'AFF 余额不足，未提交任务。';
-
-  @override
-  String get lfnTiledPricingError => '费率或余额尚未核实，请重新查看费用。';
-
-  @override
-  String get lfnTiledPriceChanged => '提交前费用估算已变化，请重新确认。';
-
-  @override
-  String get lfnTiledUpload => '正在准备源图';
-
-  @override
-  String get lfnTiledSubmitting => '正在提交任务';
-
-  @override
-  String get lfnTiledQueued => '正在 LFN 排队';
-
-  @override
-  String get lfnTiledRunning => '正在绘制分块';
-
-  @override
-  String get lfnTiledFailedCount => '失败';
-
-  @override
-  String get lfnTiledRetrying => '重试中';
-
-  @override
-  String get lfnTiledCancelling => '正在确认取消结果';
-
-  @override
-  String get lfnTiledDownload => '正在下载原件';
-
-  @override
-  String get lfnTiledSaving => '正在验签并保存原件';
-
-  @override
-  String get lfnTiledAck => '正在确认交付';
-
-  @override
-  String get lfnTiledSaved => '已验签并保存原件到本地画廊';
-
-  @override
-  String get lfnTiledInterrupted => '任务已中断，请核对进度后再续作。';
+  String get lfnTiledSaved => '已保存到本地画廊';
 
   @override
   String get lfnTiledCancelJob => '取消任务';
 
   @override
-  String get lfnTiledCancelled => '任务已取消，已完成的分块仍可能计费。';
+  String get lfnTiledCancelled => '任务已取消，源图未变更。';
 
   @override
-  String get lfnTiledRecovery => '上次任务';
+  String get lfnTiledSaveError => '保存失败，请检查本地画廊目录权限和剩余空间。';
 
   @override
-  String get lfnTiledReattach => '重新连接';
+  String get lfnTiledBusy => '本机已有分块任务在运行。';
 
   @override
-  String get lfnTiledResume => '核对剩余分块并续作';
-
-  @override
-  String get lfnTiledRetrySave => '仅重试交付';
-
-  @override
-  String get lfnTiledForget => '移除本机记录';
-
-  @override
-  String get lfnTiledForgetWarning =>
-      '移除记录将清除本机待验签副本并失去恢复入口。这不会停止服务端任务或取消扣费，重新提交会另行计费。';
-
-  @override
-  String get lfnTiledWindow => '恢复窗口通常从提交起算 3 分钟。重新连接不会创建新任务。';
-
-  @override
-  String get lfnTiledExpired => '服务端任务或源图已失效，请检查画廊和账单后再开始新任务。';
-
-  @override
-  String get lfnTiledUncertain => '任务状态尚未确认，请先重连核对，避免重复计费。';
-
-  @override
-  String get lfnTiledSaveError => '原件交付未完成，请检查画廊目录后仅重试交付，无需重新绘制。';
-
-  @override
-  String get lfnTiledBusy => '已有分块任务在处理，请刷新查看状态。';
-
-  @override
-  String get lfnTiledError => '操作失败，请检查连接后重试。';
+  String get lfnTiledError => '本地超分失败，请检查源图或降低倍率。';
 
   @override
   String get lfnAgentDraftLimit => '每条草稿的图片总量上限为 64 MiB。';
@@ -498,53 +433,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAgentPrepareFailed => '图片准备失败，草稿已保留。';
 
   @override
-  String get lfnAgentModelSearch => '搜索模型名称或 ID';
+  String get lfnAgentTiled => '本地分块超分';
 
   @override
-  String get lfnAgentModelHelp => '在「集成 → 模型服务」中管理绑定。';
+  String get lfnAgentUpload => '在本机放大这张图片，并将新 PNG 保存到本地画廊？';
 
   @override
-  String get lfnAgentRouting => '为各任务选择模型。在「模型服务」中管理任务绑定。';
-
-  @override
-  String get lfnAgentBindTasks => '为任务绑定此服务';
-
-  @override
-  String get lfnAgentBindHelp => '选择任务和模型，仅更新该任务的绑定。';
-
-  @override
-  String get lfnAgentBindModel => '绑定模型';
-
-  @override
-  String get lfnAgentBindFailed => '绑定未保存，请检查当前服务后重试。';
-
-  @override
-  String get lfnAgentBindDone => '任务绑定已保存。';
-
-  @override
-  String get lfnAgentTiled => 'LFN 分块超分';
-
-  @override
-  String get lfnAgentUpload =>
-      '将此原图上传到 LFN 分块重绘，并把验签后的原件保存到本地画廊？取消时已完成的部分仍可能计费。';
-
-  @override
-  String get lfnAgentRequests => '分块请求数';
-
-  @override
-  String get lfnAgentCharge => '预计总费用';
-
-  @override
-  String get lfnAgentPackage => '套餐';
-
-  @override
-  String get lfnAgentPersonal => '个人';
+  String get lfnAgentRequests => '分块数';
 
   @override
   String get lfnAgentApprove => '确认本次';
-
-  @override
-  String get lfnAgentNoBinding => '还没有可用的绑定模型。打开「模型服务」，选择已启用的服务，再点击「为任务绑定此服务」。';
 
   @override
   String get lfnCreatorTitle => 'LFN 创作者工作台';
@@ -8269,6 +8167,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get promptAssistant_taskRoutingSubtitle => '优化、翻译、反推、角色替换可绑定不同服务商和模型';
+
+  @override
+  String get promptAssistant_provider => '服务商';
+
+  @override
+  String get promptAssistant_noModelsPullFirst => '暂无模型，请先在模型服务中添加';
+
+  @override
   String get promptAssistant_taskRouting => '任务路由';
 
   @override
@@ -15448,6 +15355,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentSettings_noModel => '没有可用的聊天模型。请先在“集成 → 模型服务”中添加服务商和模型。';
 
   @override
+  String get agentSettings_providerModel => '供应商 / 模型';
+
+  @override
+  String get agentSettings_modelManagedInIntegrations =>
+      '服务商、API 密钥和模型在“集成 → 模型服务”中管理。';
+
+  @override
   String get agentSettings_pendingMatch => '待匹配';
 
   @override
@@ -17144,10 +17058,29 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnArtifactsBusy => '正在處理這張圖片，請稍候。';
 
   @override
-  String get lfnTiledTitle => '分塊超解析';
+  String get lfnTiledTitle => '本機分塊超解析與重繪';
 
   @override
-  String get lfnTiledSignIn => '請切換至已登入的 LFN 帳號使用分塊超解析。';
+  String get localTileRedraw => '分塊重繪';
+
+  @override
+  String get localTileRedrawStart => '開始本機重繪';
+
+  @override
+  String get localTileRedrawPick => '選擇本機 SD 1.5 模型目錄';
+
+  @override
+  String get localTileRedrawHint =>
+      '選擇 SD 1.5 的 ONNX 目錄，需包含 tokenizer、text_encoder、unet、vae_encoder 和 vae_decoder。使用 FP32 和 DDIM，在本機 CPU 上執行，記憶體需求較高。正負提示詞各取前 75 個 CLIP 詞元。';
+
+  @override
+  String get localTileRedrawError => '本機重繪失敗。請檢查 SD 1.5 ONNX 模型目錄、格式和可用記憶體。';
+
+  @override
+  String get localTileSeedError => '種子請留空或輸入 0 至 4294967295 的整數。';
+
+  @override
+  String get localTileRedrawing => '正在本機重繪分塊';
 
   @override
   String get lfnTiledScale => '放大倍率';
@@ -17156,143 +17089,59 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnTiledGrid => '分塊數';
 
   @override
-  String get lfnTiledLayout =>
-      'LFN 以 1024 × 1024 逐塊繪製，每側最多參考 32 像素的相鄰內容，拼接時只保留核心區域。';
+  String get lfnTiledLayout => '在本機分塊放大並合併，另存為 PNG。無需登入，不上傳圖片。';
 
   @override
-  String get lfnTiledSettings => '分塊繪製';
+  String get lfnTiledSettings => '超解析設定';
 
   @override
-  String get lfnTiledConcurrency => '並行上限';
+  String get localTileStart => '開始本機超解析';
 
   @override
-  String get lfnTiledSchedule => '雜訊排程固定為 native。實際並行數會依 LFN 目前容量下調。';
+  String get localTileStrength => '增強強度';
 
   @override
-  String get lfnTiledSourceError => '請選擇能正常讀取且尺寸符合站台要求的 PNG、JPEG 或 WebP 圖片。';
+  String get localTileBuiltIn => '內建細節增強';
 
   @override
-  String get lfnTiledGeometryError => '伺服器識別的尺寸有變化，請檢查圖片方向並重新選擇。';
+  String get localTileChooseModel => '選擇本機 ONNX 模型';
 
   @override
-  String get lfnTiledSizeError => '原件超出驗證上限，已保留工作。請僅重試交付，無需重新繪製。';
+  String get localTileModelHint =>
+      '可直接使用內建演算法，或選擇 RGB、NCHW、FP32 格式的 ONNX 超解析模型。強度為 0 時僅使用雙三次插值。';
 
   @override
-  String get lfnTiledModelError => '請選擇目前帳號可用的 LFN 圖像模型。';
+  String get lfnTiledSourceError => '請選擇可讀取的 PNG、JPEG 或 WebP 靜態圖片。';
 
   @override
-  String get lfnTiledSeedError =>
-      '請輸入 −9007199254740991 至 9007199254740991 的整數，或留空。';
+  String get lfnTiledSizeError => '原圖上限：128 MiB、3355 萬像素，單邊不超過 16384 像素。';
 
   @override
-  String get lfnTiledCapacityError => '目前模型及步數暫無可用容量，請稍後重試。';
+  String get lfnTiledModelError => '模型讀取或推論失敗。請選擇相容的本機 ONNX 超解析模型，或使用內建演算法。';
 
   @override
-  String get lfnTiledReview => '查看費用';
+  String get lfnTiledRunning => '正在本機放大並合併';
 
   @override
-  String get lfnTiledEstimate => '預估費用';
+  String get lfnTiledSaving => '正在儲存 PNG';
 
   @override
-  String get lfnTiledConfirm => '確認並開始';
-
-  @override
-  String get lfnTiledApproval =>
-      '原圖及提示詞會傳送至 LFN。此為目前費率估算，不鎖價。每塊單獨計費，取消後已完成的分塊仍會計費。';
-
-  @override
-  String get lfnTiledPersonal => '個人餘額';
-
-  @override
-  String get lfnTiledPackage => '圖包折抵';
-
-  @override
-  String get lfnTiledBalanceError => 'AFF 餘額不足，未提交任務。';
-
-  @override
-  String get lfnTiledPricingError => '費率或餘額尚未核實，請重新查看費用。';
-
-  @override
-  String get lfnTiledPriceChanged => '送出前費用估算已變動，請重新確認。';
-
-  @override
-  String get lfnTiledUpload => '正在準備原圖';
-
-  @override
-  String get lfnTiledSubmitting => '正在送出任務';
-
-  @override
-  String get lfnTiledQueued => '正在 LFN 排隊';
-
-  @override
-  String get lfnTiledRunning => '正在繪製分塊';
-
-  @override
-  String get lfnTiledFailedCount => '失敗';
-
-  @override
-  String get lfnTiledRetrying => '重試中';
-
-  @override
-  String get lfnTiledCancelling => '正在確認取消結果';
-
-  @override
-  String get lfnTiledDownload => '正在下載原件';
-
-  @override
-  String get lfnTiledSaving => '正在驗證並儲存原件';
-
-  @override
-  String get lfnTiledAck => '正在確認交付';
-
-  @override
-  String get lfnTiledSaved => '已驗證並將原件儲存至本機圖庫';
-
-  @override
-  String get lfnTiledInterrupted => '任務已中斷，請核對進度後再續作。';
+  String get lfnTiledSaved => '已儲存至本機圖庫';
 
   @override
   String get lfnTiledCancelJob => '取消任務';
 
   @override
-  String get lfnTiledCancelled => '任務已取消，已完成的分塊仍可能計費。';
+  String get lfnTiledCancelled => '任務已取消，原圖未變更。';
 
   @override
-  String get lfnTiledRecovery => '上次任務';
+  String get lfnTiledSaveError => '儲存失敗，請檢查本機圖庫目錄權限和剩餘空間。';
 
   @override
-  String get lfnTiledReattach => '重新連線';
+  String get lfnTiledBusy => '本機已有分塊任務正在執行。';
 
   @override
-  String get lfnTiledResume => '核對剩餘分塊並續作';
-
-  @override
-  String get lfnTiledRetrySave => '只重試交付';
-
-  @override
-  String get lfnTiledForget => '移除本機記錄';
-
-  @override
-  String get lfnTiledForgetWarning =>
-      '移除記錄將清除本機待驗證副本並失去復原入口。這不會停止伺服器任務或取消扣款，重新送出會另行計費。';
-
-  @override
-  String get lfnTiledWindow => '復原期限通常從送出起算 3 分鐘。重新連線不會建立新任務。';
-
-  @override
-  String get lfnTiledExpired => '伺服器任務或原圖已失效，請檢查圖庫及帳單後再開始新任務。';
-
-  @override
-  String get lfnTiledUncertain => '任務狀態尚未確認，請先重新連線核對，以免重複計費。';
-
-  @override
-  String get lfnTiledSaveError => '原件交付未完成，請檢查圖庫目錄後只重試交付，無需重新繪製。';
-
-  @override
-  String get lfnTiledBusy => '已有分塊任務在處理，請重新整理查看狀態。';
-
-  @override
-  String get lfnTiledError => '操作失敗，請檢查連線後重試。';
+  String get lfnTiledError => '本機超解析失敗，請檢查原圖或降低倍率。';
 
   @override
   String get lfnAgentDraftLimit => '每則草稿的圖片總量上限為 64 MiB。';
@@ -17301,53 +17150,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAgentPrepareFailed => '圖片準備失敗，草稿已保留。';
 
   @override
-  String get lfnAgentModelSearch => '搜尋模型名稱或 ID';
+  String get lfnAgentTiled => '本機分塊超解析';
 
   @override
-  String get lfnAgentModelHelp => '在「整合 → 模型服務」中管理繫結。';
+  String get lfnAgentUpload => '在本機放大這張圖片，並將新 PNG 儲存至本機圖庫？';
 
   @override
-  String get lfnAgentRouting => '為各項任務選擇模型。在「模型服務」中管理任務繫結。';
-
-  @override
-  String get lfnAgentBindTasks => '將此服務繫結至任務';
-
-  @override
-  String get lfnAgentBindHelp => '選擇任務和模型，僅更新該任務的繫結。';
-
-  @override
-  String get lfnAgentBindModel => '繫結模型';
-
-  @override
-  String get lfnAgentBindFailed => '繫結未儲存，請檢查目前的服務後再試。';
-
-  @override
-  String get lfnAgentBindDone => '任務繫結已儲存。';
-
-  @override
-  String get lfnAgentTiled => 'LFN 分塊超解析度';
-
-  @override
-  String get lfnAgentUpload =>
-      '將此原圖上傳到 LFN 分塊重繪，並把驗證簽章後的原件儲存到本機圖庫？取消時已完成的部分仍可能計費。';
-
-  @override
-  String get lfnAgentRequests => '分塊請求數';
-
-  @override
-  String get lfnAgentCharge => '預估總費用';
-
-  @override
-  String get lfnAgentPackage => '方案';
-
-  @override
-  String get lfnAgentPersonal => '個人';
+  String get lfnAgentRequests => '分塊數';
 
   @override
   String get lfnAgentApprove => '確認本次';
-
-  @override
-  String get lfnAgentNoBinding => '尚無可用的繫結模型。開啟「模型服務」，選擇已啟用的服務，再按「將此服務繫結至任務」。';
 
   @override
   String get lfnCreatorTitle => 'LFN 創作者工作臺';
@@ -25074,6 +24886,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get promptAssistant_taskRoutingSubtitle => '最佳化、翻譯、反推、角色替換可繫結不同服務商和模型';
+
+  @override
+  String get promptAssistant_provider => '服務商';
+
+  @override
+  String get promptAssistant_noModelsPullFirst => '暫無模型，請先在模型服務中新增';
+
+  @override
   String get promptAssistant_taskRouting => '任務路由';
 
   @override
@@ -32252,6 +32073,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get agentSettings_noModel => '沒有可用的聊天模型。請先在「整合 → 模型服務」中新增服務商與模型。';
+
+  @override
+  String get agentSettings_providerModel => '供應商 / 模型';
+
+  @override
+  String get agentSettings_modelManagedInIntegrations =>
+      '服務商、API 金鑰與模型在「整合 → 模型服務」中管理。';
 
   @override
   String get agentSettings_pendingMatch => '待配對';

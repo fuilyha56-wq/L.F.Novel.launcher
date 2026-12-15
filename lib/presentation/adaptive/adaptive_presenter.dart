@@ -21,6 +21,12 @@ class AdaptivePresenter {
 
   static const double defaultDialogWidth = 560;
 
+  // Choosing a surface must not subscribe its caller to keyboard insets.
+  static WindowSizeClass _sizeClassOf(BuildContext context) =>
+      WindowSizeClass.fromWidth(
+        MediaQuery.widthOf(context) - MediaQuery.paddingOf(context).horizontal,
+      );
+
   /// Presents dialog-style editing flows in a content-sized bottom sheet on
   /// compact panes and in a bounded, centered surface on wider panes.
   ///
@@ -43,7 +49,7 @@ class AdaptivePresenter {
     bool headerScrollsWithContent = false,
   }) async {
     assert(!showHeader || title != null || titleBuilder != null);
-    final metrics = context.adaptiveWindow;
+    final sizeClass = _sizeClassOf(context);
     final resolvedTitleBuilder =
         titleBuilder ??
         (context) =>
@@ -51,7 +57,7 @@ class AdaptivePresenter {
     final previousFocus = restoreFocus
         ? FocusManager.instance.primaryFocus
         : null;
-    if (!metrics.isCompact) {
+    if (!sizeClass.isCompact) {
       final result = await _showCenteredForm<T>(
         context: context,
         titleBuilder: resolvedTitleBuilder,
@@ -104,7 +110,29 @@ class AdaptivePresenter {
     required bool hostHeaderInContent,
     double? maxHeight,
   }) {
-    final motion = Theme.of(context).appTheme;
+    final sheet = _RouteInsetPadding(
+      child: expand
+          ? DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 1,
+              minChildSize: 0.5,
+              maxChildSize: 1,
+              builder: (context, scrollController) => _PanelSurface(
+                titleBuilder: titleBuilder,
+                scrollController: scrollController,
+                showHeader: showHeader,
+                hostHeaderInContent: hostHeaderInContent,
+                child: builder(context, scrollController),
+              ),
+            )
+          : _FormPanel(
+              titleBuilder: titleBuilder,
+              builder: builder,
+              showHeader: showHeader,
+              hostHeaderInContent: hostHeaderInContent,
+              maxHeight: maxHeight,
+            ),
+    );
     return showModalBottomSheet<T>(
       context: context,
       useRootNavigator: true,
@@ -115,37 +143,7 @@ class AdaptivePresenter {
       requestFocus: requestFocus,
       backgroundColor: Colors.transparent,
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.4),
-      builder: (sheetContext) {
-        final viewInset = _activeRouteViewInsetBottom(sheetContext);
-        return AnimatedPadding(
-          duration: MediaQuery.disableAnimationsOf(sheetContext)
-              ? Duration.zero
-              : motion.fastDuration,
-          curve: motion.standardCurve,
-          padding: EdgeInsets.only(bottom: viewInset),
-          child: expand
-              ? DraggableScrollableSheet(
-                  expand: false,
-                  initialChildSize: 1,
-                  minChildSize: 0.5,
-                  maxChildSize: 1,
-                  builder: (context, scrollController) => _PanelSurface(
-                    titleBuilder: titleBuilder,
-                    scrollController: scrollController,
-                    showHeader: showHeader,
-                    hostHeaderInContent: hostHeaderInContent,
-                    child: builder(context, scrollController),
-                  ),
-                )
-              : _BottomFormPanel(
-                  titleBuilder: titleBuilder,
-                  builder: builder,
-                  showHeader: showHeader,
-                  hostHeaderInContent: hostHeaderInContent,
-                  maxHeight: maxHeight,
-                ),
-        );
-      },
+      builder: (_) => sheet,
     );
   }
 
@@ -163,8 +161,8 @@ class AdaptivePresenter {
     bool requestFocus = true,
     bool restoreFocus = true,
   }) async {
-    final metrics = context.adaptiveWindow;
-    if (!metrics.isExpandedOrWider) {
+    final sizeClass = _sizeClassOf(context);
+    if (!sizeClass.isExpandedOrWider) {
       final motion = Theme.of(context).appTheme;
       return showPanel<T>(
         context: context,
@@ -233,12 +231,12 @@ class AdaptivePresenter {
         titleBuilder ??
         (context) =>
             Text(title!, style: Theme.of(context).textTheme.titleLarge);
-    final metrics = context.adaptiveWindow;
+    final sizeClass = _sizeClassOf(context);
     final previousFocus = restoreFocus
         ? FocusManager.instance.primaryFocus
         : null;
     final Future<T?> presentation;
-    if (metrics.isExpandedOrWider) {
+    if (sizeClass.isExpandedOrWider) {
       presentation = _showCenteredForm<T>(
         context: context,
         titleBuilder: resolvedTitleBuilder,
@@ -249,11 +247,29 @@ class AdaptivePresenter {
         showHeader: showHeader,
       );
     } else {
-      final motion = Theme.of(context).appTheme;
+      final size = MediaQuery.sizeOf(context);
+      final sheet = _RouteInsetPadding(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: initialChildSize,
+          minChildSize: minChildSize,
+          maxChildSize: maxChildSize,
+          snap: true,
+          snapSizes: initialChildSize == maxChildSize
+              ? [maxChildSize]
+              : [initialChildSize, maxChildSize],
+          builder: (context, scrollController) => _PanelSurface(
+            titleBuilder: resolvedTitleBuilder,
+            scrollController: scrollController,
+            showHeader: showHeader,
+            child: builder(context, scrollController),
+          ),
+        ),
+      );
       presentation = showModalBottomSheet<T>(
         context: context,
         useRootNavigator: true,
-        anchorPoint: Offset(metrics.size.width - 1, metrics.size.height - 1),
+        anchorPoint: Offset(size.width - 1, size.height - 1),
         isScrollControlled: true,
         useSafeArea: true,
         isDismissible: barrierDismissible,
@@ -264,31 +280,7 @@ class AdaptivePresenter {
           context,
         ).colorScheme.scrim.withValues(alpha: 0.4),
         sheetAnimationStyle: sheetAnimationStyle,
-        builder: (sheetContext) => AnimatedPadding(
-          duration: MediaQuery.disableAnimationsOf(sheetContext)
-              ? Duration.zero
-              : motion.fastDuration,
-          curve: motion.standardCurve,
-          padding: EdgeInsets.only(
-            bottom: _activeRouteViewInsetBottom(sheetContext),
-          ),
-          child: DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: initialChildSize,
-            minChildSize: minChildSize,
-            maxChildSize: maxChildSize,
-            snap: true,
-            snapSizes: initialChildSize == maxChildSize
-                ? [maxChildSize]
-                : [initialChildSize, maxChildSize],
-            builder: (context, scrollController) => _PanelSurface(
-              titleBuilder: resolvedTitleBuilder,
-              scrollController: scrollController,
-              showHeader: showHeader,
-              child: builder(context, scrollController),
-            ),
-          ),
-        ),
+        builder: (_) => sheet,
       );
     }
 
@@ -316,6 +308,18 @@ class AdaptivePresenter {
   }) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final motion = Theme.of(context).appTheme;
+    final dialog = _RouteInsetPadding(
+      child: SafeArea(
+        child: _FormPanel(
+          centeredWidth: width,
+          titleBuilder: titleBuilder,
+          builder: builder,
+          showHeader: showHeader,
+          hostHeaderInContent: hostHeaderInContent,
+          maxHeight: maxHeight,
+        ),
+      ),
+    );
     return showGeneralDialog<T>(
       context: context,
       useRootNavigator: true,
@@ -326,14 +330,7 @@ class AdaptivePresenter {
       requestFocus: requestFocus,
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.36),
       transitionDuration: reduceMotion ? Duration.zero : motion.fastDuration,
-      pageBuilder: (dialogContext, _, __) => _CenteredFormPanel(
-        width: width,
-        titleBuilder: titleBuilder,
-        builder: builder,
-        showHeader: showHeader,
-        hostHeaderInContent: hostHeaderInContent,
-        maxHeight: maxHeight,
-      ),
+      pageBuilder: (_, _, _) => dialog,
       transitionBuilder: (context, animation, _, child) {
         if (reduceMotion) return child;
         return FadeTransition(opacity: animation, child: child);
@@ -342,12 +339,32 @@ class AdaptivePresenter {
   }
 }
 
-class _BottomFormPanel extends StatefulWidget {
-  const _BottomFormPanel({
+/// The platform already sends animated IME insets. Only this padding follows
+/// those frames; the route keeps its child and its scroll controller mounted.
+class _RouteInsetPadding extends StatelessWidget {
+  const _RouteInsetPadding({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = ModalRoute.isCurrentOf(context) == false
+        ? 0.0
+        : MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: child,
+    );
+  }
+}
+
+class _FormPanel extends StatefulWidget {
+  const _FormPanel({
     required this.titleBuilder,
     required this.builder,
     required this.showHeader,
     required this.hostHeaderInContent,
+    this.centeredWidth,
     this.maxHeight,
   });
 
@@ -355,13 +372,14 @@ class _BottomFormPanel extends StatefulWidget {
   final AdaptivePanelBuilder builder;
   final bool showHeader;
   final bool hostHeaderInContent;
+  final double? centeredWidth;
   final double? maxHeight;
 
   @override
-  State<_BottomFormPanel> createState() => _BottomFormPanelState();
+  State<_FormPanel> createState() => _FormPanelState();
 }
 
-class _BottomFormPanelState extends State<_BottomFormPanel> {
+class _FormPanelState extends State<_FormPanel> {
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -372,97 +390,35 @@ class _BottomFormPanelState extends State<_BottomFormPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availableHeight = math.max(0.0, constraints.maxHeight - 16);
-        final maxPanelHeight = math.min(
-          availableHeight,
-          widget.maxHeight ?? double.infinity,
-        );
-        return Align(
-          alignment: Alignment.bottomCenter,
+    final width = widget.centeredWidth;
+    final centered = width != null;
+    // Leave the height cap to layout so an IME resize doesn't invoke the
+    // form builder. Its own inherited dependencies still update normally.
+    return Padding(
+      padding: EdgeInsets.only(top: 16, bottom: centered ? 16 : 0),
+      child: Align(
+        alignment: centered ? Alignment.center : Alignment.bottomCenter,
+        child: SizedBox(
+          width: width == null
+              ? null
+              : math.min(
+                  math.max(320.0, width),
+                  MediaQuery.widthOf(context) * 0.9,
+                ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxPanelHeight),
+            constraints: BoxConstraints(
+              maxHeight: widget.maxHeight ?? double.infinity,
+            ),
             child: _PanelSurface(
               titleBuilder: widget.titleBuilder,
               scrollController: _scrollController,
+              centered: centered,
               contentSized: true,
               showHeader: widget.showHeader,
               hostHeaderInContent: widget.hostHeaderInContent,
               child: widget.builder(context, _scrollController),
             ),
           ),
-        );
-      },
-    );
-  }
-}
-
-class _CenteredFormPanel extends StatefulWidget {
-  const _CenteredFormPanel({
-    required this.width,
-    required this.titleBuilder,
-    required this.builder,
-    required this.showHeader,
-    required this.hostHeaderInContent,
-    this.maxHeight,
-  });
-
-  final double width;
-  final WidgetBuilder titleBuilder;
-  final AdaptivePanelBuilder builder;
-  final bool showHeader;
-  final bool hostHeaderInContent;
-  final double? maxHeight;
-
-  @override
-  State<_CenteredFormPanel> createState() => _CenteredFormPanelState();
-}
-
-class _CenteredFormPanelState extends State<_CenteredFormPanel> {
-  final ScrollController _scrollController = ScrollController();
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final motion = Theme.of(context).appTheme;
-    final size = MediaQuery.sizeOf(context);
-    return AnimatedPadding(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : motion.fastDuration,
-      curve: motion.standardCurve,
-      padding: EdgeInsets.only(bottom: _activeRouteViewInsetBottom(context)),
-      child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final maxPanelHeight = math.min(
-              math.max(0.0, constraints.maxHeight - 32),
-              widget.maxHeight ?? double.infinity,
-            );
-            final panel = _PanelSurface(
-              titleBuilder: widget.titleBuilder,
-              scrollController: _scrollController,
-              centered: true,
-              showHeader: widget.showHeader,
-              hostHeaderInContent: widget.hostHeaderInContent,
-              child: widget.builder(context, _scrollController),
-            );
-            return Center(
-              child: SizedBox(
-                width: widget.width.clamp(320, size.width * 0.9).toDouble(),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: maxPanelHeight),
-                  child: panel,
-                ),
-              ),
-            );
-          },
         ),
       ),
     );
@@ -503,12 +459,6 @@ class _PanelHeader extends StatelessWidget {
       ),
     );
   }
-}
-
-double _activeRouteViewInsetBottom(BuildContext context) {
-  final route = ModalRoute.of(context);
-  if (route != null && !route.isCurrent) return 0;
-  return MediaQuery.viewInsetsOf(context).bottom;
 }
 
 class _PanelSurface extends StatelessWidget {

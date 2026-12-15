@@ -293,6 +293,28 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
       InteractiveActivityObserver(child: widget.child);
 }
 
+/// 把完整 MediaQuery 的订阅留在此处，键盘帧只需传递新数据，
+/// 无需重建 MaterialApp、导航或桌面窗口层。
+class _AppTextScale extends ConsumerWidget {
+  const _AppTextScale({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fontScale = ref.watch(fontScaleNotifierProvider);
+    final mediaQuery = MediaQuery.of(context);
+    final platformScale = mediaQuery.textScaler.scale(16) / 16;
+    final effectiveScale = (platformScale * fontScale)
+        .clamp(0.8, 3.0)
+        .toDouble();
+    return MediaQuery(
+      data: mediaQuery.copyWith(textScaler: TextScaler.linear(effectiveScale)),
+      child: child,
+    );
+  }
+}
+
 /// Love for nai 启动器主应用
 /// 预加载已在 SplashScreen 完成
 class NAILauncherApp extends ConsumerWidget {
@@ -302,7 +324,6 @@ class NAILauncherApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeSettings = ref.watch(themeNotifierProvider);
     final fontType = ref.watch(fontNotifierProvider);
-    final fontScale = ref.watch(fontScaleNotifierProvider);
     final locale = ref.watch(localeNotifierProvider);
     final router = ref.watch(appRouterProvider);
 
@@ -394,13 +415,7 @@ class NAILauncherApp extends ConsumerWidget {
           // 路由
           routerConfig: router,
 
-          // 字体缩放全局应用
           builder: (context, child) {
-            final mediaQuery = MediaQuery.of(context);
-            final platformScale = mediaQuery.textScaler.scale(16) / 16;
-            final effectiveScale = (platformScale * fontScale)
-                .clamp(0.8, 3.0)
-                .toDouble();
             final brightness = Theme.of(context).brightness;
             final iconBrightness = brightness == Brightness.dark
                 ? Brightness.light
@@ -415,10 +430,7 @@ class NAILauncherApp extends ConsumerWidget {
                 systemNavigationBarIconBrightness: iconBrightness,
                 systemNavigationBarContrastEnforced: false,
               ),
-              child: MediaQuery(
-                data: mediaQuery.copyWith(
-                  textScaler: TextScaler.linear(effectiveScale),
-                ),
+              child: _AppTextScale(
                 child: InteractionPolicyScope(
                   initialPolicy: PlatformCapabilities.current.isMobile
                       ? InteractionPolicy.touchFirst

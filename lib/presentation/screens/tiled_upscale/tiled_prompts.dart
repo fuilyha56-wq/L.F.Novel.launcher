@@ -55,8 +55,7 @@ class TiledPrompts extends StatelessWidget {
                     : prompt.promptFocusNode,
                 negative: negative,
                 sessionId: sessionId,
-                numericEmphasis:
-                    !(draft.selected?.startsWith('nai-v3') ?? false),
+                numericEmphasis: false,
               ),
               _Library(controller: controller, sessionId: sessionId),
             ],

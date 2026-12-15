@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import '../../../core/constants/api_constants.dart';
+import '../../../core/lfn/lfn_model_migration.dart';
 import '../gallery/nai_image_metadata.dart';
 import 'ai_tag_generation_info.dart';
 import 'artist_chain.dart';
@@ -70,7 +70,7 @@ class GalleryMedia {
     }
     // Favorites can contain cached settings from an older adapter.
     if (params['model'] case final String id
-        when ImageModels.isExcludedModel(id)) {
+        when isRetiredLfnModel(id)) {
       return {...params}..remove('model');
     }
     return params;

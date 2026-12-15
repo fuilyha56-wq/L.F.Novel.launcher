@@ -30,8 +30,8 @@ class LfnAuthFields extends StatelessWidget {
         key: const Key('lfn_second_factor'),
         label: l10n.lfnAuthSecondFactor,
         controller: form.secondFactor,
+        kind: LfnInputKind.code,
         enabled: !form.busy,
-        secret: true,
         onSubmit: onSubmit,
       );
     }
@@ -45,8 +45,8 @@ class LfnAuthFields extends StatelessWidget {
             key: const Key('lfn_token'),
             label: l10n.lfnAuthToken,
             controller: form.token,
+            kind: LfnInputKind.token,
             enabled: !form.busy,
-            secret: true,
             onSubmit: onSubmit,
           ),
           Text(l10n.lfnAuthTokenHelp),
@@ -55,14 +55,17 @@ class LfnAuthFields extends StatelessWidget {
             key: const Key('lfn_username'),
             label: l10n.lfnAuthUsername,
             controller: form.username,
+            kind: LfnInputKind.username,
             enabled: !form.busy,
           ),
           LfnAuthField(
             key: const Key('lfn_password'),
             label: l10n.auth_password,
             controller: form.password,
+            kind: method.isRegistration
+                ? LfnInputKind.newPassword
+                : LfnInputKind.password,
             enabled: !form.busy,
-            secret: true,
             onSubmit: method.isRegistration ? null : onSubmit,
           ),
           if (method.isRegistration) ..._registration(context),
@@ -82,6 +85,7 @@ class LfnAuthFields extends StatelessWidget {
           key: const Key('lfn_invite'),
           label: l10n.lfnAuthInvite,
           controller: form.invite,
+          kind: LfnInputKind.invite,
           enabled: !form.busy,
           onChanged: (_) => form.emailCode.clear(),
           onSubmit: policy.needsEmail(method) ? null : onSubmit,
@@ -91,8 +95,8 @@ class LfnAuthFields extends StatelessWidget {
           key: const Key('lfn_email'),
           label: l10n.auth_email,
           controller: form.email,
+          kind: LfnInputKind.email,
           enabled: !form.busy,
-          keyboardType: TextInputType.emailAddress,
           onChanged: form.changeEmail,
           onSubmit: policy.verificationRequired ? null : onSubmit,
         ),
@@ -119,8 +123,8 @@ class LfnAuthFields extends StatelessWidget {
           key: const Key('lfn_email_code'),
           label: l10n.lfnAuthEmailCode,
           controller: form.emailCode,
+          kind: LfnInputKind.code,
           enabled: !form.busy,
-          secret: true,
           onSubmit: onSubmit,
         ),
       ],
@@ -147,6 +151,23 @@ class LfnAuthFields extends StatelessWidget {
   );
 }
 
+enum LfnInputKind {
+  origin(TextInputType.url, AutofillHints.url),
+  username(TextInputType.text, AutofillHints.username),
+  email(TextInputType.emailAddress, AutofillHints.email),
+  invite(TextInputType.text, null),
+  code(TextInputType.text, AutofillHints.oneTimeCode),
+  password(TextInputType.visiblePassword, AutofillHints.password),
+  newPassword(TextInputType.visiblePassword, AutofillHints.newPassword),
+  token(TextInputType.visiblePassword, null);
+
+  const LfnInputKind(this.keyboard, this.hint);
+  final TextInputType keyboard;
+  final String? hint;
+
+  bool get secret => this == password || this == newPassword || this == token;
+}
+
 /// A separate, wrapping label keeps the full site and recovery-code guidance
 /// readable at large font scales. Secret fields disable IME learning even when
 /// the user temporarily reveals the value.
@@ -156,8 +177,7 @@ class LfnAuthField extends StatefulWidget {
     required this.label,
     required this.controller,
     required this.enabled,
-    this.keyboardType,
-    this.secret = false,
+    required this.kind,
     this.onChanged,
     this.onSubmit,
   });
@@ -165,8 +185,7 @@ class LfnAuthField extends StatefulWidget {
   final String label;
   final TextEditingController controller;
   final bool enabled;
-  final TextInputType? keyboardType;
-  final bool secret;
+  final LfnInputKind kind;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmit;
 
@@ -178,7 +197,19 @@ class _LfnAuthFieldState extends State<LfnAuthField> {
   bool _visible = false;
 
   @override
+  void didUpdateWidget(LfnAuthField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled ||
+        oldWidget.kind != widget.kind ||
+        oldWidget.controller != widget.controller) {
+      _visible = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final kind = widget.kind;
+    final hint = kind.hint;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final radius = BorderRadius.circular(theme.appTheme.controlRadius);
@@ -196,11 +227,15 @@ class _LfnAuthFieldState extends State<LfnAuthField> {
           child: TextField(
             controller: widget.controller,
             enabled: widget.enabled,
-            obscureText: widget.secret && !_visible,
+            obscureText: kind.secret && !_visible,
             autocorrect: false,
-            enableSuggestions: false,
-            enableIMEPersonalizedLearning: !widget.secret,
-            keyboardType: widget.keyboardType,
+            enableSuggestions: !kind.secret,
+            enableIMEPersonalizedLearning:
+                !kind.secret && kind != LfnInputKind.code,
+            keyboardType: kind.keyboard,
+            autofillHints: hint == null ? null : [hint],
+            smartDashesType: SmartDashesType.disabled,
+            smartQuotesType: SmartQuotesType.disabled,
             textInputAction: widget.onSubmit == null
                 ? TextInputAction.next
                 : TextInputAction.done,
@@ -218,7 +253,7 @@ class _LfnAuthFieldState extends State<LfnAuthField> {
                 enabled: false,
               ),
               focusedBorder: inputSurfaceBorder(colors, radius, focused: true),
-              suffixIcon: widget.secret ? _visibility(context) : null,
+              suffixIcon: kind.secret ? _visibility(context) : null,
             ),
           ),
         ),

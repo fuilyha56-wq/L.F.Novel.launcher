@@ -35,12 +35,14 @@ import 'core/utils/window_state_persistence.dart';
 import 'core/windowing/desktop_window_state_controller.dart';
 import 'core/windowing/desktop_window_state_observer.dart';
 import 'core/windowing/windows_native_window_state.dart';
+import 'data/datasources/remote/nai_image_enhancement_api_service.dart';
 import 'data/models/gallery/nai_image_metadata.dart';
 import 'data/repositories/gallery_folder_repository.dart';
 import 'data/services/temp_image_service.dart';
 import 'data/services/metadata/l2_cache_cleaner.dart';
 import 'core/cache/local_gallery_thumbnail_migration.dart';
 import 'core/services/sqflite_bootstrap_service.dart';
+import 'presentation/providers/lfn_vibe_transport.dart';
 import 'presentation/providers/online_gallery_blacklist_provider.dart';
 import 'presentation/providers/startup_initialization_provider.dart';
 import 'presentation/screens/splash/app_bootstrap.dart';
@@ -631,6 +633,7 @@ Future<void> _bootstrapApplication(VoidCallback? beforeBinding) async {
     retry: (retryCount, error) => null,
     overrides: [
       generationSessionPersistenceEnabledProvider.overrideWithValue(true),
+      naiImageEnhancementApiServiceProvider.overrideWith(LfnVibeTransport.new),
     ],
   );
   DesktopAppShutdownService.addCleanupHandler(

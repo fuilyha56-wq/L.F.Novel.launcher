@@ -30,15 +30,18 @@ final class LfnTileQuote {
     required this.packageAff,
     required this.personalAff,
     required this.anlas,
+    this.vibeEncodings = 0,
   });
 
   final int requests;
+  final int vibeEncodings;
   final double packageAff, personalAff;
   final int anlas;
   double get totalAff => _round(packageAff + personalAff);
 
   bool sameCharge(LfnTileQuote other) =>
       requests == other.requests &&
+      vibeEncodings == other.vibeEncodings &&
       packageAff == other.packageAff &&
       personalAff == other.personalAff &&
       anlas == other.anlas;
@@ -97,8 +100,10 @@ final class LfnTileQuote {
     required Iterable<({bool small, int anlas})> charges,
     int freeSamples = 0,
     bool separateRequests = false,
+    int vibeEncodings = 0,
+    LfnJson? encodingPricing,
   }) {
-    if (charges.isEmpty || !isLfnBillingModel(model)) {
+    if ((charges.isEmpty && vibeEncodings == 0) || !isLfnBillingModel(model)) {
       throw const LfnException('tiled_pricing');
     }
     final conditional = _maySwitchBillingChannel(pricing, wallet);
@@ -120,6 +125,23 @@ final class LfnTileQuote {
         freeSamples >
             _count(_map(wallet['packageFreeAllowance'])['remaining'])) {
       throw const LfnException('tiled_pricing');
+    }
+    // Studio settles encoding calls first, without the daily generation fee.
+    if (vibeEncodings > 0) {
+      final amount = _Rates(
+        encodingPricing ?? pricing,
+        billing,
+        model,
+      ).encodingPrice();
+      for (var i = 0; i < vibeEncodings; i++) {
+        final draw = remaining > 0
+            ? _round(math.min(amount, packageBalance - package))
+            : 0.0;
+        if (draw > 0) remaining--;
+        package = _round(package + draw);
+        personal = _round(personal + amount - draw);
+        anlas += 2;
+      }
     }
     for (final charge in charges) {
       requests++;
@@ -143,6 +165,7 @@ final class LfnTileQuote {
     return LfnAffEstimate._(
       LfnTileQuote(
         requests: requests,
+        vibeEncodings: vibeEncodings,
         packageAff: package,
         personalAff: personal,
         anlas: anlas,
@@ -253,6 +276,9 @@ final class _Rates {
   bool get daily => (v5 || v45) && policy['enabled'] == true;
   String get family => v5 ? 'v5' : 'v45';
   String get category => model.endsWith('-medium') ? 'v5Medium' : family;
+
+  double encodingPrice() =>
+      fixed ?? _round(2 * _number((promotion ?? policy)['v45AnlasCny']) / cny);
 
   double price(int ordinal, bool small, int anlas) {
     if (fixed != null) return fixed!;

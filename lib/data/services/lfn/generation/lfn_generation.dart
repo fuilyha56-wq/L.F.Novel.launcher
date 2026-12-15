@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken;
 
-import '../../../../core/utils/inpaint_mask_utils.dart';
+import '../../../../core/network/request_builders/nai_image_request_builder.dart';
 import '../../../models/image/image_params.dart';
 import '../artifacts/lfn_artifacts.dart';
 import '../lfn_client.dart';
@@ -33,6 +33,7 @@ final class LfnGeneration {
     ImageParams params, {
     CancelToken? cancelToken,
     String? expectedWireId,
+    EncodeVibeFn? encodeVibe,
   }) async {
     void check() {
       if (cancelToken?.isCancelled == true) {
@@ -42,17 +43,11 @@ final class LfnGeneration {
     }
 
     check();
-    final request = LfnGenerationRequest.prepare(params);
-    final mask = params.maskImage;
-    if (mask != null) {
-      // The site composites and signs the result; do not send a paid no-op
-      // or replace the original mask with the official client's latent mask.
-      final selected = await InpaintMaskUtils.hasMaskedPixelsAsync(
-        Uint8List.fromList(mask),
-      );
-      check();
-      if (!selected) throw const LfnException('unsupported_parameters');
-    }
+    final request = await LfnGenerationRequest.prepare(
+      params,
+      encodeVibe: encodeVibe,
+    );
+    check();
     final available = await loadLfnModels(session);
     check();
     final model = resolveLfnModel(params, available);

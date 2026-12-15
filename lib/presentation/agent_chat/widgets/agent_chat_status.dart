@@ -66,7 +66,6 @@ class AgentChatStatus extends StatelessWidget {
             toolName: request.toolName,
             args: request.args,
             estimatedAnlas: request.estimatedAnlas,
-            tiledQuote: request.tiledQuote,
             fileTargets: request.fileTargets,
             onResolve: (approved) =>
                 commands.resolveApproval(request, approved),

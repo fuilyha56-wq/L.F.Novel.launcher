@@ -6,6 +6,7 @@ import 'package:hive_ce/hive_ce.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/model_capabilities.dart';
 import '../../../core/enums/image_model_mode.dart';
+import '../../../core/lfn/lfn_model_migration.dart';
 import '../../../core/utils/novelai_dataset_prefix.dart';
 import '../image/image_params.dart';
 import '../fixed_tag/fixed_tag_usage_snapshot.dart';
@@ -223,8 +224,7 @@ abstract class NaiImageMetadata with _$NaiImageMetadata {
   String? get visibleSource => _excludedModel ? null : source;
 
   bool get _excludedModel =>
-      ImageModels.isExcludedModel(source ?? '') ||
-      ImageModels.isExcludedModel(model ?? '');
+      isRetiredLfnModel(source ?? '') || isRetiredLfnModel(model ?? '');
 
   /// 可以直接用于生成的模型 ID，取值顺序同 [effectiveModel]；都无法识别时为 null。
   String? get importableModel => _excludedModel

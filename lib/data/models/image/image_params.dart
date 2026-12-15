@@ -83,28 +83,6 @@ abstract class CharacterPrompt with _$CharacterPrompt {
   };
 }
 
-/// A retired tier in a saved queue used to share its base model ID. Restore
-/// that selection as empty, not as an order for the regular-priced model.
-const _retiredTierKey = 'lfnLimitTier';
-
-bool hasUnavailableGenerationModel(Map<Object?, Object?> snapshot) {
-  final model = snapshot['model'];
-  return snapshot[_retiredTierKey] == true ||
-      (model is String &&
-          (model.trim().isEmpty || ImageModels.isExcludedModel(model)));
-}
-
-Object? _readGenerationModel(Map<Object?, Object?> json, String key) =>
-    hasUnavailableGenerationModel(json) ? '' : json[key];
-
-/// Keep editor-specific fields while removing legacy model selectors.
-Map<String, dynamic> visibleGenerationSnapshot(Map<String, dynamic> snapshot) =>
-    {
-      for (final entry in snapshot.entries)
-        if (entry.key != _retiredTierKey) entry.key: entry.value,
-      if (hasUnavailableGenerationModel(snapshot)) 'model': '',
-    };
-
 /// 图像生成参数模型
 @freezed
 abstract class ImageParams with _$ImageParams {
@@ -118,9 +96,7 @@ abstract class ImageParams with _$ImageParams {
     @Default('') String negativePrompt,
 
     /// 模型
-    @JsonKey(readValue: _readGenerationModel)
-    @Default(ImageModels.animeDiffusionV5Full)
-    String model,
+    @Default(ImageModels.animeDiffusionV5Full) String model,
 
     /// 图像宽度 (必须是64的倍数)
     @Default(832) int width,
@@ -306,22 +282,16 @@ extension ImageParamsExtension on ImageParams {
   /// 当前模型的能力描述
   ModelCapabilities get capabilities => ModelCapabilityRegistry.of(model);
 
-  String get requestModel {
-    if (ImageModels.isExcludedModel(model)) return '';
-    return action == ImageGenerationAction.infill
-        ? ImageModels.resolveInpaintingModel(
-            ImageModels.resolveBaseModel(model),
-          )
-        : model;
-  }
+  String get requestModel => action == ImageGenerationAction.infill
+      ? ImageModels.resolveInpaintingModel(ImageModels.resolveBaseModel(model))
+      : model;
 
   PreciseReferenceCapabilities get requestPreciseReferenceCapabilities =>
       ModelCapabilityRegistry.of(requestModel).preciseReference;
 
   /// 检查是否为 V3 模型
   bool get isV3Model =>
-      (model.contains('diffusion-3') || model.contains('diffusion-furry-3')) &&
-      !ImageModels.isExcludedModel(model);
+      model.contains('diffusion-3') || model.contains('diffusion-furry-3');
 
   /// 检查是否为 V4+ 模型
   bool get isV4Model => ImageModels.isV4Model(model);

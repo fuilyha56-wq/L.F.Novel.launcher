@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/api_constants.dart';
 import '../../core/lfn/active_model_catalog.dart';
+import '../../core/lfn/lfn_model_migration.dart';
 import '../../data/services/lfn/lfn_session.dart';
 import '../../data/services/lfn/models/lfn_models.dart';
 
@@ -14,7 +15,7 @@ final lfnModelsProvider = FutureProvider<List<String>>((ref) async {
 List<String>? currentLfnModelIds(AsyncValue<List<String>> models) =>
     models.isLoading || models.hasError ? null : models.asData?.value;
 
-String generationModelLabel(String id) => ImageModels.isExcludedModel(id)
+String generationModelLabel(String id) => isRetiredLfnModel(id)
     ? ''
     : ImageModels.modelDisplayNames[id] ?? id;
 

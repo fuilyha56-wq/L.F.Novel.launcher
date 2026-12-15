@@ -455,7 +455,9 @@ class OpenAiChatCompletionsAdapter extends PromptAssistantProviderAdapter {
               {
                 'type': 'image_url',
                 'image_url': {
-                  'url': 'data:${image.mimeType};base64,${image.data}',
+                  'url':
+                      'data:${image.mimeType};base64,'
+                      '${base64Encode(image.bytes)}',
                 },
               },
           ],

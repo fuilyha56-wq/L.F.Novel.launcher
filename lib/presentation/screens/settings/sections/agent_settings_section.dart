@@ -1,6 +1,6 @@
 import 'package:nai_launcher/presentation/widgets/common/horizontal_action_strip.dart';
 import 'package:flutter/material.dart';
-import '../../../agent_chat/services/bound_text_models.dart';
+import '../../../widgets/common/provider_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/extensions/list_sort_extensions.dart';
@@ -136,17 +136,29 @@ class _ModelCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selected = settings.chat.modelReference;
-    final catalog = BoundTextModels.chat(promptConfig, selected);
-    final provider = catalog.provider;
+    final available = <AgentModelReference>[];
     final pickerOptions = <ModelPickerOption<AgentModelReference>>[];
-    if (provider != null) {
-      for (final model in catalog.models) {
+    for (final provider in promptConfig.providers.where(
+      (item) => item.enabled,
+    )) {
+      final group = ModelPickerGroup(
+        id: provider.id,
+        label: provider.name,
+        leading: ProviderIcon(provider: provider, size: 14),
+      );
+      final providerOptions = <ModelPickerOption<AgentModelReference>>[];
+      for (final model in promptConfig.models.where(
+        (item) =>
+            item.providerId == provider.id &&
+            item.forTask == AssistantTaskType.chat &&
+            !item.isPlaceholder,
+      )) {
         final reference = AgentModelReference(
           providerId: provider.id,
           model: model.name,
         );
-        pickerOptions.add(
+        available.add(reference);
+        providerOptions.add(
           ModelPickerOption(
             id: _modelPickerId(reference),
             value: reference,
@@ -156,14 +168,33 @@ class _ModelCard extends ConsumerWidget {
             ),
             modelId: model.name,
             tooltip: model.name,
-            searchTerms: [model.name],
+            group: group,
+            searchTerms: [provider.id, model.name],
           ),
         );
       }
+      pickerOptions.addAll(
+        providerOptions..sortByKey((option) => option.title.toLowerCase()),
+      );
     }
-    pickerOptions.sortByKey((option) => option.title.toLowerCase());
+    final selected = settings.chat.modelReference;
+    final isPending = selected.isConfigured && !available.contains(selected);
+    if (isPending) {
+      pickerOptions.insert(
+        0,
+        ModelPickerOption(
+          id: _modelPickerId(selected),
+          value: selected,
+          title: selected.model,
+          modelId: selected.model,
+          subtitle:
+              '${selected.providerId} · ${context.l10n.agentSettings_pendingMatch}',
+          searchTerms: [selected.providerId],
+        ),
+      );
+    }
     final selectedOption = pickerOptions
-        .where((option) => option.value == selected)
+        .where((option) => option.id == _modelPickerId(selected))
         .firstOrNull;
     return SettingsCard(
       title: context.l10n.agentSettings_chatModel,
@@ -176,37 +207,23 @@ class _ModelCard extends ConsumerWidget {
             keyPrefix: 'agent-settings-model',
             pickerTitle: context.l10n.agentChat_modelPickerTitle,
             searchLabel: context.l10n.agentChat_searchModels,
-            searchHint: context.l10n.lfnAgentModelSearch,
+            searchHint: context.l10n.agentChat_searchModelsHint,
             clearSearchTooltip: context.l10n.agentChat_clearModelSearch,
             emptyMessage: context.l10n.agentChat_noModelResults,
             options: pickerOptions,
-            selectedId: selectedOption?.id,
-            selectedLabel:
-                selectedOption?.title ??
-                (selected.isConfigured
-                    ? '${selected.model} (${context.l10n.agentSettings_pendingMatch})'
-                    : null),
+            selectedId: selected.isConfigured ? _modelPickerId(selected) : null,
+            selectedLabel: selectedOption == null
+                ? null
+                : '${_providerName(selected.providerId)} / '
+                      '${selectedOption.title}'
+                      '${isPending ? ' (${context.l10n.agentSettings_pendingMatch})' : ''}',
             emptyLabel: context.l10n.agentSettings_noModel,
             enabled: pickerOptions.isNotEmpty,
             decoration: InputDecoration(
-              labelText: context.l10n.agentChat_modelLabel,
-              helperText: context.l10n.lfnAgentModelHelp,
-              helperMaxLines: 4,
+              labelText: context.l10n.agentSettings_providerModel,
+              helperText: context.l10n.agentSettings_modelManagedInIntegrations,
             ),
             onSelected: (value) {
-              if (!context.mounted) return;
-              final current = ref
-                  .read(agentSettingsProvider)
-                  .settings
-                  .chat
-                  .modelReference;
-              if (current != selected ||
-                  !BoundTextModels.chat(
-                    ref.read(promptAssistantConfigProvider),
-                    current,
-                  ).accepts(value.providerId, value.model)) {
-                return;
-              }
               _reportAgentSettingFailure(
                 context,
                 ref
@@ -215,16 +232,6 @@ class _ModelCard extends ConsumerWidget {
               );
             },
           ),
-          if (selectedOption != null)
-            ContextWindowField(
-              providerId: selected.providerId,
-              model: selected.model,
-              catalogWindow: _catalogWindow(selected),
-              overrideWindow: settings.chat.contextWindowOverrideFor(
-                selected.providerId,
-                selected.model,
-              ),
-            ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
@@ -234,10 +241,20 @@ class _ModelCard extends ConsumerWidget {
               label: Text(context.l10n.agentSettings_manageProviders),
             ),
           ),
-          if (pickerOptions.isEmpty)
+          if (available.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(context.l10n.lfnAgentNoBinding),
+              child: Text(context.l10n.agentSettings_noModel),
+            ),
+          if (selected.isConfigured)
+            ContextWindowField(
+              providerId: selected.providerId,
+              model: selected.model,
+              catalogWindow: _catalogWindow(selected),
+              overrideWindow: settings.chat.contextWindowOverrideFor(
+                selected.providerId,
+                selected.model,
+              ),
             ),
         ],
       ),
@@ -255,6 +272,13 @@ class _ModelCard extends ConsumerWidget {
       model: reference.model,
     ).contextWindow;
   }
+
+  String _providerName(String id) =>
+      promptConfig.providers
+          .where((provider) => provider.id == id)
+          .map((provider) => provider.name)
+          .firstOrNull ??
+      id;
 
   String _modelPickerId(AgentModelReference reference) =>
       '${reference.providerId}\u0000${reference.model}';

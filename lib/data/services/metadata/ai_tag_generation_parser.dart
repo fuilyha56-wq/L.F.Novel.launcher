@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/constants/api_constants.dart';
+import '../../../core/lfn/lfn_model_migration.dart';
 import '../../models/gallery/nai_image_metadata.dart';
 import '../../models/online_gallery/ai_tag_generation_info.dart';
 
@@ -491,8 +492,8 @@ class AiTagGenerationParser {
     final name = source?.trim() ?? '';
     final model =
         name.isNotEmpty &&
-            !ImageModels.isExcludedModel(name) &&
-            !ImageModels.isExcludedModel(comment['model']?.toString() ?? '')
+            !isRetiredLfnModel(name) &&
+            !isRetiredLfnModel(comment['model']?.toString() ?? '')
         ? name
         : (displayName ?? modelId);
     final sourceHash = source == null

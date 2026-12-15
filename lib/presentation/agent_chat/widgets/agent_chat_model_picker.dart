@@ -19,7 +19,7 @@ import '../../screens/settings/sections/model_services/provider_model_actions.da
 import '../../widgets/common/menu_action_label.dart';
 import '../../widgets/common/searchable_model_picker.dart';
 import '../../widgets/common/model_family_icon.dart';
-import '../services/bound_text_models.dart';
+import '../../widgets/common/provider_icon.dart';
 import '../providers/agent_chat_notifier.dart';
 
 double _agentChatControlExtent(BuildContext context) => math.max(
@@ -74,12 +74,13 @@ class _AgentChatConfigurationControlState
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final options = _modelOptions(widget.config, widget.agentSettings);
+    final options = _modelOptions(widget.config);
     final current = _currentModelOption(options, widget.agentSettings);
     final reference = widget.agentSettings.settings.chat.modelReference;
     final modelName = _modelDisplayName(
       current: current,
       reference: reference,
+      routeLabel: widget.routeLabel,
       emptyLabel: l10n.agentChat_noModel,
     );
     final thinkingName = thinkingLevelLabel(
@@ -165,6 +166,7 @@ class _AgentChatConfigurationControlState
 
   Future<void> _openConfigurationPicker(BuildContext context) async {
     final restoreFocusNode = widget.restoreFocusNode;
+    final onThinkingSelected = widget.onThinkingSelected;
     final restoreFocus = restoreFocusNode?.hasFocus ?? false;
     restoreFocusNode?.unfocus();
     final selection =
@@ -186,31 +188,10 @@ class _AgentChatConfigurationControlState
                 ),
           ),
         );
-    if (!mounted || !context.mounted) return;
-    if (selection?.configure case final option?) {
-      final selected = widget.agentSettings.settings.chat.modelReference;
-      if (selected.providerId != option.provider.id ||
-          selected.model != option.model.name ||
-          !BoundTextModels.chat(
-            widget.config,
-            selected,
-          ).accepts(option.provider.id, option.model.name)) {
-        return;
-      }
+    if (selection?.configure case final option? when context.mounted) {
       await showEditModelForm(context, option.provider, option.model);
     } else if (selection != null && selection.configure == null) {
-      final selected = widget.agentSettings.settings.chat.modelReference;
-      final option = selection.thinkingModel;
-      if (option == null ||
-          selected.providerId != option.provider.id ||
-          selected.model != option.model.name ||
-          !widget.enabled ||
-          !widget.availableThinkingLevels.contains(selection.thinkingLevel) ||
-          BoundTextModels.selectedChatProvider(widget.config, selected) ==
-              null) {
-        return;
-      }
-      await widget.onThinkingSelected(selection.thinkingLevel);
+      await onThinkingSelected(selection.thinkingLevel);
     }
     if (context.mounted &&
         restoreFocus &&
@@ -220,15 +201,6 @@ class _AgentChatConfigurationControlState
   }
 
   Future<void> _applyModel(String providerId, String model) async {
-    if (!mounted ||
-        !widget.enabled ||
-        _switchingModel.value ||
-        !BoundTextModels.chat(
-          widget.config,
-          widget.agentSettings.settings.chat.modelReference,
-        ).accepts(providerId, model)) {
-      return;
-    }
     _switchingModel.value = true;
     try {
       await widget.onModelSelected(providerId, model);
@@ -239,16 +211,12 @@ class _AgentChatConfigurationControlState
 }
 
 class _AgentChatConfigurationSelection {
-  const _AgentChatConfigurationSelection.thinking(
-    this.thinkingLevel,
-    this.thinkingModel,
-  ) : configure = null;
+  const _AgentChatConfigurationSelection.thinking(this.thinkingLevel)
+    : configure = null;
 
   const _AgentChatConfigurationSelection.configure(this.configure)
-    : thinkingModel = null,
-      thinkingLevel = null;
+    : thinkingLevel = null;
 
-  final _AgentChatModelOption? thinkingModel;
   final _AgentChatModelOption? configure;
   final ThinkingLevel? thinkingLevel;
 }
@@ -276,10 +244,7 @@ class _AgentChatConfigurationPickerBodyState
 
   @override
   Widget build(BuildContext context) {
-    final options = _modelOptions(
-      ref.watch(promptAssistantConfigProvider),
-      ref.watch(agentSettingsProvider),
-    );
+    final options = _modelOptions(ref.watch(promptAssistantConfigProvider));
     final selectedModel = _currentModelOption(
       options,
       ref.watch(agentSettingsProvider),
@@ -362,7 +327,7 @@ class _AgentChatConfigurationPickerBodyState
     return SearchableModelPickerBody<_AgentChatModelOption>(
       title: l10n.agentChat_modelPickerTitle,
       searchLabel: l10n.agentChat_searchModels,
-      searchHint: l10n.lfnAgentModelSearch,
+      searchHint: l10n.agentChat_searchModelsHint,
       clearSearchTooltip: l10n.agentChat_clearModelSearch,
       emptyMessage: l10n.agentChat_noModelResults,
       options: _pickerOptions(options),
@@ -414,7 +379,7 @@ class _AgentChatConfigurationPickerBodyState
     ),
     onTap: () => Navigator.pop(
       context,
-      _AgentChatConfigurationSelection.thinking(level, selectedModel),
+      _AgentChatConfigurationSelection.thinking(level),
     ),
   );
 }
@@ -526,7 +491,7 @@ class AgentChatModelControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final options = _modelOptions(config, agentSettings);
+    final options = _modelOptions(config);
     final reference = agentSettings.settings.chat.modelReference;
     final current = options.cast<_AgentChatModelOption?>().firstWhere(
       (option) =>
@@ -537,6 +502,7 @@ class AgentChatModelControl extends StatelessWidget {
     final displayValue = _modelDisplayName(
       current: current,
       reference: reference,
+      routeLabel: routeLabel,
       emptyLabel: l10n.agentChat_noModel,
     );
     final interactive = enabled && options.isNotEmpty;
@@ -611,10 +577,10 @@ class AgentChatModelControl extends StatelessWidget {
     restoreFocusNode?.unfocus();
     final selected = await _showAgentChatModelPicker(
       context,
-      options: _modelOptions(config, agentSettings),
+      options: _modelOptions(config),
       selected: current,
     );
-    if (selected != null && context.mounted) {
+    if (selected != null) {
       await onSelected(selected.provider.id, selected.model.name);
     }
     if (context.mounted &&
@@ -727,7 +693,7 @@ Future<_AgentChatModelOption?> _showAgentChatModelPicker(
     context: context,
     title: l10n.agentChat_modelPickerTitle,
     searchLabel: l10n.agentChat_searchModels,
-    searchHint: l10n.lfnAgentModelSearch,
+    searchHint: l10n.agentChat_searchModelsHint,
     clearSearchTooltip: l10n.agentChat_clearModelSearch,
     emptyMessage: l10n.agentChat_noModelResults,
     options: _pickerOptions(options),
@@ -765,7 +731,12 @@ List<ModelPickerOption<_AgentChatModelOption>> _pickerOptions(
       title: option.displayName,
       modelId: option.model.name,
       tooltip: option.model.name,
-      searchTerms: [option.model.name],
+      group: ModelPickerGroup(
+        id: option.provider.id,
+        label: option.provider.name,
+        leading: ProviderIcon(provider: option.provider, size: 14),
+      ),
+      searchTerms: [option.provider.id, option.model.name],
       keyValue: '${option.provider.id}-${option.model.name}',
     ),
 ];
@@ -786,28 +757,28 @@ _AgentChatModelOption? _currentModelOption(
 String _modelDisplayName({
   required _AgentChatModelOption? current,
   required AgentModelReference reference,
+  required String routeLabel,
   required String emptyLabel,
 }) {
-  final fallback = reference.model;
+  final fallback = reference.model.isEmpty ? routeLabel : reference.model;
   final value = (current?.displayName ?? fallback).trim();
   return value.isEmpty ? emptyLabel : value;
 }
 
-List<_AgentChatModelOption> _modelOptions(
-  PromptAssistantConfigState config,
-  AgentSettingsState settings,
-) {
-  final bound = BoundTextModels.chat(
-    config,
-    settings.settings.chat.modelReference,
-  );
-  final provider = bound.provider;
-  if (provider == null) return const [];
-  return [
-    for (final model in bound.models)
-      _AgentChatModelOption(provider: provider, model: model),
-  ]..sortByKey((option) => option.displayName.toLowerCase());
-}
+// 组内按用户看到的名称排序，而不是按存储的模型 ID。
+List<_AgentChatModelOption> _modelOptions(PromptAssistantConfigState config) =>
+    [
+      for (final provider in config.providers)
+        if (provider.enabled)
+          ...[
+            for (final model in config.modelsForProviderTask(
+              providerId: provider.id,
+              taskType: AssistantTaskType.chat,
+            ))
+              if (!model.isPlaceholder)
+                _AgentChatModelOption(provider: provider, model: model),
+          ]..sortByKey((option) => option.displayName.toLowerCase()),
+    ];
 
 String thinkingLevelLabel(
   AppLocalizations l10n,

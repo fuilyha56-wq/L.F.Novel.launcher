@@ -5,6 +5,7 @@ import '../constants/api_constants.dart';
 import '../constants/model_capabilities.dart';
 import '../constants/storage_keys.dart';
 import '../enums/image_model_mode.dart';
+import '../lfn/lfn_model_migration.dart';
 import '../save_naming/image_save_naming.dart';
 
 part 'local_storage_service.g.dart';
@@ -158,14 +159,16 @@ class LocalStorageService {
   String getDefaultModel() {
     final model =
         getSetting<String>(StorageKeys.defaultModel) ?? _fallbackModel;
-    return ImageModels.migrateLegacyModel(model);
+    return isRetiredLfnModel(model)
+        ? ''
+        : ImageModels.migrateLegacyModel(model);
   }
 
   /// 保存默认模型
   Future<void> setDefaultModel(String model) async {
     await setSetting(
       StorageKeys.defaultModel,
-      ImageModels.migrateLegacyModel(model),
+      isRetiredLfnModel(model) ? '' : ImageModels.migrateLegacyModel(model),
     );
   }
 

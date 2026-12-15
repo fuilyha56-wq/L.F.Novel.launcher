@@ -358,10 +358,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnArtifactsBusy => 'この画像を処理中です。しばらくお待ちください。';
 
   @override
-  String get lfnTiledTitle => 'タイル超解像';
+  String get lfnTiledTitle => 'ローカルタイル超解像・再描画';
 
   @override
-  String get lfnTiledSignIn => 'ログイン済みの LFN アカウントに切り替えてください。';
+  String get localTileRedraw => 'タイル再描画';
+
+  @override
+  String get localTileRedrawStart => '端末で再描画を開始';
+
+  @override
+  String get localTileRedrawPick => '端末の SD 1.5 フォルダーを選択';
+
+  @override
+  String get localTileRedrawHint =>
+      'tokenizer、text_encoder、unet、vae_encoder、vae_decoder を含む SD 1.5 ONNX フォルダーを選択します。端末の CPU で FP32・DDIM を実行するため、多くのメモリを使用します。各プロンプトは先頭 75 CLIP トークンまでです。';
+
+  @override
+  String get localTileRedrawError =>
+      '再描画に失敗しました。SD 1.5 ONNX のフォルダー、モデル形式、空きメモリを確認してください。';
+
+  @override
+  String get localTileSeedError => 'シードは空欄または 0～4294967295 の整数を指定してください。';
+
+  @override
+  String get localTileRedrawing => '端末でタイルを再描画中';
 
   @override
   String get lfnTiledScale => '拡大倍率';
@@ -371,144 +391,60 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lfnTiledLayout =>
-      'LFN は各タイルを 1024 × 1024 で描画し、各辺の周囲を最大 32 px 参照します。結合には中央部分のみを使います。';
+      '端末内でタイルごとに拡大・結合し、新しい PNG に保存します。ログインもアップロードも不要です。';
 
   @override
-  String get lfnTiledSettings => 'タイルの生成';
+  String get lfnTiledSettings => '超解像設定';
 
   @override
-  String get lfnTiledConcurrency => '最大同時処理数';
+  String get localTileStart => '端末で拡大を開始';
 
   @override
-  String get lfnTiledSchedule => 'ノイズスケジュールは native 固定です。空き容量に応じて同時処理数が下がります。';
+  String get localTileStrength => '強調の強さ';
 
   @override
-  String get lfnTiledSourceError =>
-      'サイトでサポートされているサイズの、読み取り可能な PNG、JPEG または WebP 画像を選択してください。';
+  String get localTileBuiltIn => '内蔵のディテール強調';
 
   @override
-  String get lfnTiledGeometryError => 'サーバーが認識した寸法が異なります。向きを確認して選び直してください。';
+  String get localTileChooseModel => '端末の ONNX モデルを選択';
 
   @override
-  String get lfnTiledSizeError =>
-      '原本が検証できるサイズを超えたため、ジョブを保持しました。再生成せず、受け取りだけを再試行してください。';
+  String get localTileModelHint =>
+      '内蔵処理または RGB・NCHW・FP32 の ONNX 超解像モデルを使えます。強さが 0 の場合はバイキュービック補間のみ行います。';
 
   @override
-  String get lfnTiledModelError => '現在のアカウントで利用できる LFN 画像モデルを選択してください。';
+  String get lfnTiledSourceError => '読み取り可能な PNG、JPEG、WebP の静止画を選択してください。';
 
   @override
-  String get lfnTiledSeedError =>
-      '−9007199254740991～9007199254740991 の整数を入力するか、空欄にしてください。';
+  String get lfnTiledSizeError => '元画像は 128 MiB、3355 万画素、各辺 16384 ピクセルまでです。';
 
   @override
-  String get lfnTiledCapacityError => 'このモデルとステップ数に空きがありません。後で再試行してください。';
+  String get lfnTiledModelError =>
+      'モデルの読み込みまたは推論に失敗しました。対応する ONNX モデルか内蔵処理を選択してください。';
 
   @override
-  String get lfnTiledReview => '料金を確認';
+  String get lfnTiledRunning => '端末で拡大・結合中';
 
   @override
-  String get lfnTiledEstimate => '概算料金';
+  String get lfnTiledSaving => 'PNG を保存中';
 
   @override
-  String get lfnTiledConfirm => '確認して開始';
+  String get lfnTiledSaved => 'ローカルギャラリーに保存しました';
 
   @override
-  String get lfnTiledApproval =>
-      '元画像とプロンプトを LFN に送信します。料金は現在の単価による概算で、固定されません。タイルごとに課金され、キャンセル後も完了分の料金は発生します。';
+  String get lfnTiledCancelJob => '処理をキャンセル';
 
   @override
-  String get lfnTiledPersonal => '個人残高';
+  String get lfnTiledCancelled => 'キャンセルしました。元画像は変更されていません。';
 
   @override
-  String get lfnTiledPackage => 'パッケージ利用分';
+  String get lfnTiledSaveError => 'ギャラリーの書き込み権限と空き容量を確認してください。';
 
   @override
-  String get lfnTiledBalanceError => 'AFF 残高が不足しています。ジョブは送信されていません。';
+  String get lfnTiledBusy => '別のローカル超解像処理が実行中です。';
 
   @override
-  String get lfnTiledPricingError => '単価または残高を確認できませんでした。料金を再確認してください。';
-
-  @override
-  String get lfnTiledPriceChanged => '送信前に見積もりが変わりました。もう一度ご確認ください。';
-
-  @override
-  String get lfnTiledUpload => '元画像を準備中';
-
-  @override
-  String get lfnTiledSubmitting => 'ジョブを送信中';
-
-  @override
-  String get lfnTiledQueued => 'LFN で待機中';
-
-  @override
-  String get lfnTiledRunning => 'タイルを生成中';
-
-  @override
-  String get lfnTiledFailedCount => '失敗';
-
-  @override
-  String get lfnTiledRetrying => '再試行中';
-
-  @override
-  String get lfnTiledCancelling => 'キャンセル結果を確認中';
-
-  @override
-  String get lfnTiledDownload => '原本をダウンロード中';
-
-  @override
-  String get lfnTiledSaving => '原本を検証して保存中';
-
-  @override
-  String get lfnTiledAck => '受け取りを確認中';
-
-  @override
-  String get lfnTiledSaved => '検証済み原本をローカルギャラリーに保存しました';
-
-  @override
-  String get lfnTiledInterrupted => '処理が中断されました。進捗を確認して再開してください。';
-
-  @override
-  String get lfnTiledCancelJob => 'ジョブをキャンセル';
-
-  @override
-  String get lfnTiledCancelled => 'キャンセルしました。完了分は課金される場合があります。';
-
-  @override
-  String get lfnTiledRecovery => '前回のジョブ';
-
-  @override
-  String get lfnTiledReattach => '再接続';
-
-  @override
-  String get lfnTiledResume => '残りを確認して再開';
-
-  @override
-  String get lfnTiledRetrySave => '受け取りのみ再試行';
-
-  @override
-  String get lfnTiledForget => 'ローカルの記録を削除';
-
-  @override
-  String get lfnTiledForgetWarning =>
-      '削除するとこの端末の検証待ちのコピーが消去され、再接続できなくなります。サーバー処理や課金は停止しません。新規ジョブは別料金です。';
-
-  @override
-  String get lfnTiledWindow => '復元期限は通常、送信から 3 分間です。再接続で新しいジョブは作成されません。';
-
-  @override
-  String get lfnTiledExpired => 'ジョブまたは元画像の期限が切れました。再実行前にギャラリーと請求履歴をご確認ください。';
-
-  @override
-  String get lfnTiledUncertain => 'ジョブの状態が不明です。重複課金を避けるため、再接続して確認してください。';
-
-  @override
-  String get lfnTiledSaveError => '原本の受け取りが未完了です。保存先を確認し、再生成せず受け取りを再試行してください。';
-
-  @override
-  String get lfnTiledBusy => '処理中のジョブがあります。更新して状態を確認してください。';
-
-  @override
-  String get lfnTiledError => '処理に失敗しました。接続を確認して再試行してください。';
+  String get lfnTiledError => '処理に失敗しました。元画像を確認するか、倍率を下げてください。';
 
   @override
   String get lfnAgentDraftLimit => '下書きの画像は合計 64 MiB までです。';
@@ -517,54 +453,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnAgentPrepareFailed => '画像の準備に失敗しました。下書きは残っています。';
 
   @override
-  String get lfnAgentModelSearch => 'モデル名または ID で検索';
+  String get lfnAgentTiled => 'ローカルタイル超解像';
 
   @override
-  String get lfnAgentModelHelp => '「連携 → モデルサービス」で割り当てを管理できます。';
+  String get lfnAgentUpload => '端末内でこの画像を拡大して、新しい PNG をローカルギャラリーに保存しますか？';
 
   @override
-  String get lfnAgentRouting => 'タスクごとにモデルを選びます。割り当ては「モデルサービス」で管理します。';
-
-  @override
-  String get lfnAgentBindTasks => 'このサービスをタスクに割り当てる';
-
-  @override
-  String get lfnAgentBindHelp => 'タスクとモデルを選ぶと、そのタスクの割り当てだけが変わります。';
-
-  @override
-  String get lfnAgentBindModel => 'モデルを割り当てる';
-
-  @override
-  String get lfnAgentBindFailed => '割り当てを保存できませんでした。サービスを確認して再試行してください。';
-
-  @override
-  String get lfnAgentBindDone => 'タスクの割り当てを保存しました。';
-
-  @override
-  String get lfnAgentTiled => 'LFN タイル超解像';
-
-  @override
-  String get lfnAgentUpload =>
-      '元画像を LFN にアップロードしてタイル単位で再描画し、署名検証済みの原本をローカルギャラリーに保存しますか？キャンセル時も完了分の料金が発生する場合があります。';
-
-  @override
-  String get lfnAgentRequests => 'タイル要求数';
-
-  @override
-  String get lfnAgentCharge => '見積合計';
-
-  @override
-  String get lfnAgentPackage => 'パッケージ';
-
-  @override
-  String get lfnAgentPersonal => '個人';
+  String get lfnAgentRequests => 'タイル数';
 
   @override
   String get lfnAgentApprove => '今回のみ承認';
-
-  @override
-  String get lfnAgentNoBinding =>
-      '利用可能なモデルがありません。「モデルサービス」で有効なサービスを選び、「このサービスをタスクに割り当てる」を開いてください。';
 
   @override
   String get lfnCreatorTitle => 'LFN クリエイタースタジオ';
@@ -8422,6 +8320,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get promptAssistant_taskRoutingSubtitle =>
+      '最適化、翻訳、リバースプロンプト、キャラクター置換をさまざまなプロバイダーとモデルに割り当てます';
+
+  @override
+  String get promptAssistant_provider => 'プロバイダー';
+
+  @override
+  String get promptAssistant_noModelsPullFirst =>
+      'モデルはまだありません。先にモデルサービスで追加してください';
+
+  @override
   String get promptAssistant_taskRouting => 'タスク ルーティング';
 
   @override
@@ -15744,6 +15653,13 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get agentSettings_noModel =>
       '利用可能なチャットモデルがありません。先に「連携 → モデルサービス」でプロバイダーとモデルを追加してください。';
+
+  @override
+  String get agentSettings_providerModel => 'プロバイダー / モデル';
+
+  @override
+  String get agentSettings_modelManagedInIntegrations =>
+      'プロバイダー、API キー、モデルは「連携 → モデルサービス」で管理します。';
 
   @override
   String get agentSettings_pendingMatch => '照合待ち';

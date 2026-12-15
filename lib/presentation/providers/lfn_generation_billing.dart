@@ -4,7 +4,9 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/services/anlas_calculator.dart';
 import '../../core/services/character_conversion_service.dart';
+import '../../core/utils/byte_content.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/image/image_params.dart';
 import '../../data/services/lfn/lfn_billing.dart';
@@ -159,16 +161,21 @@ final lfnPaymentApprovalProvider = Provider<LfnPaymentApproval>((ref) {
     final l = context.l10n;
     final accepted = await AdaptivePresenter.showForm<bool>(
       context: context,
-      title: l.lfnPayTitle,
+      title: quote.requests == 0 ? l.vibe_encodeDialogTitle : l.lfnPayTitle,
       headerScrollsWithContent: true,
       builder: (panel, scroll) => ContentSizedAdaptiveForm(
         scrollController: scroll,
         content: [
           Text('${session.displayName} · ${session.origin}'),
           const SizedBox(height: 12),
-          Text(
-            '$model · ${params.width} × ${params.height} · ${params.effectiveSteps} ${l.lfnPaySteps} × ${quote.requests}',
-          ),
+          if (quote.vibeEncodings > 0)
+            Text(
+              '$model · ${l.vibe_encodeImageTitle} × ${quote.vibeEncodings}',
+            ),
+          if (quote.requests > 0)
+            Text(
+              '$model · ${params.width} × ${params.height} · ${params.effectiveSteps} ${l.lfnPaySteps} × ${quote.requests}',
+            ),
           const SizedBox(height: 16),
           Text('${l.lfnPayPackageDebit}: ${formatLfnAff(quote.packageAff)}'),
           Text('${l.lfnPayPersonalDebit}: ${formatLfnAff(quote.personalAff)}'),
@@ -210,12 +217,63 @@ PaidImageRequest bindLfnGeneration(Ref ref, LfnSession session) {
   return (params, cancel) async {
     if (!current()) throw const LfnException('session_changed');
     try {
+      final needsEncoding =
+          AnlasCalculator.resolveVibeEncodingCost(params) != 0;
+      final notifier = needsEncoding
+          ? ref.read(generationParamsNotifierProvider.notifier)
+          : null;
+      if (notifier != null) {
+        final model = params.model;
+        params = params.copyWith(
+          vibeReferencesV4: params.vibeReferencesV4
+              .map((vibe) {
+                if (!vibe.enabled || !vibe.needsEncodingForModel(model)) {
+                  return vibe;
+                }
+                final cached = notifier.getCachedVibeEncoding(
+                  vibe.rawImageData!,
+                  model: model,
+                  informationExtracted: vibe.infoExtracted,
+                );
+                return cached == null
+                    ? vibe
+                    : vibe.withEncodedVibe(cached, model: model);
+              })
+              .toList(growable: false),
+        );
+      }
       return await submitLfnGeneration(
         session: session,
         params: params,
         cancellation: cancel,
         approve: ref.read(lfnPaymentApprovalProvider),
         isCurrent: current,
+        onVibeEncoded: (image, info, value) {
+          if (notifier == null ||
+              !current() ||
+              !identical(
+                ref.read(generationParamsNotifierProvider.notifier),
+                notifier,
+              )) {
+            return;
+          }
+          notifier.storeVibeEncodingInCache(
+            image,
+            value,
+            model: params.model,
+            informationExtracted: info,
+          );
+          final live = ref.read(generationParamsNotifierProvider);
+          if (live.model != params.model) return;
+          for (final (index, vibe) in live.vibeReferencesV4.indexed) {
+            if (vibe.enabled &&
+                vibe.needsEncodingForModel(live.model) &&
+                vibe.infoExtracted == info &&
+                ByteContent.equals(vibe.rawImageData, image)) {
+              notifier.updateVibeReference(index, vibeEncoding: value);
+            }
+          }
+        },
       );
     } on LfnException catch (error) {
       if (current() && error.code == 'model_unavailable') {

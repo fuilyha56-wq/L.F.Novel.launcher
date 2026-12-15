@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/constants/api_constants.dart';
+import '../../../core/lfn/lfn_model_migration.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/online_gallery/ai_tag_generation_info.dart';
 import '../common/app_toast.dart';
@@ -94,7 +94,7 @@ class AiTagGenerationInfoSection extends StatelessWidget {
       addRow(l10n.gallery_metaSmea, info.smeaDyn == true ? 'DYN' : 'ON');
     }
     final software = info.software?.trim() ?? '';
-    if (!ImageModels.isExcludedModel(software)) addRow('Software', software);
+    if (!isRetiredLfnModel(software)) addRow('Software', software);
 
     // Extra (Module 1/2, Version, RNG, etc.)
     for (final e in info.visibleExtras.entries) {
@@ -131,7 +131,7 @@ class AiTagGenerationInfoSection extends StatelessWidget {
                 ),
               ),
             ),
-            if (subtitle.isNotEmpty && !ImageModels.isExcludedModel(subtitle))
+            if (subtitle.isNotEmpty && !isRetiredLfnModel(subtitle))
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(

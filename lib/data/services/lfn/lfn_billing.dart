@@ -4,8 +4,12 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_constants.dart';
+import '../../../core/network/request_builders/precise_reference_send_filter.dart';
+import '../../../core/services/anlas_calculator.dart';
 import '../../models/image/image_params.dart';
 import 'generation/lfn_generation.dart';
+import 'generation/lfn_generation_input.dart';
+import 'generation/lfn_vibe_encoding.dart';
 import 'lfn_client.dart';
 import 'models/lfn_models.dart';
 import 'tiled/lfn_tile_quote.dart';
@@ -127,10 +131,6 @@ final class LfnBilling {
         params.effectiveSteps <= 28 &&
         (model == 'nai-v4.5-full' || model == 'nai-v4.5-curated') &&
         params.action == ImageGenerationAction.generate &&
-        params.sourceImage == null &&
-        !params.hasCharacters &&
-        !params.hasAnyVibeReferences &&
-        !params.hasPreciseReferences &&
         !LfnGeneration.hasPaidExtras(params);
     if (eligible && (remaining is! int || remaining < 0)) {
       throw const LfnException('tiled_pricing');
@@ -153,12 +153,13 @@ final class LfnBilling {
       wallet: wallet,
       model: model,
       charges: charges,
+      vibeEncodings: AnlasCalculator.resolveVibeEncodingCost(params) ~/ 2,
+      encodingPricing: pricing,
       freeSamples: free ? 1 : 0,
     );
   }
 
-  /// Mirrors billableNaiAnlasBySample. Encoded V4 inputs have already paid
-  /// their encoding fee; the website adapter rejects raw, unpriced V4 inputs.
+  /// Encoding is a standalone website operation, not a per-sample add-on.
   static List<({bool small, int anlas})> sampleCharges(
     ImageParams p,
     String model,
@@ -193,25 +194,9 @@ final class LfnBilling {
       2,
       (base * (model.startsWith('nai-v5-') ? 1.5 : 1.0) * strength).ceil(),
     );
-    // The admission cap uses the upstream cost before retail rounding,
-    // request waivers and reference add-ons (image-request.ts).
-    final officialCost = medium
-        ? math.max(
-            2,
-            ((2.951823174884865e-6 + 5.753298233447344e-7 * 23) *
-                    pixels /
-                    1.75 *
-                    1.5 *
-                    strength)
-                .ceil(),
-          )
-        : cost;
-    if (officialCost > 140) throw const LfnException('unsupported_parameters');
     final addons =
-        5 * p.preciseReferenceCount +
-        (model.startsWith('nai-v4')
-            ? 2 * math.max<int>(0, p.enabledVibeReferencesV4.length - 4)
-            : 0);
+        AnlasCalculator.resolvePreciseReferenceExtraCost(p) +
+        AnlasCalculator.resolveVibeReferenceExtraCost(p);
     return List.generate(
       p.nSamples,
       (i) => (
@@ -231,14 +216,15 @@ typedef LfnPaymentApproval =
       LfnTileQuote quote,
     );
 
-/// There is exactly one billable call. Neither a timeout nor a partial result
-/// can fall back to an alternate transport, new account or a second purchase.
+/// One approved batch, including any separately priced Vibe encodings.
+/// Never retry a paid operation or fall back to another account.
 Future<List<Uint8List>> submitLfnGeneration({
   required LfnSession session,
   required ImageParams params,
   required CancelToken cancellation,
   required LfnPaymentApproval approve,
   required bool Function() isCurrent,
+  void Function(Uint8List image, double info, String encoding)? onVibeEncoded,
 }) async {
   void check() {
     if (cancellation.isCancelled) throw const LfnException('cancelled');
@@ -257,25 +243,29 @@ Future<List<Uint8List>> submitLfnGeneration({
     maskImage: params.maskImage == null ? null : copy(params.maskImage!),
     characters: List.unmodifiable(params.characters),
     preciseReferences: [
-      for (final ref in params.enabledPreciseReferences)
-        ref.copyWith(image: copy(ref.image)),
+      for (final ref in resolveSendablePreciseReferences(params))
+        ref.copyWith(image: LfnGenerationInput.freezeReference(ref.image)),
     ],
     vibeReferencesV4: [
-      for (final ref in params.enabledVibeReferencesV4)
-        ref.copyWith(
-          thumbnail: null,
-          rawImageData: params.isV3Model && ref.rawImageData != null
-              ? copy(ref.rawImageData!)
-              : null,
-        ),
+      if (AnlasCalculator.usesVibeReferences(params))
+        for (final ref in params.enabledVibeReferencesV4)
+          ref.copyWith(
+            thumbnail: null,
+            rawImageData:
+                ref.rawImageData != null &&
+                    (!params.capabilities.supportsEncodedVibeTransfer ||
+                        ref.needsEncodingForModel(params.model))
+                ? copy(ref.rawImageData!)
+                : null,
+          ),
     ],
   );
-  final model = resolveLfnModel(params, await loadLfnModels(session));
+  final wireId = resolveLfnModel(params, await loadLfnModels(session));
   check();
   final preview = await LfnBilling.load(session, cancelToken: cancellation);
-  final quote = preview.quote(params, wireId: model);
+  final quote = preview.quote(params, wireId: wireId);
   check();
-  if (!await approve(session, model, params, quote)) {
+  if (!await approve(session, wireId, params, quote)) {
     cancellation.cancel();
     throw const LfnException('cancelled');
   }
@@ -284,12 +274,35 @@ Future<List<Uint8List>> submitLfnGeneration({
   check();
   final live = await LfnBilling.load(session, cancelToken: cancellation);
   check();
-  if (!quote.sameCharge(live.quote(params, wireId: model))) {
+  if (!quote.sameCharge(live.quote(params, wireId: wireId))) {
     throw const LfnException('quote_changed');
   }
-  final images = await LfnGeneration(
-    session,
-  ).generate(params, cancelToken: cancellation, expectedWireId: model);
+  var remaining = quote.vibeEncodings;
+  final images = await LfnGeneration(session).generate(
+    params,
+    cancelToken: cancellation,
+    expectedWireId: wireId,
+    encodeVibe: (image, {required model, informationExtracted = 1}) async {
+      check();
+      if (model != params.model ||
+          remaining-- <= 0 ||
+          resolveLfnModel(params, await loadLfnModels(session)) != wireId) {
+        throw const LfnException('model_unavailable');
+      }
+      check();
+      final encoding = await LfnVibeEncoding.encode(
+        session: session,
+        wireId: wireId,
+        image: image,
+        informationExtracted: informationExtracted,
+        check: check,
+        cancellation: cancellation,
+      );
+      check();
+      onVibeEncoded?.call(image, informationExtracted, encoding);
+      return encoding;
+    },
+  );
   check();
   return images;
 }

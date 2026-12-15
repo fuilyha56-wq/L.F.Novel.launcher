@@ -39,29 +39,29 @@ class AdaptiveWindowMetrics {
   });
 
   factory AdaptiveWindowMetrics.of(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final safeUsableWidth =
-        (mediaQuery.size.width - mediaQuery.padding.horizontal)
-            .clamp(0.0, double.infinity)
-            .toDouble();
-    final safeUsableHeight =
-        (mediaQuery.size.height - mediaQuery.padding.vertical)
-            .clamp(0.0, double.infinity)
-            .toDouble();
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    final safeUsableWidth = (size.width - padding.horizontal)
+        .clamp(0.0, double.infinity)
+        .toDouble();
+    final safeUsableHeight = (size.height - padding.vertical)
+        .clamp(0.0, double.infinity)
+        .toDouble();
     final safeUsableSize = Size(safeUsableWidth, safeUsableHeight);
     return AdaptiveWindowMetrics(
-      paneSize: mediaQuery.size,
+      paneSize: size,
       safeUsableSize: safeUsableSize,
       unobscuredSize: Size(
-        (safeUsableWidth - mediaQuery.viewInsets.horizontal)
+        (safeUsableWidth - viewInsets.horizontal)
             .clamp(0.0, double.infinity)
             .toDouble(),
-        (safeUsableHeight - mediaQuery.viewInsets.vertical)
+        (safeUsableHeight - viewInsets.vertical)
             .clamp(0.0, double.infinity)
             .toDouble(),
       ),
-      safePadding: mediaQuery.padding,
-      viewInsets: mediaQuery.viewInsets,
+      safePadding: padding,
+      viewInsets: viewInsets,
       // The software keyboard must not change the horizontal layout class.
       sizeClass: WindowSizeClass.fromWidth(safeUsableWidth),
     );
@@ -115,13 +115,16 @@ class LargestDisplayFeatureSubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
+    final features = MediaQuery.displayFeaturesOf(context);
+    if (features.isEmpty) return child;
+
+    final size = MediaQuery.sizeOf(context);
     final avoidBounds = DisplayFeatureSubScreen.avoidBounds(
-      mediaQuery,
+      MediaQueryData(size: size, displayFeatures: features),
     ).toList();
     if (avoidBounds.isEmpty) return child;
 
-    final bounds = Offset.zero & mediaQuery.size;
+    final bounds = Offset.zero & size;
     final subScreens = DisplayFeatureSubScreen.subScreensInBounds(
       bounds,
       avoidBounds,
@@ -134,39 +137,41 @@ class LargestDisplayFeatureSubScreen extends StatelessWidget {
           ? candidate
           : current,
     );
-    final paneMediaQuery = mediaQuery
-        .removeDisplayFeatures(largest)
-        .copyWith(
-          size: largest.size,
-          padding: _insetsWithinPane(
-            mediaQuery.padding,
-            mediaQuery.size,
-            largest,
-          ),
-          viewPadding: _insetsWithinPane(
-            mediaQuery.viewPadding,
-            mediaQuery.size,
-            largest,
-          ),
-          viewInsets: _insetsWithinPane(
-            mediaQuery.viewInsets,
-            mediaQuery.size,
-            largest,
-          ),
-          systemGestureInsets: _insetsWithinPane(
-            mediaQuery.systemGestureInsets,
-            mediaQuery.size,
-            largest,
-          ),
-        );
     return Padding(
       padding: EdgeInsets.only(
         left: largest.left,
         top: largest.top,
-        right: mediaQuery.size.width - largest.right,
-        bottom: mediaQuery.size.height - largest.bottom,
+        right: size.width - largest.right,
+        bottom: size.height - largest.bottom,
       ),
-      child: MediaQuery(data: paneMediaQuery, child: child),
+      child: _PaneMediaQuery(pane: largest, child: child),
+    );
+  }
+}
+
+/// Recalculate insets without selecting the display pane on every IME frame.
+class _PaneMediaQuery extends StatelessWidget {
+  const _PaneMediaQuery({required this.pane, required this.child});
+
+  final Rect pane;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    EdgeInsets crop(EdgeInsets insets) =>
+        _insetsWithinPane(insets, mediaQuery.size, pane);
+    return MediaQuery(
+      data: mediaQuery
+          .removeDisplayFeatures(pane)
+          .copyWith(
+            size: pane.size,
+            padding: crop(mediaQuery.padding),
+            viewPadding: crop(mediaQuery.viewPadding),
+            viewInsets: crop(mediaQuery.viewInsets),
+            systemGestureInsets: crop(mediaQuery.systemGestureInsets),
+          ),
+      child: child,
     );
   }
 }

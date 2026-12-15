@@ -21,26 +21,33 @@ class AgentChatReadingPreferences extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
     final theme = Theme.of(context);
     final visualDensity = config.density == AgentChatDensity.compact
         ? const VisualDensity(horizontal: -1, vertical: -1)
         : VisualDensity.standard;
 
-    return MediaQuery(
-      data: mediaQuery.copyWith(
-        textScaler: _AgentReadingTextScaler(
-          mediaQuery.textScaler,
-          config.readingTextScale,
-          minimumFactor: desktop ? desktopBaselineScale : 0.8,
-        ),
-      ),
-      child: Theme(
-        data: theme.copyWith(visualDensity: visualDensity),
-        child: KeyedSubtree(
-          key: const ValueKey('agent-chat-reading-preferences'),
-          child: child,
-        ),
+    // Only the media wrapper needs every IME inset. Keep the density theme and
+    // its child stable while forwarding actual insets to the composer.
+    final content = KeyedSubtree(
+      key: const ValueKey('agent-chat-reading-preferences'),
+      child: child,
+    );
+    return Theme(
+      data: theme.copyWith(visualDensity: visualDensity),
+      child: Builder(
+        builder: (context) {
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: _AgentReadingTextScaler(
+                media.textScaler,
+                config.readingTextScale,
+                minimumFactor: desktop ? desktopBaselineScale : 0.8,
+              ),
+            ),
+            child: content,
+          );
+        },
       ),
     );
   }

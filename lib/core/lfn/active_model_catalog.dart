@@ -1,4 +1,4 @@
-import '../constants/api_constants.dart';
+import 'lfn_model_migration.dart';
 
 /// The account coordinator owns this key. Views only select a model.
 typedef ModelScope = ({
@@ -42,9 +42,9 @@ final class ActiveModelCatalog {
           option.group.isEmpty ||
           option.wireId.isEmpty ||
           !supportedIds.contains(option.id) ||
-          ImageModels.isExcludedModel(option.id) ||
-          ImageModels.isExcludedModel(option.group) ||
-          ImageModels.isExcludedModel(option.wireId)) {
+          isRetiredLfnModel(option.id) ||
+          isRetiredLfnModel(option.group) ||
+          isRetiredLfnModel(option.wireId)) {
         continue;
       }
       final previous = models[option.id];

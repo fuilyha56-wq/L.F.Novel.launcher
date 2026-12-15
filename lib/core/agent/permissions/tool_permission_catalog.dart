@@ -48,9 +48,10 @@ class AgentToolPermissionCatalog {
       descriptor.domain,
       descriptor.operation,
     );
-    // Full access skips ordinary write approval, never unrecoverable deletes.
+    // Full access skips ordinary edits, not destructive operations or explicit
+    // per-image approvals for local tiled output.
     final ordinaryDecision =
-        descriptor.deletesStoredData &&
+        (descriptor.deletesStoredData || toolName == 'tiled_upscale') &&
             policyDecision == AgentPermissionDecision.allow
         ? AgentPermissionDecision.ask
         : policyDecision;
@@ -60,11 +61,6 @@ class AgentToolPermissionCatalog {
     }
     if (estimatedAnlas != null && estimatedAnlas < 0) {
       return AgentPermissionDecision.block;
-    }
-    // This service also charges package/personal credits and uploads a local
-    // original. A zero Anlas estimate is not authority for either operation.
-    if (toolName == 'tiled_upscale') {
-      return AgentPermissionDecision.confirmCharge;
     }
     if (estimatedAnlas == 0) return ordinaryDecision;
     return _decideCharge(
@@ -188,7 +184,6 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     'start_generation_queue',
     'resume_generation_queue',
     'upscale_image',
-    'tiled_upscale',
   };
   const destructive = {
     'delete_fixed_tag',
@@ -284,7 +279,8 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
       toolName.startsWith('clear_') ||
       toolName.startsWith('cancel_');
   final operation = switch (toolName) {
-    'save_generated_image' => AgentPermissionOperation.create,
+    'save_generated_image' ||
+    'tiled_upscale' => AgentPermissionOperation.create,
     'navigate_application' ||
     'select_generated_image' ||
     'open_generation_image_workflow' ||

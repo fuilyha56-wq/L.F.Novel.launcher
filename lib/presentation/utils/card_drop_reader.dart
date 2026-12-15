@@ -31,7 +31,9 @@ class CardDropPolicy {
     this.allowVibes = false,
     this.allowPreciseReferences = true,
     this.allowPreciseReferenceFiles = false,
+    this.allowRemoteImages = true,
   });
+  final bool allowRemoteImages;
   final bool allowMultiple;
   final bool allowVibes;
   final bool allowPreciseReferences;
@@ -43,6 +45,7 @@ class CardDropPolicy {
       final reference = decodeLocalAgentResource(item.localData);
       if (reference != null) {
         return switch (reference.kind) {
+          AgentChatResourceKind.onlineGalleryMedia => allowRemoteImages,
           AgentChatResourceKind.vibeLibraryEntry => allowVibes,
           AgentChatResourceKind.preciseRefLibraryEntry =>
             allowPreciseReferences,
@@ -186,6 +189,7 @@ Future<CardDroppedResource> _readExternal(
   final file = await DroppedFileReader.read(
     reader,
     allowVibeFiles: policy.allowVibes,
+    allowRemoteImages: policy.allowRemoteImages,
     allowPreciseReferenceFiles: policy.allowPreciseReferenceFiles,
     logTag: 'CardDrop',
   );

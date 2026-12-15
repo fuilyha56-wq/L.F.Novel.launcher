@@ -102,7 +102,7 @@ class _LfnAuthFormState extends ConsumerState<LfnAuthForm> {
           key: const Key('lfn_origin'),
           label: l10n.lfnAuthOrigin,
           controller: _form.origin,
-          keyboardType: TextInputType.url,
+          kind: LfnInputKind.origin,
           enabled: !_form.busy || _form.action == LfnAuthAction.policy,
           onChanged: _form.changeOrigin,
           onSubmit: _form.loadPolicy,

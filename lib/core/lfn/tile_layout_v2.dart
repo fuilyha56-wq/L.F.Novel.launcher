@@ -14,15 +14,16 @@ typedef TileAxis = ({
 
 typedef TileGeometry = ({int row, int column, TileAxis x, TileAxis y});
 
-/// A lazy preview and cost planner, never a client-side image compositor.
+/// Lazy, pixel-aligned output grid shared by the preview and local renderer.
 final class TileLayoutV2 {
   TileLayoutV2._(
     this.outputWidth,
     this.outputHeight,
     this.scale,
     this.columns,
-    this.rows,
-  );
+    this.rows, {
+    this.isRedraw = false,
+  });
 
   static const edge = 1024;
   static const contextLimit = 32;
@@ -42,6 +43,24 @@ final class TileLayoutV2 {
     return TileLayoutV2._(w, h, scale, cols, rows);
   }
 
+  /// A local diffusion window has a 384 px core surrounded by 64 px of
+  /// context on each side. Report actual inference windows in this mode.
+  factory TileLayoutV2.redraw(int width, int height, int scale) {
+    final base = TileLayoutV2(width, height, scale);
+    return TileLayoutV2._(
+      base.outputWidth,
+      base.outputHeight,
+      scale,
+      _ceilDiv(base.outputWidth, redrawCore),
+      _ceilDiv(base.outputHeight, redrawCore),
+      isRedraw: true,
+    );
+  }
+
+  final bool isRedraw;
+  static const redrawCore = 384;
+  static const redrawHalo = 64;
+  static const redrawEdge = redrawCore + 2 * redrawHalo;
   final int outputWidth;
   final int outputHeight;
   final int scale;
@@ -64,6 +83,22 @@ final class TileLayoutV2 {
   static int _ceilDiv(int value, int divisor) => (value - 1) ~/ divisor + 1;
 
   TileAxis _axis(int length, int parts, int i) {
+    if (isRedraw) {
+      final a = i * redrawCore;
+      final b = math.min(a + redrawCore, length);
+      final start = math.max(0, a - redrawHalo);
+      final end = math.min(length, a + redrawCore + redrawHalo);
+      return (
+        sourceStart: start ~/ scale,
+        sourceLength: _ceilDiv(end, scale) - start ~/ scale,
+        sampleOffset: start % scale,
+        inputStart: start - a + redrawHalo,
+        inputLength: end - start,
+        coreStart: a,
+        coreLength: b - a,
+        cropStart: redrawHalo,
+      );
+    }
     final base = length ~/ parts;
     final rest = length % parts;
     final a = i * base + math.min<int>(i, rest);

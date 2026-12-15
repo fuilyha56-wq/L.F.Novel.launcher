@@ -4,6 +4,7 @@ import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/model_capabilities.dart';
 import '../../../core/constants/nai_model_source_fingerprints.dart';
 import '../../../core/enums/precise_ref_type.dart';
+import '../../../core/lfn/lfn_model_migration.dart';
 import '../../../core/utils/nai_prompt_parser.dart';
 import '../../../core/utils/novelai_auto_text.dart';
 import '../../../core/utils/novelai_dataset_prefix.dart';
@@ -120,8 +121,8 @@ class NaiImageMetadataRawDecoder {
 
     final commentModel = commentData['model'];
     final excluded =
-        ImageModels.isExcludedModel(source ?? '') ||
-        (commentModel is String && ImageModels.isExcludedModel(commentModel));
+        isRetiredLfnModel(source ?? '') ||
+        (commentModel is String && isRetiredLfnModel(commentModel));
     final resolvedModel = excluded
         ? null
         : modelIdFromSource(source) ??
@@ -950,7 +951,7 @@ class NaiImageMetadataRawDecoder {
   /// Source 能确定的模型：官网指纹，或启动器旧版本写入的文字名。
   static String? modelIdFromSource(String? source) {
     final value = source?.trim();
-    if (value == null || value.isEmpty || ImageModels.isExcludedModel(value)) {
+    if (value == null || value.isEmpty || isRetiredLfnModel(value)) {
       return null;
     }
     return NaiModelSourceFingerprints.modelOf(value) ??
@@ -960,7 +961,7 @@ class NaiImageMetadataRawDecoder {
   /// 官网对认不出指纹的 Source 按家族归类，只在没有更确切的模型来源时使用。
   static String? defaultModelIdFromSource(String? source) {
     final value = source?.trim();
-    if (value == null || value.isEmpty || ImageModels.isExcludedModel(value)) {
+    if (value == null || value.isEmpty || isRetiredLfnModel(value)) {
       return null;
     }
     return NaiModelSourceFingerprints.familyDefaultOf(value);

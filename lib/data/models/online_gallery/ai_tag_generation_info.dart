@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../../core/constants/api_constants.dart';
+import '../../../core/lfn/lfn_model_migration.dart';
 
 /// Structured generation info extracted from aitag.win `ai_json` / `prompt_text`.
 ///
@@ -166,10 +166,8 @@ class AiTagGenerationInfo {
   };
   static const _mediaKey = 'aiTag';
 
-  static bool _hasExcludedAlias(Map<String, dynamic> metadata) =>
-      _modelKeys.any(
-        (key) => ImageModels.isExcludedModel(metadata[key]?.toString() ?? ''),
-      );
+  static bool _hasExcludedAlias(Map<String, dynamic> metadata) => _modelKeys
+      .any((key) => isRetiredLfnModel(metadata[key]?.toString() ?? ''));
 
   factory AiTagGenerationInfo.fromJson(
     Map<String, dynamic> json, {
@@ -240,10 +238,10 @@ class AiTagGenerationInfo {
   /// Cached image metadata may predate catalog filtering.
   bool get hasExcludedModel =>
       _excludedMediaModel ||
-      ImageModels.isExcludedModel(software ?? '') ||
-      ImageModels.isExcludedModel(model ?? '') ||
+      isRetiredLfnModel(software ?? '') ||
+      isRetiredLfnModel(model ?? '') ||
       extra.entries.any(
-        (e) => _isModelKey(e.key) && ImageModels.isExcludedModel(e.value),
+        (e) => _isModelKey(e.key) && isRetiredLfnModel(e.value),
       );
 
   static bool _isModelKey(String key) => const {
@@ -265,14 +263,14 @@ class AiTagGenerationInfo {
     final label =
         (info?.modelBadgeLabel(fallbackType: fallbackType) ?? fallbackType)
             ?.trim();
-    return label == null || label.isEmpty || ImageModels.isExcludedModel(label)
+    return label == null || label.isEmpty || isRetiredLfnModel(label)
         ? null
         : label;
   }
 
   /// Compact model label for gallery badges without rewriting raw metadata.
   String modelBadgeLabel({String? fallbackType}) {
-    if (hasExcludedModel || ImageModels.isExcludedModel(fallbackType ?? '')) {
+    if (hasExcludedModel || isRetiredLfnModel(fallbackType ?? '')) {
       return '';
     }
     final descriptor = [

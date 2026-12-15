@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/network/request_builders/precise_reference_send_filter.dart';
 import '../../../../core/services/anlas_calculator.dart';
+import '../../../../core/utils/byte_content.dart';
+import '../../../../core/utils/nai_api_utils.dart';
 import '../../../models/image/image_params.dart';
 
 /// Inputs for engines that cannot issue a new, verifiable LFN original.
@@ -14,10 +16,27 @@ abstract final class LfnGenerationInput {
   // caller buffers. Batches and the direct transport can reuse the same copy.
   static final _checked = Expando<bool>();
 
+  // Keep the same immutable instance across batches so the original
+  // Expando-based reference builders can reuse their image preparation.
+  static final _references = Expando<Uint8List>();
+
+  static Uint8List freezeReference(Uint8List original) {
+    final previous = _references[original];
+    if (previous != null && ByteContent.equals(previous, original)) {
+      return previous;
+    }
+    final frozen = Uint8List.fromList(original).asUnmodifiableView();
+    if (NAIApiUtils.isKnownNormalizedPreciseReferencePng(original)) {
+      NAIApiUtils.markNormalizedPreciseReferencePng(frozen);
+    }
+    _references[original] = frozen;
+    return frozen;
+  }
+
   static Uint8List snapshot(Uint8List bytes) {
     if (_checked[bytes] == true) return bytes;
     LfnImageContainer.guardLegacyOutput(bytes);
-    final frozen = Uint8List.fromList(bytes).asUnmodifiableView();
+    final frozen = freezeReference(bytes);
     _checked[frozen] = true;
     return frozen;
   }

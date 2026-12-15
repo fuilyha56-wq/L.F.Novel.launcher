@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/platform/platform_capabilities.dart';
 import '../../core/utils/localization_extension.dart';
+import '../adaptive/keyboard_viewport.dart';
 import '../mcp/widgets/mcp_approval_banner.dart';
 import '../providers/mobile_shell_overlay_provider.dart';
 import '../providers/replication_queue_provider.dart';
@@ -19,7 +20,7 @@ import 'shell_panels_overlay.dart';
 
 /// Compact touch-first shell. Secondary destinations remain explicit in the
 /// labelled “more” panel instead of disappearing behind desktop-only routes.
-class MobileShell extends ConsumerWidget {
+class MobileShell extends StatelessWidget {
   static const double compactNavigationBarHeight = 64;
   static const double maximumNavigationBarHeight = 84;
 
@@ -38,7 +39,11 @@ class MobileShell extends ConsumerWidget {
   final Key? panelOverlayKey;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) => KeyboardVisibilityScope(
+    child: Consumer(builder: (context, ref, _) => _buildShell(context, ref)),
+  );
+
+  Widget _buildShell(BuildContext context, WidgetRef ref) {
     final activePanel = ref.watch(shellPanelProvider);
     final showUpdateBadge = ref.watch(
       updateStateProvider.select((state) => state.hasNewVersion),
@@ -46,7 +51,7 @@ class MobileShell extends ConsumerWidget {
     final queueCount = ref.watch(
       replicationQueueNotifierProvider.select((state) => state.count),
     );
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final keyboardVisible = KeyboardVisibilityScope.of(context);
     final shellOverlayActive = ref.watch(
       mobileShellOverlayNotifierProvider.select(
         (overlays) => overlays.isNotEmpty,
@@ -60,11 +65,11 @@ class MobileShell extends ConsumerWidget {
     final scaffold = Scaffold(
       body: SafeArea(
         bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) => Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Column(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) => Column(
                 children: [
                   ConstrainedBox(
                     constraints: BoxConstraints(
@@ -80,22 +85,22 @@ class MobileShell extends ConsumerWidget {
                   Expanded(child: content),
                 ],
               ),
-              const UpdateNoticeOverlay(),
-              ShellPanelsOverlay(
-                key: panelOverlayKey,
-                activePanel: activePanel,
-                desktop: false,
-                onClose: closePanel,
-                onQueueStarted: () =>
-                    navigationShell.goBranch(AppBranch.generation.index),
-                onOpenAgentSettings: () =>
-                    navigationShell.goBranch(AppBranch.settings.index),
-              ),
-              const McpApprovalOverlay(
-                key: ValueKey('mobile-approval-overlay-layer'),
-              ),
-            ],
-          ),
+            ),
+            const UpdateNoticeOverlay(),
+            ShellPanelsOverlay(
+              key: panelOverlayKey,
+              activePanel: activePanel,
+              desktop: false,
+              onClose: closePanel,
+              onQueueStarted: () =>
+                  navigationShell.goBranch(AppBranch.generation.index),
+              onOpenAgentSettings: () =>
+                  navigationShell.goBranch(AppBranch.settings.index),
+            ),
+            const McpApprovalOverlay(
+              key: ValueKey('mobile-approval-overlay-layer'),
+            ),
+          ],
         ),
       ),
       bottomNavigationBar: keyboardVisible || shellOverlayActive

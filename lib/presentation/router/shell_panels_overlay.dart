@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/windowing/workspace_side_panel_contract.dart';
+import '../adaptive/keyboard_viewport.dart';
 import '../agent_chat/widgets/agent_chat_panel.dart';
 import '../providers/queue_execution_provider.dart';
 import '../themes/theme_extension.dart';
@@ -124,40 +125,37 @@ class _ShellPanelsOverlayState extends ConsumerState<ShellPanelsOverlay> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isVisible = widget.activePanel != null;
-    return LayoutBuilder(
-      builder: (context, constraints) => Stack(
-        children: [
-          if (isVisible && !widget.desktop)
-            Positioned.fill(
-              child: GestureDetector(
-                key: const ValueKey('shell-panel-scrim'),
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.onClose,
-                child: ColoredBox(
-                  color: theme.colorScheme.scrim.withValues(alpha: 0.36),
-                ),
+    return Stack(
+      children: [
+        if (isVisible && !widget.desktop)
+          Positioned.fill(
+            child: GestureDetector(
+              key: const ValueKey('shell-panel-scrim'),
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onClose,
+              child: ColoredBox(
+                color: theme.colorScheme.scrim.withValues(alpha: 0.36),
               ),
             ),
-          _ShellPanelVisibility(
-            isVisible: isVisible,
-            isOffstage: _isOffstage,
-            onEnd: _onVisibilityAnimationEnd,
-            child: _ShellPanelBody(
-              constraints: constraints,
-              desktop: widget.desktop,
-              showingAgent: _displayedPanel == ShellPanel.agent,
-              isVisible: isVisible,
-              hasOpenedQueue: _hasOpenedQueue,
-              hasOpenedAgent: _hasOpenedAgent,
-              focusScopeNode: _panelFocusScopeNode,
-              onClose: widget.onClose,
-              onQueueStarted: widget.onQueueStarted,
-              onOpenAgentSettings: widget.onOpenAgentSettings,
-              onPopOutAgent: widget.onPopOutAgent,
-            ),
           ),
-        ],
-      ),
+        _ShellPanelVisibility(
+          isVisible: isVisible,
+          isOffstage: _isOffstage,
+          onEnd: _onVisibilityAnimationEnd,
+          child: _ShellPanelBody(
+            desktop: widget.desktop,
+            showingAgent: _displayedPanel == ShellPanel.agent,
+            isVisible: isVisible,
+            hasOpenedQueue: _hasOpenedQueue,
+            hasOpenedAgent: _hasOpenedAgent,
+            focusScopeNode: _panelFocusScopeNode,
+            onClose: widget.onClose,
+            onQueueStarted: widget.onQueueStarted,
+            onOpenAgentSettings: widget.onOpenAgentSettings,
+            onPopOutAgent: widget.onPopOutAgent,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -181,7 +179,10 @@ class _ShellPanelVisibility extends StatelessWidget {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final panel = Offstage(
       offstage: isOffstage,
-      child: TickerMode(enabled: !isOffstage, child: child),
+      child: TickerMode(
+        enabled: !isOffstage,
+        child: RetainedViewport(active: !isOffstage, child: child),
+      ),
     );
     return AnimatedOpacity(
       key: const ValueKey('shell-panel-visibility-transition'),
@@ -200,7 +201,6 @@ class _ShellPanelVisibility extends StatelessWidget {
 
 class _ShellPanelBody extends StatelessWidget {
   const _ShellPanelBody({
-    required this.constraints,
     required this.desktop,
     required this.showingAgent,
     required this.isVisible,
@@ -213,7 +213,6 @@ class _ShellPanelBody extends StatelessWidget {
     required this.onPopOutAgent,
   });
 
-  final BoxConstraints constraints;
   final bool desktop;
   final bool showingAgent;
   final bool isVisible;
@@ -234,31 +233,34 @@ class _ShellPanelBody extends StatelessWidget {
       descendantsAreFocusable: isVisible,
       child: FocusTraversalGroup(child: _buildPanels()),
     );
-    return Align(
-      alignment: desktop ? Alignment.centerRight : Alignment.bottomCenter,
-      child: SizedBox(
-        key: const ValueKey('shell-panel-surface'),
-        width: desktop
-            ? showingAgent
-                  ? WorkspaceSidePanelContract.overlayWidth(
-                      constraints.maxWidth,
-                    )
-                  : 460.0.clamp(0, constraints.maxWidth).toDouble()
-            : constraints.maxWidth,
-        height: desktop
-            ? constraints.maxHeight
-            : constraints.maxHeight * (showingAgent ? 0.94 : 0.85),
-        child: Material(
-          color: showingAgent
-              ? theme.colorScheme.surfaceContainerHigh
-              : theme.scaffoldBackgroundColor,
-          elevation: 18,
-          shadowColor: theme.shadowColor.withValues(alpha: 0.28),
-          borderRadius: desktop
-              ? const BorderRadius.horizontal(left: Radius.circular(18))
-              : const BorderRadius.vertical(top: Radius.circular(22)),
-          clipBehavior: Clip.antiAlias,
-          child: SafeArea(top: false, child: content),
+    final surface = Material(
+      color: showingAgent
+          ? theme.colorScheme.surfaceContainerHigh
+          : theme.scaffoldBackgroundColor,
+      elevation: 18,
+      shadowColor: theme.shadowColor.withValues(alpha: 0.28),
+      borderRadius: desktop
+          ? const BorderRadius.horizontal(left: Radius.circular(18))
+          : const BorderRadius.vertical(top: Radius.circular(22)),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(top: false, child: content),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: desktop ? Alignment.centerRight : Alignment.bottomCenter,
+        child: SizedBox(
+          key: const ValueKey('shell-panel-surface'),
+          width: desktop
+              ? showingAgent
+                    ? WorkspaceSidePanelContract.overlayWidth(
+                        constraints.maxWidth,
+                      )
+                    : 460.0.clamp(0, constraints.maxWidth).toDouble()
+              : constraints.maxWidth,
+          height: desktop
+              ? constraints.maxHeight
+              : constraints.maxHeight * (showingAgent ? 0.94 : 0.85),
+          child: surface,
         ),
       ),
     );
@@ -268,8 +270,9 @@ class _ShellPanelBody extends StatelessWidget {
     return TickerModeIndexedStack(
       index: showingAgent ? 1 : 0,
       children: [
-        KeyedSubtree(
+        RetainedViewport(
           key: const ValueKey('queue-shell-panel'),
+          active: !showingAgent,
           child: hasOpenedQueue
               ? QueueManagementPage(
                   onClose: onClose,
@@ -277,8 +280,9 @@ class _ShellPanelBody extends StatelessWidget {
                 )
               : const SizedBox.shrink(),
         ),
-        KeyedSubtree(
+        RetainedViewport(
           key: const ValueKey('agent-shell-panel'),
+          active: showingAgent,
           child: hasOpenedAgent
               ? AgentChatPanel(
                   key: const ValueKey('agent-drawer-chat-panel'),

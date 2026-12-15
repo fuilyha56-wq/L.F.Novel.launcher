@@ -10,6 +10,7 @@ import '../../../core/agent/harness/env/dart_io_execution_env.dart';
 import '../../../core/agent/harness/harness_result.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
+import '../../../core/lfn/lfn_model_migration.dart';
 import '../../../core/services/anlas_calculator.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/decoded_image_size.dart';
@@ -218,7 +219,7 @@ class ManualInpaintToolbox implements InpaintDraftAuthoringHost {
         ? storedBatchSize
         : _ref.read(imagesPerRequestProvider);
     return estimateInfillAnlas(
-      ImageParams.fromJson(snapshot),
+      ImageParams.fromJson(visibleGenerationSnapshot(snapshot)),
       batchSize: batchSize,
       maskImage: mask,
       focused: readFocusedSnapshot(snapshot),
@@ -641,7 +642,9 @@ class ManualInpaintToolbox implements InpaintDraftAuthoringHost {
     );
 
     try {
-      final params = ImageParams.fromJson(draft.parameterSnapshot);
+      final params = ImageParams.fromJson(
+        visibleGenerationSnapshot(draft.parameterSnapshot),
+      );
       await handoff(
         source: source,
         sourceWidth: width,
@@ -711,16 +714,19 @@ class ManualInpaintToolbox implements InpaintDraftAuthoringHost {
       }
       final source = await _repository.readSource(id);
       // isOutpaint 不进 JSON 快照，必须在这里从私有键还原。
-      final params = ImageParams.fromJson(draft.parameterSnapshot).copyWith(
-        action: ImageGenerationAction.infill,
-        sourceImage: source,
-        maskImage: mask,
-        isOutpaint: manualInpaintSourceIsOutpaint(
-          draft.parameterSnapshot,
-          width: draft.source.width,
-          height: draft.source.height,
-        ),
-      );
+      final params =
+          ImageParams.fromJson(
+            visibleGenerationSnapshot(draft.parameterSnapshot),
+          ).copyWith(
+            action: ImageGenerationAction.infill,
+            sourceImage: source,
+            maskImage: mask,
+            isOutpaint: manualInpaintSourceIsOutpaint(
+              draft.parameterSnapshot,
+              width: draft.source.width,
+              height: draft.source.height,
+            ),
+          );
       final batchSize = draft.parameterSnapshot['_agentBatchSize'] as int?;
       final submitting = await _repository.beginSubmission(id);
       unawaited(

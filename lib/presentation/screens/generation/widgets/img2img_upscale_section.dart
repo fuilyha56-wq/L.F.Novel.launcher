@@ -372,13 +372,13 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
             ),
           ],
           const SizedBox(height: 8),
-          if (useLfn)
-            FilledButton.icon(
-              onPressed: () => context.go(AppRoutes.tiledUpscale),
-              icon: const Icon(Icons.grid_view_rounded),
-              label: Text(context.l10n.lfnTiledTitle),
-            )
-          else
+          FilledButton.tonalIcon(
+            onPressed: () => context.go(AppRoutes.tiledUpscale),
+            icon: const Icon(Icons.grid_view_rounded),
+            label: Text(context.l10n.lfnTiledTitle),
+          ),
+          if (!useLfn) ...[
+            const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: canStart ? _run : null,
               icon: const Icon(Icons.play_arrow, size: 20),
@@ -394,6 +394,7 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
                 ],
               ),
             ),
+          ],
         ],
       ),
     );

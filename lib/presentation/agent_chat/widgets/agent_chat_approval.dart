@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../core/agent/private_data_guard.dart';
-import '../../../data/services/lfn/tiled/lfn_tile_quote.dart';
 import '../../../core/utils/localization_extension.dart';
 import 'agent_chat_shared_widgets.dart';
 import '../../adaptive/interaction_policy.dart';
@@ -19,7 +18,6 @@ class AgentChatApprovalCard extends StatefulWidget {
     required this.toolName,
     required this.args,
     required this.estimatedAnlas,
-    this.tiledQuote,
     required this.fileTargets,
     required this.onResolve,
   });
@@ -27,7 +25,6 @@ class AgentChatApprovalCard extends StatefulWidget {
   final String toolName;
   final Map<String, dynamic> args;
   final int? estimatedAnlas;
-  final LfnTileQuote? tiledQuote;
   final List<String> fileTargets;
   final void Function(bool approved) onResolve;
 
@@ -73,16 +70,15 @@ class _AgentChatApprovalCardState extends State<AgentChatApprovalCard> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final toolLabel = agentToolLabel(context, widget.toolName);
-    final quote = widget.tiledQuote;
-    final args = quote == null
-        ? widget.args
-        : _sanitizedArgs as Map<String, Object?>;
-    final description = quote != null
+    final tiled = widget.toolName == 'tiled_upscale';
+    final toolLabel = tiled
+        ? l10n.lfnAgentTiled
+        : agentToolLabel(context, widget.toolName);
+    final args = tiled ? _sanitizedArgs as Map<String, Object?> : widget.args;
+    final description = tiled
         ? '${l10n.lfnAgentUpload}\n'
-              '${args['account']} · ${args['origin']}\n'
               '${args['source']} · ${args['input']} → ${args['output']} (${args['factor']}×)\n'
-              '${args['model']} · ${l10n.lfnAgentRequests}: ${quote.requests} · ${args['grid']}\n'
+              '${l10n.lfnAgentRequests}: ${args['tiles']} · ${args['grid']} · ${l10n.localTileStrength}: ${args['strength']}\n'
               '→ ${args['gallery']}'
         : widget.toolName.toLowerCase().contains('delete')
         ? l10n.common_deleteItemConfirm(toolLabel)
@@ -91,20 +87,14 @@ class _AgentChatApprovalCardState extends State<AgentChatApprovalCard> {
       title: l10n.agentChat_approvalTitle(toolLabel),
       description: description,
       details: _details,
-      costLabel: quote != null
-          ? '${l10n.lfnAgentCharge}: ${quote.totalAff} AFF · ${quote.anlas} Anlas\n'
-                '${l10n.lfnAgentPackage}: ${quote.packageAff} AFF · '
-                '${l10n.lfnAgentPersonal}: ${quote.personalAff} AFF'
-          : widget.estimatedAnlas == null
+      costLabel: tiled || widget.estimatedAnlas == null
           ? null
           : l10n.agentChat_approvalEstimatedAnlas(widget.estimatedAnlas!),
       fileTargetLabel: widget.fileTargets.isEmpty
           ? null
           : l10n.agentChat_approvalFileTarget(widget.fileTargets.join('\n')),
       denyLabel: l10n.agentChat_approvalDeny,
-      allowLabel: quote == null
-          ? l10n.agentChat_approvalAllow
-          : l10n.lfnAgentApprove,
+      allowLabel: tiled ? l10n.lfnAgentApprove : l10n.agentChat_approvalAllow,
       touchOptimized: context.interactionPolicy.shouldExposeTouchAlternatives,
       onDeny: () => _resolve(false),
       onAllow: () => _resolve(true),
@@ -138,8 +128,7 @@ class _AgentChatApprovalCardState extends State<AgentChatApprovalCard> {
     } on JsonUnsupportedObjectError {
       encoded = sanitized.toString();
     }
-    final quote = widget.tiledQuote;
-    return '${quote?.requests}:${quote?.personalAff}:${quote?.packageAff}:${widget.toolName}\u0000${widget.estimatedAnlas}'
+    return '${widget.toolName}\u0000${widget.estimatedAnlas}'
         '\u0000${widget.fileTargets.join('\u0000')}\u0000$encoded';
   }
 }

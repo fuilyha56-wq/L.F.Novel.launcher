@@ -11,8 +11,6 @@ import 'package:flutter/services.dart'
 
 import '../../widgets/common/image_viewport_surface.dart';
 import '../../widgets/common/decoded_memory_image.dart';
-import '../../prompt_assistant/models/agent_protocol.dart'
-    show encodedAgentImage;
 import '../services/agent_chat_image_codec.dart';
 import '../../../core/agent/agent_types.dart';
 import '../../../core/utils/app_logger.dart';
@@ -400,7 +398,10 @@ class AgentChatPanelController extends ChangeNotifier {
   }
 
   UserImageContent _userImageContent(PendingAgentChatImage image, String data) {
-    final source = encodedAgentImage(mimeType: image.mimeType, data: data);
+    final source = ImageSource.base64(
+      mimeType: image.mimeType,
+      base64Data: data,
+    );
     messageImages.remember(source, image.bytes);
     displaySizeForMessageImage(source, image.bytes);
     return UserImageContent(ImageContent(source: source));

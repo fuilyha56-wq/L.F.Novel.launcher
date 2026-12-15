@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:typed_data';
 
 import '../../../core/agent/agent_types.dart';
 import '../../../data/models/prompt_assistant/prompt_assistant_models.dart';
@@ -177,43 +177,20 @@ class AgentWireError extends AgentWireEvent {
   final String? rejectedReasoningField;
 }
 
-// Immutable ImageSource objects survive multiple turns. Cache by weak identity
-// so switching sessions releases the encoded strings along with the history.
-final _wireImages = Expando<String>();
-
-ImageSource encodedAgentImage({
-  required String mimeType,
-  required String data,
-}) {
-  final source = ImageSource.base64(mimeType: mimeType, base64Data: data);
-  _wireImages[source] = data; // Only used for freshly encoded local bytes.
-  return source;
-}
-
-String _normalizedBase64(String value) {
-  try {
-    final normalized = base64.normalize(value);
-    // normalize verifies the alphabet and padding. Decode at most the last
-    // quartet to reject non-zero unused bits just like the full decoder.
-    if (normalized.endsWith('=')) {
-      base64Decode(normalized.substring(normalized.length - 4));
-    }
-    return normalized;
-  } on FormatException {
-    return '';
+/// 用户消息内联图片的便捷提取（适配器构造 payload 用）。
+List<({Uint8List bytes, String mimeType})> inlineImagesOf(Message message) {
+  if (message is! UserMessage) {
+    return const [];
   }
-}
-
-List<({String data, String mimeType})> inlineImagesOf(Message message) {
-  if (message is! UserMessage) return const [];
-  final images = <({String data, String mimeType})>[];
-  for (final content in message.content.whereType<UserImageContent>()) {
-    final source = content.image.source;
-    final mime = source.mimeType;
-    final data = source.base64Data;
-    if (mime == null || data == null) continue;
-    final normalized = _wireImages[source] ??= _normalizedBase64(data);
-    if (normalized.isNotEmpty) images.add((data: normalized, mimeType: mime));
+  final images = <({Uint8List bytes, String mimeType})>[];
+  for (final content in message.content) {
+    if (content is UserImageContent) {
+      final bytes = content.image.source.bytes;
+      final mime = content.image.source.mimeType;
+      if (bytes != null && mime != null) {
+        images.add((bytes: bytes, mimeType: mime));
+      }
+    }
   }
   return images;
 }

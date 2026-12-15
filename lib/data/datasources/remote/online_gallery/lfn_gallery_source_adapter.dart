@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
-import '../../../../core/constants/api_constants.dart';
+import '../../../../core/lfn/lfn_model_migration.dart';
 import '../../../models/online_gallery/gallery_item.dart';
 import '../../../models/online_gallery/gallery_source.dart';
 import '../../../models/online_gallery/lfn_gallery.dart';
@@ -283,8 +283,7 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
   });
 
   LfnJson _parameters(LfnJson data) => {
-    if (data['model'] case final String id
-        when !ImageModels.isExcludedModel(id))
+    if (data['model'] case final String id when !isRetiredLfnModel(id))
       'model': id,
     for (final key in [
       'sampler',

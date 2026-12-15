@@ -77,78 +77,75 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accountState = ref.watch(accountManagerNotifierProvider);
-    final accounts = accountState.accounts;
-    final isLoading = accountState.isLoading;
+    final isLfn = ref.watch(
+      authModeNotifierProvider.select((s) => s.currentMode == AuthMode.lfn),
+    );
 
     ref.listen<AuthState>(authNotifierProvider, (previous, next) {
       _handleAuthStateChange(previous, next);
     });
+
+    // 仅在本次 build 内复用相同宽度档的内容。键盘逐帧改变可用高度时，
+    // 只更新滚动视口；主题、语言和账号状态变化仍会生成新内容。
+    final skipLabel = context.l10n.auth_continueWithoutLogin;
+    Widget content(bool wide) => AdaptiveContentBounds(
+      maxWidth: 620,
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _Header(theme: theme),
+          const SizedBox(height: 32),
+          Builder(
+            builder: (context) => _buildMainContent(
+              context,
+              theme,
+              wide,
+              accountState.isLoading,
+              accountState.accounts,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextButton.icon(
+            key: const Key('auth-skip-login-button'),
+            onPressed: _continueWithoutLogin,
+            icon: const Icon(Icons.arrow_forward_rounded),
+            label: Text(skipLabel, textAlign: TextAlign.center),
+          ),
+          const SizedBox(height: 16),
+          if (_showTroubleshootingButton) _TroubleshootingButton(),
+          const SizedBox(height: 24),
+          if (!isLfn) _LoginTip(theme: theme),
+        ],
+      ),
+    );
+    late final narrowContent = content(false);
+    late final wideContent = content(true);
 
     return Scaffold(
       body: SafeArea(
         child: Stack(
           fit: StackFit.expand,
           children: [
-            SizedBox.expand(
-              child: AdaptiveSlotLayout(
-                builder: (context, areas) {
-                  final isWideScreen = areas.sizeClass.isExpandedOrWider;
-                  return SingleChildScrollView(
-                    key: const ValueKey('login_scroll_view'),
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: areas.horizontalPadding,
-                      vertical: 24,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: (areas.constraints.maxHeight - 48)
-                            .clamp(0.0, double.infinity)
-                            .toDouble(),
-                      ),
-                      child: AdaptiveContentBounds(
-                        maxWidth: 620,
-                        alignment: Alignment.center,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _Header(theme: theme),
-                            const SizedBox(height: 32),
-                            _buildMainContent(
-                              context,
-                              theme,
-                              isWideScreen,
-                              isLoading,
-                              accounts,
-                            ),
-                            const SizedBox(height: 12),
-                            TextButton.icon(
-                              key: const Key('auth-skip-login-button'),
-                              onPressed: _continueWithoutLogin,
-                              icon: const Icon(Icons.arrow_forward_rounded),
-                              label: Text(
-                                context.l10n.auth_continueWithoutLogin,
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            if (_showTroubleshootingButton)
-                              _TroubleshootingButton(),
-                            const SizedBox(height: 24),
-                            if (ref.watch(
-                                  authModeNotifierProvider.select(
-                                    (s) => s.currentMode,
-                                  ),
-                                ) !=
-                                AuthMode.lfn)
-                              _LoginTip(theme: theme),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
+            AdaptiveSlotLayout(
+              builder: (context, areas) => SingleChildScrollView(
+                key: const ValueKey('login_scroll_view'),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.symmetric(
+                  horizontal: areas.horizontalPadding,
+                  vertical: 24,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (areas.constraints.maxHeight - 48)
+                        .clamp(0.0, double.infinity)
+                        .toDouble(),
+                  ),
+                  child: areas.sizeClass.isExpandedOrWider
+                      ? wideContent
+                      : narrowContent,
+                ),
               ),
             ),
             const UpdateNoticeOverlay(),

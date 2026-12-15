@@ -1,4 +1,5 @@
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/lfn/lfn_model_migration.dart';
 import '../../../models/image/image_params.dart';
 import '../lfn_client.dart';
 
@@ -79,7 +80,7 @@ List<String> parseLfnModels(Map<String, dynamic> data) {
         id.isNotEmpty &&
         id.trim() == id &&
         id.length <= 160 &&
-        !ImageModels.isExcludedModel(id) &&
+        !isRetiredLfnModel(id) &&
         !RegExp(r'[\x00-\x1f\x7f]').hasMatch(id)) {
       ids.add(id);
     }

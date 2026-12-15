@@ -28,13 +28,11 @@ import '../../widgets/queue/enqueue_result_toast.dart';
 import 'handlers/generation_action_handlers.dart';
 import 'mobile_generation_view_data.dart';
 
-class MobileGenerationController extends ChangeNotifier
-    with WidgetsBindingObserver {
+class MobileGenerationController extends ChangeNotifier {
   MobileGenerationController(this.ref)
     : shellOverlayNotifier = ref.read(
         mobileShellOverlayNotifierProvider.notifier,
       ) {
-    WidgetsBinding.instance.addObserver(this);
     final storage = ref.read(localStorageServiceProvider);
     showGestureHint =
         !(storage.getSetting<bool>(
@@ -79,11 +77,6 @@ class MobileGenerationController extends ChangeNotifier
   double workspaceDragFeedback = 0;
   Timer? gestureHintTimer;
   bool _disposed = false;
-
-  @override
-  void didChangeMetrics() {
-    if (!_disposed) notifyListeners();
-  }
 
   void updateKeyboardVisibility(bool visible) {
     keyboardVisible = visible;
@@ -437,7 +430,6 @@ class MobileGenerationController extends ChangeNotifier
     agentFocusScope.dispose();
     _disposed = true;
     gestureHintTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
     shellOverlayNotifier.clearGenerationOverlays();
     super.dispose();
   }

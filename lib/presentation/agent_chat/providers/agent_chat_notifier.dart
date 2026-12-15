@@ -58,7 +58,6 @@ import '../services/agent_workspace_directory.dart';
 import '../services/generation_preparation_runtime.dart';
 import '../services/image_upscale_toolbox.dart';
 import '../services/tiled_upscale_toolbox.dart';
-import '../services/bound_text_models.dart';
 import '../services/manual_inpaint_toolbox.dart';
 import '../services/queue_toolbox.dart';
 import '../services/agent_tool_permission_controller.dart';
@@ -855,36 +854,40 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
 
   (ProviderConfig, String, String?)? _resolveRoute() {
     final config = ref.read(promptAssistantConfigProvider);
+    final enabled = config.providers.where((p) => p.enabled).toList();
+    if (enabled.isEmpty) {
+      return null;
+    }
     final modelReference = ref
         .read(agentSettingsProvider)
         .settings
         .chat
         .modelReference;
-    final provider = BoundTextModels.selectedChatProvider(
-      config,
-      modelReference,
+    if (!modelReference.isConfigured) return null;
+    final provider = enabled
+        .where((item) => item.id == modelReference.providerId)
+        .firstOrNull;
+    if (provider == null) return null;
+    final models = config.modelsForProviderTask(
+      providerId: provider.id,
+      taskType: AssistantTaskType.chat,
     );
-    return provider == null
-        ? null
-        : (provider, modelReference.model.trim(), null);
+    final model = modelReference.model.trim();
+    if (!models.any((item) => !item.isPlaceholder && item.name == model)) {
+      return null;
+    }
+    return (provider, model, null);
   }
 
   String _routeLabel((ProviderConfig, String, String?) route) {
     final (provider, model, _) = route;
-    final configured = ref
-        .read(promptAssistantConfigProvider)
-        .modelsForProviderTask(
-          providerId: provider.id,
-          taskType: AssistantTaskType.chat,
-        )
-        .where((entry) => entry.name == model)
-        .firstOrNull;
-    return configured == null
-        ? model
-        : AssistantModelCatalog.displayLabel(
-            provider: provider,
-            model: configured,
-          );
+    final name =
+        AssistantModelCatalog.catalogDisplayName(
+          provider: provider,
+          model: model,
+        ) ??
+        model;
+    return '${provider.name} / $name';
   }
 
   AgentChatModelCapability _modelCapability(
@@ -1012,21 +1015,14 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     }
     final session = _sessionControllerValue?.session;
     if (session == null) return;
-    final route = _routeCache;
-    if (route == null) return;
+    final route = _routeCache!;
     final capability = _modelCapability(route);
-    bool current() {
-      if (!ref.mounted || !identical(_sessionController.session, session)) {
-        return false;
-      }
-      final live = _resolveRoute();
-      return live != null && live.$1.id == route.$1.id && live.$2 == route.$2;
-    }
-
     final previous = _pendingThinking[session];
     final write = () async {
       await previous;
-      if (!current()) return;
+      if (!ref.mounted || !identical(_sessionController.session, session)) {
+        return;
+      }
       final format = capability.metadata.quickFormat;
       if ((format == null || level == null) &&
           _sessionController.thinkingLevelFor(capability.model) == level) {
@@ -1037,7 +1033,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         formatId = await ref
             .read(promptAssistantConfigProvider.notifier)
             .setModelReasoningFormat(route.$1.id, route.$2, format);
-        if (formatId == null || !current()) return;
+        if (formatId == null) return;
       }
       await _sessionController.recordThinkingLevel(
         session,
@@ -1231,12 +1227,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       return;
     }
     final config = ref.read(promptAssistantConfigProvider);
-    final selected = ref
-        .read(agentSettingsProvider)
-        .settings
-        .chat
-        .modelReference;
-    if (!BoundTextModels.chat(config, selected).accepts(providerId, model)) {
+    if (!config.providers.any((p) => p.id == providerId && p.enabled)) {
       return;
     }
     await ref

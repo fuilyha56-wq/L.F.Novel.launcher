@@ -6,6 +6,7 @@ import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/services/auth_provider.dart';
+import '../../adaptive/keyboard_viewport.dart';
 import '../../providers/character_prompt_provider.dart';
 import '../../providers/fixed_tags_provider.dart';
 import '../../providers/generation/image_card_selection_provider.dart';
@@ -136,11 +137,7 @@ class _MobileGenerationLayoutState
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        // The outer navigation Scaffold may consume the descendant MediaQuery
-        // inset, so IME visibility intentionally uses both sources.
-        final keyboardVisible =
-            MediaQuery.viewInsetsOf(context).bottom > 0 ||
-            View.of(context).viewInsets.bottom > 0;
+        final keyboardVisible = KeyboardVisibilityScope.of(context);
         _controller.updateKeyboardVisibility(keyboardVisible);
         final isLauncherGenerating = batchStatus.isGenerating;
         final isGenerating = isLauncherGenerating || isKritaGenerating;

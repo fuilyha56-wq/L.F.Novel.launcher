@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../../../core/agent/agent_types.dart';
 import '../../../core/agent/harness/tools/image.dart';
 import '../../../core/constants/api_constants.dart';
+import '../../../core/lfn/lfn_model_migration.dart';
 import '../../../core/utils/display_thumbnail_utils.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
 import '../../../data/models/image/image_params.dart';
@@ -65,7 +66,7 @@ Map<String, dynamic> buildManualInpaintParameterSnapshot(
       snapshot['height'] = size.height;
     }
   }
-  return ImageParams.fromJson(snapshot).toJson();
+  return ImageParams.fromJson(visibleGenerationSnapshot(snapshot)).toJson();
 }
 
 /// 编辑器可能扩了画布或压缩了底图：请求尺寸、扩图标记和聚焦开关按生成页
@@ -76,7 +77,7 @@ Map<String, dynamic> applyManualInpaintEditorSource(
   required bool isOutpaint,
   required bool compressionApplied,
 }) {
-  final params = ImageParams.fromJson(snapshot);
+  final params = ImageParams.fromJson(visibleGenerationSnapshot(snapshot));
   final size = compressionApplied
       ? _exactRequestSize(sourceImage)
       : _importRequestSize(

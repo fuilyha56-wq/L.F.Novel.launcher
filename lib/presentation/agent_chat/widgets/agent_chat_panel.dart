@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../adaptive/keyboard_viewport.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../prompt_assistant/providers/web_access_provider.dart';
 import '../../agent_settings/providers/agent_settings_provider.dart';
@@ -68,7 +69,8 @@ class AgentChatPanel extends ConsumerStatefulWidget {
 class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
   late final AgentChatPanelController _controller;
   late final AgentChatPanelCoordinator _coordinator;
-  late final AgentChatPanelCommands _commands = _coordinator.commands(context);
+  AgentChatNotifier? _commandOwner;
+  late AgentChatPanelCommands _commands;
 
   @override
   void initState() {
@@ -185,32 +187,24 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
       ..syncImageDraft(_seenImages, ownerChanged: ownerChanged)
       ..syncComposerText(state.composerText);
     _coordinator.currentCanvasReference = currentCanvasReference;
+    final notifier = ref.watch(agentChatNotifierProvider.notifier);
+    if (!identical(_commandOwner, notifier)) {
+      _commandOwner = notifier;
+      _commands = _coordinator.commands(context);
+      _messageInputs = null;
+    }
     final commands = _commands;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
-        final viewData = AgentChatPanelViewData(
-          state: state,
-          config: config,
-          agentSettings: agentSettings,
-          webAccess: webAccess,
-          fullScreen: widget.fullScreen,
-          compactHeight: constraints.maxHeight <= 520 || keyboardVisible,
-          width: constraints.maxWidth,
-          height: constraints.maxHeight,
-          onClose: widget.onClose,
-          onOpenSettings: widget.onOpenSettings,
-          headerWrapper: widget.headerWrapper,
-          onPopOut: widget.onPopOut,
-          onDock: widget.onDock,
-          currentCanvasReference: currentCanvasReference,
-        );
-        final useStackedLayout =
-            widget.fullScreen ||
-            constraints.maxWidth < 600 ||
-            viewData.compactHeight;
-        final panel = AgentResourceDropRegion(
+    return AgentChatReadingPreferences(
+      config: agentSettings.settings.chat,
+      desktop: switch (Theme.of(context).platform) {
+        TargetPlatform.windows ||
+        TargetPlatform.macOS ||
+        TargetPlatform.linux => true,
+        _ => false,
+      },
+      child: SafeArea(
+        child: AgentResourceDropRegion(
           onDrop: commands.addPendingResource,
           onDropImages: commands.attachImageFiles,
           enabled: state.initialized && !state.sessionTransitioning,
@@ -220,169 +214,171 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
             return !live.sessionTransitioning &&
                 live.activeSessionId == state.activeSessionId;
           },
-          child: useStackedLayout
-              ? _MobileAgentChatLayout(
-                  viewData: viewData,
-                  commands: commands,
-                  controller: _controller,
-                  backgroundColor:
-                      widget.backgroundColor ??
-                      Theme.of(context).colorScheme.surface,
-                )
-              : _EmbeddedAgentChatLayout(
-                  viewData: viewData,
-                  commands: commands,
-                  controller: _controller,
-                ),
-        );
-        return AgentChatReadingPreferences(
-          config: agentSettings.settings.chat,
-          desktop: switch (Theme.of(context).platform) {
-            TargetPlatform.windows ||
-            TargetPlatform.macOS ||
-            TargetPlatform.linux => true,
-            _ => false,
-          },
-          child: SafeArea(child: panel),
-        );
-      },
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final keyboardVisible = KeyboardVisibilityScope.of(context);
+              final viewData = AgentChatPanelViewData(
+                state: state,
+                config: config,
+                agentSettings: agentSettings,
+                webAccess: webAccess,
+                fullScreen: widget.fullScreen,
+                compactHeight: constraints.maxHeight <= 520 || keyboardVisible,
+                width: constraints.maxWidth,
+                height: constraints.maxHeight,
+                onClose: widget.onClose,
+                onOpenSettings: widget.onOpenSettings,
+                headerWrapper: widget.headerWrapper,
+                onPopOut: widget.onPopOut,
+                onDock: widget.onDock,
+                currentCanvasReference: currentCanvasReference,
+              );
+              // Never switch element hierarchies on IME height changes: the
+              // composer must keep focus and the transcript its scroll state.
+              final mobile = widget.fullScreen || constraints.maxWidth < 600;
+              final panel = _AgentChatLayout(
+                viewData: viewData,
+                commands: commands,
+                controller: _controller,
+                mobile: mobile,
+                messages: _transcript(viewData),
+              );
+              if (!mobile) return panel;
+              return ColoredBox(
+                key: const ValueKey('agent-chat-mobile-viewport'),
+                color:
+                    widget.backgroundColor ??
+                    Theme.of(context).colorScheme.surface,
+                child: InkHost(child: panel),
+              );
+            },
+          ),
+        ),
+      ),
     );
+  }
+
+  Record? _messageInputs;
+  late AgentChatMessages _messages;
+
+  // Reuse the widget (not its render size). The viewport still gets every
+  // constraint change, but typing and IME frames need not regroup all turns.
+  AgentChatMessages _transcript(AgentChatPanelViewData view) {
+    final state = view.state;
+    final setup = view.isEmpty && !state.routeReady;
+    final inputs = (
+      view.width,
+      setup && view.compactHeight,
+      setup ? view.onOpenSettings : null,
+      state.activeSessionId,
+      state.initialized,
+      state.sessionContentLoading,
+      state.routeReady,
+      state.sessionTransitioning,
+      state.status,
+      state.compacting,
+      state.messages,
+      state.turns,
+      state.streamingMessage,
+      state.activities,
+      state.queuedMessages.isEmpty,
+      state.pendingResources.isEmpty,
+      state.hasEarlierTurns,
+      state.historyLoading,
+      state.prependAnchorEntryId,
+      _controller.showJumpToLatest,
+      _controller.hoveredUserMessageIndex,
+      _controller.focusedUserMessageIndex,
+      _controller.editingUserMessageEntryId,
+    );
+    if (inputs != _messageInputs) {
+      _messageInputs = inputs;
+      _messages = AgentChatMessages(
+        viewData: view,
+        commands: _commands,
+        controller: _controller,
+      );
+    }
+    return _messages;
   }
 }
 
-class _EmbeddedAgentChatLayout extends StatelessWidget {
-  const _EmbeddedAgentChatLayout({
+class _AgentChatLayout extends StatelessWidget {
+  const _AgentChatLayout({
     required this.viewData,
     required this.commands,
     required this.controller,
+    required this.mobile,
+    required this.messages,
   });
 
   final AgentChatPanelViewData viewData;
   final AgentChatPanelCommands commands;
   final AgentChatPanelController controller;
+  final bool mobile;
+  final Widget messages;
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
       AgentChatHeader(viewData: viewData, commands: commands),
-      Expanded(
-        child: AgentChatMessages(
-          viewData: viewData,
-          commands: commands,
-          controller: controller,
-        ),
-      ),
-      if (viewData.state.approvalRequest?.tiledQuote != null)
-        _AgentChatStatusViewport(
-          maxHeight: (viewData.height * 0.42).clamp(0.0, 360.0),
-          viewData: viewData,
-          commands: commands,
-        )
-      else
-        AgentChatStatus(viewData: viewData, commands: commands),
-      if (viewData.state.questionRequest case final request?)
-        Expanded(
-          flex: 2,
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: AgentChatQuestionCard(request: request),
-          ),
-        )
-      else if (viewData.state.routeReady)
-        AgentChatComposer(
-          viewData: viewData,
-          commands: commands,
-          controller: controller,
-        ),
+      Expanded(child: LayoutBuilder(builder: _body)),
     ],
   );
-}
 
-class _MobileAgentChatLayout extends StatelessWidget {
-  const _MobileAgentChatLayout({
-    required this.viewData,
-    required this.commands,
-    required this.controller,
-    required this.backgroundColor,
-  });
-
-  final AgentChatPanelViewData viewData;
-  final AgentChatPanelCommands commands;
-  final AgentChatPanelController controller;
-  final Color backgroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      key: const ValueKey('agent-chat-mobile-viewport'),
-      color: backgroundColor,
-      child: InkHost(
-        child: Column(
-          children: [
-            AgentChatHeader(viewData: viewData, commands: commands),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  // Keep decisions adjacent to the composer without allowing a
-                  // long approval or error to displace input on an IME viewport.
-                  final statusFraction = viewData.compactHeight ? 0.24 : 0.38;
-                  final statusMaxHeight =
-                      (constraints.maxHeight * statusFraction).clamp(
-                        0.0,
-                        280.0,
-                      );
-                  return Column(
-                    children: [
-                      Expanded(
-                        child: AgentChatMessages(
-                          viewData: viewData,
-                          commands: commands,
-                          controller: controller,
-                        ),
-                      ),
-                      _AgentChatStatusViewport(
-                        key: const ValueKey(
-                          'agent-chat-mobile-status-viewport',
-                        ),
-                        maxHeight: statusMaxHeight,
-                        viewData: viewData,
-                        commands: commands,
-                      ),
-                      if (viewData.state.questionRequest case final request?)
-                        Expanded(
-                          flex: 2,
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: AgentChatQuestionCard(request: request),
-                          ),
-                        )
-                      else if (viewData.state.routeReady)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: constraints.maxHeight * 0.82,
-                          ),
-                          child: _composer(),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget _body(BuildContext context, BoxConstraints constraints) {
+    final state = viewData.state;
+    final hasStatus =
+        state.retryStatus != null ||
+        state.error.isNotEmpty ||
+        state.compacting ||
+        state.approvalRequest != null;
+    final statusFraction = viewData.compactHeight
+        ? 0.24
+        : mobile
+        ? 0.38
+        : 0.42;
+    final statusHeight = (constraints.maxHeight * statusFraction).clamp(
+      0.0,
+      mobile ? 280.0 : 360.0,
     );
-  }
-
-  Widget _composer() {
-    // Keep the EditableText under the same element hierarchy when the IME
-    // changes the available height. Swapping this wrapper only for the compact
-    // layout detached the externally-owned FocusNode and dismissed Android's
-    // keyboard immediately after it opened.
-    return AgentChatComposer(
-      viewData: viewData,
-      commands: commands,
-      controller: controller,
+    final composerHeight = constraints.maxHeight * 0.82;
+    return Column(
+      children: [
+        Expanded(child: messages),
+        _AgentChatStatusViewport(
+          key: mobile
+              ? const ValueKey('agent-chat-mobile-status-viewport')
+              : null,
+          maxHeight: statusHeight,
+          viewData: viewData,
+          commands: commands,
+        ),
+        if (state.questionRequest case final request?)
+          Expanded(
+            flex: 2,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: AgentChatQuestionCard(request: request),
+            ),
+          )
+        else if (state.routeReady)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: hasStatus
+                  ? composerHeight.clamp(
+                      0.0,
+                      constraints.maxHeight - statusHeight,
+                    )
+                  : composerHeight,
+            ),
+            child: AgentChatComposer(
+              viewData: viewData,
+              commands: commands,
+              controller: controller,
+            ),
+          ),
+      ],
     );
   }
 }

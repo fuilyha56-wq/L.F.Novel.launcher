@@ -78,7 +78,6 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
       enhancementApi: ref.read(naiImageEnhancementApiServiceProvider),
       requestEncodingAuthentication: () =>
           !_isDisposed &&
-          ref.read(authNotifierProvider).lfnSession == null &&
           requireAuthenticatedAction(ref, AuthPromptReason.vibeEncoding),
       preparePostBillingRefresh: _captureBillingNotifier,
       schedulePostBillingRefresh: () {
@@ -194,22 +193,18 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     bool persist = true,
     bool followDefaults = true,
   }) {
-    // 导入和临时工作流也走此入口；失效 ID 不替换已有选择或写入采样存档。
-    if (model.trim().isEmpty || ImageModels.isExcludedModel(model)) return;
     final previous = state;
     final memory = ModelSamplingMemory(_storage);
-    final previousSlot = ModelSamplingMemory.slotOf(previous.model);
-    final switchesSlot = previousSlot != ModelSamplingMemory.slotOf(model);
-    if (persist && switchesSlot && previousSlot.isNotEmpty) {
-      memory.remember(previous);
-    }
+    final switchesSlot =
+        ModelSamplingMemory.slotOf(previous.model) !=
+        ModelSamplingMemory.slotOf(model);
+    if (persist && switchesSlot) memory.remember(previous);
 
     final remembered = followDefaults && switchesSlot
         ? memory.recall(model)
         : null;
     var next = previous.copyWith(model: model);
-    // 精确 ID 也可能只是在同一模型的 Effort 之间切换，保留未生效的用户参数。
-    if (followDefaults && switchesSlot) {
+    if (followDefaults) {
       next =
           remembered?.applyTo(next) ??
           _applyModelSwitchFollowUps(next, from: previous.model);
