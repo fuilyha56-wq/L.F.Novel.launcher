@@ -134,10 +134,6 @@ class TiledEditor extends StatelessWidget {
                 style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                 child: Text(t.localTileBuiltIn),
               ),
-            Text(
-              t.localTileModelHint,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
             LabeledSliderRows(
               sliders: [
                 LabeledSlider.editable(
@@ -181,10 +177,6 @@ class _RedrawSettings extends StatelessWidget {
           style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
           icon: const Icon(Icons.folder_open_rounded),
           label: Text(t.localTileRedrawPick, textAlign: TextAlign.center),
-        ),
-        Text(
-          t.localTileRedrawHint,
-          style: Theme.of(context).textTheme.bodySmall,
         ),
         LabeledSliderRows(
           sliders: [

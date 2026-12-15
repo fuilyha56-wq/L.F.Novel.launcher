@@ -76,9 +76,8 @@ class _AgentChatApprovalCardState extends State<AgentChatApprovalCard> {
         : agentToolLabel(context, widget.toolName);
     final args = tiled ? _sanitizedArgs as Map<String, Object?> : widget.args;
     final description = tiled
-        ? '${l10n.lfnAgentUpload}\n'
-              '${args['source']} · ${args['input']} → ${args['output']} (${args['factor']}×)\n'
-              '${l10n.lfnAgentRequests}: ${args['tiles']} · ${args['grid']} · ${l10n.localTileStrength}: ${args['strength']}\n'
+        ? '${args['source']} · ${args['input']} → ${args['output']} (${args['factor']}×)\n'
+              '${l10n.lfnTiledGrid}: ${args['grid']} = ${args['tiles']} · ${l10n.localTileStrength}: ${args['strength']}\n'
               '→ ${args['gallery']}'
         : widget.toolName.toLowerCase().contains('delete')
         ? l10n.common_deleteItemConfirm(toolLabel)

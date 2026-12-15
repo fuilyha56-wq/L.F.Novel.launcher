@@ -102,12 +102,6 @@ class TiledSourcePanel extends StatelessWidget {
               '${t.lfnTiledGrid}   ${plan.columns} × ${plan.rows} = ${plan.count}',
             ),
           ],
-          Text(
-            t.lfnTiledLayout,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
         ],
       ),
     );

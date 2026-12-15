@@ -141,9 +141,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAuthUnconfirmed => '注册结果待确认。';
 
   @override
-  String get lfnModelsRetry => '暂无可用图像模型，重新加载';
-
-  @override
   String get lfnModelsSelect => '请选择当前账号可用的模型。';
 
   @override
@@ -323,29 +320,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnArtifactsBusy => '正在处理这张图片，请稍候。';
 
   @override
-  String get lfnTiledTitle => '本地分块超分与重绘';
+  String get lfnTiledTitle => '分块超分与重绘';
 
   @override
   String get localTileRedraw => '分块重绘';
 
   @override
-  String get localTileRedrawStart => '开始本地重绘';
+  String get localTileRedrawStart => '开始重绘';
 
   @override
-  String get localTileRedrawPick => '选择本地 SD 1.5 模型目录';
+  String get localTileRedrawPick => '选择 SD 1.5 ONNX 目录';
 
   @override
-  String get localTileRedrawHint =>
-      '选择 SD 1.5 的 ONNX 目录，需包含 tokenizer、text_encoder、unet、vae_encoder 和 vae_decoder。使用 FP32 和 DDIM，在本机 CPU 上运行，内存需求较高。正负提示词各取前 75 个 CLIP 词元。';
-
-  @override
-  String get localTileRedrawError => '本地重绘失败。请检查 SD 1.5 ONNX 模型目录、格式和可用内存。';
+  String get localTileRedrawError => '重绘失败，请检查 SD 1.5 模型。';
 
   @override
   String get localTileSeedError => '种子请留空或输入 0 至 4294967295 的整数。';
 
   @override
-  String get localTileRedrawing => '正在本机重绘分块';
+  String get localTileRedrawing => '正在重绘';
 
   @override
   String get lfnTiledScale => '放大倍率';
@@ -354,13 +347,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnTiledGrid => '分块数';
 
   @override
-  String get lfnTiledLayout => '在本机分块放大并拼合，另存为 PNG。无需登录，不上传图片。';
-
-  @override
   String get lfnTiledSettings => '超分设置';
 
   @override
-  String get localTileStart => '开始本地超分';
+  String get localTileStart => '开始超分';
 
   @override
   String get localTileStrength => '增强强度';
@@ -369,11 +359,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localTileBuiltIn => '内置细节增强';
 
   @override
-  String get localTileChooseModel => '选择本地 ONNX 模型';
+  String get localTileChooseModel => '选择 ONNX 模型';
 
   @override
-  String get localTileModelHint =>
-      '可直接使用内置算法，或选择 RGB、NCHW、FP32 格式的 ONNX 超分模型。强度为 0 时仅使用双三次插值。';
+  String get localTileProtected => 'LFN 签名原图不支持分块处理';
 
   @override
   String get lfnTiledSourceError => '请选择可读取的 PNG、JPEG 或 WebP 静态图片。';
@@ -382,31 +371,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnTiledSizeError => '源图上限：128 MiB、3355 万像素，单边不超过 16384 像素。';
 
   @override
-  String get lfnTiledModelError => '模型读取或推理失败。请选择兼容的本地 ONNX 超分模型，或使用内置算法。';
+  String get lfnTiledModelError => 'ONNX 模型加载或推理失败';
 
   @override
-  String get lfnTiledRunning => '正在本机放大并拼合';
+  String get lfnTiledRunning => '正在超分';
 
   @override
-  String get lfnTiledSaving => '正在保存 PNG';
+  String get lfnTiledSaving => '正在保存';
 
   @override
-  String get lfnTiledSaved => '已保存到本地画廊';
+  String get lfnTiledSaved => '已保存';
 
   @override
   String get lfnTiledCancelJob => '取消任务';
 
   @override
-  String get lfnTiledCancelled => '任务已取消，源图未变更。';
+  String get lfnTiledCancelled => '已取消';
 
   @override
-  String get lfnTiledSaveError => '保存失败，请检查本地画廊目录权限和剩余空间。';
+  String get lfnTiledSaveError => '保存失败，请检查画廊目录和剩余空间。';
 
   @override
-  String get lfnTiledBusy => '本机已有分块任务在运行。';
+  String get lfnTiledBusy => '已有任务在运行';
 
   @override
-  String get lfnTiledError => '本地超分失败，请检查源图或降低倍率。';
+  String get lfnTiledError => '超分失败';
 
   @override
   String get lfnAgentDraftLimit => '每条草稿的图片总量上限为 64 MiB。';
@@ -415,16 +404,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAgentPrepareFailed => '图片准备失败，草稿已保留。';
 
   @override
-  String get lfnAgentTiled => '本地分块超分';
+  String get lfnAgentTiled => '分块超分';
 
   @override
-  String get lfnAgentUpload => '在本机放大这张图片，并将新 PNG 保存到本地画廊？';
-
-  @override
-  String get lfnAgentRequests => '分块数';
-
-  @override
-  String get lfnAgentApprove => '确认本次';
+  String get lfnAgentApprove => '确认保存';
 
   @override
   String get lfnCreatorTitle => 'LFN 创作者工作台';
@@ -16838,9 +16821,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAuthUnconfirmed => '註冊結果待確認。';
 
   @override
-  String get lfnModelsRetry => '暫無可用圖像模型，重新載入';
-
-  @override
   String get lfnModelsSelect => '請選擇目前帳號可用的模型。';
 
   @override
@@ -17021,29 +17001,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnArtifactsBusy => '正在處理這張圖片，請稍候。';
 
   @override
-  String get lfnTiledTitle => '本機分塊超解析與重繪';
+  String get lfnTiledTitle => '分塊超解析與重繪';
 
   @override
   String get localTileRedraw => '分塊重繪';
 
   @override
-  String get localTileRedrawStart => '開始本機重繪';
+  String get localTileRedrawStart => '開始重繪';
 
   @override
-  String get localTileRedrawPick => '選擇本機 SD 1.5 模型目錄';
+  String get localTileRedrawPick => '選擇 SD 1.5 ONNX 目錄';
 
   @override
-  String get localTileRedrawHint =>
-      '選擇 SD 1.5 的 ONNX 目錄，需包含 tokenizer、text_encoder、unet、vae_encoder 和 vae_decoder。使用 FP32 和 DDIM，在本機 CPU 上執行，記憶體需求較高。正負提示詞各取前 75 個 CLIP 詞元。';
-
-  @override
-  String get localTileRedrawError => '本機重繪失敗。請檢查 SD 1.5 ONNX 模型目錄、格式和可用記憶體。';
+  String get localTileRedrawError => '重繪失敗，請檢查 SD 1.5 模型。';
 
   @override
   String get localTileSeedError => '種子請留空或輸入 0 至 4294967295 的整數。';
 
   @override
-  String get localTileRedrawing => '正在本機重繪分塊';
+  String get localTileRedrawing => '正在重繪';
 
   @override
   String get lfnTiledScale => '放大倍率';
@@ -17052,13 +17028,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnTiledGrid => '分塊數';
 
   @override
-  String get lfnTiledLayout => '在本機分塊放大並合併，另存為 PNG。無需登入，不上傳圖片。';
-
-  @override
   String get lfnTiledSettings => '超解析設定';
 
   @override
-  String get localTileStart => '開始本機超解析';
+  String get localTileStart => '開始超解析';
 
   @override
   String get localTileStrength => '增強強度';
@@ -17067,11 +17040,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get localTileBuiltIn => '內建細節增強';
 
   @override
-  String get localTileChooseModel => '選擇本機 ONNX 模型';
+  String get localTileChooseModel => '選擇 ONNX 模型';
 
   @override
-  String get localTileModelHint =>
-      '可直接使用內建演算法，或選擇 RGB、NCHW、FP32 格式的 ONNX 超解析模型。強度為 0 時僅使用雙三次插值。';
+  String get localTileProtected => 'LFN 簽章原圖不支援分塊處理';
 
   @override
   String get lfnTiledSourceError => '請選擇可讀取的 PNG、JPEG 或 WebP 靜態圖片。';
@@ -17080,31 +17052,31 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnTiledSizeError => '原圖上限：128 MiB、3355 萬像素，單邊不超過 16384 像素。';
 
   @override
-  String get lfnTiledModelError => '模型讀取或推論失敗。請選擇相容的本機 ONNX 超解析模型，或使用內建演算法。';
+  String get lfnTiledModelError => 'ONNX 模型載入或推論失敗';
 
   @override
-  String get lfnTiledRunning => '正在本機放大並合併';
+  String get lfnTiledRunning => '正在超解析';
 
   @override
-  String get lfnTiledSaving => '正在儲存 PNG';
+  String get lfnTiledSaving => '正在儲存';
 
   @override
-  String get lfnTiledSaved => '已儲存至本機圖庫';
+  String get lfnTiledSaved => '已儲存';
 
   @override
   String get lfnTiledCancelJob => '取消任務';
 
   @override
-  String get lfnTiledCancelled => '任務已取消，原圖未變更。';
+  String get lfnTiledCancelled => '已取消';
 
   @override
-  String get lfnTiledSaveError => '儲存失敗，請檢查本機圖庫目錄權限和剩餘空間。';
+  String get lfnTiledSaveError => '儲存失敗，請檢查圖庫目錄和剩餘空間。';
 
   @override
-  String get lfnTiledBusy => '本機已有分塊任務正在執行。';
+  String get lfnTiledBusy => '已有任務在執行';
 
   @override
-  String get lfnTiledError => '本機超解析失敗，請檢查原圖或降低倍率。';
+  String get lfnTiledError => '超解析失敗';
 
   @override
   String get lfnAgentDraftLimit => '每則草稿的圖片總量上限為 64 MiB。';
@@ -17113,16 +17085,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAgentPrepareFailed => '圖片準備失敗，草稿已保留。';
 
   @override
-  String get lfnAgentTiled => '本機分塊超解析';
+  String get lfnAgentTiled => '分塊超解析';
 
   @override
-  String get lfnAgentUpload => '在本機放大這張圖片，並將新 PNG 儲存至本機圖庫？';
-
-  @override
-  String get lfnAgentRequests => '分塊數';
-
-  @override
-  String get lfnAgentApprove => '確認本次';
+  String get lfnAgentApprove => '確認儲存';
 
   @override
   String get lfnCreatorTitle => 'LFN 創作者工作臺';

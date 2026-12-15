@@ -152,9 +152,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnAuthUnconfirmed => 'Registration pending.';
 
   @override
-  String get lfnModelsRetry => 'No available image models. Reload';
-
-  @override
   String get lfnModelsSelect => 'Choose an available model for this account.';
 
   @override
@@ -345,31 +342,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnArtifactsBusy => 'This image is already being processed.';
 
   @override
-  String get lfnTiledTitle => 'Local tiled upscale & redraw';
+  String get lfnTiledTitle => 'Tiled upscale & redraw';
 
   @override
   String get localTileRedraw => 'Tiled redraw';
 
   @override
-  String get localTileRedrawStart => 'Start local redraw';
+  String get localTileRedrawStart => 'Start redraw';
 
   @override
-  String get localTileRedrawPick => 'Choose local SD 1.5 folder';
+  String get localTileRedrawPick => 'Choose SD 1.5 ONNX folder';
 
   @override
-  String get localTileRedrawHint =>
-      'Choose an SD 1.5 ONNX folder containing tokenizer, text_encoder, unet, vae_encoder and vae_decoder. FP32 DDIM runs on this CPU and needs substantial RAM. Each prompt uses the first 75 CLIP tokens.';
-
-  @override
-  String get localTileRedrawError =>
-      'Local redraw failed. Check the SD 1.5 ONNX folder, model format and free RAM.';
+  String get localTileRedrawError => 'Redraw failed. Check the SD 1.5 model.';
 
   @override
   String get localTileSeedError =>
       'Leave the seed blank or enter an integer from 0 to 4294967295.';
 
   @override
-  String get localTileRedrawing => 'Redrawing tiles on this device';
+  String get localTileRedrawing => 'Redrawing';
 
   @override
   String get lfnTiledScale => 'Magnification';
@@ -378,14 +370,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnTiledGrid => 'Tiles';
 
   @override
-  String get lfnTiledLayout =>
-      'Tiles are upscaled and merged on this device, then saved as a new PNG. No sign-in or upload.';
-
-  @override
   String get lfnTiledSettings => 'Upscale settings';
 
   @override
-  String get localTileStart => 'Start local upscale';
+  String get localTileStart => 'Start upscale';
 
   @override
   String get localTileStrength => 'Enhancement strength';
@@ -394,11 +382,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localTileBuiltIn => 'Built-in detail enhancement';
 
   @override
-  String get localTileChooseModel => 'Choose a local ONNX model';
+  String get localTileChooseModel => 'Choose ONNX model';
 
   @override
-  String get localTileModelHint =>
-      'Use the built-in algorithm or an RGB NCHW FP32 ONNX upscaler. At zero strength only bicubic interpolation is used.';
+  String get localTileProtected =>
+      'Tiling is unavailable for signed LFN originals';
 
   @override
   String get lfnTiledSourceError =>
@@ -409,34 +397,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Source limit: 128 MiB, 33.55 megapixels, up to 16,384 pixels per side.';
 
   @override
-  String get lfnTiledModelError =>
-      'The model could not run. Choose a compatible ONNX upscaler or use the built-in algorithm.';
+  String get lfnTiledModelError => 'ONNX model failed to load or run';
 
   @override
-  String get lfnTiledRunning => 'Upscaling and merging on this device';
+  String get lfnTiledRunning => 'Upscaling';
 
   @override
-  String get lfnTiledSaving => 'Saving PNG';
+  String get lfnTiledSaving => 'Saving';
 
   @override
-  String get lfnTiledSaved => 'Saved to your local gallery';
+  String get lfnTiledSaved => 'Saved';
 
   @override
   String get lfnTiledCancelJob => 'Cancel task';
 
   @override
-  String get lfnTiledCancelled => 'Cancelled. The source is unchanged.';
+  String get lfnTiledCancelled => 'Cancelled';
 
   @override
   String get lfnTiledSaveError =>
-      'Check the gallery folder permissions and available disk space.';
+      'Save failed. Check the gallery folder and free space.';
 
   @override
-  String get lfnTiledBusy => 'Another local upscale is running.';
+  String get lfnTiledBusy => 'Task in progress';
 
   @override
-  String get lfnTiledError =>
-      'Local upscale failed. Check the source or try a smaller scale.';
+  String get lfnTiledError => 'Upscale failed';
 
   @override
   String get lfnAgentDraftLimit =>
@@ -447,17 +433,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Image preparation failed. Your draft is still here.';
 
   @override
-  String get lfnAgentTiled => 'Local tiled upscale';
+  String get lfnAgentTiled => 'Tiled upscale';
 
   @override
-  String get lfnAgentUpload =>
-      'Upscale this image on this device and save a new PNG in the local gallery?';
-
-  @override
-  String get lfnAgentRequests => 'Tiles';
-
-  @override
-  String get lfnAgentApprove => 'Approve once';
+  String get lfnAgentApprove => 'Save';
 
   @override
   String get lfnCreatorTitle => 'LFN Creator Studio';

@@ -365,12 +365,6 @@ abstract class AppLocalizations {
   /// **'Registration pending.'**
   String get lfnAuthUnconfirmed;
 
-  /// No description provided for @lfnModelsRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'No available image models. Reload'**
-  String get lfnModelsRetry;
-
   /// No description provided for @lfnModelsSelect.
   ///
   /// In en, this message translates to:
@@ -728,7 +722,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledTitle.
   ///
   /// In en, this message translates to:
-  /// **'Local tiled upscale & redraw'**
+  /// **'Tiled upscale & redraw'**
   String get lfnTiledTitle;
 
   /// No description provided for @localTileRedraw.
@@ -740,25 +734,19 @@ abstract class AppLocalizations {
   /// No description provided for @localTileRedrawStart.
   ///
   /// In en, this message translates to:
-  /// **'Start local redraw'**
+  /// **'Start redraw'**
   String get localTileRedrawStart;
 
   /// No description provided for @localTileRedrawPick.
   ///
   /// In en, this message translates to:
-  /// **'Choose local SD 1.5 folder'**
+  /// **'Choose SD 1.5 ONNX folder'**
   String get localTileRedrawPick;
-
-  /// No description provided for @localTileRedrawHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose an SD 1.5 ONNX folder containing tokenizer, text_encoder, unet, vae_encoder and vae_decoder. FP32 DDIM runs on this CPU and needs substantial RAM. Each prompt uses the first 75 CLIP tokens.'**
-  String get localTileRedrawHint;
 
   /// No description provided for @localTileRedrawError.
   ///
   /// In en, this message translates to:
-  /// **'Local redraw failed. Check the SD 1.5 ONNX folder, model format and free RAM.'**
+  /// **'Redraw failed. Check the SD 1.5 model.'**
   String get localTileRedrawError;
 
   /// No description provided for @localTileSeedError.
@@ -770,7 +758,7 @@ abstract class AppLocalizations {
   /// No description provided for @localTileRedrawing.
   ///
   /// In en, this message translates to:
-  /// **'Redrawing tiles on this device'**
+  /// **'Redrawing'**
   String get localTileRedrawing;
 
   /// No description provided for @lfnTiledScale.
@@ -785,12 +773,6 @@ abstract class AppLocalizations {
   /// **'Tiles'**
   String get lfnTiledGrid;
 
-  /// No description provided for @lfnTiledLayout.
-  ///
-  /// In en, this message translates to:
-  /// **'Tiles are upscaled and merged on this device, then saved as a new PNG. No sign-in or upload.'**
-  String get lfnTiledLayout;
-
   /// No description provided for @lfnTiledSettings.
   ///
   /// In en, this message translates to:
@@ -800,7 +782,7 @@ abstract class AppLocalizations {
   /// No description provided for @localTileStart.
   ///
   /// In en, this message translates to:
-  /// **'Start local upscale'**
+  /// **'Start upscale'**
   String get localTileStart;
 
   /// No description provided for @localTileStrength.
@@ -818,14 +800,14 @@ abstract class AppLocalizations {
   /// No description provided for @localTileChooseModel.
   ///
   /// In en, this message translates to:
-  /// **'Choose a local ONNX model'**
+  /// **'Choose ONNX model'**
   String get localTileChooseModel;
 
-  /// No description provided for @localTileModelHint.
+  /// No description provided for @localTileProtected.
   ///
   /// In en, this message translates to:
-  /// **'Use the built-in algorithm or an RGB NCHW FP32 ONNX upscaler. At zero strength only bicubic interpolation is used.'**
-  String get localTileModelHint;
+  /// **'Tiling is unavailable for signed LFN originals'**
+  String get localTileProtected;
 
   /// No description provided for @lfnTiledSourceError.
   ///
@@ -842,25 +824,25 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledModelError.
   ///
   /// In en, this message translates to:
-  /// **'The model could not run. Choose a compatible ONNX upscaler or use the built-in algorithm.'**
+  /// **'ONNX model failed to load or run'**
   String get lfnTiledModelError;
 
   /// No description provided for @lfnTiledRunning.
   ///
   /// In en, this message translates to:
-  /// **'Upscaling and merging on this device'**
+  /// **'Upscaling'**
   String get lfnTiledRunning;
 
   /// No description provided for @lfnTiledSaving.
   ///
   /// In en, this message translates to:
-  /// **'Saving PNG'**
+  /// **'Saving'**
   String get lfnTiledSaving;
 
   /// No description provided for @lfnTiledSaved.
   ///
   /// In en, this message translates to:
-  /// **'Saved to your local gallery'**
+  /// **'Saved'**
   String get lfnTiledSaved;
 
   /// No description provided for @lfnTiledCancelJob.
@@ -872,25 +854,25 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledCancelled.
   ///
   /// In en, this message translates to:
-  /// **'Cancelled. The source is unchanged.'**
+  /// **'Cancelled'**
   String get lfnTiledCancelled;
 
   /// No description provided for @lfnTiledSaveError.
   ///
   /// In en, this message translates to:
-  /// **'Check the gallery folder permissions and available disk space.'**
+  /// **'Save failed. Check the gallery folder and free space.'**
   String get lfnTiledSaveError;
 
   /// No description provided for @lfnTiledBusy.
   ///
   /// In en, this message translates to:
-  /// **'Another local upscale is running.'**
+  /// **'Task in progress'**
   String get lfnTiledBusy;
 
   /// No description provided for @lfnTiledError.
   ///
   /// In en, this message translates to:
-  /// **'Local upscale failed. Check the source or try a smaller scale.'**
+  /// **'Upscale failed'**
   String get lfnTiledError;
 
   /// No description provided for @lfnAgentDraftLimit.
@@ -908,25 +890,13 @@ abstract class AppLocalizations {
   /// No description provided for @lfnAgentTiled.
   ///
   /// In en, this message translates to:
-  /// **'Local tiled upscale'**
+  /// **'Tiled upscale'**
   String get lfnAgentTiled;
-
-  /// No description provided for @lfnAgentUpload.
-  ///
-  /// In en, this message translates to:
-  /// **'Upscale this image on this device and save a new PNG in the local gallery?'**
-  String get lfnAgentUpload;
-
-  /// No description provided for @lfnAgentRequests.
-  ///
-  /// In en, this message translates to:
-  /// **'Tiles'**
-  String get lfnAgentRequests;
 
   /// No description provided for @lfnAgentApprove.
   ///
   /// In en, this message translates to:
-  /// **'Approve once'**
+  /// **'Save'**
   String get lfnAgentApprove;
 
   /// No description provided for @lfnCreatorTitle.

@@ -67,7 +67,7 @@ String tileFailure(BuildContext context, Object error) {
   if (error is! LocalTileException) return t.lfnTiledError;
   return switch (error.code) {
     'tiled_source' => t.lfnTiledSourceError,
-    'tiled_protected' => t.lfnArtifactsProtected,
+    'tiled_protected' => t.localTileProtected,
     'tiled_size' => t.lfnTiledSizeError,
     'tiled_model' => t.lfnTiledModelError,
     'tiled_redraw' => t.localTileRedrawError,

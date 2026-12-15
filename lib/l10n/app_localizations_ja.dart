@@ -143,9 +143,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnAuthUnconfirmed => '登録結果を確認できませんでした。';
 
   @override
-  String get lfnModelsRetry => '利用できる画像モデルがありません。再読み込み';
-
-  @override
   String get lfnModelsSelect => 'このアカウントで利用できるモデルを選択してください。';
 
   @override
@@ -332,30 +329,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnArtifactsBusy => 'この画像を処理中です。しばらくお待ちください。';
 
   @override
-  String get lfnTiledTitle => 'ローカルタイル超解像・再描画';
+  String get lfnTiledTitle => 'タイル超解像・再描画';
 
   @override
   String get localTileRedraw => 'タイル再描画';
 
   @override
-  String get localTileRedrawStart => '端末で再描画を開始';
+  String get localTileRedrawStart => '再描画を開始';
 
   @override
-  String get localTileRedrawPick => '端末の SD 1.5 フォルダーを選択';
+  String get localTileRedrawPick => 'SD 1.5 ONNX フォルダーを選択';
 
   @override
-  String get localTileRedrawHint =>
-      'tokenizer、text_encoder、unet、vae_encoder、vae_decoder を含む SD 1.5 ONNX フォルダーを選択します。端末の CPU で FP32・DDIM を実行するため、多くのメモリを使用します。各プロンプトは先頭 75 CLIP トークンまでです。';
-
-  @override
-  String get localTileRedrawError =>
-      '再描画に失敗しました。SD 1.5 ONNX のフォルダー、モデル形式、空きメモリを確認してください。';
+  String get localTileRedrawError => '再描画失敗。SD 1.5 モデルを確認してください。';
 
   @override
   String get localTileSeedError => 'シードは空欄または 0～4294967295 の整数を指定してください。';
 
   @override
-  String get localTileRedrawing => '端末でタイルを再描画中';
+  String get localTileRedrawing => '再描画中';
 
   @override
   String get lfnTiledScale => '拡大倍率';
@@ -364,14 +356,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnTiledGrid => 'タイル数';
 
   @override
-  String get lfnTiledLayout =>
-      '端末内でタイルごとに拡大・結合し、新しい PNG に保存します。ログインもアップロードも不要です。';
-
-  @override
   String get lfnTiledSettings => '超解像設定';
 
   @override
-  String get localTileStart => '端末で拡大を開始';
+  String get localTileStart => '拡大を開始';
 
   @override
   String get localTileStrength => '強調の強さ';
@@ -380,11 +368,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localTileBuiltIn => '内蔵のディテール強調';
 
   @override
-  String get localTileChooseModel => '端末の ONNX モデルを選択';
+  String get localTileChooseModel => 'ONNX モデルを選択';
 
   @override
-  String get localTileModelHint =>
-      '内蔵処理または RGB・NCHW・FP32 の ONNX 超解像モデルを使えます。強さが 0 の場合はバイキュービック補間のみ行います。';
+  String get localTileProtected => '署名付き LFN 原本はタイル処理の対象外です';
 
   @override
   String get lfnTiledSourceError => '読み取り可能な PNG、JPEG、WebP の静止画を選択してください。';
@@ -393,32 +380,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnTiledSizeError => '元画像は 128 MiB、3355 万画素、各辺 16384 ピクセルまでです。';
 
   @override
-  String get lfnTiledModelError =>
-      'モデルの読み込みまたは推論に失敗しました。対応する ONNX モデルか内蔵処理を選択してください。';
+  String get lfnTiledModelError => 'ONNX モデルの読み込みまたは推論に失敗しました';
 
   @override
-  String get lfnTiledRunning => '端末で拡大・結合中';
+  String get lfnTiledRunning => '拡大中';
 
   @override
-  String get lfnTiledSaving => 'PNG を保存中';
+  String get lfnTiledSaving => '保存中';
 
   @override
-  String get lfnTiledSaved => 'ローカルギャラリーに保存しました';
+  String get lfnTiledSaved => '保存済み';
 
   @override
   String get lfnTiledCancelJob => '処理をキャンセル';
 
   @override
-  String get lfnTiledCancelled => 'キャンセルしました。元画像は変更されていません。';
+  String get lfnTiledCancelled => 'キャンセル済み';
 
   @override
-  String get lfnTiledSaveError => 'ギャラリーの書き込み権限と空き容量を確認してください。';
+  String get lfnTiledSaveError => '保存失敗。保存先と空き容量を確認してください。';
 
   @override
-  String get lfnTiledBusy => '別のローカル超解像処理が実行中です。';
+  String get lfnTiledBusy => '処理中です';
 
   @override
-  String get lfnTiledError => '処理に失敗しました。元画像を確認するか、倍率を下げてください。';
+  String get lfnTiledError => '拡大に失敗しました';
 
   @override
   String get lfnAgentDraftLimit => '下書きの画像は合計 64 MiB までです。';
@@ -427,16 +413,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnAgentPrepareFailed => '画像の準備に失敗しました。下書きは残っています。';
 
   @override
-  String get lfnAgentTiled => 'ローカルタイル超解像';
+  String get lfnAgentTiled => 'タイル超解像';
 
   @override
-  String get lfnAgentUpload => '端末内でこの画像を拡大して、新しい PNG をローカルギャラリーに保存しますか？';
-
-  @override
-  String get lfnAgentRequests => 'タイル数';
-
-  @override
-  String get lfnAgentApprove => '今回のみ承認';
+  String get lfnAgentApprove => '保存';
 
   @override
   String get lfnCreatorTitle => 'LFN クリエイタースタジオ';

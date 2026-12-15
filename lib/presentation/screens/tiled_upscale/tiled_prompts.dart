@@ -138,11 +138,7 @@ class _Editor extends ConsumerWidget {
         showCategory: !negative,
         showCount: !negative,
       ),
-      hintText: negative
-          ? t.prompt_unwantedContent
-          : autocomplete
-          ? t.prompt_describeImageWithHint
-          : t.prompt_describeImage,
+      hintText: negative ? t.prompt_unwantedContent : t.prompt_describeImage,
     );
     return PromptEditorResizeRegion(
       enabled: true,
