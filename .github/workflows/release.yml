@@ -724,13 +724,15 @@ jobs:
           ONEDRIVE_ANDROID_REDIRECT_URI: ${{ vars.ONEDRIVE_ANDROID_REDIRECT_URI }}
           ONEDRIVE_TENANT_ID: ${{ vars.ONEDRIVE_TENANT_ID || 'common' }}
         run: |
-          flutter build apk --release --no-pub --split-per-abi \
+          # Regenerate the Android registrant in release mode, without dev plugins.
+          flutter build apk --release --split-per-abi \
             --target-platform android-arm64,android-arm,android-x64 \
             --android-project-arg=force-version-code-ignoring-abi=true \
             "--dart-define=GOOGLE_DRIVE_ANDROID_CLIENT_ID=$GOOGLE_DRIVE_ANDROID_CLIENT_ID" \
             "--dart-define=ONEDRIVE_ANDROID_CLIENT_ID=$ONEDRIVE_ANDROID_CLIENT_ID" \
             "--dart-define=ONEDRIVE_ANDROID_REDIRECT_URI=$ONEDRIVE_ANDROID_REDIRECT_URI" \
             "--dart-define=ONEDRIVE_TENANT_ID=$ONEDRIVE_TENANT_ID"
+          git diff --exit-code -- pubspec.yaml pubspec.lock lib/l10n
 
       - name: Verify and package Android APKs
         env:

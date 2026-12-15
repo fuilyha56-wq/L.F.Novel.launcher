@@ -33,6 +33,9 @@ function Assert-RuntimeEntry {
     throw "Non-runtime directory in archive: $Name"
   }
 
+  # The model picker uses this specific icon. CLAUDE files elsewhere remain forbidden.
+  if ($Name.EndsWith('/flutter_assets/assets/icons/ai_brands/claude-color.png', [StringComparison]::Ordinal)) { return }
+
   $leaf = $Name.Substring($Name.LastIndexOf('/') + 1)
   if ($leaf -match '(?ix)^(?:
       \.env(?:\..*)? | \.git(?:keep|ignore|attributes|modules) | \.DS_Store | Thumbs\.db |
