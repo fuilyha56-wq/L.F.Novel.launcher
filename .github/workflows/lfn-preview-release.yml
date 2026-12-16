@@ -102,8 +102,8 @@ jobs:
           print(checksums.read_text())
           expected = {f.name:(f.stat().st_size,'sha256:' + digest(f)) for f in files + [checksums]}
           notes = (f'**仅供安装测试，非正式签名版。** [构建记录]({run["html_url"]}) · `{sha}`\n\n'
-                   '此版本支持 LFN 的 AFF 和 NewAPI 生图结算，恢复原版模型选择与多图参考，精简登录与扣费提示。'
-                   '新增本地分块超分和重绘。\n\n'
+                   '本次更新：画廊按原图比例展示，支持方形笔刷、双指旋转、词库正文插入、画师串入库和图片去参导出。'
+                   '中译英本地查表、翻译片段保护和智能体跨会话记忆默认关闭。\n\n'
                    '请从下方 Assets 下载对应平台的安装包，而不是 Source code。Windows 提供安装版和便携版；'
                    'Android 真机一般选择 arm64-v8a，x86_64 适用于对应架构的模拟器。\n\n'
                    'Android 使用临时调试证书，可能与已安装版本签名不一致，请先备份数据或使用独立测试设备。'

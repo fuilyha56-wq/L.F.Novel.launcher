@@ -405,7 +405,7 @@ final class ZhToEnLocalTranslationSettingsProvider
 }
 
 String _$zhToEnLocalTranslationSettingsHash() =>
-    r'a42e9c7d10b84f199c62f51d7e23ab8c45e1092a';
+    r'99d936b4376611ff651087a3b26f553f1558f76c';
 
 /// 中译英本地优先查表设置 Notifier
 
@@ -467,7 +467,7 @@ final class ProtectPromptSegmentsOnTranslateSettingsProvider
 }
 
 String _$protectPromptSegmentsOnTranslateSettingsHash() =>
-    r'c14a6f2e91f8459e1e7b931a5f42b7c32a908d4b';
+    r'ed13f0744d32212d7166ad1f03c16274cfac741d';
 
 /// 翻译时保护提示词片段设置 Notifier
 

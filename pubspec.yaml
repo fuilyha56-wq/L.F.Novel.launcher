@@ -1,7 +1,7 @@
 name: lfn_launcher
 description: "LFN（Love for NAI）官方启动器，原生支持 LFN 账号、生图、分块超分、在线画廊与活动榜、创作者工作台和多层水印预设，兼作 NovelAI 第三方客户端。"
 publish_to: "none"
-version: 4.4.3+49
+version: 4.4.3+50
 
 environment:
   sdk: ">=3.10.7 <4.0.0"
