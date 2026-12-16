@@ -154,7 +154,7 @@ if (($activity | Out-String) -notmatch [regex]::Escape($packageName)) {
     throw "Android verification artifacts were captured, but '$packageName' is not in the activity stack."
 }
 
-$errorPattern = 'RenderFlex overflowed|EXCEPTION CAUGHT BY (?:WIDGETS|RENDERING) LIBRARY|FATAL EXCEPTION|AndroidRuntime: Process: com\.lfn\.lfn_launcher'
+$errorPattern = 'RenderFlex overflowed|EXCEPTION CAUGHT BY (?:WIDGETS|RENDERING) LIBRARY|FATAL EXCEPTION|AndroidRuntime: Process: ' + [regex]::Escape($packageName) + '(?=[:,\s]|$)'
 $errors = @($logs | Select-String -Pattern $errorPattern)
 if ($errors.Count -gt 0) {
     throw "Android UI verification captured $($errors.Count) new Flutter/native error line(s). See $logPath"
