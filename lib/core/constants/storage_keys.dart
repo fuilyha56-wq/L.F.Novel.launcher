@@ -194,6 +194,7 @@ class StorageKeys {
   static const String separateNumericWeightClosing =
       'separate_numeric_weight_closing';
   static const String resolveAliasOnCopy = 'resolve_alias_on_copy';
+  static const String promptInlineTranslation = 'prompt_inline_translation';
   static const String zhToEnLocalTranslation = 'zh_to_en_local_translation';
   static const String protectPromptSegmentsOnTranslate =
       'protect_prompt_segments_on_translate';
@@ -296,6 +297,8 @@ class StorageKeys {
   static const String statisticsCacheBox = 'statistics_cache';
   static const String statisticsCacheData = 'statistics_cache_data';
   static const String statisticsCacheMetadata = 'statistics_cache_metadata';
+
+  static const String androidEnhancedKeepAlive = 'android_enhanced_keep_alive';
 
   // Notification Settings (音效设置)
   static const String notificationSoundEnabled = 'notification_sound_enabled';
@@ -428,6 +431,9 @@ class StorageKeys {
   static const String mcpServerToken = 'mcp_server_token_v1';
 
   // 工作流设置
+  static const String workflowNovelAiUpscaleScale =
+      'workflow_novelai_upscale_scale';
+
   /// 旧版连续幅度（0-1），只用于迁移到 [workflowEnhanceLevel]。
   static const String workflowEnhanceMagnitude = 'workflow_enhance_magnitude';
   static const String workflowEnhanceLevel = 'workflow_enhance_level';

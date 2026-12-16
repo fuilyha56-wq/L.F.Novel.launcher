@@ -12,6 +12,8 @@ import '../../../core/utils/inpaint_mask_utils.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
 import '../../../data/models/fixed_tag/fixed_tag_prompt_type.dart';
 import '../../../data/models/image/image_params.dart';
+import '../../../data/services/auth_provider.dart';
+import '../../../data/services/lfn/lfn_session.dart';
 import '../../providers/alias_resolver_service.dart';
 import '../../providers/character_prompt_provider.dart';
 import '../../providers/fixed_tags_provider.dart';
@@ -29,6 +31,63 @@ import 'generation_enhance_resolver.dart';
 import 'generation_preparation_runtime.dart';
 import 'generation_save_path_validator.dart';
 import 'generation_workspace_path_resolver.dart';
+
+// 不持有登录对象，也不把身份写入参数或返回值。重新登录即使同价也要重新准备。
+typedef GenerationBillingOwner = ({
+  String? accountId,
+  String? ownerId,
+  String? origin,
+  int? epoch,
+});
+
+GenerationBillingOwner? generationBillingOwner(Ref ref) {
+  if (!ref.mounted) return null;
+  final hasAuth = ref.read(authNotifierProvider.exists);
+  final session = hasAuth || ref.read(lfnSessionProvider.exists)
+      ? ref.read(lfnSessionProvider)
+      : null;
+  if (session?.isCurrent == false) return null;
+  return (
+    accountId:
+        session?.accountId ??
+        (hasAuth ? ref.read(authNotifierProvider).accountId : null),
+    ownerId: session?.ownerId,
+    origin: session?.origin,
+    epoch: session?.epoch,
+  );
+}
+
+// 跟随运行时中的 preparation，而不是随工具注册表重建失效。
+final _owners = Expando<GenerationBillingOwner>();
+
+extension GenerationSubmissionChecks on GenerationPreparation {
+  bool belongsTo(Ref ref) {
+    final current = generationBillingOwner(ref);
+    const anonymous = (
+      accountId: null,
+      ownerId: null,
+      origin: null,
+      epoch: null,
+    );
+    return current != null && (_owners[this] ?? anonymous) == current;
+  }
+
+  Future<int> currentCost(GenerationAnlasEstimator estimator) async {
+    final current = await estimator.freshBilling();
+    if (current == billing) return estimatedAnlas;
+    return GenerationAnlasEstimator.estimateWithBilling(
+      params,
+      requestCount: requestCount,
+      batchSize: batchSize,
+      billing: current,
+    );
+  }
+}
+
+AgentToolResult _ownerChanged() => agentToolError(
+  'generation_account_changed',
+  'The generation account changed. Prepare the request again.',
+);
 
 typedef _ResolvedSavePath = ({String? path, GenerationSavePathSource? source});
 
@@ -169,6 +228,8 @@ class GenerationPreparationService {
       );
     }
 
+    final owner = generationBillingOwner(_ref);
+    if (owner == null) return _ownerChanged();
     final ImageParams base =
         baseOverride ?? _ref.read(generationParamsNotifierProvider);
 
@@ -463,6 +524,7 @@ class GenerationPreparationService {
       ..remove('operation')
       ..remove('preparation_id')
       ..remove('confirmed');
+    if (generationBillingOwner(_ref) != owner) return _ownerChanged();
     final preparation = _runtime.add(
       GenerationPreparation(
         kind: kind,
@@ -480,6 +542,7 @@ class GenerationPreparationService {
         enhanceDefaults: enhanceDefaults,
       ),
     );
+    _owners[preparation] = owner;
     return agentToolJsonResult(preparation.toJson());
   }
 
@@ -679,6 +742,7 @@ class GenerationPreparationService {
         'Generation preparation is not active.',
       );
     }
+    if (!current.belongsTo(_ref)) return _ownerChanged();
     final merged = Map<String, dynamic>.from(current.arguments);
     for (final entry in args.entries) {
       if (entry.key != 'preparation_id') merged[entry.key] = entry.value;
@@ -723,10 +787,33 @@ class GenerationPreparationService {
         'Generation preparation is not active.',
       );
     }
-    if (preparation.estimatedAnlas != 0 && args['confirmed'] != true) {
+    if (!preparation.belongsTo(_ref)) return _ownerChanged();
+    final cost = await preparation.currentCost(_anlasEstimator);
+    throwIfAborted(signal);
+    if (!preparation.belongsTo(_ref)) return _ownerChanged();
+    // 刷新订阅期间另一调用可能已提交、更新或取消这张准备单。
+    if (preparation.status != GenerationPreparationStatus.prepared ||
+        !identical(_runtime.get(preparation.id), preparation)) {
+      return agentToolError(
+        'preparation_not_active',
+        'Generation preparation is not active.',
+      );
+    }
+    if (cost < 0) {
+      return agentToolError('invalid_cost', 'Unable to estimate Anlas.');
+    }
+    if (cost > 0 && args['confirmed'] != true) {
       return agentToolError(
         'confirmation_required',
         'A paid preparation requires confirmed=true and tool permission approval.',
+        details: {'estimated_anlas': cost},
+      );
+    }
+    if (cost > preparation.estimatedAnlas) {
+      return agentToolError(
+        'generation_cost_changed',
+        'The cost increased. Prepare the request again before submitting.',
+        details: {'estimated_anlas': cost},
       );
     }
     preparation.status = GenerationPreparationStatus.submitted;
@@ -734,7 +821,8 @@ class GenerationPreparationService {
       return _executeQueue(preparation.arguments, prepared: preparation);
     }
     final executionArgs = Map<String, dynamic>.from(preparation.arguments)
-      ..['_prepared_generation'] = preparation;
+      ..['_prepared_generation'] = preparation
+      ..['_submission_cost'] = cost;
     return _executeGeneration(toolCallId, executionArgs, signal, onUpdate);
   }
 

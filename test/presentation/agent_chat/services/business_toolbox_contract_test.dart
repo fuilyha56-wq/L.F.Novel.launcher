@@ -14,8 +14,11 @@ import 'package:lfn_launcher/presentation/agent_chat/services/generation_image_f
 import 'package:lfn_launcher/presentation/agent_chat/services/generation_image_workflow_service.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/generation_image_workflow_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/generation_resource_toolbox.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/generation_workspace_path_resolver.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/image_metadata_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/image_resource_action_service.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/image_resource_action_toolbox.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/library_image_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/image_presentation_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/queue_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/reference_library_toolbox.dart';
@@ -63,6 +66,20 @@ void main() {
       ...FixedTagsToolbox(ref).tools(),
       ...GalleryToolbox(ref).tools(),
       ...ReferenceLibraryToolbox(ref, AgentResourceResolver(ref)).tools(),
+      ...LibraryImageToolbox(
+        ref,
+        resourceResolver: AgentResourceResolver(ref),
+        workspaceDir: '.',
+        readAttachedImage: (_) async => null,
+        activeSessionId: () => 'test',
+        isMounted: () => true,
+      ).tools(),
+      ...ImageMetadataToolbox(
+        ref: ref,
+        resourceResolver: AgentResourceResolver(ref),
+        pathResolver: GenerationWorkspacePathResolver(workspaceDir: '.'),
+        readAttachedImage: (_) => null,
+      ).tools(),
       ...ImagePresentationToolbox(AgentResourceResolver(ref)).tools(),
       ...QueueToolbox(ref, QueueControlRuntime()).tools(),
       ...TagToolbox(ref).tools(),
@@ -109,9 +126,15 @@ void main() {
         'create_tag_library_entry',
         'search_local_gallery',
         'search_online_gallery',
+        'browse_character_assets',
         'inspect_images',
         'display_images',
         'list_vibe_library',
+        'read_precise_reference_image',
+        'read_vibe_library_image',
+        'replace_precise_reference_image',
+        'replace_vibe_library_image',
+        'read_image_metadata',
         'create_vibe_library_entry',
         'apply_vibe_library_entry',
         'list_precise_reference_library',

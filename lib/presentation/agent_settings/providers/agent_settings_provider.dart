@@ -285,6 +285,17 @@ class AgentSettingsNotifier extends Notifier<AgentSettingsState> {
     );
   }
 
+  Future<void> setShowThinkingContent(bool value) => _update(
+    (current) => current.copyWith(
+      chat: current.chat.copyWith(showThinkingContent: value),
+    ),
+  );
+
+  Future<void> setCollapseStatusBar(bool value) => _update(
+    (current) =>
+        current.copyWith(chat: current.chat.copyWith(collapseStatusBar: value)),
+  );
+
   Future<void> setChatDensity(AgentChatDensity density) => _update(
     (current) =>
         current.copyWith(chat: current.chat.copyWith(density: density)),

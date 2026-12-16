@@ -202,6 +202,7 @@ class OnlineGalleryFavoritesLoaderService {
               blacklistTags: sourceId == GallerySourceId.lfn
                   ? const {}
                   : blacklist,
+              characterAssetsFilter: state.activeCharacterAssetsFilter,
               codexId: quickTagFilter?.codexId,
               categoryPath: quickTagFilter?.categoryPath ?? const [],
               mediaFilter: quickTagFilter?.mediaFilter.name ?? 'all',

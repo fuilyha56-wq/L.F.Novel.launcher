@@ -15,6 +15,7 @@ enum ComfyUpscaleModule { regular, seedvr2, rtx }
 class UpscaleWorkflowSettings {
   const UpscaleWorkflowSettings({
     this.backend = defaultBackend,
+    this.novelAiScale = defaultNovelAiScale,
     this.comfyModule = defaultComfyModule,
     this.comfyScale = defaultComfyScale,
     this.comfyModel = defaultComfyModel,
@@ -32,6 +33,7 @@ class UpscaleWorkflowSettings {
   static const UpscaleBackend defaultBackend = UpscaleBackend.comfyui;
   static const ComfyUpscaleModule defaultComfyModule =
       ComfyUpscaleModule.seedvr2;
+  static const int defaultNovelAiScale = 2;
   static const double defaultComfyScale = 1.5;
   static const String defaultComfyModel = 'seedvr2_3b_int8_convrot.safetensors';
   static const String defaultLegacyComfyModel =
@@ -48,6 +50,7 @@ class UpscaleWorkflowSettings {
   static const int defaultSeedvr2BlocksToSwap = 16;
 
   final UpscaleBackend backend;
+  final int novelAiScale;
   final ComfyUpscaleModule comfyModule;
   final double comfyScale;
   final String comfyModel;
@@ -74,6 +77,7 @@ class UpscaleWorkflowSettings {
 
   UpscaleWorkflowSettings copyWith({
     UpscaleBackend? backend,
+    int? novelAiScale,
     ComfyUpscaleModule? comfyModule,
     double? comfyScale,
     String? comfyModel,
@@ -89,6 +93,7 @@ class UpscaleWorkflowSettings {
   }) {
     return UpscaleWorkflowSettings(
       backend: backend ?? this.backend,
+      novelAiScale: novelAiScale ?? this.novelAiScale,
       comfyModule: comfyModule ?? this.comfyModule,
       comfyScale: comfyScale ?? this.comfyScale,
       comfyModel: comfyModel ?? this.comfyModel,

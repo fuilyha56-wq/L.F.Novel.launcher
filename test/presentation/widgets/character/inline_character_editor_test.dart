@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/constants/api_constants.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/data/models/character/character_prompt.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
@@ -86,6 +87,29 @@ void main() {
     expect(find.textContaining('节约档'), findsNothing);
     expect(find.text('blurry'), findsWidgets);
   });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets('character tab focus follows $platform input policy', (
+      tester,
+    ) async {
+      PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+        platform,
+      );
+      addTearDown(() => PlatformCapabilities.debugOverride = null);
+      await pumpEditor(tester, ImageModels.animeDiffusionV5Full);
+      final node = editor(tester).focusNode!;
+      expect(node.hasFocus, platform == TargetPlatform.windows);
+      if (platform == TargetPlatform.android) {
+        expect(tester.testTextInput.isVisible, isFalse);
+        await tester.tap(find.byType(EditableText).first);
+        await tester.pump();
+        expect(node.hasFocus, isTrue);
+        expect(tester.testTextInput.isVisible, isTrue);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+  }
 
   testWidgets('标准档下角色负向提示词保持可编辑', (tester) async {
     await pumpEditor(tester, ImageModels.animeDiffusionV5Full);

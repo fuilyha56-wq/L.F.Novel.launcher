@@ -21,6 +21,7 @@ class GenerationForegroundService : Service() {
 
         const val ACTION_START = "com.lfn.launcher.action.GENERATION_FG_START"
 
+        const val EXTRA_ENHANCED = "enhanced"
         const val EXTRA_TITLE = "title"
         const val EXTRA_TEXT = "text"
         const val EXTRA_PROGRESS = "progress"
@@ -57,6 +58,7 @@ class GenerationForegroundService : Service() {
         }
     }
 
+    private var enhanced = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     @Volatile
@@ -79,11 +81,18 @@ class GenerationForegroundService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        activeInstance = this
+        val nextEnhanced = intent.getBooleanExtra(EXTRA_ENHANCED, false)
+        val modeChanged = enhanced != nextEnhanced
+        if (modeChanged) releaseLocks()
+        enhanced = nextEnhanced
+        // The default notification created by onCreate is static. Only an
+        // explicitly enhanced session can receive subsequent progress updates.
+        activeInstance = if (enhanced) this else null
         resetNotificationState()
-        if (hasNotificationExtras(intent)) applyNotificationExtras(intent)
-        notifyCurrentNotification()
-        acquireLocks()
+        if (enhanced && hasNotificationExtras(intent)) applyNotificationExtras(intent)
+        if (enhanced || modeChanged) notifyCurrentNotification()
+        acquireWakeLock()
+        if (enhanced) acquireWifiLock()
         return START_NOT_STICKY
     }
 
@@ -212,11 +221,6 @@ class GenerationForegroundService : Service() {
         }
     }
 
-    private fun acquireLocks() {
-        acquireWakeLock()
-        acquireWifiLock()
-    }
-
     private fun releaseLocks() {
         try {
             wakeLock?.takeIf { it.isHeld }?.release()
@@ -243,7 +247,7 @@ class GenerationForegroundService : Service() {
                 "$packageName:image_generation",
             ).apply {
                 setReferenceCounted(false)
-                acquire(wakeLockTimeoutMs)
+                if (enhanced) acquire(wakeLockTimeoutMs) else acquire()
             }
         } catch (error: Exception) {
             Log.w(tag, "Failed to acquire WakeLock", error)

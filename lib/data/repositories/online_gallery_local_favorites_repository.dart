@@ -8,6 +8,7 @@ import '../../core/constants/storage_keys.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/prompt_tag_utils.dart';
+import '../models/online_gallery/character_assets_catalog.dart';
 import '../models/online_gallery/gallery_item.dart';
 import '../models/online_gallery/gallery_source.dart';
 import '../models/online_gallery/online_gallery_favorite_record.dart';
@@ -21,6 +22,7 @@ class OnlineGalleryFavoriteQuery {
   const OnlineGalleryFavoriteQuery({
     this.sourceId,
     this.lfnScope,
+    this.characterAssetsFilter,
     this.searchText = '',
     this.ratings = const {},
     this.blacklistTags = const {},
@@ -34,6 +36,7 @@ class OnlineGalleryFavoriteQuery {
 
   final GallerySourceId? sourceId;
   final String? lfnScope;
+  final CharacterAssetsFilter? characterAssetsFilter;
   final String searchText;
   final Set<String> ratings;
   final Set<String> blacklistTags;
@@ -183,6 +186,7 @@ class OnlineGalleryLocalFavoritesRepository {
         restrictsRatings ||
         blacklist.isNotEmpty ||
         terms.isNotEmpty ||
+        query.characterAssetsFilter?.isActive == true ||
         (query.codexId != null && query.codexId != 'all') ||
         query.categoryPath.isNotEmpty ||
         query.mediaFilter != 'all';
@@ -222,6 +226,10 @@ class OnlineGalleryLocalFavoritesRepository {
       if (query.mediaFilter == 'withImages' && !hasMedia) return false;
       if (query.mediaFilter == 'withoutImages' && hasMedia) {
         return false;
+      }
+      if (record.sourceId == GallerySourceId.characterAssets) {
+        return (query.characterAssetsFilter ?? const CharacterAssetsFilter())
+            .matches(record.item, terms: terms, blacklist: blacklist);
       }
       final rating = record.item.rating?.toLowerCase() ?? '';
       if (restrictsRatings && !ratings.contains(rating)) return false;

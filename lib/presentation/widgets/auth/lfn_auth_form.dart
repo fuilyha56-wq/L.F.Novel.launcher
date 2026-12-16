@@ -22,10 +22,16 @@ final lfnAuthClientFactoryProvider = Provider<LfnClient Function(String)>(
 );
 
 class LfnAuthForm extends ConsumerStatefulWidget {
-  const LfnAuthForm({super.key, this.addOnly = false, this.onSuccess});
+  const LfnAuthForm({
+    super.key,
+    this.addOnly = false,
+    this.onSuccess,
+    this.followMode = false,
+  });
 
   final bool addOnly;
   final VoidCallback? onSuccess;
+  final bool followMode;
 
   @override
   ConsumerState<LfnAuthForm> createState() => _LfnAuthFormState();
@@ -33,6 +39,7 @@ class LfnAuthForm extends ConsumerStatefulWidget {
 
 class _LfnAuthFormState extends ConsumerState<LfnAuthForm> {
   late final LfnAuthController _form;
+  bool _editingOrigin = LfnClient.defaultOrigin.isEmpty;
 
   @override
   void initState() {
@@ -44,9 +51,11 @@ class _LfnAuthFormState extends ConsumerState<LfnAuthForm> {
           .acceptLfn(client, addOnly: widget.addOnly, remember: remember),
       onReferral: _showReferral,
     );
-    ref.listenManual(authModeProvider, (previous, next) {
-      if (previous == AuthMode.lfn && next != AuthMode.lfn) _form.abandon();
-    });
+    if (widget.followMode) {
+      ref.listenManual(authModeProvider, (previous, next) {
+        if (previous == AuthMode.lfn && next != AuthMode.lfn) _form.abandon();
+      });
+    }
     if (_form.origin.text.isNotEmpty) unawaited(_form.loadPolicy());
   }
 
@@ -98,16 +107,8 @@ class _LfnAuthFormState extends ConsumerState<LfnAuthForm> {
       mainAxisSize: MainAxisSize.min,
       spacing: 12,
       children: [
-        LfnAuthField(
-          key: const Key('lfn_origin'),
-          label: l10n.lfnAuthOrigin,
-          controller: _form.origin,
-          kind: LfnInputKind.origin,
-          enabled: !_form.busy || _form.action == LfnAuthAction.policy,
-          onChanged: _form.changeOrigin,
-          onSubmit: _form.loadPolicy,
-        ),
-        if (!_form.inChallenge) _policyButton(l10n),
+        if (_form.action == LfnAuthAction.policy)
+          const Center(child: LfnAuthProgress()),
         if (_form.registered && !_form.accepted && !_form.busy)
           Semantics(
             liveRegion: true,
@@ -132,22 +133,53 @@ class _LfnAuthFormState extends ConsumerState<LfnAuthForm> {
             style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
             child: Text(l10n.common_cancel),
           ),
+        if (!_form.inChallenge) ..._siteControls(l10n),
       ],
     );
   }
 
-  Widget _policyButton(AppLocalizations l10n) {
-    final loaded = _form.policy != null;
+  List<Widget> _siteControls(AppLocalizations l10n) {
     final loading = _form.action == LfnAuthAction.policy;
-    return TextButton(
-      key: const Key('lfn_load_policy'),
-      onPressed: _form.canSubmit ? _form.loadPolicy : null,
-      style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-      child: _actionLabel(
-        loaded ? l10n.lfnAuthRefresh : l10n.lfnAuthLoad,
-        loading,
-      ),
-    );
+    final needsPolicy =
+        _form.method == null || _form.issue == LfnAuthIssue.disabled;
+    final origin = _form.origin.text;
+    return [
+      if (_editingOrigin)
+        LfnAuthField(
+          key: const Key('lfn_origin'),
+          label: l10n.lfnAuthOrigin,
+          controller: _form.origin,
+          kind: LfnInputKind.origin,
+          enabled: !_form.busy || loading,
+          onChanged: _form.changeOrigin,
+          onSubmit: _form.loadPolicy,
+        ),
+      if (!loading && needsPolicy)
+        TextButton(
+          key: const Key('lfn_load_policy'),
+          onPressed: _form.canSubmit ? _form.loadPolicy : null,
+          style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+          child: Text(
+            _form.issue == null ? l10n.common_apply : l10n.common_retry,
+          ),
+        ),
+      if (!_editingOrigin || !needsPolicy)
+        TextButton.icon(
+          key: const Key('lfn_edit_origin'),
+          onPressed: !_form.busy || loading
+              ? () => setState(() => _editingOrigin = !_editingOrigin)
+              : null,
+          style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+          icon: Icon(_editingOrigin ? Icons.expand_less : Icons.expand_more),
+          label: Text(
+            _editingOrigin
+                ? l10n.common_collapse
+                : origin == LfnClient.defaultOrigin
+                ? l10n.lfnAuthOrigin
+                : origin,
+          ),
+        ),
+    ];
   }
 
   Widget _methods(

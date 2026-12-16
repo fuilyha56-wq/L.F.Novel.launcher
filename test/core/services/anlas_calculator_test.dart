@@ -618,30 +618,31 @@ void main() {
   });
 
   group('AnlasCalculator upscale pricing', () {
+    test('charges and checks each 2× pass before starting 4×', () {
+      int cost(int width, int height, {bool opus = false, int scale = 4}) =>
+          AnlasCalculator.calculateNovelAiUpscaleCost(
+            inputWidth: width,
+            inputHeight: height,
+            scale: scale,
+            isOpus: opus,
+          );
+      expect(cost(512, 512), 2);
+      expect(cost(512, 768), 3);
+      expect(cost(320, 320, opus: true), 0);
+      expect(cost(640, 640, opus: true), 2);
+      expect(cost(768, 1024), 5);
+      expect(cost(786433, 1), AnlasCalculator.invalidCost);
+      expect(cost(512, 512, scale: 3), AnlasCalculator.invalidCost);
+      expect(cost(512, 0), AnlasCalculator.invalidCost);
+    });
+
     test('matches the current web client input-area tiers', () {
       int costForPixels(int pixels) =>
           AnlasCalculator.calculateNovelAiUpscaleCost(
             inputWidth: pixels,
             inputHeight: 1,
-            scale: 4,
+            scale: 2,
           );
-
-      expect(
-        AnlasCalculator.calculateNovelAiUpscaleCost(
-          inputWidth: 512,
-          inputHeight: 512,
-          scale: 4,
-        ),
-        1,
-      );
-      expect(
-        AnlasCalculator.calculateNovelAiUpscaleCost(
-          inputWidth: 512,
-          inputHeight: 768,
-          scale: 4,
-        ),
-        1,
-      );
       expect(costForPixels(1048576), 1);
       expect(costForPixels(1048577), 2);
       expect(costForPixels(1747627), 2);
@@ -657,7 +658,7 @@ void main() {
         AnlasCalculator.calculateNovelAiUpscaleCost(
           inputWidth: 640,
           inputHeight: 640,
-          scale: 4,
+          scale: 2,
           isOpus: true,
         ),
         0,

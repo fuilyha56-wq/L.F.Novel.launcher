@@ -6,10 +6,39 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 
+import '../constants/storage_keys.dart';
+import '../storage/local_storage_service.dart';
 import '../utils/app_logger.dart';
 
+final androidEnhancedKeepAliveProvider =
+    NotifierProvider<AndroidEnhancedKeepAlive, bool>(
+      AndroidEnhancedKeepAlive.new,
+    );
+
+class AndroidEnhancedKeepAlive extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref
+          .watch(localStorageServiceProvider)
+          .getSetting<bool>(
+            StorageKeys.androidEnhancedKeepAlive,
+            defaultValue: false,
+          ) ??
+      false;
+
+  Future<void> set(bool enabled) async {
+    await ref
+        .read(localStorageServiceProvider)
+        .setSetting(StorageKeys.androidEnhancedKeepAlive, enabled);
+    if (ref.mounted) state = enabled;
+  }
+}
+
 final androidForegroundTaskServiceProvider = Provider((ref) {
-  final service = AndroidForegroundTaskService();
+  // Watching the preference here would dispose active owners on every toggle.
+  final service = AndroidForegroundTaskService(
+    enhanced: () => ref.read(androidEnhancedKeepAliveProvider),
+  );
   ref.onDispose(() => unawaited(service.close()));
   return service;
 });
@@ -18,6 +47,7 @@ final androidForegroundTaskServiceProvider = Provider((ref) {
 class AndroidForegroundTaskService {
   AndroidForegroundTaskService({
     bool? supported,
+    bool Function()? enhanced,
     MethodChannel channel = const MethodChannel(
       'com.lfn.launcher/generation_service',
     ),
@@ -27,10 +57,10 @@ class AndroidForegroundTaskService {
     Duration updateThrottle = defaultUpdateThrottle,
     DateTime Function()? now,
   }) : _supported = supported ?? (!kIsWeb && Platform.isAndroid),
+       _enhanced = enhanced ?? (() => false),
        _channel = channel,
        _requestNotificationPermission =
-           requestNotificationPermission ??
-           (() => _requestPermission(timeout: permissionTimeout)),
+           requestNotificationPermission ?? _requestPermission,
        _permissionTimeout = permissionTimeout,
        _channelTimeout = channelTimeout,
        _updateThrottle = updateThrottle,
@@ -41,6 +71,7 @@ class AndroidForegroundTaskService {
   static const String _tag = 'AndroidForeground';
 
   final bool _supported;
+  final bool Function() _enhanced;
   final MethodChannel _channel;
   final Future<void> Function() _requestNotificationPermission;
   final Duration _permissionTimeout;
@@ -51,15 +82,17 @@ class AndroidForegroundTaskService {
   Future<void>? _closing;
   int _owners = 0;
   int _session = 0;
+  bool _activeEnhanced = false;
   DateTime? _lastUpdateAt;
 
   Future<void> _invoke(String method, [Object? arguments]) async {
-    await _channel.invokeMethod<void>(method, arguments).timeout(_channelTimeout);
+    final call = _channel.invokeMethod<void>(method, arguments);
+    await (_activeEnhanced ? call.timeout(_channelTimeout) : call);
   }
 
-  /// Avoid an async gap before starting work on platforms without this service.
+  /// Additional workloads only request foreground execution in enhanced mode.
   Future<T> run<T>(Future<T> Function() work, {required String context}) async {
-    if (!_supported) return work();
+    if (!_supported || _closing != null || !_enhanced()) return work();
     final release = await tryAcquire(context: context);
     try {
       return await work();
@@ -80,16 +113,26 @@ class AndroidForegroundTaskService {
     }
   });
 
-  /// The returned release is idempotent and belongs to this invocation only.
-  Future<Future<void> Function()> acquire() async {
+  /// Only standard image generation and Agent runs use this unconditional API.
+  Future<Future<void> Function()> acquire() => _acquire(extended: false);
+
+  Future<Future<void> Function()> _acquire({required bool extended}) async {
     if (!_supported || _closing != null) return () async {};
+    final enhanced = _enhanced();
+    if (extended && !enhanced) return () async {};
     await _serialize(() async {
       if (_closing != null) return;
       if (_owners == 0) {
-        await _safeRequestPermission();
+        // Pin the mode until the last lease ends, even across settings sync.
+        _activeEnhanced = enhanced;
+        if (enhanced) {
+          await _safeRequestPermission();
+        } else {
+          await _requestNotificationPermission();
+        }
         if (_closing != null) return;
         try {
-          await _invoke('start');
+          await _invoke('start', enhanced ? const {'enhanced': true} : null);
         } on TimeoutException {
           // The native start may already have run. Stop it before the next
           // queued owner starts, never from a late completion callback.
@@ -119,7 +162,7 @@ class AndroidForegroundTaskService {
   /// Acquires the foreground service and degrades to a no-op release on error.
   Future<Future<void> Function()> tryAcquire({String? context}) async {
     try {
-      final release = await acquire();
+      final release = await _acquire(extended: true);
       return () async {
         try {
           await release();
@@ -156,7 +199,9 @@ class AndroidForegroundTaskService {
     bool? indeterminate,
     bool force = false,
   }) async {
-    if (!_supported || _owners <= 0 || _closing != null) return;
+    if (!_supported || !_activeEnhanced || _owners <= 0 || _closing != null) {
+      return;
+    }
     final session = _session;
     final payload = <String, dynamic>{
       if (title != null) 'title': title,
@@ -209,25 +254,8 @@ class AndroidForegroundTaskService {
     return result;
   }
 
-  static Future<void> _requestPermission({
-    Duration timeout = defaultPermissionTimeout,
-  }) async {
-    try {
-      final notificationStatus = await ph.Permission.notification.status
-          .timeout(timeout);
-      if (notificationStatus.isDenied) {
-        await ph.Permission.notification.request().timeout(timeout);
-      }
-    } on TimeoutException catch (error) {
-      AppLogger.w(
-        'Notification permission request timed out after ${timeout.inMilliseconds}ms: $error',
-        _tag,
-      );
-    } catch (error) {
-      AppLogger.w(
-        'Notification permission check failed; continuing: $error',
-        _tag,
-      );
-    }
+  static Future<void> _requestPermission() async {
+    final status = await ph.Permission.notification.status;
+    if (status.isDenied) await ph.Permission.notification.request();
   }
 }

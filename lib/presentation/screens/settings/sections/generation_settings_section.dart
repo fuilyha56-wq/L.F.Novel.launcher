@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/storage_keys.dart';
+import '../../../../core/platform/platform_capabilities.dart';
+import '../../../../core/services/android_foreground_task_service.dart';
 import '../../../../core/storage/local_storage_service.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/localization_extension.dart';
@@ -348,6 +350,26 @@ class _GenerationSettingsSectionState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (PlatformCapabilities.current.isAndroid)
+                SwitchListTile(
+                  secondary: const Icon(Icons.battery_saver_outlined),
+                  title: Text(l10n.settings_androidEnhancedKeepAlive),
+                  subtitle: Text(l10n.settings_androidEnhancedKeepAliveDesc),
+                  value: ref.watch(androidEnhancedKeepAliveProvider),
+                  onChanged: (value) async {
+                    try {
+                      await ref
+                          .read(androidEnhancedKeepAliveProvider.notifier)
+                          .set(value);
+                    } catch (error) {
+                      if (!context.mounted) return;
+                      AppToast.error(
+                        context,
+                        l10n.globalSettings_saveFailed('$error'),
+                      );
+                    }
+                  },
+                ),
               SwitchListTile(
                 secondary: const Icon(Icons.volume_up_outlined),
                 title: Text(l10n.settings_notificationSound),

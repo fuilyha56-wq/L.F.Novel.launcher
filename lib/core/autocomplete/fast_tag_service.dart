@@ -1,3 +1,4 @@
+import 'common_tag_translations.dart';
 import 'completion_models.dart';
 import 'completion_ranker.dart';
 import 'tag_catalog_repository.dart';
@@ -47,11 +48,18 @@ class FastTagService implements CompletionSource, TranslationResolver {
         .where((tag) => tag.isNotEmpty)
         .toSet()
         .toList(growable: false);
-    return _resolveLocal(
+    if (normalized.isEmpty) return const {};
+    final result = await _resolveLocal(
       normalized,
       _catalog.resolveTranslations,
       (tags) => _dictionary.resolve(tags, locale: locale),
     );
+    for (final tag in normalized) {
+      if (commonTagTranslations[tag] case final fallback?) {
+        result.putIfAbsent(tag, () => fallback);
+      }
+    }
+    return result;
   }
 
   /// Resolves Chinese tag labels to English tags with the same precedence
@@ -98,7 +106,8 @@ class FastTagService implements CompletionSource, TranslationResolver {
     Future<Map<String, String>> Function(
       Iterable<String> terms, {
       required BundledTranslationMode mode,
-    }) bundled,
+    })
+    bundled,
     Future<Map<String, String>> Function(List<String> terms) optional,
   ) async {
     if (terms.isEmpty) return const {};

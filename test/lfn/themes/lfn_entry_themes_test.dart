@@ -6,13 +6,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mocktail/mocktail.dart' show Mock, verify, when;
 import 'package:lfn_launcher/core/constants/app_version.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
-import 'package:lfn_launcher/data/models/image/image_params.dart';
 import 'package:lfn_launcher/data/services/account_manager_provider.dart';
 import 'package:lfn_launcher/data/services/auth_provider.dart';
-import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
-import 'package:lfn_launcher/data/services/lfn/tiled/lfn_tile_quote.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
-import 'package:lfn_launcher/presentation/adaptive/content_sized_adaptive_form.dart';
 import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
 import 'package:lfn_launcher/presentation/providers/lfn_generation_billing.dart';
 import 'package:lfn_launcher/presentation/providers/queue_execution_provider.dart';
@@ -155,116 +151,73 @@ void main() {
     (Size(320, 720), 3.0, 180.0, AppStyle.appleLight, true),
     (Size(600, 320), 1.0, 120.0, AppStyle.neoDark, false),
   ]) {
-    testWidgets('$size ${scale}x: AFF details and decision above IME', (
-      tester,
-    ) async {
-      _configure(tester, size);
-      final router = GoRouter(
-        routes: [GoRoute(path: '/', builder: (_, _) => const Scaffold())],
-      );
-      addTearDown(router.dispose);
-      final theme = _theme(style);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [appRouterProvider.overrideWith((_) => router)],
-          child: MaterialApp.router(
-            routerConfig: router,
-            theme: theme,
-            themeAnimationDuration: Duration.zero,
-            locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(scale),
-                disableAnimations: true,
+    testWidgets(
+      '$size ${scale}x: shared Anlas warning and decision above IME',
+      (tester) async {
+        _configure(tester, size);
+        final router = GoRouter(
+          routes: [GoRoute(path: '/', builder: (_, _) => const Scaffold())],
+        );
+        addTearDown(router.dispose);
+        final theme = _theme(style);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [appRouterProvider.overrideWith((_) => router)],
+            child: MaterialApp.router(
+              routerConfig: router,
+              theme: theme,
+              themeAnimationDuration: Duration.zero,
+              locale: const Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(scale),
+                  disableAnimations: true,
+                ),
+                child: child!,
               ),
-              child: child!,
             ),
           ),
-        ),
-      );
-      await _settle(tester);
-      final context = tester.element(find.byType(Scaffold));
-      final l = AppLocalizations.of(context)!;
-      final approve = ProviderScope.containerOf(
-        context,
-        listen: false,
-      ).read(lfnPaymentApprovalProvider);
-      final session = _Session();
-      const params = ImageParams(prompt: 'flowers', seed: 8);
-      final result = approve(
-        session,
-        'nai-v5-full',
-        params,
-        const LfnTileQuote(
-          requests: 1,
-          packageAff: 1.25,
-          personalAff: 2.5,
-          anlas: 0,
-        ),
-      );
-      await _settle(tester);
-      final panel = find.byKey(
-        ValueKey(
-          size.width < 600 ? 'adaptive-bottom-sheet' : 'adaptive-centered-form',
-        ),
-      );
-      expect(tester.widget<Material>(panel).color, theme.colorScheme.surface);
-      expect(find.text(l.lfnPayTitle), findsOneWidget);
-      tester.view.viewInsets = FakeViewPadding(bottom: inset);
-      await _settle(tester);
-      final scrollable = find.descendant(
-        of: find.byType(ContentSizedAdaptiveForm),
-        matching: find.byType(Scrollable),
-      );
-      for (final text in [
-        session.displayName,
-        'nai-v5-full · 832 × 1216 · ${params.effectiveSteps} ${l.lfnPaySteps} × 1',
-        '${l.lfnPayPackageDebit}: 1.25 AFF',
-        '${l.lfnPayPersonalDebit}: 2.5 AFF',
-        '${l.lfnPayEstimate}: 3.75 AFF',
-      ]) {
-        final detail = find.text(text);
-        await tester.scrollUntilVisible(
-          detail,
-          100,
-          scrollable: scrollable,
-          maxScrolls: 24,
-        );
-        await tester.pump();
-        expect(detail, findsOneWidget);
-        expect(
-          tester.getRect(detail).overlaps(tester.getRect(scrollable)),
-          isTrue,
-        );
-      }
-      final cancel = find.widgetWithText(TextButton, l.common_cancel);
-      final confirm = find.byKey(const Key('lfn-payment-approve'));
-      for (final action in [cancel, confirm]) {
-        await tester.scrollUntilVisible(
-          action,
-          100,
-          scrollable: scrollable,
-          maxScrolls: 24,
         );
         await _settle(tester);
-        expect(action.hitTestable(), findsOneWidget);
+        final context = tester.element(find.byType(Scaffold));
+        final l = AppLocalizations.of(context)!;
+        final warn = ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(lfnHighAnlasWarningProvider);
+        final result = warn((knownCost: 90, confirmationCost: 90), 50);
+        await _settle(tester);
+        final title = find.text(l.settings_highAnlasCostTitle);
+        expect(title, findsOneWidget);
         expect(
-          tester.getBottomLeft(action).dy,
-          lessThanOrEqualTo(size.height - inset),
+          find.text(l.settings_highAnlasCostContent(90, 50)),
+          findsOneWidget,
         );
-      }
-      expect(
-        find.descendant(of: confirm, matching: find.text(l.common_confirm)),
-        findsOneWidget,
-      );
-      await tester.tap(accept ? confirm : cancel);
-      await _settle(tester);
-      expect(panel, findsNothing);
-      expect(await result, accept);
-      expect(tester.takeException(), isNull);
-    });
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await _settle(tester);
+        final cancel = find.widgetWithText(TextButton, l.common_cancel);
+        final confirm = find.widgetWithText(
+          FilledButton,
+          l.settings_continueGeneration,
+        );
+        for (final action in [cancel, confirm]) {
+          await tester.ensureVisible(action);
+          await _settle(tester);
+          expect(action.hitTestable(), findsOneWidget);
+          expect(
+            tester.getBottomLeft(action).dy,
+            lessThanOrEqualTo(size.height - inset),
+          );
+        }
+        await tester.tap(accept ? confirm : cancel);
+        await _settle(tester);
+        expect(title, findsNothing);
+        expect(await result, accept);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }
 
@@ -349,11 +302,4 @@ class _Execution extends QueueExecutionNotifier {
 class _Agent extends AgentChatNotifier {
   @override
   AgentChatState build() => const AgentChatState(initialized: true);
-}
-
-class _Session extends Fake implements LfnSession {
-  @override
-  final displayName = 'Fixture';
-  @override
-  final origin = 'https://lfn.example.test';
 }

@@ -266,7 +266,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       ref: ref,
       workspaceDir: _workspaceDir.path,
       resolver: createResourceResolver(),
-      activeChat: () => state.activeSessionId,
+      activeChat: () => state.sessionTransitioning ? '' : state.activeSessionId,
       messages: () =>
           _sessionControllerValue?.agent?.state.messages ?? const [],
     );
@@ -605,10 +605,8 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       bool sessionChanged() =>
           !ref.mounted || !identical(session, _sessionController.session);
       ({List<AgentMessage> messages, AgentChatCompactionOutcome outcome})
-      cancelled() => (
-        messages: messages,
-        outcome: const AgentChatCompactionCancelled(),
-      );
+      cancelled() =>
+          (messages: messages, outcome: const AgentChatCompactionCancelled());
 
       state = state.copyWith(compacting: true);
       final entries = await session.findEntriesOnBranch(
@@ -835,7 +833,8 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         messages: List.unmodifiable(context.messages),
         tools: [
           for (final tool in context.tools ?? const <Tool>[])
-            if (!MemoryToolbox.names.contains(tool.name) || _memoryEnabledForRun)
+            if (!MemoryToolbox.names.contains(tool.name) ||
+                _memoryEnabledForRun)
               Tool(
                 name: tool.name,
                 description: tool.description,

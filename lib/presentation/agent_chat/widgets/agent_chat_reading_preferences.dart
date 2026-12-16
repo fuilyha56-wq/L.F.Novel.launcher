@@ -28,8 +28,10 @@ class AgentChatReadingPreferences extends StatelessWidget {
 
     // Only the media wrapper needs every IME inset. Keep the density theme and
     // its child stable while forwarding actual insets to the composer.
-    final content = KeyedSubtree(
+    final content = AgentChatExpansionPreferences(
       key: const ValueKey('agent-chat-reading-preferences'),
+      showThinkingContent: config.showThinkingContent,
+      collapseStatusBar: config.collapseStatusBar,
       child: child,
     );
     return Theme(
@@ -51,6 +53,27 @@ class AgentChatReadingPreferences extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Display defaults only. Even cached transcript widgets receive changes.
+class AgentChatExpansionPreferences extends InheritedWidget {
+  const AgentChatExpansionPreferences({
+    super.key,
+    required this.showThinkingContent,
+    required this.collapseStatusBar,
+    required super.child,
+  });
+
+  final bool showThinkingContent;
+  final bool collapseStatusBar;
+
+  static AgentChatExpansionPreferences? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AgentChatExpansionPreferences>();
+
+  @override
+  bool updateShouldNotify(AgentChatExpansionPreferences oldWidget) =>
+      showThinkingContent != oldWidget.showThinkingContent ||
+      collapseStatusBar != oldWidget.collapseStatusBar;
 }
 
 final class _AgentReadingTextScaler extends TextScaler {

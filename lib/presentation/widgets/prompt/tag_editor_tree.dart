@@ -26,6 +26,7 @@ class TagEditorTree extends StatefulWidget {
     required this.onRetryTranslation,
     required this.onSelect,
     required this.onEdit,
+    this.takeEditFocus,
     required this.onMenu,
     required this.onWheel,
     required this.autocompleteOverlay,
@@ -43,6 +44,7 @@ class TagEditorTree extends StatefulWidget {
   final VoidCallback onRetryTranslation;
   final ValueChanged<PromptEditorTag> onSelect;
   final void Function(PromptEditorTag, TextEditingValue) onEdit;
+  final bool Function(int id)? takeEditFocus;
   final void Function(Offset, PromptEditorTag) onMenu;
   final void Function(PointerSignalEvent, int) onWheel;
   final Widget addition;
@@ -315,6 +317,7 @@ class _TagEditorTreeState extends State<TagEditorTree> {
             emphasisColor: _weightColors[tag.span.editStart],
             selected: selected,
             editing: editing,
+            takeEditFocus: widget.takeEditFocus,
             maxWidth: (width - 20).clamp(0, width),
             selectTextOnEdit: session.selectTextOnEdit,
             enableAutocomplete: widget.enableAutocomplete,

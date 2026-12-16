@@ -1,9 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken, Dio;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/network/dio_client.dart';
+import 'package:lfn_launcher/core/services/android_foreground_task_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/presentation/providers/generation/batch_generation_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/generation/vibe_reference_service.dart';
+import 'package:lfn_launcher/presentation/utils/asset_protection_guard.dart';
 import 'package:lfn_launcher/data/datasources/remote/nai_image_enhancement_api_service.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_session.dart'
     show lfnSessionProvider;
@@ -23,6 +32,7 @@ import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
 import 'package:lfn_launcher/data/services/lfn/tiled/lfn_tile_quote.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_new_api_pricing.dart';
 
+import '../../helpers/memory_local_storage.dart';
 import '../artifacts/artifact_fixtures.dart';
 import '../tiled/tile_fixtures.dart' show balance, code, pricing;
 
@@ -41,9 +51,12 @@ class _Client extends Fake implements LfnClient {
   final encodes = <LfnJson>[];
   final orders = <LfnJson>[];
   String? expectedImage;
+  void Function()? onIdentity;
+  Future<void> Function(int order)? onOrder;
   @override
   Future<({String ownerId, String name})> identity() async {
     checks++;
+    onIdentity?.call();
     return (ownerId: '8', name: 'Fixture');
   }
 
@@ -102,6 +115,7 @@ class _Client extends Fake implements LfnClient {
     expect(body['model'], id);
     expect(body['image'], expectedImage);
     if (timeout) throw const LfnException('timeout');
+    await onOrder?.call(charges);
     return utf8.encode(
       jsonEncode({'image': 'data:image/png;base64,${base64Encode(result)}'}),
     );
@@ -141,7 +155,18 @@ class _Session extends Fake implements LfnSession {
   }
 }
 
+class _NoFallback extends Fake implements NAIImageGenerationApiService {}
+
+class _Library extends Fake implements VibeLibraryStorageService {}
+
+class _Foreground extends AndroidForegroundTaskService {
+  @override
+  Future<Future<void> Function()> tryAcquire({String? context}) async =>
+      () async {};
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const params = ImageParams(prompt: 'flowers', seed: 8);
   late _Session session;
   late _Client client;
@@ -699,11 +724,216 @@ void main() {
     });
   }
 
-  for (final outcome in ['approve', 'cancel', 'switched']) {
+  group('generation protection', () {
+    final large = params.copyWith(width: 1536, height: 1024); // 45 Anlas
+
+    ProviderContainer setup({
+      int threshold = 45,
+      bool protect = true,
+      bool warn = true,
+      HighAnlasCostWarning? onWarning,
+    }) {
+      final storage = MemoryLocalStorage()
+        ..values.addAll({
+          StorageKeys.protectionMode: protect,
+          StorageKeys.protectionWarnHighAnlasCost: warn,
+          StorageKeys.protectionHighAnlasCostThreshold: threshold,
+        });
+      final container = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(storage),
+          androidForegroundTaskServiceProvider.overrideWithValue(_Foreground()),
+          naiImageGenerationApiServiceProvider.overrideWithValue(_NoFallback()),
+          lfnSessionProvider.overrideWithValue(session),
+          lfnHighAnlasWarningProvider.overrideWithValue((
+            estimate,
+            limit,
+          ) async {
+            approvals++;
+            expect(limit, threshold);
+            expect(estimate.knownCost, estimate.confirmationCost);
+            return onWarning == null || await onWarning(estimate, limit);
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    for (final (threshold, protect, warn, prompts) in [
+      (46, true, true, 0),
+      (45, true, true, 1),
+      (44, true, true, 1),
+      (1, true, false, 0),
+      (1, false, true, 0),
+    ]) {
+      test(
+        '45 Anlas: limit=$threshold protection=$protect warning=$warn',
+        () async {
+          final container = setup(
+            threshold: threshold,
+            protect: protect,
+            warn: warn,
+          );
+          final request = container.read(
+            Provider((ref) => bindLfnGeneration(ref, session)),
+          );
+          await request(large, token);
+          expect(
+            (approvals, client.reads, client.checks, client.charges),
+            (prompts, 2, 1, 1),
+          );
+        },
+      );
+    }
+
+    for (final reason in ['cancelled', 'quote_changed', 'session_changed']) {
+      test('$reason stops before the first order', () async {
+        final container = setup(
+          onWarning: (_, _) async {
+            if (reason == 'session_changed') session.isCurrent = false;
+            if (reason == 'quote_changed') {
+              client.wallet['aff']['packageBalance'] = 0;
+            }
+            return reason != 'cancelled';
+          },
+        );
+        final request = container.read(
+          Provider((ref) => bindLfnGeneration(ref, session)),
+        );
+        await expectLater(request(large, token), throwsA(code(reason)));
+        expect((approvals, client.charges), (1, 0));
+        expect(token.isCancelled, reason == 'cancelled');
+      });
+    }
+
+    for (final accept in [false, true]) {
+      test('parallel batch shares one 90 Anlas decision: $accept', () async {
+        final decision = Completer<bool>();
+        final container = setup(
+          threshold: 90,
+          onWarning: (estimate, _) {
+            expect(estimate.confirmationCost, 90);
+            return decision.future;
+          },
+        );
+        final notifier = container.read(
+          batchGenerationNotifierProvider.notifier,
+        );
+        final run = notifier.generateBatch(large, count: 2, concurrency: 2);
+        await pumpEventQueue();
+        expect((approvals, client.reads, client.charges), (1, 2, 0));
+        decision.complete(accept);
+        await run;
+        expect(approvals, 1);
+        expect(client.charges, accept ? 2 : 0);
+        expect(
+          notifier.state.status,
+          accept
+              ? BatchGenerationStatus.completed
+              : BatchGenerationStatus.cancelled,
+        );
+      });
+    }
+
     test(
-      'manual Vibe transport is account-scoped and never orders a generation: $outcome',
+      'ordinary rejection leaves other items runnable; retry prices only failures',
+      () async {
+        final container = setup(threshold: 90);
+        final notifier = container.read(
+          batchGenerationNotifierProvider.notifier,
+        );
+        client.onOrder = (order) async {
+          if (order == 1) throw const LfnException('http_error', status: 400);
+        };
+        await notifier.generateBatch(large, count: 2);
+        expect(
+          (approvals, client.charges, notifier.state.failedCount),
+          (1, 2, 1),
+        );
+        expect(notifier.state.completedCount, 1);
+        await notifier.retryFailed(large);
+        expect(
+          (approvals, client.charges, notifier.state.completedCount),
+          (1, 3, 2),
+        );
+      },
+    );
+
+    test(
+      'warnings off does not disable live price checks or batch stops',
+      () async {
+        final container = setup(warn: false);
+        final notifier = container.read(
+          batchGenerationNotifierProvider.notifier,
+        );
+        client.onIdentity = () => client.wallet['aff']['packageBalance'] = 0;
+        await notifier.generateBatch(large, count: 2);
+        expect((approvals, client.reads, client.charges), (0, 2, 0));
+        expect(notifier.state.items.first.error, contains('quote_changed'));
+        expect(notifier.state.items.last.isCancelled, isTrue);
+      },
+    );
+  });
+
+  test(
+    'saving library parameters still reviews an implicit encoding',
+    () async {
+      client.id = 'nai-v4.5-full';
+      final container = ProviderContainer(
+        overrides: [
+          lfnSessionProvider.overrideWithValue(session),
+          dioClientProvider.overrideWithValue(Dio()),
+          naiImageEnhancementApiServiceProvider.overrideWith(
+            LfnVibeTransport.new,
+          ),
+          lfnLibraryEncodingApprovalProvider.overrideWithValue((
+            active,
+            wire,
+            _,
+            quote,
+          ) async {
+            approvals++;
+            expect(active, same(session));
+            expect(wire, client.id);
+            expect(quote.requests, 0);
+            expect(quote.totalAff, 8);
+            return false;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      final service = VibeReferenceService(
+        libraryStorage: _Library(),
+        enhancementApi: container.read(naiImageEnhancementApiServiceProvider),
+        requestEncodingAuthentication: () => true,
+        preparePostBillingRefresh: () {},
+        schedulePostBillingRefresh: () {},
+      );
+      final saved = await service.prepareForLibrarySave(
+        VibeReference(
+          displayName: 'library',
+          vibeEncoding: '',
+          rawImageData: ordinaryPng(),
+        ),
+        model: ImageModels.animeDiffusionV45Full,
+        strength: 0.5,
+        informationExtracted: 0.75,
+      );
+      expect(saved, isNull);
+      expect((approvals, client.checks, client.encodes.length), (1, 0, 0));
+    },
+  );
+
+  for (final outcome in ['encode', 'changed', 'switched']) {
+    test(
+      'manual Vibe rechecks price and account without a second dialog: $outcome',
       () async {
         client.id = 'nai-v4.5-full';
+        client.onIdentity = () {
+          if (outcome == 'switched') session.isCurrent = false;
+          if (outcome == 'changed') client.prices['fixedCosts'][client.id] = 9;
+        };
         final container = ProviderContainer(
           overrides: [
             lfnSessionProvider.overrideWithValue(session),
@@ -711,22 +941,6 @@ void main() {
             naiImageEnhancementApiServiceProvider.overrideWith(
               LfnVibeTransport.new,
             ),
-            lfnPaymentApprovalProvider.overrideWithValue((
-              active,
-              id,
-              draft,
-              quote,
-            ) async {
-              expect(active, same(session));
-              expect(id, client.id);
-              expect(quote.requests, 0);
-              expect(quote.vibeEncodings, 1);
-              expect(quote.totalAff, 8);
-              expect(client.encodes, isEmpty);
-              approvals++;
-              if (outcome == 'switched') session.isCurrent = false;
-              return outcome != 'cancel';
-            }),
           ],
         );
         addTearDown(container.dispose);
@@ -738,7 +952,7 @@ void main() {
               model: ImageModels.animeDiffusionV45Full,
               informationExtracted: 0.75,
             );
-        if (outcome == 'approve') {
+        if (outcome == 'encode') {
           expect(base64Decode(await request).first, 1);
           expect(client.encodes.single, {
             'model': client.id,
@@ -749,12 +963,13 @@ void main() {
           await expectLater(
             request,
             throwsA(
-              code(outcome == 'switched' ? 'session_changed' : 'cancelled'),
+              code(outcome == 'switched' ? 'session_changed' : 'quote_changed'),
             ),
           );
           expect(client.encodes, isEmpty);
         }
-        expect(approvals, 1);
+        expect(client.checks, 1);
+        expect(client.reads, outcome == 'switched' ? 1 : 2);
         expect(client.orders, isEmpty);
       },
     );

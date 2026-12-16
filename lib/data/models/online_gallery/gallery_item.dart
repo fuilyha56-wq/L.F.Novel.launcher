@@ -69,8 +69,7 @@ class GalleryMedia {
       return const {};
     }
     // Favorites can contain cached settings from an older adapter.
-    if (params['model'] case final String id
-        when isRetiredLfnModel(id)) {
+    if (params['model'] case final String id when isRetiredLfnModel(id)) {
       return {...params}..remove('model');
     }
     return params;
@@ -273,7 +272,9 @@ class GalleryItem {
       return '$stableKey@${rawSourceMetadata['accessScope']}@${rawSourceMetadata['publicationVersion']}';
     }
     final revision = rawSourceMetadata['detailRevision']?.toString() ?? '';
-    return sourceId == GallerySourceId.quickTagCloud && revision.isNotEmpty
+    return (sourceId == GallerySourceId.quickTagCloud ||
+                sourceId == GallerySourceId.characterAssets) &&
+            revision.isNotEmpty
         ? '$stableKey@$revision'
         : stableKey;
   }

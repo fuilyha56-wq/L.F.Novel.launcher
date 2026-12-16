@@ -7,6 +7,7 @@ import 'package:dio/io.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import 'gallery_image_request.dart';
+import 'online_gallery_character_assets.dart';
 import 'online_gallery_image_cache_manager.dart';
 import 'online_gallery_prefetch_coordinator.dart';
 
@@ -76,6 +77,28 @@ class CancellableGalleryImageLoader {
         return;
       }
 
+      // Preloading uses Dio directly, not the cache manager's FileService.
+      // Use the same validated descriptors and mirror fallback on both paths.
+      final asset = CharacterAssetImage.forUrl(request.url);
+      if (asset != null) {
+        final bytes = await asset.download(
+          _dio,
+          cancelToken: transfer.cancelToken,
+        );
+        CharacterAssetTransport.checkCancelled(transfer.cancelToken);
+        await _cacheManager.putFile(
+          request.url,
+          bytes,
+          key: cacheKey,
+          maxAge: const Duration(days: 7),
+          fileExtension: _fileExtension(request.url, null),
+        );
+        transfer.complete();
+        return;
+      }
+      if (request.sourceKey == 'character_assets') {
+        throw const FormatException('Missing character asset descriptor');
+      }
       final response = await _downloadWithRetry(request, transfer.cancelToken);
       if (transfer.cancelToken.isCancelled) {
         throw const _GalleryDownloadCancelled();

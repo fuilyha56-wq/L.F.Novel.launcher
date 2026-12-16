@@ -15,6 +15,8 @@ import 'core/utils/app_background_return.dart';
 import 'core/utils/app_lifecycle_visibility.dart';
 import 'core/utils/app_logger.dart';
 import 'core/platform/platform_capabilities.dart';
+import 'core/services/android_foreground_task_service.dart'
+    show androidEnhancedKeepAliveProvider;
 import 'core/services/desktop_app_shutdown_service.dart';
 import 'core/services/interactive_work_gate.dart';
 import 'core/shortcuts/default_shortcuts.dart';
@@ -72,6 +74,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
   ProviderSubscription<dynamic>? _kritaBridgeSubscription;
   ProviderSubscription<dynamic>? _mcpServerSubscription;
   ProviderSubscription<dynamic>? _cooccurrenceDataPackSubscription;
+  bool _queuePausedDirectly = false;
   ProviderSubscription<QueueExecutionState>? _queueBackgroundPause;
   bool _cloudSyncLifecycleRunning = false;
   final AppBackgroundReturnTracker _backgroundReturn =
@@ -109,9 +112,14 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
 
     if (returnedToView) {
       unawaited(_restoreCloudBackupConnection());
-      unawaited(_resumeQueueAfterBackground());
-    } else if (!visible) {
+    }
+    // 恢复时沿用暂停时的策略，不受后台设置同步或切换保活模式影响。
+    if (!visible) {
       unawaited(_persistAndPauseForBackground());
+    } else if (_queuePausedDirectly
+        ? state == AppLifecycleState.resumed
+        : returnedToView) {
+      unawaited(_resumeQueueAfterBackground());
     }
   }
 
@@ -207,9 +215,16 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
   }
 
   Future<void> _pauseQueueForBackground() async {
-    if (_queueBackgroundPause != null) return;
+    if (_queuePausedDirectly || _queueBackgroundPause != null) return;
     final queueState = ref.read(queueExecutionNotifierProvider);
     if (!queueState.isRunning && !queueState.isReady) return;
+
+    if (PlatformCapabilities.current.isAndroid &&
+        !ref.read(androidEnhancedKeepAliveProvider)) {
+      _queuePausedDirectly = true;
+      await ref.read(queueExecutionNotifierProvider.notifier).pause();
+      return;
+    }
 
     // 根层在面板静音时仍跟踪恢复和停止，避免回来时接管其他入口的暂停。
     late final ProviderSubscription<QueueExecutionState> backgroundPause;
@@ -226,9 +241,15 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
   }
 
   Future<void> _resumeQueueAfterBackground() async {
-    final backgroundPause = _queueBackgroundPause;
-    if (backgroundPause == null) return;
-    _releaseQueueBackgroundPause(backgroundPause);
+    if (_queuePausedDirectly) {
+      _queuePausedDirectly = false;
+      final queueState = ref.read(queueExecutionNotifierProvider);
+      if (!queueState.isPaused || queueState.pausedForFailure) return;
+    } else {
+      final backgroundPause = _queueBackgroundPause;
+      if (backgroundPause == null) return;
+      _releaseQueueBackgroundPause(backgroundPause);
+    }
     await ref.read(queueExecutionNotifierProvider.notifier).resume();
   }
 

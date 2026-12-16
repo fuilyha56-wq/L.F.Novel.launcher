@@ -9,6 +9,7 @@ import '../../../data/datasources/remote/nai_image_enhancement_api_service.dart'
 import '../../../data/models/vibe/vibe_library_entry.dart';
 import '../../../data/models/vibe/vibe_reference.dart';
 import '../../../data/services/vibe_library_storage_service.dart';
+import '../lfn_vibe_transport.dart';
 
 final class VibeReferenceService {
   VibeReferenceService({
@@ -236,6 +237,7 @@ final class VibeReferenceService {
     required String model,
     required double informationExtracted,
     String? vibeName,
+    bool forLibrarySave = false,
   }) async {
     if (!ModelCapabilityRegistry.of(model).supportsEncodedVibeTransfer) {
       return const VibeEncodingResult.unsupportedModel();
@@ -251,11 +253,19 @@ final class VibeReferenceService {
     }
     _preparePostBillingRefresh();
     try {
-      final encoding = await _enhancementApi.encodeVibe(
-        imageData,
-        model: model,
-        informationExtracted: informationExtracted,
-      );
+      final api = _enhancementApi;
+      final encoding = forLibrarySave && api is LfnVibeTransport
+          ? await api.encodeVibe(
+              imageData,
+              model: model,
+              informationExtracted: informationExtracted,
+              forLibrarySave: true,
+            )
+          : await api.encodeVibe(
+              imageData,
+              model: model,
+              informationExtracted: informationExtracted,
+            );
       storeCached(
         imageData,
         encoding,
@@ -410,6 +420,7 @@ final class VibeReferenceService {
           model: model,
           informationExtracted: next.infoExtracted,
           vibeName: next.displayName,
+          forLibrarySave: true,
         )).encoding;
     return encoding == null || encoding.isEmpty
         ? null

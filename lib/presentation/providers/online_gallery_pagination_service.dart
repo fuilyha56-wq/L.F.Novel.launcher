@@ -93,6 +93,13 @@ class OnlineGalleryPaginationService {
         : state.sourceId;
     final generation = _beginRequest();
     final requestCancelToken = generation.cancelToken;
+    // New discovery runs get a new ordering. Appending or jumping pages must
+    // keep the original seed, including when resuming after a network pause.
+    final discovery = state.activeLfnFilter;
+    if (discovery != null &&
+        (refresh || (discovery.sort == 'random' && discovery.seed.isEmpty))) {
+      state = state.startLfnDiscovery(discovery, query: state.searchQuery);
+    }
     var cache = state.currentCache;
     var cacheKey = state.currentCacheKey;
     var isAppend = !refresh && cache.posts.isNotEmpty;
@@ -131,7 +138,12 @@ class OnlineGalleryPaginationService {
           .ensureInitialized();
       if (!_isCurrent(generation, cacheKey)) return;
       final blacklist = _ref.read(onlineGalleryBlacklistNotifierProvider).tags;
-      final rawTagQuery = state.activeLfnActivity != null
+      // These sources search free text. The tag planner would otherwise
+      // reorder words, parse metatags and impose an unrelated tag limit.
+      final characterFilter = state.activeCharacterAssetsFilter;
+      final lfnFilter = state.activeLfnFilter;
+      final freeText = characterFilter != null || lfnFilter != null;
+      final rawTagQuery = state.activeLfnActivity != null || freeText
           ? ''
           : state.viewMode == GalleryViewMode.popular
           ? state.popularQuery
@@ -215,12 +227,16 @@ class OnlineGalleryPaginationService {
                   pageSize: sourceId == GallerySourceId.aiTag
                       ? (aiTagConfig?.pageSize ?? 60)
                       : _pageSize,
-                  query: tagPlan.serverQuery,
-                  prompt: _effectivePrompt(state.promptQuery),
-                  timeRange: state.aiTagTimeRange,
-                  ratings: state.selectedRatings,
-                  dateStart: state.dateRangeStart,
-                  dateEnd: state.dateRangeEnd,
+                  query: freeText
+                      ? state.searchQuery.trim()
+                      : tagPlan.serverQuery,
+                  characterAssetsFilter: characterFilter,
+                  lfnFilter: lfnFilter,
+                  prompt: freeText ? '' : _effectivePrompt(state.promptQuery),
+                  timeRange: freeText ? 'all' : state.aiTagTimeRange,
+                  ratings: freeText ? const {} : state.selectedRatings,
+                  dateStart: freeText ? null : state.dateRangeStart,
+                  dateEnd: freeText ? null : state.dateRangeEnd,
                   blacklistTags: blacklist,
                 ),
                 cancelToken: requestCancelToken,

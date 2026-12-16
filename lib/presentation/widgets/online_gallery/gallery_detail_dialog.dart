@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/cache/online_gallery_prefetch_coordinator.dart';
 import '../../../data/models/online_gallery/gallery_item.dart';
 import '../../providers/online_gallery_output_filter_provider.dart';
+import '../common/image_card_action.dart';
 import 'gallery_detail_controller.dart';
 import 'gallery_detail_dialog_view.dart';
 import 'gallery_detail_models.dart';
@@ -34,6 +35,7 @@ class GalleryDetailDialog extends ConsumerStatefulWidget {
     required this.onTagSearch,
     this.onDownloadAndWatermark,
     this.imageOutputs,
+    this.libraryActions,
     required this.onBlacklistChanged,
     this.onDownloadAll,
     this.onSendToReverse,
@@ -57,6 +59,7 @@ class GalleryDetailDialog extends ConsumerStatefulWidget {
   final Future<void> Function(GalleryMedia media) onDownloadCurrentOriginal;
   final Future<void> Function(GalleryMedia media)? onDownloadAndWatermark;
   final GalleryImageOutputs? imageOutputs;
+  final GalleryLibraryActions? libraryActions;
   final ValueChanged<String> onTagSearch;
   final VoidCallback onBlacklistChanged;
   final Future<void> Function(List<GalleryMedia> media)? onDownloadAll;
@@ -72,6 +75,8 @@ class GalleryDetailDialog extends ConsumerStatefulWidget {
 
 class _GalleryDetailDialogState extends ConsumerState<GalleryDetailDialog> {
   late final GalleryDetailController _controller;
+  final _imageMenuKey = GlobalKey<PopupMenuButtonState<Object>>();
+  final _libraryRunner = ImageCardActionRunner();
 
   @override
   void initState() {
@@ -111,6 +116,7 @@ class _GalleryDetailDialogState extends ConsumerState<GalleryDetailDialog> {
 
   @override
   void dispose() {
+    _libraryRunner.dispose();
     _controller
       ..removeListener(_rebuild)
       ..dispose();
@@ -150,7 +156,13 @@ class _GalleryDetailDialogState extends ConsumerState<GalleryDetailDialog> {
       canToggleFavorite: widget.canToggleFavorite,
       isOutputFiltered: outputFilter,
     );
+    final media = viewModel.currentMedia;
+    final library = media == null ? null : widget.libraryActions?.call(media);
     final actions = GalleryDetailActions(
+      libraryActions: [
+        for (final action in library ?? const <ImageCardAction>[])
+          action.bind(_libraryRunner),
+      ],
       close: () => Navigator.of(context).maybePop(),
       moveToMedia: (index) => _controller.moveTo(context, index),
       mediaPageChanged: (index) => _controller.onPageChanged(context, index),
@@ -180,6 +192,7 @@ class _GalleryDetailDialogState extends ConsumerState<GalleryDetailDialog> {
                 _controller.sendToReverse(() => widget.onSendToReverse!(media)),
     );
     return GalleryDetailDialogView(
+      imageMenuKey: _imageMenuKey,
       controller: _controller,
       viewModel: viewModel,
       actions: actions,

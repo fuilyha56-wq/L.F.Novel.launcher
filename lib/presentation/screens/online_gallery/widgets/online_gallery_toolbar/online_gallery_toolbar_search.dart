@@ -31,8 +31,18 @@ class OnlineGalleryToolbarSearch {
         GalleryViewMode.favorites => state.favoritesSourceId,
       };
 
-  Widget buildMobile(ThemeData theme) => _buildMobileSearchFields(theme, state);
-  Widget buildDesktop(ThemeData theme) => _buildSearchFields(theme, state);
+  bool get _useCatalogSearch =>
+      state.activeSourceId == GallerySourceId.characterAssets ||
+      (state.viewMode == GalleryViewMode.search &&
+          (state.activeSourceId == GallerySourceId.quickTagCloud ||
+              state.activeSourceId == GallerySourceId.lfn));
+
+  Widget buildMobile(ThemeData theme) => _useCatalogSearch
+      ? _buildCatalogSearchField(theme)
+      : _buildMobileSearchFields(theme, state);
+  Widget buildDesktop(ThemeData theme) => _useCatalogSearch
+      ? _buildCatalogSearchField(theme)
+      : _buildSearchFields(theme, state);
 
   Widget buildPromptField(
     ThemeData theme, {
@@ -62,9 +72,6 @@ class OnlineGalleryToolbarSearch {
           _controller.favoriteSearchController.text,
         ),
       );
-    }
-    if (activeSource == GallerySourceId.quickTagCloud) {
-      return _buildCodexSearchField(theme);
     }
     if (activeSource == GallerySourceId.aiTag) {
       final controller = isPopular
@@ -147,9 +154,6 @@ class OnlineGalleryToolbarSearch {
           _controller.favoriteSearchController.text,
         ),
       );
-    }
-    if (activeSource == GallerySourceId.quickTagCloud) {
-      return _buildCodexSearchField(theme);
     }
     if (activeSource != GallerySourceId.aiTag) {
       return _buildSearchField(
@@ -307,22 +311,48 @@ class OnlineGalleryToolbarSearch {
     );
   }
 
-  Widget _buildCodexSearchField(ThemeData theme) {
+  Widget _buildCatalogSearchField(ThemeData theme) {
     final fieldHeight = gallerySearchFieldHeightFor(context);
+    final favorites = state.viewMode == GalleryViewMode.favorites;
+    final codex = state.activeSourceId == GallerySourceId.quickTagCloud;
+    final controller = favorites
+        ? _controller.favoriteSearchController
+        : _controller.searchController;
+    final hint = switch (state.activeSourceId) {
+      GallerySourceId.characterAssets => context.l10n.characterAssetsSearchHint,
+      GallerySourceId.lfn => context.l10n.lfnDiscoverySearchHint,
+      _ => context.l10n.onlineGallery_codexSearchHint,
+    };
+    void submit(String value) {
+      if (codex && !_validateTagQuery(value)) return;
+      unawaited(
+        favorites
+            ? _galleryNotifier.searchFavorites(value)
+            : _galleryNotifier.search(value),
+      );
+    }
+
+    void clear() {
+      controller.clear();
+      submit('');
+    }
+
     return InputSurfaceContainer(
       height: fieldHeight,
       constraints: const BoxConstraints(maxWidth: 520),
       borderRadius: fieldHeight / 2,
       child: ValueListenableBuilder<TextEditingValue>(
-        valueListenable: _controller.searchController,
+        valueListenable: controller,
         builder: (context, value, _) => TextField(
-          controller: _controller.searchController,
-          focusNode: _controller.searchFocusNode,
+          controller: controller,
+          focusNode: favorites
+              ? _controller.favoriteSearchFocusNode
+              : _controller.searchFocusNode,
           style: theme.textTheme.bodyMedium,
           textAlignVertical: TextAlignVertical.center,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: context.l10n.onlineGallery_codexSearchHint,
+            hintText: hint,
             filled: false,
             hintStyle: TextStyle(
               color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
@@ -333,14 +363,15 @@ class OnlineGalleryToolbarSearch {
               size: 18,
               color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
             ),
-            suffixIcon: _buildTagCountSuffix(
-              theme,
-              _controller.searchController,
-              onClear: () {
-                _controller.searchController.clear();
-                _galleryNotifier.search('');
-              },
-            ),
+            suffixIcon: codex
+                ? _buildTagCountSuffix(theme, controller, onClear: clear)
+                : value.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: context.l10n.common_clear,
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: clear,
+                  ),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
@@ -350,8 +381,7 @@ class OnlineGalleryToolbarSearch {
             contentPadding: const EdgeInsets.symmetric(vertical: 8),
             isDense: true,
           ),
-          onSubmitted: (value) =>
-              _submitTagSearch(value, onValid: _galleryNotifier.search),
+          onSubmitted: submit,
         ),
       ),
     );

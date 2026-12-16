@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../../core/utils/display_thumbnail_utils.dart';
 import '../../core/utils/novelai_vibe_codec.dart';
 import '../models/vibe/vibe_library_entry.dart';
 import '../models/vibe/vibe_reference.dart';
@@ -28,6 +29,48 @@ class VibeLibraryEntryWriter {
         await _persist(saved);
         return saved;
       });
+
+  Future<VibeLibraryEntry?> replaceRawImage(
+    String id,
+    Uint8List bytes, {
+    void Function()? ensureCurrent,
+  }) => _writes.run(id, () async {
+    ensureCurrent?.call();
+    final entry = await _repository.readEntry(id);
+    if (entry == null || entry.isBundle || entry.filePath?.isNotEmpty != true) {
+      return null;
+    }
+    final thumbnail = await DisplayThumbnailUtils.normalize(bytes);
+    if (thumbnail == null || thumbnail.isEmpty) {
+      throw const FormatException('Invalid Vibe image');
+    }
+    final updated = entry.copyWith(
+      thumbnail: thumbnail,
+      vibeThumbnail: thumbnail,
+      rawImageData: bytes,
+      vibeEncoding: '',
+      encodingModel: null,
+      sourceTypeIndex: VibeSourceType.rawImage.index,
+    );
+    ensureCurrent?.call();
+    await _files.overwriteVibeFileWithRawImage(
+      entry.filePath!,
+      updated.toVibeReference(),
+      displayName: entry.displayName,
+      createdAt: entry.createdAt,
+      ensureCurrent: ensureCurrent,
+      commit: () async {
+        try {
+          await _persist(updated);
+          ensureCurrent?.call();
+        } catch (_) {
+          await _persist(entry);
+          rethrow;
+        }
+      },
+    );
+    return updated;
+  });
 
   Future<VibeLibraryEntry?> saveParams(
     String id, {
@@ -160,66 +203,66 @@ class VibeLibraryEntryWriter {
   Future<VibeLibraryEntry?> updateThumbnail(String id, Uint8List? bytes) =>
       _update(id, (entry) => entry.copyWith(thumbnail: bytes));
 
-  Future<VibeLibraryEntry?> updateEncodingModel(
-    String id,
-    String model,
-  ) => _writes.run(id, () async {
-    final normalized = NovelAiVibeCodec.normalizeModelOrNull(model);
-    if (normalized == null) return null;
-    final entry = await _repository.readEntry(id);
-    if (entry == null) return null;
-    final path = entry.filePath;
+  Future<VibeLibraryEntry?> updateEncodingModel(String id, String model) =>
+      _writes.run(id, () async {
+        final normalized = NovelAiVibeCodec.normalizeModelOrNull(model);
+        if (normalized == null) return null;
+        final entry = await _repository.readEntry(id);
+        if (entry == null) return null;
+        final path = entry.filePath;
 
-    if (!entry.isBundle) {
-      final vibe = path?.isNotEmpty == true
-          ? await _files.loadVibeFromFile(path!)
-          : entry.toVibeReference();
-      if (vibe == null || !vibe.hasVibeEncoding) return null;
-      final updatedVibe = vibe.copyWith(encodingModel: normalized);
-      final updated = entry.updateVibeData(updatedVibe);
-      if (path?.isNotEmpty == true) {
-        await _files.overwriteVibeFile(
-          path!,
-          updatedVibe,
-          displayName: updated.name,
+        if (!entry.isBundle) {
+          final vibe = path?.isNotEmpty == true
+              ? await _files.loadVibeFromFile(path!)
+              : entry.toVibeReference();
+          if (vibe == null || !vibe.hasVibeEncoding) return null;
+          final updatedVibe = vibe.copyWith(encodingModel: normalized);
+          final updated = entry.updateVibeData(updatedVibe);
+          if (path?.isNotEmpty == true) {
+            await _files.overwriteVibeFile(
+              path!,
+              updatedVibe,
+              displayName: updated.name,
+              defaultModel: normalized,
+            );
+          }
+          await _persist(updated);
+          return updated;
+        }
+
+        if (path?.isNotEmpty != true) return null;
+        final children = await _readBundleChildrenForWrite(path!, entry);
+        if (children.isEmpty || !children.any((vibe) => vibe.hasVibeEncoding)) {
+          return null;
+        }
+        final updatedChildren = [
+          for (final vibe in children)
+            vibe.hasVibeEncoding
+                ? vibe.copyWith(encodingModel: normalized)
+                : vibe,
+        ];
+        await _files.overwriteBundleFile(
+          path,
+          updatedChildren.where((vibe) => vibe.hasVibeEncoding).toList(),
           defaultModel: normalized,
         );
-      }
-      await _persist(updated);
-      return updated;
-    }
-
-    if (path?.isNotEmpty != true) return null;
-    final children = await _readBundleChildrenForWrite(path!, entry);
-    if (children.isEmpty || !children.any((vibe) => vibe.hasVibeEncoding)) {
-      return null;
-    }
-    final updatedChildren = [
-      for (final vibe in children)
-        vibe.hasVibeEncoding ? vibe.copyWith(encodingModel: normalized) : vibe,
-    ];
-    await _files.overwriteBundleFile(
-      path,
-      updatedChildren.where((vibe) => vibe.hasVibeEncoding).toList(),
-      defaultModel: normalized,
-    );
-    final existingModels = entry.bundledVibeEncodingModels;
-    final updated = _withBundleData(entry, updatedChildren).copyWith(
-      encodingModel: updatedChildren.first.hasVibeEncoding
-          ? normalized
-          : entry.encodingModel,
-      bundledVibeEncodingModels: [
-        for (var index = 0; index < updatedChildren.length; index++)
-          updatedChildren[index].hasVibeEncoding
+        final existingModels = entry.bundledVibeEncodingModels;
+        final updated = _withBundleData(entry, updatedChildren).copyWith(
+          encodingModel: updatedChildren.first.hasVibeEncoding
               ? normalized
-              : existingModels != null && index < existingModels.length
-              ? existingModels[index]
-              : null,
-      ],
-    );
-    await _persist(updated);
-    return updated;
-  });
+              : entry.encodingModel,
+          bundledVibeEncodingModels: [
+            for (var index = 0; index < updatedChildren.length; index++)
+              updatedChildren[index].hasVibeEncoding
+                  ? normalized
+                  : existingModels != null && index < existingModels.length
+                  ? existingModels[index]
+                  : null,
+          ],
+        );
+        await _persist(updated);
+        return updated;
+      });
 
   Future<VibeLibraryEntry?> updateFileName(String id, String name) =>
       _update(id, (entry) async {
@@ -266,18 +309,16 @@ class VibeLibraryEntryWriter {
         : VibeEntryRenameResult.success(updated);
   }
 
-  Future<VibeLibraryEntry?> updatePreviews(
-    String id, {
-    int maxCount = 4,
-  }) => _update(id, (entry) async {
-    final path = entry.filePath;
-    if (!entry.isBundle || path?.isNotEmpty != true) return entry;
-    final previews = await _files.extractPreviewsFromBundle(
-      path!,
-      maxCount: maxCount,
-    );
-    return entry.copyWith(bundledVibePreviews: previews);
-  });
+  Future<VibeLibraryEntry?> updatePreviews(String id, {int maxCount = 4}) =>
+      _update(id, (entry) async {
+        final path = entry.filePath;
+        if (!entry.isBundle || path?.isNotEmpty != true) return entry;
+        final previews = await _files.extractPreviewsFromBundle(
+          path!,
+          maxCount: maxCount,
+        );
+        return entry.copyWith(bundledVibePreviews: previews);
+      });
 
   Future<void> clear() => _writes.run(null, () async {
     await _repository.clearEntries();
@@ -303,7 +344,10 @@ class VibeLibraryEntryWriter {
   }) async {
     await _repository.putEntry(entry);
     if (metadataSource != null &&
-        VibeDisplayCacheRepository.hasSameThumbnailSource(metadataSource, entry)) {
+        VibeDisplayCacheRepository.hasSameThumbnailSource(
+          metadataSource,
+          entry,
+        )) {
       await _displayCache.mirrorEntry(entry);
     } else {
       await _displayCache.entryChanged(entry);

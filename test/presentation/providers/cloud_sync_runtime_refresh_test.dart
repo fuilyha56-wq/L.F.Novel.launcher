@@ -11,6 +11,7 @@ import 'package:lfn_launcher/presentation/providers/cloud_sync/cloud_sync_runtim
 import 'package:lfn_launcher/presentation/providers/history_click_behavior_provider.dart';
 import 'package:lfn_launcher/core/utils/locale_provider.dart';
 import 'package:lfn_launcher/presentation/providers/online_gallery_output_filter_provider.dart';
+import 'package:lfn_launcher/presentation/providers/prompt_inline_translation_settings.dart';
 import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
 import 'package:lfn_launcher/presentation/providers/theme_provider.dart';
 import 'package:lfn_launcher/presentation/providers/watermark_settings_provider.dart';
@@ -67,6 +68,7 @@ void main() {
     addTearDown(container.dispose);
 
     expect(container.read(localeNotifierProvider).languageCode, 'en');
+    expect(container.read(promptInlineTranslationSettingsProvider), isFalse);
     expect(
       container.read(historyClickBehaviorNotifierProvider),
       HistoryClickBehavior.openDetail,
@@ -86,6 +88,7 @@ void main() {
     );
 
     await storage.setSetting(StorageKeys.locale, 'ja');
+    await storage.setSetting(StorageKeys.promptInlineTranslation, true);
     await storage.setSetting(
       StorageKeys.historyClickBehavior,
       'select_preview',
@@ -110,6 +113,7 @@ void main() {
     });
 
     expect(container.read(localeNotifierProvider).languageCode, 'ja');
+    expect(container.read(promptInlineTranslationSettingsProvider), isTrue);
     expect(
       container.read(historyClickBehaviorNotifierProvider),
       HistoryClickBehavior.selectPreview,

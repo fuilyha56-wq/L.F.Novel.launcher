@@ -62,6 +62,8 @@ class OnlineGalleryToolbarDialogs {
             GallerySourceId.quickTagCloud =>
               context.l10n.onlineGallery_sourceQuickTagCloud,
             GallerySourceId.lfn => context.l10n.lfnGallerySource,
+            GallerySourceId.characterAssets =>
+              context.l10n.characterAssetsSource,
             _ => activeSource.label,
           };
           final isAiTagPromptMode =

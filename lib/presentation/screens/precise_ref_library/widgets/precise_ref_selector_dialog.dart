@@ -1,6 +1,5 @@
 import 'package:lfn_launcher/presentation/widgets/common/horizontal_action_strip.dart';
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +8,6 @@ import 'package:lfn_launcher/core/utils/localization_extension.dart';
 import '../../../../core/enums/precise_ref_type.dart';
 import '../../../../core/extensions/precise_ref_type_extensions.dart';
 import '../../../../data/models/precise_ref/precise_ref_library_entry.dart';
-import '../../../../data/services/precise_ref_library_storage_service.dart';
 import '../../../adaptive/adaptive_presenter.dart';
 import '../../../providers/precise_ref_library_provider.dart';
 import '../../../widgets/common/surface_ink_well.dart';
@@ -81,6 +79,7 @@ class _PreciseRefSelectorDialogState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       ref.read(preciseRefLibraryNotifierProvider.notifier).initialize();
     });
   }
@@ -369,7 +368,7 @@ class _PreciseRefSelectorDialogState
   }
 }
 
-class _SelectorItem extends ConsumerStatefulWidget {
+class _SelectorItem extends ConsumerWidget {
   const _SelectorItem({
     required this.entry,
     required this.selected,
@@ -381,57 +380,25 @@ class _SelectorItem extends ConsumerStatefulWidget {
   final VoidCallback onTap;
 
   @override
-  ConsumerState<_SelectorItem> createState() => _SelectorItemState();
-}
-
-class _SelectorItemState extends ConsumerState<_SelectorItem> {
-  Uint8List? _thumbnail;
-  bool _requested = false;
-
-  @override
-  void didUpdateWidget(covariant _SelectorItem oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.entry.id != widget.entry.id) {
-      _thumbnail = null;
-      _requested = false;
-    }
-  }
-
-  void _loadThumbnail() {
-    if (_requested) return;
-    _requested = true;
-    final id = widget.entry.id;
-    final storage = ref.read(preciseRefLibraryStorageServiceProvider);
-    // 内存缓存同步命中时直接赋值，让卡片重建后的首帧就有图
-    final cached = storage.peekDisplayThumbnail(id);
-    if (cached != null && cached.isNotEmpty) {
-      _thumbnail = cached;
-      return;
-    }
-    storage.getDisplayThumbnail(id).then((bytes) {
-      if (!mounted || widget.entry.id != id) return;
-      setState(() => _thumbnail = bytes);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _loadThumbnail();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final thumbnail = ref
+        .watch(preciseRefLibraryThumbnailProvider(entry.id))
+        .unwrapPrevious()
+        .value;
     final theme = Theme.of(context);
-    final entry = widget.entry;
 
     return SurfaceInkWell(
       key: Key('precise-ref-selector-item-${entry.id}'),
       borderRadius: BorderRadius.circular(8),
-      color: widget.selected
+      color: selected
           ? theme.colorScheme.primaryContainer
           : theme.colorScheme.surfaceContainerLow,
-      side: widget.selected
+      side: selected
           ? BorderSide(color: theme.colorScheme.primary, width: 1)
           : BorderSide.none,
       clipBehavior: Clip.antiAlias,
       inkAboveChild: true,
-      onTap: widget.onTap,
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -439,12 +406,8 @@ class _SelectorItemState extends ConsumerState<_SelectorItem> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (_thumbnail != null)
-                  Image.memory(
-                    _thumbnail!,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                  )
+                if (thumbnail != null)
+                  Image.memory(thumbnail, fit: BoxFit.cover)
                 else
                   Container(
                     color: theme.colorScheme.surfaceContainerHighest,
@@ -456,7 +419,7 @@ class _SelectorItemState extends ConsumerState<_SelectorItem> {
                       ),
                     ),
                   ),
-                if (widget.selected)
+                if (selected)
                   Positioned(
                     top: 4,
                     right: 4,

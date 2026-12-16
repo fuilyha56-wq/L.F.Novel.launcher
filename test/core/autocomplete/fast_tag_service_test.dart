@@ -83,7 +83,13 @@ void main() {
     expect(dictionary.requests, isEmpty);
 
     final result = await local.resolveChineseToEnglish([
-      '額外', ' 最差質量 ', '最差质量', '新标签', '傑作', '未命中', ' ',
+      '額外',
+      ' 最差質量 ',
+      '最差质量',
+      '新标签',
+      '傑作',
+      '未命中',
+      ' ',
     ]);
     expect(result, {
       '額外': 'extra',
@@ -106,6 +112,36 @@ void main() {
       '杰作': 'masterpiece',
       '额外': 'extra',
     });
+  });
+
+  test('offline captions fill only missing canonical tags', () async {
+    final offline = FastTagService(
+      catalog: catalog,
+      dictionary: _ThrowingDictionary(),
+    );
+    final lookup = TagTranslationLookup.fromResolver(
+      (tags) => offline.resolve(tags, locale: 'zh-CN'),
+    );
+    addTearDown(lookup.dispose);
+    expect(
+      await lookup.translateBatch([
+        '1girl',
+        'solo',
+        'blue eyes',
+        'blue_eyes',
+        'long hair',
+        'xx_unrecognized',
+      ]),
+      {'1girl': '1个女孩', 'solo': '单人', 'blue_eyes': '蓝眼睛', 'long_hair': '长发'},
+    );
+    final installed = FastTagService(
+      catalog: catalog,
+      dictionary: _FakeDictionary({'blue_eyes': '蓝瞳'}),
+    );
+    expect(await installed.resolve(['blue eyes'], locale: 'zh-CN'), {
+      'blue_eyes': '蓝瞳',
+    });
+    expect(await offline.resolve(['1girl'], locale: 'en-US'), isEmpty);
   });
 
   test('非中文界面不查询翻译层', () async {
@@ -169,21 +205,15 @@ class _ReverseDictionary extends Fake implements ZhDictionaryService {
   final requests = <List<String>>[];
 
   @override
-  Future<String> toSimplifiedChinese(String input) async => input
-      .replaceAll('額', '额')
-      .replaceAll('質', '质')
-      .replaceAll('傑', '杰');
+  Future<String> toSimplifiedChinese(String input) async =>
+      input.replaceAll('額', '额').replaceAll('質', '质').replaceAll('傑', '杰');
 
   @override
   Future<Map<String, String>> resolveChineseToEnglish(
     List<String> zhLabels,
   ) async {
     requests.add(zhLabels);
-    return const {
-      '额外': 'wrong',
-      '最差质量': ' dictionary_quality ',
-      '新标签': '  ',
-    };
+    return const {'额外': 'wrong', '最差质量': ' dictionary_quality ', '新标签': '  '};
   }
 }
 

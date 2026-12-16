@@ -126,7 +126,7 @@ class OnlineGalleryToolbarAuthControls {
       final session = ref.watch(lfnSessionProvider);
       final label = session == null
           ? context.l10n.lfnGalleryGuest
-          : 'LFN · ${session.displayName}';
+          : '${context.l10n.lfnGallerySource} · ${session.displayName}';
       return Tooltip(
         message: label,
         child: Semantics(
@@ -145,10 +145,14 @@ class OnlineGalleryToolbarAuthControls {
     }
     if (sourceId == GallerySourceId.safebooru ||
         sourceId == GallerySourceId.aiTag ||
-        sourceId == GallerySourceId.quickTagCloud) {
-      final label = sourceId == GallerySourceId.quickTagCloud
-          ? context.l10n.onlineGallery_sourceQuickTagCloud
-          : sourceId.label;
+        sourceId == GallerySourceId.quickTagCloud ||
+        sourceId == GallerySourceId.characterAssets) {
+      final label = switch (sourceId) {
+        GallerySourceId.quickTagCloud =>
+          context.l10n.onlineGallery_sourceQuickTagCloud,
+        GallerySourceId.characterAssets => context.l10n.characterAssetsSource,
+        _ => sourceId.label,
+      };
       return Tooltip(
         message: label,
         child: Semantics(
@@ -321,14 +325,6 @@ class OnlineGalleryToolbarAuthControls {
               },
             ),
           ),
-          Text(
-            context.l10n.onlineGallery_imageCount(
-              state.posts.length.toString(),
-            ),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
         ],
       );
     }
@@ -393,12 +389,6 @@ class OnlineGalleryToolbarAuthControls {
             icon: const Icon(Icons.close, size: 16),
             tooltip: context.l10n.onlineGallery_clear,
           ),
-        Text(
-          context.l10n.onlineGallery_imageCount(state.posts.length.toString()),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
       ],
     );
   }

@@ -49,6 +49,7 @@ class PreciseRefLibraryStorageService {
   LazyBox<Uint8List>? _thumbnailCacheBox;
   Future<void>? _initFuture;
   final AsyncWorkPool _thumbnailReadPool = AsyncWorkPool(4);
+  final AsyncWorkPool _imageReplacements = AsyncWorkPool(1);
   final Map<String, Future<Uint8List?>> _thumbnailLoadsById = {};
   final Set<String> _deletingIds = {};
 
@@ -213,6 +214,54 @@ class PreciseRefLibraryStorageService {
       createdAt: createdAt,
     );
   }
+
+  /// 同一时间仅替换一张原图。先等旧的缩略图读取结束，再提交新文件与缓存。
+  Future<PreciseRefLibraryEntry?> replaceImage(
+    String id,
+    Uint8List bytes, {
+    void Function()? ensureCurrent,
+  }) => _imageReplacements.run<PreciseRefLibraryEntry>(() async {
+    await init();
+    ensureCurrent?.call();
+    if (!_managedImageFileName.hasMatch('$id.png')) {
+      throw const FormatException('Invalid precise reference stable ID');
+    }
+    detectImageExtension(bytes);
+    final thumbnail = await DisplayThumbnailUtils.normalize(bytes);
+    if (thumbnail == null || thumbnail.isEmpty) {
+      throw const InvalidPreciseRefImageException();
+    }
+    final directory = await _resolveImageDirectory();
+    final pending = _thumbnailLoadsById[id];
+    if (pending != null) await pending;
+    ensureCurrent?.call();
+    final current = _entriesBox!.get(id);
+    if (current == null || _deletingIds.contains(id)) return null;
+    final updated =
+        await PreciseRefPortableImporter(
+          entries: _entriesBox!,
+          thumbnails: _thumbnailCacheBox!,
+          fileSystem: _fileSystem,
+        ).import(
+          bytes: Stream<List<int>>.value(bytes),
+          expectedLength: bytes.length,
+          directory: directory,
+          id: id,
+          name: current.name,
+          type: current.type,
+          preferSameOutfit: current.preferSameOutfit,
+          strength: current.strength,
+          fidelity: current.fidelity,
+          isFavorite: current.isFavorite,
+          usedCount: current.usedCount,
+          lastUsedAt: current.lastUsedAt,
+          createdAt: current.createdAt,
+          replacementThumbnail: thumbnail,
+          ensureCurrent: ensureCurrent,
+        );
+    _memoryThumbnails.put(id, thumbnail);
+    return updated;
+  });
 
   /// 更新条目元数据（不触碰磁盘文件）。
   Future<PreciseRefLibraryEntry?> updateEntry(

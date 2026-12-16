@@ -6,10 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/data/datasources/remote/danbooru_api_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/character_assets_gallery_source_adapter.dart';
 import 'package:lfn_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
 import 'package:lfn_launcher/data/datasources/remote/online_gallery/quick_tag_cloud_gallery_source_adapter.dart';
 import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
 import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/data/models/online_gallery/lfn_discovery_filter.dart';
+import 'package:lfn_launcher/data/repositories/online_gallery_local_favorites_repository.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_active_filters.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_local_favorites_provider.dart';
 import 'package:lfn_launcher/presentation/providers/online_gallery_provider.dart';
 import 'package:lfn_launcher/presentation/providers/quick_tag_cloud_gallery_provider.dart';
 
@@ -308,6 +314,232 @@ void main() {
     expect(state.activeSourceId, GallerySourceId.gelbooru);
   });
 
+  test(
+    'empty catalog refresh and local favorites share the asset filter',
+    () async {
+      final assets = _EmptyAssets();
+      final favorites = _LocalFavorites();
+      final container = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(_MemoryStorage()),
+          characterAssetsGallerySourceAdapterProvider.overrideWithValue(assets),
+          onlineGalleryLocalFavoritesProvider.overrideWith(() => favorites),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(onlineGalleryNotifierProvider.notifier);
+      const filter = CharacterAssetsFilter(game: 'game', category: 'portrait');
+      await notifier.setSource(GallerySourceId.characterAssets);
+      await notifier.setCharacterAssetsFilter(filter);
+      expect(container.read(onlineGalleryNotifierProvider).hasMore, isFalse);
+      expect(assets.invalidations, 0);
+      await notifier.refreshWithDraft(query: 'blue', prompt: 'ignored');
+      expect(assets.invalidations, 1);
+      expect(assets.requests.last.query, 'blue');
+      expect(assets.requests.last.characterAssetsFilter, filter);
+      await notifier.switchToFavorites();
+      await notifier.searchFavorites('蓝');
+      final count = favorites.queries.length;
+      expect(favorites.queries.last.searchText, '蓝');
+      expect(favorites.queries.last.characterAssetsFilter, filter);
+      await notifier.setRandomEnabled(true);
+      expect(favorites.queries, hasLength(count + 1));
+      expect(favorites.queries.last.searchText, '蓝');
+      expect(favorites.queries.last.characterAssetsFilter, filter);
+      expect(favorites.queries.last.ratings, isEmpty);
+      await notifier.setFavoritesSource(GallerySourceId.aiTag, draftQuery: '');
+      expect(
+        container.read(onlineGalleryNotifierProvider).randomEnabled,
+        isFalse,
+      );
+      expect(favorites.queries.last.characterAssetsFilter, isNull);
+    },
+  );
+
+  test(
+    'character assets preserve free text, filters and paging scope',
+    () async {
+      final adapter = _PagedAdapter(GallerySourceId.characterAssets);
+      final container = _galleryWith(adapter);
+      final notifier = container.read(onlineGalleryNotifierProvider.notifier);
+      const text = 'Zelda A B C D E F 作者:春日 -red';
+      const filter = CharacterAssetsFilter(game: 'game/a', category: 'art|A');
+      await notifier.setSource(adapter.sourceId, draftQuery: text);
+      await notifier.setCharacterAssetsFilter(filter);
+      await notifier.loadMore();
+      expect(adapter.requests.map((r) => r.cursor), ['1', '1', '2']);
+      expect(adapter.requests.last.query, text);
+      expect(adapter.requests.last.characterAssetsFilter, filter);
+      expect(adapter.requests.last.lfnFilter, isNull);
+      final state = container.read(onlineGalleryNotifierProvider);
+      expect(state.posts.map((item) => item.id), [1, 2]);
+      expect(state.hasMore, isFalse);
+      final restored = decodeOnlineGalleryBrowsingSession(
+        encodeOnlineGalleryBrowsingSession(state),
+      );
+      expect(restored.characterAssetsFilter, filter);
+      expect(restored.posts, isEmpty);
+      expect(restored.currentCacheKey, state.currentCacheKey);
+      expect(
+        state.copyWith(selectedRatings: {'g'}).currentCacheKey,
+        state.currentCacheKey,
+      );
+      await notifier.switchToPopular();
+      expect(
+        container.read(onlineGalleryNotifierProvider).viewMode,
+        GalleryViewMode.search,
+      );
+      await notifier.setRandomEnabled(true);
+      expect(adapter.randomRequest?.query, text);
+      expect(adapter.randomRequest?.characterAssetsFilter, filter);
+      expect(container.read(onlineGalleryNotifierProvider).hasMore, isFalse);
+      await notifier.setRandomEnabled(false);
+      await notifier.resetSourceFilters(only: OnlineGalleryFilter.category);
+      expect(adapter.requests.last.cursor, '1');
+      expect(
+        adapter.requests.last.characterAssetsFilter,
+        filter.copyWith(category: ''),
+      );
+      expect(adapter.requests.last.query, text);
+      await notifier.resetSourceFilters();
+      expect(
+        adapter.requests.last.characterAssetsFilter,
+        const CharacterAssetsFilter(),
+      );
+      expect(adapter.requests.last.query, isEmpty);
+      await notifier.setSource(GallerySourceId.safebooru);
+      final other = container.read(onlineGalleryNotifierProvider);
+      expect(other.activeCharacterAssetsFilter, isNull);
+      expect(other.posts, isEmpty);
+      await notifier.setCharacterAssetsFilter(filter);
+      expect(
+        container.read(onlineGalleryNotifierProvider).currentCacheKey,
+        other.currentCacheKey,
+      );
+    },
+  );
+
+  test(
+    'discovery reseeds only new searches, not appends or page jumps',
+    () async {
+      final adapter = _PagedAdapter(GallerySourceId.lfn);
+      final container = _galleryWith(adapter);
+      final notifier = container.read(onlineGalleryNotifierProvider.notifier);
+      const text = 'Z A C D E F G user:name -blue';
+      await notifier.setSource(adapter.sourceId, draftQuery: text);
+      final first = adapter.requests.single;
+      expect(first.query, text);
+      expect(first.characterAssetsFilter, isNull);
+      expect(first.lfnFilter!.seed, isNotEmpty);
+      const filter = LfnDiscoveryFilter(tags: ['sky'], rating: 'general');
+      await notifier.applyLfnFilter(filter, query: text);
+      final seed = adapter.requests.last.lfnFilter!.seed;
+      expect(seed, isNot(first.lfnFilter!.seed));
+      expect(adapter.requests.last.lfnFilter!.tags, ['sky']);
+      await notifier.goToPage(2);
+      expect(adapter.requests.last.cursor, '2');
+      expect(adapter.requests.last.lfnFilter!.seed, seed);
+      expect(container.read(onlineGalleryNotifierProvider).page, 2);
+      await notifier.refreshWithDraft(query: text, prompt: 'ignored');
+      expect(adapter.requests.last.cursor, '1');
+      expect(adapter.requests.last.lfnFilter!.seed, isNot(seed));
+      expect(adapter.requests.last.lfnFilter!.rating, 'general');
+      final state = container.read(onlineGalleryNotifierProvider);
+      expect(
+        state.caches.keys.where((k) => k.startsWith('search:lfn:')),
+        hasLength(1),
+      );
+      expect(state.resetLfn('new-owner').lfnFilter, const LfnDiscoveryFilter());
+      expect(state.resetLfn('new-owner').posts, isEmpty);
+      expect(
+        state.copyWith(viewMode: GalleryViewMode.favorites).activeLfnFilter,
+        isNull,
+      );
+      expect(
+        encodeOnlineGalleryBrowsingSession(state),
+        isNot(contains(state.lfnFilter.seed)),
+      );
+    },
+  );
+
+  test(
+    'source reset keeps global ratings and unrelated filter settings',
+    () async {
+      final adapter = _PagedAdapter(GallerySourceId.danbooru);
+      final container = _galleryWith(adapter);
+      final notifier = container.read(onlineGalleryNotifierProvider.notifier);
+      await notifier.setRatings({'g'});
+      await notifier.setDateRange(DateTime(2025), null);
+      await notifier.setFuzzySearchEnabled(true);
+      final count = adapter.requests.length;
+      await notifier.resetSourceFilters();
+      expect(adapter.requests, hasLength(count + 1));
+      final reset = container.read(onlineGalleryNotifierProvider);
+      expect(reset.selectedRatings, {'g'});
+      expect(reset.activeFilters, isEmpty);
+      expect(reset.dateRangeStart, isNull);
+      expect(reset.fuzzySearchEnabled, isFalse);
+      final ai = reset.copyWith(
+        sourceId: GallerySourceId.aiTag,
+        artistHuntEnabled: true,
+        aiTagTimeRange: 'older',
+        promptQuery: 'night',
+        fuzzySearchEnabled: true,
+        dateRangeStart: DateTime(2025),
+      );
+      expect(ai.activeFilters, {
+        OnlineGalleryFilter.aiTime,
+        OnlineGalleryFilter.prompt,
+        OnlineGalleryFilter.artistHunt,
+      });
+    },
+  );
+
+  test(
+    'codex resets browsing filters without changing content access',
+    () async {
+      final adapter = _PagedAdapter(GallerySourceId.quickTagCloud);
+      final container = _galleryWith(adapter);
+      final notifier = container.read(onlineGalleryNotifierProvider.notifier);
+      final filter = container.read(quickTagCloudFilterProvider.notifier);
+      await filter.initializeContentAccess();
+      filter.selectCodex('book');
+      filter.selectCategory(['page']);
+      filter.selectScope(QuickTagCloudBrowseScope.recent);
+      filter.selectUpdateFilter('batch');
+      filter.selectMediaFilter(QuickTagCloudMediaFilter.withImages);
+      final before = container.read(quickTagCloudFilterProvider);
+      await notifier.setSource(adapter.sourceId);
+      final search = container.read(onlineGalleryNotifierProvider);
+      expect(search.activeFilters, {
+        OnlineGalleryFilter.codex,
+        OnlineGalleryFilter.codexCategory,
+        OnlineGalleryFilter.codexScope,
+        OnlineGalleryFilter.codexUpdate,
+        OnlineGalleryFilter.codexMedia,
+      });
+      expect(
+        search.copyWith(viewMode: GalleryViewMode.favorites).activeFilters,
+        {
+          OnlineGalleryFilter.codex,
+          OnlineGalleryFilter.codexCategory,
+          OnlineGalleryFilter.codexMedia,
+        },
+      );
+      final requests = adapter.requests.length;
+      await notifier.resetSourceFilters();
+      final after = container.read(quickTagCloudFilterProvider);
+      expect(after.codexId, 'all');
+      expect(after.allowNsfw, before.allowNsfw);
+      expect(after.allowR18g, before.allowR18g);
+      expect(
+        container.read(onlineGalleryNotifierProvider).activeFilters,
+        isEmpty,
+      );
+      expect(adapter.requests, hasLength(requests + 1));
+    },
+  );
+
   test('notifier persists browsing intent but not location changes', () async {
     final storage = _MemoryStorage();
     final initial = const OnlineGalleryState(
@@ -342,6 +574,107 @@ void main() {
     expect(persisted.currentCache.anchorStableKey, isNull);
     expect(persisted.currentCache.anchorLocalOffset, 0);
   });
+}
+
+ProviderContainer _galleryWith(_PagedAdapter adapter) {
+  final container = ProviderContainer(
+    overrides: [
+      lfnSessionProvider.overrideWithValue(null),
+      localStorageServiceProvider.overrideWithValue(_MemoryStorage()),
+      onlineGallerySourceAdaptersProvider.overrideWithValue({
+        for (final source in GallerySourceId.values)
+          source: source == adapter.sourceId ? adapter : _CursorAdapter(source),
+      }),
+    ],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
+class _EmptyAssets extends Fake implements CharacterAssetsGallerySourceAdapter {
+  final requests = <GallerySearchRequest>[];
+  int invalidations = 0;
+
+  @override
+  GallerySourceId get sourceId => GallerySourceId.characterAssets;
+
+  @override
+  void invalidateCatalog() => invalidations++;
+
+  @override
+  Future<GalleryPage> search(
+    GallerySearchRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    requests.add(request);
+    return GalleryPage(
+      items: const [],
+      cursor: request.cursor,
+      nextCursor: null,
+      hasMore: false,
+      total: 0,
+    );
+  }
+}
+
+class _LocalFavorites extends OnlineGalleryLocalFavoritesNotifier {
+  final queries = <OnlineGalleryFavoriteQuery>[];
+
+  @override
+  OnlineGalleryLocalFavoritesState build() =>
+      const OnlineGalleryLocalFavoritesState(isInitialized: true);
+
+  @override
+  OnlineGalleryFavoritePage query(OnlineGalleryFavoriteQuery query) {
+    queries.add(query);
+    return OnlineGalleryFavoritePage(
+      records: const [],
+      total: 0,
+      offset: query.offset,
+      limit: query.limit,
+    );
+  }
+}
+
+class _PagedAdapter extends GallerySourceAdapter {
+  _PagedAdapter(this.sourceId);
+
+  @override
+  final GallerySourceId sourceId;
+  final requests = <GallerySearchRequest>[];
+  GalleryRandomSearchRequest? randomRequest;
+
+  @override
+  Future<GalleryPage> search(
+    GallerySearchRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    requests.add(request);
+    final page = int.parse(request.cursor);
+    return GalleryPage(
+      items: [GalleryItem(id: page, sourceId: sourceId, workId: 'item-$page')],
+      cursor: request.cursor,
+      nextCursor: page == 1 ? '2' : null,
+      hasMore: page == 1,
+      rawItemCount: 1,
+      total: 2,
+    );
+  }
+
+  @override
+  Future<GalleryPage> random(
+    GalleryRandomRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    randomRequest = request as GalleryRandomSearchRequest;
+    return GalleryPage(
+      items: [GalleryItem(id: 3, sourceId: sourceId, workId: 'item-3')],
+      cursor: 'seed:0',
+      nextCursor: null,
+      hasMore: false,
+      total: 1,
+    );
+  }
 }
 
 class _CursorAdapter extends GallerySourceAdapter {

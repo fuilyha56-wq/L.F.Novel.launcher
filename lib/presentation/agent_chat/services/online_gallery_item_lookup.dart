@@ -22,7 +22,10 @@ Future<GalleryItem?> locateOnlineGalleryItem(
   required GallerySourceAdapter adapter,
   CancelToken? cancelToken,
 }) async {
-  if (identity.source != GallerySourceId.lfn && visibleItem != null) {
+  if (adapter.sourceId != identity.source) return null;
+  if (identity.source != GallerySourceId.lfn &&
+      visibleItem != null &&
+      identity.matches(visibleItem)) {
     return visibleItem;
   }
   switch (identity.source) {
@@ -39,11 +42,10 @@ Future<GalleryItem?> locateOnlineGalleryItem(
         ),
         cancelToken: cancelToken,
       );
-      return page.items
-          .where((item) => item.sourceWorkId == identity.workId)
-          .firstOrNull;
+      return page.items.where(identity.matches).firstOrNull;
     case GallerySourceId.aiTag:
     case GallerySourceId.quickTagCloud:
+    case GallerySourceId.characterAssets:
       return GalleryItem(
         id: int.tryParse(identity.workId) ?? 0,
         workId: identity.workId,

@@ -125,6 +125,26 @@ void main() {
     await expectNoStagingLeft();
   });
 
+  test('导出的配置包改名为 .zip 后仍校验清单并导入，普通图片包不混入', () async {
+    final source = await storage.importFromBytes(_pngBytes(), name: 'ZIP');
+    final archive = File(p.join(tempDir.path, 'test.naipreciseref'));
+    await archives.exportToPath(entries: [source], outputPath: archive.path);
+    final renamed = await archive.rename(p.join(tempDir.path, 'test.zip'));
+    final copy = (await archives.importFromPath(renamed.path)).single;
+    expect(copy.id, isNot(source.id));
+    expect(copy.name, source.name);
+    expect(await File(copy.imagePath).readAsBytes(), _pngBytes());
+    final png = _pngBytes();
+    final gallery = Archive()..addFile(ArchiveFile('a.png', png.length, png));
+    await renamed.writeAsBytes(ZipEncoder().encode(gallery)!);
+    await expectLater(
+      archives.importFromPath(renamed.path),
+      throwsFormatException,
+    );
+    expect(await storage.getAllEntries(), hasLength(2));
+    await expectNoStagingLeft();
+  });
+
   test('导入暂存目录清理失败时只记录错误码且不改变导入结果', () async {
     AppLogger.debugSetMinimumLevelForTesting(Level.warning);
     addTearDown(() => AppLogger.debugSetMinimumLevelForTesting(null));

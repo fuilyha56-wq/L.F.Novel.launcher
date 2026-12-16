@@ -177,21 +177,33 @@ class AnlasCalculator {
     return singleRequestCost * batchCount + math.max(oneTimeCost, 0);
   }
 
-  /// 计算 NovelAI 云端超分消耗。
-  ///
-  /// 当前网页端按输入面积分档计费，放大倍数不参与价格计算。Opus 用户输入不超过
-  /// 640×640 时免费；超过当前网页端最高 3MP 分档时返回 [invalidCost]。
+  /// 每次请求只放大 2×。4× 的第二次输入面积是原图的四倍，
+  /// 在第一次扣费前就要确认两次都能报价。
+  static int novelAiUpscaleInputLimit(int scale) => switch (scale) {
+    2 => novelAiUpscaleMaxInputPixels,
+    4 => novelAiUpscaleMaxInputPixels ~/ 4,
+    _ => 0,
+  };
+
+  /// 云端超分按每次上传的面积分别计费和判定 Opus 免费额度。
   static int calculateNovelAiUpscaleCost({
     required int inputWidth,
     required int inputHeight,
     required int scale,
     bool isOpus = false,
   }) {
-    if (inputWidth <= 0 || inputHeight <= 0 || scale <= 0) {
+    final limit = novelAiUpscaleInputLimit(scale);
+    if (inputWidth <= 0 ||
+        inputHeight <= 0 ||
+        inputWidth > limit ~/ inputHeight) {
       return invalidCost;
     }
+    final pixels = inputWidth * inputHeight;
+    final first = _upscalePassCost(pixels, isOpus);
+    return scale == 2 ? first : first + _upscalePassCost(pixels * 4, isOpus);
+  }
 
-    final inputPixels = inputWidth * inputHeight;
+  static int _upscalePassCost(int inputPixels, bool isOpus) {
     if (isOpus && inputPixels <= novelAiUpscaleOpusFreeMaxInputPixels) {
       return 0;
     }

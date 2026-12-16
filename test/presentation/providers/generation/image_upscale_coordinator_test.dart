@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -143,38 +144,46 @@ void main() {
   });
 
   group('ImageUpscaleCoordinator output sizing', () {
-    test('ComfyUI adopts one carrier without reverting output pixels', () async {
-      Uint8List mark(Uint8List image, String proof) =>
-          ImageMetadataContainerCodec.embedTextChunkOnly(
-            image,
-            'LFN-Watermark',
-            proof,
-          );
-      final source = mark(png, 'source');
-      final output = _png(640, 400);
-      final issued = mark(output, 'new');
-      for (final module in ComfyUpscaleModule.values) {
-        for (final (bytes, proof) in [(output, 'source'), (issued, 'new')]) {
-          final harness = _Harness(
-            source: source,
-            module: module,
-            scale: 2,
-            results: [png, bytes],
-          );
-          addTearDown(harness.dispose);
-          expect(await harness.run(), isA<ImageUpscaleSuccess>());
-          final adopted = harness.registrar.imageBytes!;
-          expect(LfnImageContainer.inspect(adopted), LfnImageContainer.carrier);
-          expect(
-            ImageMetadataContainerCodec.extractPngTextData(adopted),
-            {'LFN-Watermark': proof},
-          );
-          expect((harness.registeredWidth, harness.registeredHeight), (640, 400));
-          expect(harness.registrar.comparisonSourceImage, same(source));
-          if (proof == 'new') expect(adopted, orderedEquals(issued));
+    test(
+      'ComfyUI adopts one carrier without reverting output pixels',
+      () async {
+        Uint8List mark(Uint8List image, String proof) =>
+            ImageMetadataContainerCodec.embedTextChunkOnly(
+              image,
+              'LFN-Watermark',
+              proof,
+            );
+        final source = mark(png, 'source');
+        final output = _png(640, 400);
+        final issued = mark(output, 'new');
+        for (final module in ComfyUpscaleModule.values) {
+          for (final (bytes, proof) in [(output, 'source'), (issued, 'new')]) {
+            final harness = _Harness(
+              source: source,
+              module: module,
+              scale: 2,
+              results: [png, bytes],
+            );
+            addTearDown(harness.dispose);
+            expect(await harness.run(), isA<ImageUpscaleSuccess>());
+            final adopted = harness.registrar.imageBytes!;
+            expect(
+              LfnImageContainer.inspect(adopted),
+              LfnImageContainer.carrier,
+            );
+            expect(ImageMetadataContainerCodec.extractPngTextData(adopted), {
+              'LFN-Watermark': proof,
+            });
+            expect(
+              (harness.registeredWidth, harness.registeredHeight),
+              (640, 400),
+            );
+            expect(harness.registrar.comparisonSourceImage, same(source));
+            if (proof == 'new') expect(adopted, orderedEquals(issued));
+          }
         }
-      }
-    });
+      },
+    );
 
     test('invalid carrier destination is not adopted as an original', () async {
       final harness = _Harness(
@@ -189,7 +198,10 @@ void main() {
       );
       addTearDown(harness.dispose);
       final result = await harness.run();
-      expect((result as ImageUpscaleRejected).reason, ImageUpscaleFailure.noResult);
+      expect(
+        (result as ImageUpscaleRejected).reason,
+        ImageUpscaleFailure.noResult,
+      );
       expect(harness.registrarEvents, isEmpty);
     });
 
@@ -563,6 +575,9 @@ final class _StubNovelAiUpscaleTask extends NovelAiUpscaleTaskNotifier {
   Future<NovelAiUpscaleOutcome> execute({
     required Uint8List sourceImage,
     required Future<void> Function(Uint8List result) adopt,
+    int scale = 2,
+    CancelToken? cancelToken,
+    void Function(int current, int total)? onPass,
   }) async {
     final outcome = _outcome!;
     if (outcome is NovelAiUpscaleCompleted) await adopt(_novelAiUpscaled);

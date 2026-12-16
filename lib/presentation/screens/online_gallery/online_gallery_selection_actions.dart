@@ -20,6 +20,7 @@ import '../../services/gallery_prompt_projection_service.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../widgets/queue/enqueue_result_toast.dart';
 import '../../widgets/common/image_card_action.dart';
+import 'gallery_media_actions.dart';
 import 'online_gallery_download_plan.dart';
 import 'online_gallery_utils.dart';
 
@@ -39,7 +40,8 @@ class OnlineGallerySelectionActions {
     final complete = posts.length == selectedIds.length && posts.isNotEmpty;
     final theme = Theme.of(context);
     return [
-      if (state.activeSourceId != GallerySourceId.lfn)
+      if (state.activeSourceId != GallerySourceId.lfn &&
+          state.activeSourceId != GallerySourceId.characterAssets)
         ImageCardAction(
           id: ImageCardActionId.addToQueue,
           icon: Icons.playlist_add,
@@ -148,7 +150,9 @@ class OnlineGallerySelectionActions {
           !hasCharacterPrompt) {
         return (task: null, failed: true);
       }
-      final thumbnailPath = await _queueThumbnailPath(media ?? post.cover);
+      final thumbnailPath = post.sourceId == GallerySourceId.characterAssets
+          ? null
+          : await _queueThumbnailPath(media ?? post.cover);
       return (
         task: ReplicationTask.create(
           prompt: projection.positivePrompt,
@@ -357,6 +361,14 @@ class OnlineGallerySelectionActions {
             .toList();
 
     if (selectedPosts.isEmpty) return;
+    // Picking a folder may outlive this widget. Capture the public reader now;
+    // after the picker returns only UI updates depend on context.mounted.
+    final repository =
+        selectedPosts.any(
+          (post) => post.sourceId == GallerySourceId.characterAssets,
+        )
+        ? ref.read(onlineGalleryRepositoryProvider)
+        : null;
 
     String? result;
     try {
@@ -388,6 +400,7 @@ class OnlineGallerySelectionActions {
       galleryNotifier,
       selectedPosts,
       result,
+      repository,
     );
 
     if (context.mounted) {
@@ -411,6 +424,7 @@ class OnlineGallerySelectionActions {
     OnlineGalleryNotifier galleryNotifier,
     List<DanbooruPost> posts,
     String destinationDir,
+    OnlineGalleryRepository? repository,
   ) async {
     const concurrency = 4;
     final plan = await planGalleryDownloads(
@@ -452,6 +466,20 @@ class OnlineGallerySelectionActions {
       await Future.wait(
         batch.map((job) async {
           try {
+            if (job.post.sourceId == GallerySourceId.lfn) {
+              throw StateError('LFN originals require individual verification');
+            }
+            if (job.post.sourceId == GallerySourceId.characterAssets) {
+              final bytes = await repository!.downloadCharacterAsset(job.post);
+              await FileExportService.writeBytesToDirectory(
+                directory: destinationDir,
+                bytes: bytes,
+                fileName: GalleryMediaActions.characterAssetFileName(job.post),
+                mimeType: 'image/png',
+              );
+              successCount++;
+              return;
+            }
             final url = job.media.downloadUrl;
             if (url.isEmpty) throw StateError('Image URL is empty');
             final file = await OnlineGalleryImageCacheManager.instance

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/agent/agent_types.dart';
@@ -220,6 +221,56 @@ void main() {
       expect(fixture.notifier.clearComposerCount, 0);
     },
   );
+
+  testWidgets('accepted sends keep the keyboard closed until the next tap', (
+    tester,
+  ) async {
+    final fixture = await _pumpPanel(tester);
+    final notifier = fixture.notifier..acceptSend = true;
+    final input = find.byKey(const ValueKey('agent-chat-input'));
+    final focus = tester.widget<TextField>(input).focusNode!;
+    final keyboard = tester.testTextInput;
+
+    // Enter reaches onAccepted without triggering the field's onTapOutside.
+    await tester.enterText(input, 'first');
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+    expect(keyboard.isVisible, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump();
+    expect(notifier.clearComposerCount, 1);
+    expect((notifier.sentContent.single as UserTextContent).text, 'first');
+    expect(focus.hasFocus, isFalse);
+    expect(keyboard.isVisible, isFalse);
+
+    // Restore a draft without focusing the editor or opening the IME.
+    notifier.setComposerText('restored');
+    await tester.pump();
+    expect(focus.hasFocus, isFalse);
+    expect(keyboard.isVisible, isFalse);
+    final beforeSend = keyboard.log.length;
+    await tester.tap(find.byKey(const ValueKey('agent-chat-send')));
+    await tester.pump();
+    await tester.pump();
+    expect(notifier.calls, ['send', 'send']);
+    expect(notifier.clearComposerCount, 2);
+    expect((notifier.sentContent.single as UserTextContent).text, 'restored');
+    expect(focus.hasFocus, isFalse);
+    expect(keyboard.isVisible, isFalse);
+    expect(
+      keyboard.log.skip(beforeSend).map((call) => call.method),
+      isNot(contains('TextInput.show')),
+    );
+
+    await tester.tap(input);
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+    expect(keyboard.isVisible, isTrue);
+    keyboard.enterText('next');
+    await tester.pump();
+    expect(notifier.state.composerText, 'next');
+  });
 
   testWidgets('accepted edited send uses the reconstructed content', (
     tester,

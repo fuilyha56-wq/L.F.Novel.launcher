@@ -47,6 +47,24 @@ class LfnGalleryAccess {
   bool _disposed = false;
   LfnGalleryPolicy _policy = const LfnGalleryPolicy();
   LfnGalleryPolicy get policy => _policy;
+  // Suggestions belong to one server policy and identity, never to disk.
+  String? _suggestionScope;
+  List<String> _suggestions = const [];
+  List<String> get tagSuggestions =>
+      isCurrent && _suggestionScope == scope ? _suggestions : const [];
+  void updateTagSuggestions(Object? tags) {
+    if (tags is! List || !isCurrent) return;
+    _suggestionScope = scope;
+    _suggestions = List.unmodifiable(
+      tags
+          .whereType<String>()
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty && e.length <= 120)
+          .take(200)
+          .toSet(),
+    );
+  }
+
   void Function()? onPolicyChanged;
   String get scope =>
       '$favoriteScope:${session?.epoch ?? 0}:$_instance:${policy.revision}';

@@ -18,6 +18,7 @@ import '../../providers/replication_queue_provider.dart';
 import '../../providers/subscription_billing.dart';
 import 'defined_agent_tool.dart';
 import 'generation_anlas_estimator.dart';
+import 'generation_preparation_service.dart';
 import 'queue_toolbox_serialization.dart';
 import 'toolbox_json.dart';
 
@@ -30,6 +31,7 @@ class QueueControlPreparation {
     required this.taskFingerprints,
     required this.estimatedAnlas,
     required this.billing,
+    this.owner,
   }) : id = const Uuid().v4(),
        createdAt = DateTime.now();
 
@@ -42,6 +44,7 @@ class QueueControlPreparation {
 
   /// 估出 [estimatedAnlas] 时依据的订阅视图；审批时与当前视图不同就不能沿用。
   final SubscriptionBillingView billing;
+  final GenerationBillingOwner? owner;
 }
 
 class QueueControlRuntime {
@@ -223,6 +226,8 @@ class QueueToolbox {
       if (tasks.isEmpty) {
         return agentToolError('queue_empty', 'Queue is empty.');
       }
+      final owner = generationBillingOwner(_ref);
+      if (owner == null) return _queueBillingChanged();
       final estimator = GenerationAnlasEstimator(_ref);
       final billing = await estimator.freshBilling();
       late final int estimate;
@@ -258,6 +263,7 @@ class QueueToolbox {
         return agentToolError('invalid_cost', 'Unable to estimate queue cost.');
       }
       final fingerprints = await _taskFingerprints(tasks);
+      if (generationBillingOwner(_ref) != owner) return _queueBillingChanged();
       if (!_samePendingTasks(tasks)) {
         return agentToolError(
           'queue_changed',
@@ -271,6 +277,7 @@ class QueueToolbox {
           taskFingerprints: fingerprints,
           estimatedAnlas: estimate,
           billing: billing,
+          owner: owner,
         ),
       );
       return agentToolJsonResult({
@@ -459,6 +466,19 @@ class QueueToolbox {
           'Queue changed after estimation; prepare it again.',
         );
       }
+      // 指纹计算和订阅刷新都会让出执行权，最后一次等待后再核对任务与身份。
+      final billing = await GenerationAnlasEstimator(_ref).freshBilling();
+      if (billing != preparation.billing ||
+          preparation.owner == null ||
+          generationBillingOwner(_ref) != preparation.owner) {
+        return _queueBillingChanged();
+      }
+      if (!_samePendingTasks(currentTasks)) {
+        return agentToolError(
+          'queue_changed',
+          'Queue changed after estimation; prepare it again.',
+        );
+      }
       final error = await action();
       return error == null
           ? agentToolJsonResult({
@@ -470,6 +490,11 @@ class QueueToolbox {
             })
           : agentToolError(error, 'Queue action could not be completed.');
     },
+  );
+
+  AgentToolResult _queueBillingChanged() => agentToolError(
+    'queue_billing_changed',
+    'The account or billing changed. Prepare the queue action again.',
   );
 
   ReplicationTask? _findTask(String id) {

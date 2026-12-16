@@ -119,18 +119,6 @@ abstract class AppLocalizations {
   /// **'LFN site'**
   String get lfnAuthOrigin;
 
-  /// No description provided for @lfnAuthLoad.
-  ///
-  /// In en, this message translates to:
-  /// **'Get sign-in options'**
-  String get lfnAuthLoad;
-
-  /// No description provided for @lfnAuthRefresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh sign-in options'**
-  String get lfnAuthRefresh;
-
   /// No description provided for @lfnAuthPassword.
   ///
   /// In en, this message translates to:
@@ -389,12 +377,6 @@ abstract class AppLocalizations {
   /// **'Replace your edits with the default preset? You can undo this.'**
   String get lfnPresetsResetDraft;
 
-  /// No description provided for @lfnPayTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm generation'**
-  String get lfnPayTitle;
-
   /// No description provided for @lfnPayBalance.
   ///
   /// In en, this message translates to:
@@ -418,12 +400,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Personal'**
   String get lfnPayPersonalDebit;
-
-  /// No description provided for @lfnPaySteps.
-  ///
-  /// In en, this message translates to:
-  /// **'steps'**
-  String get lfnPaySteps;
 
   /// No description provided for @lfnPayPersonal.
   ///
@@ -479,11 +455,149 @@ abstract class AppLocalizations {
   /// **'Save failed. Use Save As.'**
   String get lfnPaySaveFailed;
 
+  /// No description provided for @lfnDiscoverySearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search titles, creators or tags'**
+  String get lfnDiscoverySearchHint;
+
+  /// No description provided for @lfnDiscoveryTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma-separated tags'**
+  String get lfnDiscoveryTags;
+
+  /// No description provided for @lfnDiscoveryCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata'**
+  String get lfnDiscoveryCategory;
+
+  /// No description provided for @lfnDiscoverySort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get lfnDiscoverySort;
+
+  /// No description provided for @lfnDiscoveryAllImages.
+  ///
+  /// In en, this message translates to:
+  /// **'All images'**
+  String get lfnDiscoveryAllImages;
+
+  /// No description provided for @lfnDiscoveryNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'No original data'**
+  String get lfnDiscoveryNoData;
+
+  /// No description provided for @lfnDiscoveryRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random'**
+  String get lfnDiscoveryRandom;
+
+  /// No description provided for @lfnDiscoveryNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get lfnDiscoveryNewest;
+
+  /// No description provided for @lfnDiscoveryLikes.
+  ///
+  /// In en, this message translates to:
+  /// **'Most likes'**
+  String get lfnDiscoveryLikes;
+
+  /// No description provided for @lfnDiscoveryDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Most downloads'**
+  String get lfnDiscoveryDownloads;
+
+  /// No description provided for @lfnDiscoveryUses.
+  ///
+  /// In en, this message translates to:
+  /// **'Most imports'**
+  String get lfnDiscoveryUses;
+
+  /// No description provided for @settings_androidEnhancedKeepAlive.
+  ///
+  /// In en, this message translates to:
+  /// **'Enhanced background mode'**
+  String get settings_androidEnhancedKeepAlive;
+
+  /// No description provided for @settings_androidEnhancedKeepAliveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep batches, tools and upscaling active in the background.'**
+  String get settings_androidEnhancedKeepAliveDesc;
+
+  /// No description provided for @agentChat_showThinkingContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Show thinking'**
+  String get agentChat_showThinkingContent;
+
+  /// No description provided for @agentChat_collapseStatusBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse status bar'**
+  String get agentChat_collapseStatusBar;
+
+  /// No description provided for @onlineGallery_loadedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} loaded'**
+  String onlineGallery_loadedCount(int count);
+
   /// No description provided for @lfnGallerySource.
   ///
   /// In en, this message translates to:
-  /// **'LFN Gallery (Love for NAI)'**
+  /// **'Love for nai'**
   String get lfnGallerySource;
+
+  /// No description provided for @characterAssetsSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Character Assets'**
+  String get characterAssetsSource;
+
+  /// No description provided for @characterAssetsGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Game'**
+  String get characterAssetsGame;
+
+  /// No description provided for @characterAssetsCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get characterAssetsCategory;
+
+  /// No description provided for @characterAssetsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search characters or games'**
+  String get characterAssetsSearchHint;
+
+  /// No description provided for @galleryAddToPreciseLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Precise Reference Library'**
+  String get galleryAddToPreciseLibrary;
+
+  /// No description provided for @galleryAddToVibeLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Vibe Library'**
+  String get galleryAddToVibeLibrary;
+
+  /// No description provided for @importDataPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Import data package'**
+  String get importDataPackage;
 
   /// No description provided for @lfnGalleryGuest.
   ///
@@ -2386,12 +2500,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Login failed'**
   String get auth_loginFailed;
-
-  /// No description provided for @auth_loginTip.
-  ///
-  /// In en, this message translates to:
-  /// **'LFN and NovelAI use separate accounts and balances.\nSkip sign-in to use the local gallery.'**
-  String get auth_loginTip;
 
   /// No description provided for @auth_emailRequired.
   ///
@@ -5586,6 +5694,18 @@ abstract class AppLocalizations {
   /// **'Replace <library name> with its content when copying or cutting'**
   String get prompt_resolveAliasOnCopySubtitle;
 
+  /// No description provided for @prompt_inlineTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'Inline translations'**
+  String get prompt_inlineTranslation;
+
+  /// No description provided for @prompt_inlineTranslationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Chinese below English tags without changing the prompt'**
+  String get prompt_inlineTranslationSubtitle;
+
   /// No description provided for @prompt_zhToEnLocalTranslation.
   ///
   /// In en, this message translates to:
@@ -6545,8 +6665,32 @@ abstract class AppLocalizations {
   /// No description provided for @img2img_novelAiCloudUpscale.
   ///
   /// In en, this message translates to:
-  /// **'NovelAI cloud upscale (fixed 2x)'**
+  /// **'NovelAI cloud upscale'**
   String get img2img_novelAiCloudUpscale;
+
+  /// No description provided for @img2img_novelAiUpscaleFourHint.
+  ///
+  /// In en, this message translates to:
+  /// **'4× runs two 2× passes, billed separately. Completed passes may still be charged if you cancel or a later pass fails.'**
+  String get img2img_novelAiUpscaleFourHint;
+
+  /// No description provided for @img2img_novelAiUpscaleLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Image too large. Input limit: 3,145,728 pixels for 2× or 786,432 pixels for 4×.'**
+  String get img2img_novelAiUpscaleLimit;
+
+  /// No description provided for @img2img_novelAiUpscalePass.
+  ///
+  /// In en, this message translates to:
+  /// **'Upscaling (pass {current}/{total})'**
+  String img2img_novelAiUpscalePass(int current, int total);
+
+  /// No description provided for @img2img_novelAiUpscaleOfficialOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud upscaling requires a NovelAI account.'**
+  String get img2img_novelAiUpscaleOfficialOnly;
 
   /// No description provided for @img2img_comfyuiEnableHint.
   ///

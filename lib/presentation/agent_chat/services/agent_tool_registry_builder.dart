@@ -33,11 +33,13 @@ import 'generation_save_path_exporter.dart';
 import 'generation_save_path_validator.dart';
 import 'generation_toolbox.dart';
 import 'generation_workspace_path_resolver.dart';
+import 'image_metadata_toolbox.dart';
 import 'image_resource_action_service.dart';
 import 'image_resource_action_toolbox.dart';
 import 'image_upscale_toolbox.dart';
 import 'tiled_upscale_toolbox.dart';
 import 'image_presentation_toolbox.dart';
+import 'library_image_toolbox.dart';
 import 'manual_inpaint_toolbox.dart';
 import 'memory_toolbox.dart';
 import 'prompt_toolbox.dart';
@@ -273,6 +275,22 @@ class AgentToolRegistryBuilder {
       ...FixedTagsToolbox(_ref).tools(),
       ...GalleryToolbox(_ref).tools(),
       ...ReferenceLibraryToolbox(_ref, resourceResolver).tools(),
+      ...LibraryImageToolbox(
+        _ref,
+        resourceResolver: resourceResolver,
+        workspaceDir: _workspaceDir,
+        readAttachedImage: (index) async =>
+            readAgentAttachedImage(_messages(), index),
+        activeSessionId: _activeSessionId,
+        isMounted: _isMounted,
+      ).tools(),
+      ...ImageMetadataToolbox(
+        ref: _ref,
+        resourceResolver: resourceResolver,
+        pathResolver: pathResolver,
+        readAttachedImage: (index) =>
+            readAgentAttachedImage(_messages(), index),
+      ).tools(),
       ...ImagePresentationToolbox(resourceResolver).tools(),
       ...GenerationResourceToolbox(_ref).tools(),
       ...GenerationImageWorkflowToolbox(workflowService).tools(),

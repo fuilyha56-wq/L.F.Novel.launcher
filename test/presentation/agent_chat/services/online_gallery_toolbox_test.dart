@@ -129,54 +129,57 @@ void main() {
     expect(favorite.details['code'], 'not_loaded');
   });
 
-  test('AI TAG exposes original metadata only in the opt-in raw field', () async {
-    const source = GallerySourceId.aiTag;
-    const params = {'source': 'ai_tag', 'work_id': '11'};
-    final harness = _createHarness({source: aiTagCharacterGallery()});
-    addTearDown(harness.container.dispose);
+  test(
+    'AI TAG exposes original metadata only in the opt-in raw field',
+    () async {
+      const source = GallerySourceId.aiTag;
+      const params = {'source': 'ai_tag', 'work_id': '11'};
+      final harness = _createHarness({source: aiTagCharacterGallery()});
+      addTearDown(harness.container.dispose);
 
-    final compact = await harness.detail.execute('compact', params);
-    final expanded = await harness.detail.execute('raw', {
-      ...params,
-      'include_raw_metadata': true,
-    });
-    final original = harness.container
-        .read(onlineGalleryNotifierProvider.notifier)
-        .peekDetail(const GalleryItem(id: 11, sourceId: source))!;
-    expect(original.media, hasLength(2));
-    final compactJson = jsonEncode(compact.details);
-    final expandedJson = jsonEncode(expanded.details);
-
-    for (final (index, image) in original.media.indexed) {
-      final full = image.metadata['aiTag'] as Map;
-      final raw = image.rawMetadata!;
-      final pretty = full['prettyJson'] as String;
-      expect(full['rawJson'], raw);
-      expect(pretty, isNot(raw));
-      expect(full['prompt'], 'sunset');
-      expect(full['negativePrompt'], 'blue cape, main negative');
-      final expected = Map.of(full)
-        ..remove('rawJson')
-        ..remove('prettyJson')
-        ..remove('prompt')
-        ..remove('negativePrompt');
-      final media = compact.details['media'][index] as Map;
-      expect(media['metadata'], {...image.metadata, 'aiTag': expected});
-      expect(media['metadata']['aiTag']['seed'], 123);
-      expect(media['prompt'], full['prompt']);
-      expect(media['negative_prompt'], full['negativePrompt']);
-      expect(media, isNot(contains('raw_metadata')));
-      expect(compactJson, isNot(contains(jsonEncode(raw))));
-      expect(compactJson, isNot(contains(jsonEncode(pretty))));
-      expect(expanded.details['media'][index], {
-        ...media,
-        'raw_metadata': raw,
-        'raw_metadata_truncated': false,
+      final compact = await harness.detail.execute('compact', params);
+      final expanded = await harness.detail.execute('raw', {
+        ...params,
+        'include_raw_metadata': true,
       });
-      expect(expandedJson.split(jsonEncode(raw)), hasLength(2));
-      expect(expandedJson, isNot(contains(jsonEncode(pretty))));
-    }
-  });
+      final original = harness.container
+          .read(onlineGalleryNotifierProvider.notifier)
+          .peekDetail(const GalleryItem(id: 11, sourceId: source))!;
+      expect(original.media, hasLength(2));
+      final compactJson = jsonEncode(compact.details);
+      final expandedJson = jsonEncode(expanded.details);
+
+      for (final (index, image) in original.media.indexed) {
+        final full = image.metadata['aiTag'] as Map;
+        final raw = image.rawMetadata!;
+        final pretty = full['prettyJson'] as String;
+        expect(full['rawJson'], raw);
+        expect(pretty, isNot(raw));
+        expect(full['prompt'], 'sunset');
+        expect(full['negativePrompt'], 'blue cape, main negative');
+        final expected = Map.of(full)
+          ..remove('rawJson')
+          ..remove('prettyJson')
+          ..remove('prompt')
+          ..remove('negativePrompt');
+        final media = compact.details['media'][index] as Map;
+        expect(media['metadata'], {...image.metadata, 'aiTag': expected});
+        expect(media['metadata']['aiTag']['seed'], 123);
+        expect(media['prompt'], full['prompt']);
+        expect(media['negative_prompt'], full['negativePrompt']);
+        expect(media, isNot(contains('raw_metadata')));
+        expect(compactJson, isNot(contains(jsonEncode(raw))));
+        expect(compactJson, isNot(contains(jsonEncode(pretty))));
+        expect(expanded.details['media'][index], {
+          ...media,
+          'raw_metadata': raw,
+          'raw_metadata_truncated': false,
+        });
+        expect(expandedJson.split(jsonEncode(raw)), hasLength(2));
+        expect(expandedJson, isNot(contains(jsonEncode(pretty))));
+      }
+    },
+  );
 
   test('raw metadata is opt-in and capped per image at 8000 runes', () async {
     final boundary = '${'x' * 7999}😀';
@@ -186,7 +189,9 @@ void main() {
       expect(item.sourceWorkId, workId);
       return GalleryDetail(
         item: item,
-        characterPrompts: const [GalleryCharacterPrompt(label: 'A', prompt: 'solo')],
+        characterPrompts: const [
+          GalleryCharacterPrompt(label: 'A', prompt: 'solo'),
+        ],
         media: [
           GalleryMedia(
             id: 'a',
@@ -206,9 +211,8 @@ void main() {
     final harness = _createHarness({source: adapter});
     addTearDown(harness.container.dispose);
     const params = {'source': 'quick_tag_cloud', 'work_id': workId};
-    final descriptor = jsonDecode(jsonEncode(
-      McpToolAdapter.toMcpTool(harness.detail),
-    )) as Map;
+    final descriptor =
+        jsonDecode(jsonEncode(McpToolAdapter.toMcpTool(harness.detail))) as Map;
     final schema = descriptor['inputSchema'] as Map;
     expect(schema['properties']['include_raw_metadata']['type'], 'boolean');
     expect(schema['required'], isNot(contains('include_raw_metadata')));
@@ -222,15 +226,22 @@ void main() {
     ]);
     final media = (result.details['media'] as List).cast<Map>();
     expect(media.map((image) => image['metadata']), everyElement(isEmpty));
-    expect(McpToolAdapter.toCallToolResult(result).structuredContent, result.details);
     expect(
-      media.map((image) => image['raw_metadata']),
-      [boundary, boundary, 'short', null],
+      McpToolAdapter.toCallToolResult(result).structuredContent,
+      result.details,
     );
-    expect(
-      media.map((image) => image['raw_metadata_truncated']),
-      [true, false, false, false],
-    );
+    expect(media.map((image) => image['raw_metadata']), [
+      boundary,
+      boundary,
+      'short',
+      null,
+    ]);
+    expect(media.map((image) => image['raw_metadata_truncated']), [
+      true,
+      false,
+      false,
+      false,
+    ]);
     final compact = await harness.detail.execute('compact', {
       ...params,
       'include_raw_metadata': false,
@@ -258,28 +269,27 @@ void main() {
         }),
         onlineGallerySourceAdaptersProvider.overrideWithValue({
           GallerySourceId.danbooru: booru,
-          GallerySourceId.aiTag: _DetailAdapter(
-            GallerySourceId.aiTag,
-            (item, _) async {
-              detailCalls++;
-              return GalleryDetail(item: item, media: [item.cover]);
-            },
-          ),
+          GallerySourceId.aiTag: _DetailAdapter(GallerySourceId.aiTag, (
+            item,
+            _,
+          ) async {
+            detailCalls++;
+            return GalleryDetail(item: item, media: [item.cover]);
+          }),
         }),
       ],
     );
     addTearDown(scoped.dispose);
-    final detail = OnlineGalleryToolbox(scoped.read(_refProvider))
-        .tools()
-        .singleWhere((tool) => tool.name == 'get_online_gallery_detail');
+    final detail = OnlineGalleryToolbox(
+      scoped.read(_refProvider),
+    ).tools().singleWhere((tool) => tool.name == 'get_online_gallery_detail');
 
     for (final source in ['danbooru', 'ai_tag']) {
       await expectLater(
-        () => detail.execute(
-          'cancelled',
-          {'source': source, 'work_id': '9'},
-          controller.signal,
-        ),
+        () => detail.execute('cancelled', {
+          'source': source,
+          'work_id': '9',
+        }, controller.signal),
         throwsStateError,
       );
       expect(controller.signal.aborted, isTrue);
@@ -296,9 +306,14 @@ void main() {
     test('${source.key} direct lookup finds the work by id', () async {
       final adapter = _ScriptedGalleryAdapter(
         source,
-        (request, _) => _page(request, [_item(source, 42, ['found_tag'])]),
+        (request, _) => _page(request, [
+          _item(source, 42, ['found_tag']),
+        ]),
       );
-      final harness = _createHarness({source: adapter}, blacklist: ['found_tag']);
+      final harness = _createHarness(
+        {source: adapter},
+        blacklist: ['found_tag'],
+      );
       addTearDown(harness.container.dispose);
       final found = await harness.detail.execute('detail', {
         'source': source.key,
@@ -321,7 +336,9 @@ void main() {
     const source = GallerySourceId.aiTag;
     final harness = _createHarness({
       source: _DetailAdapter(source, (_, _) async {
-        throw const GallerySourceException(GallerySourceErrorCode.detailNotFound);
+        throw const GallerySourceException(
+          GallerySourceErrorCode.detailNotFound,
+        );
       }),
     });
     addTearDown(harness.container.dispose);
@@ -342,7 +359,9 @@ void main() {
 
   test('direct detail propagates other source failures', () async {
     const source = GallerySourceId.aiTag;
-    const error = GallerySourceException(GallerySourceErrorCode.malformedResponse);
+    const error = GallerySourceException(
+      GallerySourceErrorCode.malformedResponse,
+    );
     final harness = _createHarness({
       source: _DetailAdapter(source, (_, _) async => throw error),
     });
@@ -364,6 +383,7 @@ void main() {
         started.complete(token);
         return token.whenCancel;
       }
+
       final item = _item(source, 9, ['late']);
       final harness = _createHarness({
         source: source == GallerySourceId.aiTag
@@ -382,11 +402,10 @@ void main() {
       });
       addTearDown(harness.container.dispose);
       final controller = AbortController();
-      final pending = harness.detail.execute(
-        'cancel-detail',
-        {'source': source.key, 'work_id': '9'},
-        controller.signal,
-      );
+      final pending = harness.detail.execute('cancel-detail', {
+        'source': source.key,
+        'work_id': '9',
+      }, controller.signal);
       await Future.any([started.future, pending]);
       expect(started.isCompleted, isTrue);
       final failed = expectLater(
@@ -456,21 +475,55 @@ void main() {
   });
 
   test(
-    'source list declares no date range the browse tool cannot set',
+    'source capabilities keep date_range without adding date inputs',
     () async {
       final result = await tool(
         'list_online_gallery_sources',
       ).execute('list', {});
-      final browseParameters =
+      final properties =
           tool('browse_online_gallery').parameters['properties'] as Map;
-
-      expect(browseParameters.keys, isNot(contains('date_start')));
-      expect(browseParameters.keys, isNot(contains('date_end')));
+      expect(properties.keys, isNot(contains('date_start')));
+      expect(properties.keys, isNot(contains('date_end')));
       for (final source in (result.details['sources'] as List).cast<Map>()) {
-        expect(source.containsKey('date_range'), isFalse);
+        final id = GallerySourceId.fromKey(source['source'] as String);
+        expect(source['date_range'], id.capabilities.supportsDateRange);
+        expect(source['prompt_query'], id.capabilities.supportsPromptQuery);
+        expect(id, isNot(GallerySourceId.lfn));
       }
     },
   );
+
+  test('character filters belong only to the dedicated read tool', () {
+    Set<String> keys(String name) =>
+        (tool(name).parameters['properties'] as Map).keys
+            .cast<String>()
+            .toSet();
+    expect(keys('browse_online_gallery'), {
+      'source',
+      'mode',
+      'query',
+      'prompt',
+      'ratings',
+      'fuzzy',
+      'random',
+      'ranking_scale',
+      'ranking_date',
+      'ai_tag_time_range',
+      'ai_tag_period',
+      'load_more',
+      'limit',
+    });
+    expect(keys('search_online_gallery'), {'source', 'query', 'limit'});
+    expect(keys('browse_character_assets'), {
+      'mode',
+      'query',
+      'game',
+      'category',
+      'random',
+      'load_more',
+      'limit',
+    });
+  });
 
   test('display_images remains the only explicit display contract', () {
     expect(
@@ -604,7 +657,9 @@ void main() {
     const source = GallerySourceId.gelbooru;
     final adapter = _ScriptedGalleryAdapter(
       source,
-      (request, _) async => _page(request, [_item(source, 404, ['ibuki'])]),
+      (request, _) async => _page(request, [
+        _item(source, 404, ['ibuki']),
+      ]),
     );
     final harness = _createHarness({source: adapter});
     addTearDown(harness.container.dispose);
@@ -974,6 +1029,88 @@ void main() {
     });
   });
 
+  test(
+    'load_more drains a truncated final page without another fetch',
+    () async {
+      const source = GallerySourceId.aiTag;
+      final adapter = _ScriptedGalleryAdapter(
+        source,
+        (request, _) => _page(request, [
+          for (final id in [1, 2, 3]) _item(source, id, const ['ibuki']),
+        ]),
+      );
+      final harness = _createHarness({source: adapter});
+      addTearDown(harness.container.dispose);
+      const params = {'source': 'ai_tag', 'mode': 'search'};
+      final first = await harness.browse.execute('first', {
+        ...params,
+        'ranking_date': 'ignored-in-search',
+        'limit': 2,
+      });
+      expect(first.isError, isFalse);
+      expect(first.details['has_more'], isTrue);
+      expect(first.details['items'], hasLength(2));
+      final next = await harness.browse.execute('next', {
+        ...params,
+        'load_more': true,
+      });
+      expect((next.details['items'] as List).single['work_id'], '3');
+      expect(next.details['has_more'], isFalse);
+      final end = await harness.browse.execute('end', {
+        ...params,
+        'load_more': true,
+      });
+      expect(end.details['items'], isEmpty);
+      expect(end.details['has_more'], isFalse);
+      expect(adapter.requests, hasLength(1));
+    },
+  );
+
+  test('a changed query during load_more cannot replace the result', () async {
+    const source = GallerySourceId.aiTag;
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final adapter = _ScriptedGalleryAdapter(source, (request, _) async {
+      final append = request.cursor == '2';
+      if (append) {
+        started.complete();
+        await release.future;
+      }
+      return GalleryPage(
+        items: [
+          _item(source, append ? 2 : 1, [request.query]),
+        ],
+        cursor: request.cursor,
+        nextCursor: append ? null : '2',
+        hasMore: !append,
+        rawItemCount: 1,
+      );
+    });
+    final harness = _createHarness({source: adapter});
+    addTearDown(harness.container.dispose);
+    const params = {'source': 'ai_tag', 'mode': 'search'};
+    final first = await harness.browse.execute('first', {
+      ...params,
+      'query': 'ibuki',
+    });
+    expect(first.isError, isFalse);
+    final pending = harness.browse.execute('next', {
+      ...params,
+      'load_more': true,
+    });
+    try {
+      await started.future.timeout(const Duration(seconds: 2));
+      await harness.container
+          .read(onlineGalleryNotifierProvider.notifier)
+          .search('different');
+    } finally {
+      release.complete();
+    }
+    final lateResult = await pending;
+    expect(lateResult.details['code'], 'pagination_scope_changed');
+    expect(lateResult.details, isNot(contains('items')));
+  });
+
   group('load_more continues only the browse its parameters describe', () {
     const request = {'source': 'ai_tag', 'mode': 'search', 'query': 'ibuki'};
     late _ScriptedGalleryAdapter aiTag;
@@ -1066,11 +1203,45 @@ void main() {
       });
     }
 
-    test('rejects parameters that leave out the browsed query', () async {
-      await browse.execute('first', request);
+    test(
+      'source and mode alone continue the last filters and offset',
+      () async {
+        final first = await browse.execute('first', {
+          ...request,
+          'prompt': '2girls',
+          'ratings': ['s'],
+          'ai_tag_time_range': 'week',
+          'limit': 1,
+        });
+        expect(first.isError, isFalse);
+        expect((first.details['items'] as List).single['work_id'], '1');
+        final rebuilt = OnlineGalleryToolbox(
+          gallery.read(_refProvider),
+        ).tools().singleWhere((t) => t.name == 'browse_online_gallery');
+        final second = await rebuilt.execute('next', {
+          'source': 'ai_tag',
+          'mode': 'search',
+          'load_more': true,
+        });
+        expect(second.isError, isFalse, reason: '${second.details}');
+        expect((second.details['items'] as List).single['work_id'], '2');
+        expect(second.details['requested_limit'], 1);
+        expect(aiTag.requests.last.query, 'ibuki');
+        expect(aiTag.requests.last.prompt, '2girls');
+        expect(aiTag.requests.last.timeRange, 'week');
+        expect(aiTag.requests.last.ratings, {'s'});
+      },
+    );
 
-      await expectScopeChanged({'source': 'ai_tag', 'mode': 'search'});
-    });
+    test(
+      'rejects explicit changes even when other filters are omitted',
+      () async {
+        await browse.execute('first', {...request, 'prompt': '2girls'});
+        await expectScopeChanged({...request, 'query': 'different'});
+        await expectScopeChanged({...request, 'prompt': ''});
+        await expectScopeChanged({...request, 'ai_tag_time_range': 'week'});
+      },
+    );
 
     test('rejects a random continuation of a plain browse', () async {
       await browse.execute('first', request);
@@ -1099,7 +1270,8 @@ _ScriptedGalleryAdapter _emptyScriptedAdapter(GallerySourceId source) =>
       (request, _) async => _page(request, const []),
     );
 
-({ProviderContainer container, AgentTool browse, AgentTool detail}) _createHarness(
+({ProviderContainer container, AgentTool browse, AgentTool detail})
+_createHarness(
   Map<GallerySourceId, GallerySourceAdapter> overrides, {
   List<String> blacklist = const [],
 }) {
@@ -1122,7 +1294,9 @@ _ScriptedGalleryAdapter _emptyScriptedAdapter(GallerySourceId source) =>
   return (
     container: container,
     browse: tools.singleWhere((tool) => tool.name == 'browse_online_gallery'),
-    detail: tools.singleWhere((tool) => tool.name == 'get_online_gallery_detail'),
+    detail: tools.singleWhere(
+      (tool) => tool.name == 'get_online_gallery_detail',
+    ),
   );
 }
 

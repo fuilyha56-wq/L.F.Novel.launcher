@@ -1,28 +1,26 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart' show CancelToken;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/services/anlas_calculator.dart';
 import '../../core/services/character_conversion_service.dart';
 import '../../core/utils/byte_content.dart';
-import '../../core/utils/localization_extension.dart';
 import '../../data/models/image/image_params.dart';
 import '../../data/services/lfn/lfn_billing.dart';
 import '../../data/services/lfn/lfn_new_api_pricing.dart';
 import '../../data/services/lfn/lfn_session.dart';
 import '../../data/services/lfn/models/lfn_models.dart';
 import '../../data/services/lfn/tiled/lfn_tile_quote.dart';
-import '../adaptive/adaptive_presenter.dart';
-import '../adaptive/content_sized_adaptive_form.dart';
 import '../router/app_router_config.dart';
+import '../utils/asset_protection_guard.dart';
 import 'character_prompt_provider.dart';
 import 'generation/generation_params_notifier.dart';
 import 'generation/generation_settings_notifiers.dart';
 import 'generation/image_generation_coordinator.dart';
 import 'generation/image_workflow_controller.dart';
 import 'lfn_models.dart';
+import 'share_image_settings_provider.dart';
 
 /// A fresh login gets a fresh stream, even if it reuses the same account ID.
 /// Riverpod can retain previous events on refresh, so keep those events and
@@ -179,8 +177,8 @@ String formatLfnQuote(LfnTileQuote quote) {
   ].join(' + ');
 }
 
-final lfnPaymentApprovalProvider = Provider<LfnPaymentApproval>((ref) {
-  return (session, model, params, quote) async {
+final lfnHighAnlasWarningProvider = Provider<HighAnlasCostWarning>((ref) {
+  return (estimate, threshold) async {
     final navigator = ref
         .read(appRouterProvider)
         .routerDelegate
@@ -188,60 +186,52 @@ final lfnPaymentApprovalProvider = Provider<LfnPaymentApproval>((ref) {
         .currentState;
     final context = navigator?.overlay?.context;
     if (context == null || !context.mounted) return false;
-    final l = context.l10n;
-    final accepted = await AdaptivePresenter.showForm<bool>(
-      context: context,
-      title: quote.requests == 0 ? l.vibe_encodeDialogTitle : l.lfnPayTitle,
-      headerScrollsWithContent: true,
-      builder: (panel, scroll) => ContentSizedAdaptiveForm(
-        scrollController: scroll,
-        content: [
-          Text(session.displayName),
-          const SizedBox(height: 12),
-          if (quote.vibeEncodings > 0)
-            Text(
-              '$model · ${l.vibe_encodeImageTitle} × ${quote.vibeEncodings}',
-            ),
-          if (quote.requests > 0)
-            Text(
-              '$model · ${params.width} × ${params.height} · ${params.effectiveSteps} ${l.lfnPaySteps} × ${quote.requests}',
-            ),
-          const SizedBox(height: 16),
-          if (quote.packageAff > 0 && quote.personalAff > 0) ...[
-            Text('${l.lfnPayPackageDebit}: ${formatLfnAff(quote.packageAff)}'),
-            Text(
-              '${l.lfnPayPersonalDebit}: ${formatLfnAff(quote.personalAff)}',
-            ),
-          ],
-          Text(
-            '${l.lfnPayEstimate}: ${formatLfnQuote(quote)}',
-            style: Theme.of(panel).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(panel, false),
-                child: Text(l.common_cancel),
-              ),
-              FilledButton(
-                key: const Key('lfn-payment-approve'),
-                onPressed: () => Navigator.pop(panel, true),
-                child: Text(l.common_confirm),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return AssetProtectionGuard.showHighAnlasCostWarning(
+      context,
+      estimate,
+      threshold,
     );
-    return accepted == true;
   };
 });
 
-PaidImageRequest bindLfnGeneration(Ref ref, LfnSession session) {
+/// One binding per generation (or explicit retry), never per account. Parallel
+/// requests share only the warning decision, not wallet snapshots or charges.
+PaidImageRequest bindLfnGeneration(
+  Ref ref,
+  LfnSession session, {
+  int batchCount = 1,
+}) {
+  Future<bool>? decision;
+  int? estimatedAnlas;
+  var reviewedAnlas = 0;
+  var remaining = batchCount;
+  Future<bool> reviewCost(
+    LfnSession _,
+    String _,
+    ImageParams request,
+    LfnTileQuote quote,
+  ) {
+    // The quote already includes all samples of one actual request. Separate
+    // Vibe encodings are cached; inline encodings are paid on every request.
+    final once = quote.encodeWithGeneration
+        ? 0
+        : AnlasCalculator.resolveVibeEncodingCost(request);
+    final total = reviewedAnlas + (quote.anlas - once) * remaining + once;
+    estimatedAnlas ??= total;
+    if (remaining <= 0 || total > estimatedAnlas!) {
+      throw const LfnException('quote_changed');
+    }
+    reviewedAnlas += quote.anlas;
+    remaining--;
+    return decision ??= AssetProtectionGuard.confirmEstimatedAnlasCost(
+      estimate: (knownCost: total, confirmationCost: total),
+      threshold: ref
+          .read(shareImageSettingsProvider)
+          .effectiveHighAnlasCostThreshold,
+      warn: ref.read(lfnHighAnlasWarningProvider),
+    );
+  }
+
   bool current() =>
       ref.mounted &&
       identical(ref.read(lfnSessionProvider), session) &&
@@ -278,7 +268,7 @@ PaidImageRequest bindLfnGeneration(Ref ref, LfnSession session) {
         session: session,
         params: params,
         cancellation: cancel,
-        approve: ref.read(lfnPaymentApprovalProvider),
+        approve: reviewCost,
         isCurrent: current,
         onVibeEncoded: (image, info, value) {
           if (notifier == null ||

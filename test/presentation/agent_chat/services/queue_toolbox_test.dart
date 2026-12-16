@@ -390,6 +390,43 @@ void main() {
     });
   });
 
+  for (final action in ['start', 'resume']) {
+    test('$action rejects a stale queue billing view', () async {
+      final (container, _, toolbox) = build([largeTask('queued')]);
+      // 替身未调用生产版的 keepAlive，指纹计算期间需保留同一个订阅实例。
+      final listener = container.listen(
+        subscriptionNotifierProvider,
+        (_, _) {},
+      );
+      addTearDown(listener.close);
+      final subscription = container.read(
+        subscriptionNotifierProvider.notifier,
+      );
+      expect(subscription.billingView.isOpus, isFalse);
+      final prepared = await execute(
+        toolbox,
+        'prepare_generation_queue_execution',
+        {'action': action},
+      );
+      expect(prepared['ok'], isTrue, reason: '$prepared');
+      (subscription as _PaidSubscription).switchToOpus();
+      expect(subscription.billingView.isOpus, isTrue);
+
+      final args = {
+        'queue_preparation_id': prepared['queue_preparation_id'],
+        'confirmed': true,
+      };
+      final tool = '${action}_generation_queue';
+      final result = await execute(toolbox, tool, args);
+      expect(result['code'], 'queue_billing_changed');
+      expect(result.containsKey('estimated_anlas'), isFalse);
+      expect(
+        (await execute(toolbox, tool, args))['code'],
+        'preparation_not_found',
+      );
+    });
+  }
+
   test('confirmation compares task content, not task instances', () async {
     final task = largeTask('queued');
     final (_, queue, toolbox) = build([task, largeTask('second')]);
@@ -613,6 +650,12 @@ class _PaidSubscription extends SubscriptionNotifier {
   @override
   SubscriptionState build() =>
       const SubscriptionState.loaded(UserSubscription(tier: 1, active: true));
+
+  void switchToOpus() {
+    state = const SubscriptionState.loaded(
+      UserSubscription(tier: 3, active: true),
+    );
+  }
 }
 
 class _FixedImagesPerRequest extends ImagesPerRequest {

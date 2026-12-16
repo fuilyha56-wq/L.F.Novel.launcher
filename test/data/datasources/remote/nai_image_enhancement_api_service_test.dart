@@ -37,6 +37,7 @@ void main() {
         any(),
         data: any(named: 'data'),
         options: any(named: 'options'),
+        cancelToken: any(named: 'cancelToken'),
         onReceiveProgress: any(named: 'onReceiveProgress'),
       ),
     ).thenThrow(StateError('stop after routing'));
@@ -50,6 +51,7 @@ void main() {
         any(),
         data: any(named: 'data'),
         options: any(named: 'options'),
+        cancelToken: any(named: 'cancelToken'),
         onReceiveProgress: any(named: 'onReceiveProgress'),
       ),
     ).called(1);
@@ -64,6 +66,7 @@ void main() {
           any(),
           data: any(named: 'data'),
           options: any(named: 'options'),
+          cancelToken: any(named: 'cancelToken'),
           onReceiveProgress: any(named: 'onReceiveProgress'),
         ),
       ).thenAnswer(
@@ -92,6 +95,7 @@ void main() {
           any(),
           data: any(named: 'data'),
           options: any(named: 'options'),
+          cancelToken: any(named: 'cancelToken'),
           onReceiveProgress: any(named: 'onReceiveProgress'),
         ),
       ).thenAnswer((invocation) async {
@@ -144,6 +148,7 @@ void main() {
             any(),
             data: any(named: 'data'),
             options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
             onReceiveProgress: any(named: 'onReceiveProgress'),
           ),
         ).thenAnswer((invocation) async {
@@ -181,6 +186,131 @@ void main() {
       },
     );
 
+    test(
+      '4× sends exactly two v2 requests with the unpacked first output',
+      () async {
+        final dio = _MockDio();
+        final source = _buildPng(width: 8, height: 12);
+        final first = _buildPng(width: 16, height: 24);
+        final last = _buildPng(width: 32, height: 48);
+        final token = CancelToken();
+        final uploads = <Uint8List>[];
+        final steps = <(int, int)>[];
+        when(
+          () => dio.post<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+            cancelToken: token,
+            onReceiveProgress: any(named: 'onReceiveProgress'),
+          ),
+        ).thenAnswer((invocation) async {
+          expect(
+            invocation.positionalArguments.first,
+            'https://image.novelai.net/ai/upscale',
+          );
+          final capture = _RequestCapture()..record(invocation);
+          expect(capture.requestJson, {
+            'image': 'image',
+            'model': 'nai-diffusion-5-curated',
+            'declared_blur_sigma': 0,
+          });
+          uploads.add(capture.parts.first.bytes);
+          return Response<dynamic>(
+            data: uploads.length == 1 ? _buildZipWithSingleImage(first) : last,
+            requestOptions: RequestOptions(path: '/ai/upscale'),
+          );
+        });
+        final result = await NAIImageEnhancementApiService(dio).upscaleImage(
+          source,
+          scale: 4,
+          cancelToken: token,
+          onPass: (current, total) => steps.add((current, total)),
+        );
+        expect(steps, [(1, 2), (2, 2)]);
+        expect(uploads, [source, first]);
+        expect(result, last);
+      },
+    );
+
+    test(
+      '4× never retries, sends corrupt data or continues after cancellation',
+      () async {
+        for (final failure in [
+          'cancel',
+          'corrupt',
+          'too large',
+          '422',
+          '402',
+        ]) {
+          final dio = _MockDio();
+          final token = CancelToken();
+          final activity = CriticalNetworkActivityCoordinator();
+          final service = NAIImageEnhancementApiService(dio, null, activity);
+          var count = 0;
+          when(
+            () => dio.post<dynamic>(
+              any(),
+              data: any(named: 'data'),
+              options: any(named: 'options'),
+              cancelToken: token,
+              onReceiveProgress: any(named: 'onReceiveProgress'),
+            ),
+          ).thenAnswer((_) async {
+            count++;
+            final request = RequestOptions(path: '/ai/upscale');
+            if (int.tryParse(failure) case final status?) {
+              throw DioException(
+                requestOptions: request,
+                type: DioExceptionType.badResponse,
+                response: Response<dynamic>(
+                  requestOptions: request,
+                  statusCode: status,
+                ),
+              );
+            }
+            if (failure == 'cancel') token.cancel();
+            final first = _buildPng(
+              width: 16,
+              height: failure == 'too large' ? 17 : 16,
+            );
+            return Response<dynamic>(
+              data: failure == 'corrupt'
+                  ? Uint8List.sublistView(first, 0, 24)
+                  : first,
+              requestOptions: request,
+            );
+          });
+          await expectLater(
+            service.upscaleImage(
+              _buildPng(width: 8, height: 8),
+              scale: 4,
+              cancelToken: token,
+            ),
+            throwsA(anything),
+          );
+          expect(count, 1, reason: failure);
+          expect(activity.isActive, isFalse);
+        }
+      },
+    );
+
+    test(
+      'rejects invalid scale or too large second input before any charge',
+      () async {
+        final dio = _MockDio();
+        final service = NAIImageEnhancementApiService(dio);
+        final source = _buildPng(width: 1024, height: 769);
+        for (final scale in [1, 3, 4]) {
+          await expectLater(
+            service.upscaleImage(source, scale: scale),
+            throwsArgumentError,
+          );
+        }
+        verifyZeroInteractions(dio);
+      },
+    );
+
     test('upscaleImage should not retry on billing errors', () async {
       final dio = _MockDio();
       final sourceImage = _buildPng(width: 48, height: 32);
@@ -191,6 +321,7 @@ void main() {
           any(),
           data: any(named: 'data'),
           options: any(named: 'options'),
+          cancelToken: any(named: 'cancelToken'),
           onReceiveProgress: any(named: 'onReceiveProgress'),
         ),
       ).thenAnswer((invocation) async {
@@ -395,6 +526,7 @@ void main() {
           any(),
           data: any(named: 'data'),
           options: any(named: 'options'),
+          cancelToken: any(named: 'cancelToken'),
           onReceiveProgress: any(named: 'onReceiveProgress'),
         ),
       ).thenAnswer((_) => response.future);
@@ -434,6 +566,7 @@ void main() {
               any(),
               data: any(named: 'data'),
               options: any(named: 'options'),
+              cancelToken: any(named: 'cancelToken'),
               onReceiveProgress: any(named: 'onReceiveProgress'),
             ),
           ).thenAnswer((_) {
@@ -770,6 +903,7 @@ Future<Map<String, _Upload>> _multipartUploadsFor(Uint8List source) async {
       any(),
       data: any(named: 'data'),
       options: any(named: 'options'),
+      cancelToken: any(named: 'cancelToken'),
       onReceiveProgress: any(named: 'onReceiveProgress'),
     ),
   ).thenAnswer(answer);
@@ -793,6 +927,7 @@ Future<Map<String, dynamic>> _legacyUpscaleBodyFor(Uint8List source) async {
       any(),
       data: any(named: 'data'),
       options: any(named: 'options'),
+      cancelToken: any(named: 'cancelToken'),
       onReceiveProgress: any(named: 'onReceiveProgress'),
     ),
   ).thenAnswer((invocation) async {

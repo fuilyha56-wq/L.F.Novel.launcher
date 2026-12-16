@@ -2,17 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:lfn_launcher/data/models/auth/saved_account.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
 import 'package:lfn_launcher/data/services/auth_provider.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/auth_mode_provider.dart';
 import 'package:lfn_launcher/presentation/widgets/auth/lfn_auth_form.dart';
 import 'package:lfn_launcher/presentation/widgets/auth/login_form_container.dart';
+import 'package:lfn_launcher/presentation/widgets/settings/lfn_account_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test_support.dart';
 
 class _Auth extends AuthNotifier {
   final accepted = <({LfnClient client, bool addOnly, bool remember})>[];
+  final switched = <SavedAccount>[];
+
+  @override
+  Future<bool> switchLfn(SavedAccount account, {bool startup = false}) async {
+    switched.add(account);
+    return true;
+  }
 
   @override
   AuthState build() => const AuthState(status: AuthStatus.unauthenticated);
@@ -25,6 +36,31 @@ class _Auth extends AuthNotifier {
   }) async {
     accepted.add((client: client, addOnly: addOnly, remember: remember));
   }
+}
+
+final _lfnAccount = SavedAccount(
+  id: 'lfn-saved',
+  email: 'LFN #42 · auth.example.invalid',
+  nickname: 'Saved LFN',
+  accountType: AccountType.lfn,
+  createdAt: DateTime(2026),
+  lfnOrigin: testSite,
+  lfnOwnerId: '42',
+);
+
+class _Accounts extends AccountManagerNotifier {
+  _Accounts(this.hasSavedLfn);
+  final bool hasSavedLfn;
+
+  @override
+  AccountManagerState build() => AccountManagerState(
+    accounts: [
+      SavedAccount(id: 'token', email: 'Other site', createdAt: DateTime(2026)),
+      if (hasSavedLfn) _lfnAccount,
+    ],
+  );
+
+  void publish() => state = AccountManagerState(accounts: [_lfnAccount]);
 }
 
 Finder _key(String id) => find.byKey(Key(id));
@@ -134,6 +170,126 @@ Future<void> _toggle(WidgetTester tester, String id) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  for (final saved in [false, true]) {
+    testWidgets(
+      'LFN entry reuses the current channel selection, saved=$saved',
+      (tester) async {
+        final auth = _Auth();
+        final accounts = _Accounts(saved);
+        final sites = <String>[];
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authNotifierProvider.overrideWith(() => auth),
+              accountManagerNotifierProvider.overrideWith(() => accounts),
+              lfnAuthClientFactoryProvider.overrideWithValue((origin) {
+                sites.add(origin);
+                return policyClient();
+              }),
+            ],
+            child: MaterialApp(
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => TextButton(
+                    key: const Key('entry'),
+                    onPressed: () => showLfnAccountEntry(context),
+                    child: Text(ref.watch(authModeProvider).name),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final scope = ProviderScope.containerOf(
+          tester.element(_key('entry')),
+          listen: false,
+        );
+        scope
+            .read(authModeNotifierProvider.notifier)
+            .switchMode(AuthMode.thirdParty);
+        await tester.pumpAndSettle();
+        await _tap(tester, 'entry');
+        expect(find.text('Other site'), findsNothing);
+        if (saved) {
+          expect(sites, isEmpty);
+          expect(_key('lfn_form'), findsNothing);
+          await _tap(tester, 'lfn-switch-lfn-saved');
+          expect(auth.switched, [_lfnAccount]);
+          expect(_key('lfn-account-entry'), findsNothing);
+          expect(sites, isEmpty);
+          await _tap(tester, 'entry');
+          await _tap(tester, 'lfn-entry-add');
+        }
+        expect(_key('auth_mode_switcher'), findsNothing);
+        expect(_key('lfn_form'), findsOneWidget);
+        expect(scope.read(authModeProvider), AuthMode.thirdParty);
+        if (LfnClient.defaultOrigin.isNotEmpty) {
+          expect(sites, [LfnClient.normalizeOrigin(LfnClient.defaultOrigin)]);
+          await _input(tester, 'lfn_username', 'draft');
+          accounts.publish();
+          await tester.pumpAndSettle();
+          expect(_editor(tester, 'lfn_username').controller.text, 'draft');
+        }
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(scope.read(authModeProvider), AuthMode.thirdParty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('LFN preset loads once, keeps drafts and permits custom sites', (
+    tester,
+  ) async {
+    final original = policyClient();
+    final custom = policyClient(
+      options(changes: {'passwordLoginEnabled': false}),
+    );
+    await _pump(tester, clients: [original, custom], container: true);
+    expect(_key('lfn_username'), findsOneWidget);
+    expect(_key('lfn_load_policy'), findsNothing);
+    if (LfnClient.defaultOrigin.isNotEmpty) {
+      expect(_key('lfn_origin'), findsNothing);
+      await _tap(tester, 'lfn_edit_origin');
+    }
+    await _input(tester, 'lfn_username', 'saved-draft');
+    await _tap(tester, 'lfn_edit_origin');
+    expect(_key('lfn_origin'), findsNothing);
+    expect(_editor(tester, 'lfn_username').controller.text, 'saved-draft');
+    await _tap(tester, 'lfn_edit_origin');
+    verify(() => original.get('/api/auth/policy')).called(1);
+    await _input(tester, 'lfn_origin', 'https://other.example.invalid');
+    expect(_key('lfn_submit'), findsNothing);
+    await _tap(tester, 'lfn_load_policy');
+    verify(() => custom.get('/api/auth/policy')).called(1);
+    expect(_key('lfn_mode_password'), findsNothing);
+    expect(_key('lfn_token'), findsOneWidget);
+    await _tap(tester, 'auth_mode_token');
+    expect(_key('token_form'), findsOneWidget);
+    expect(_key('lfn_form'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('failed LFN site lookup can retry without changing the site', (
+    tester,
+  ) async {
+    final failed = MockAuthClient();
+    when(
+      () => failed.get('/api/auth/policy'),
+    ).thenThrow(const LfnException('http_error', status: 503));
+    await _pump(tester, clients: [failed, policyClient()]);
+    expect(_key('lfn_auth_issue'), findsOneWidget);
+    expect(_key('lfn_submit'), findsNothing);
+    await _tap(tester, 'lfn_load_policy');
+    expect(_key('lfn_auth_issue'), findsNothing);
+    expect(_key('lfn_load_policy'), findsNothing);
+    expect(_key('lfn_submit'), findsOneWidget);
+  });
+
   for (final addOnly in [false, true]) {
     testWidgets(
       'only credentials have a visibility toggle; method switches re-mask, addOnly=$addOnly',
@@ -144,6 +300,9 @@ void main() {
           addOnly: addOnly,
           container: true,
         );
+        if (LfnClient.defaultOrigin.isNotEmpty) {
+          await _tap(tester, 'lfn_edit_origin');
+        }
         _plain(tester, 'lfn_origin');
         expect(_editor(tester, 'lfn_origin').keyboardType, TextInputType.url);
         await _input(tester, 'lfn_username', 'my-name');

@@ -21,6 +21,22 @@ String buildAgentSystemPromptBody({required bool webAccessEnabled}) {
     '- All edits apply immediately and are visible to the user in the UI.',
     '',
     'Image tools:',
+    '- Use browse_character_assets for character references by name or alias. '
+        'Its game and category filters apply to this catalog only.',
+    '- read_image_metadata reads stored image metadata, not a visual guess. '
+        'Supply exactly one path to a permitted file, an exact resource_ref, '
+        'or a 1-based attachment_index in the latest user message. If metadata '
+        'is missing, report that; never invent a prompt, seed or author.',
+    '- read_precise_reference_image and read_vibe_library_image inspect the '
+        'image of an existing library entry by entry_id. Use the corresponding '
+        'library list to find the ID; an entry ID is not a file path.',
+    '- Only when asked to overwrite an entry, use replace_precise_reference_image '
+        'or replace_vibe_library_image with entry_id. Choose one workspace '
+        'image_path, resource_ref or 1-based attachment_index, or omit the '
+        'source to transform the current image. Transform in order: crop '
+        '(x, y, width, height in pixels), clockwise rotate_degrees (90, 180, '
+        '270), then width and/or height. A single side preserves aspect ratio. '
+        'Replacement does not encode the new image; report encoded=false.',
     '- interrogate_image reverse-engineers a prompt from an image. '
         'For inline images use attachment_index (1-based in the latest user '
         'message); for application images use the exact resource_ref. '
@@ -97,7 +113,10 @@ String buildAgentSystemPromptBody({required bool webAccessEnabled}) {
     '- When explicitly requested, tiled_upscale enhances pixels locally in '
         'tiles and saves a new PNG without changing the source. Choose exactly '
         'one local gallery or generation history resource_ref, workspace '
-        'image_path, or 1-based attachment_index from the latest user message. '
+        'image_path, or 1-based attachment_index in inline image order. '
+        'For a clear follow-up, the previous user message’s sole attachment '
+        'can be used if no other image intervened. Otherwise ask the user to '
+        'attach the intended image with the request; do not guess an index. '
         'Set integer factor 2–6 and optional strength 0–1 (default 0.35). '
         'Do not pass generation settings or prompts. Wait for the launcher’s '
         'one-time save approval and report success only after the tool returns '

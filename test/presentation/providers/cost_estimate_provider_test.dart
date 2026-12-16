@@ -96,6 +96,15 @@ void main() {
         workflow.updateUpscaleBackend(UpscaleBackend.novelai);
 
         expect(container.read(estimatedCostProvider), equals(1));
+        workflow.updateUpscaleNovelAiScale(4);
+        expect(container.read(estimatedCostProvider), equals(3));
+        workflow.replaceSourceImage(_buildPng(width: 832, height: 1216));
+        expect(
+          container.read(estimatedCostProvider),
+          AnlasCalculator.invalidCost,
+        );
+        workflow.updateUpscaleNovelAiScale(2);
+        expect(container.read(estimatedCostProvider), equals(1));
       },
     );
 

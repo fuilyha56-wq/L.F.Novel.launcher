@@ -5,8 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/services/date_formatting_service.dart';
 import '../../../../../core/utils/localization_extension.dart';
+import 'online_gallery_filter_summary.dart';
 import '../../../../../data/models/online_gallery/danbooru_post.dart';
+import 'character_assets_controls.dart';
 import 'lfn_gallery_controls.dart';
+import 'lfn_discovery_controls.dart';
+import '../../../../providers/online_gallery_dependencies.dart'
+    show lfnGalleryAccessProvider;
 import '../../../../../data/services/gelbooru_auth_service.dart';
 import '../../../../../data/services/online_gallery/quick_tag_cloud_access.dart';
 import '../../../../adaptive/interaction_policy.dart';
@@ -176,6 +181,7 @@ class OnlineGalleryToolbarSourceControls {
           GallerySourceId.quickTagCloud:
               context.l10n.onlineGallery_sourceQuickTagCloud,
           GallerySourceId.lfn: context.l10n.lfnGallerySource,
+          GallerySourceId.characterAssets: context.l10n.characterAssetsSource,
         },
         selectedLabel: selectedLabel,
         maxLabelWidth: maxLabelWidth,
@@ -218,6 +224,7 @@ class OnlineGalleryToolbarSourceControls {
           GallerySourceId.quickTagCloud:
               context.l10n.onlineGallery_sourceQuickTagCloud,
           GallerySourceId.lfn: context.l10n.lfnGallerySource,
+          GallerySourceId.characterAssets: context.l10n.characterAssetsSource,
         },
         selectedLabel: selectedLabel,
         maxLabelWidth: maxLabelWidth,
@@ -289,7 +296,8 @@ class OnlineGalleryToolbarSourceControls {
         tooltip: context.l10n.onlineGallery_sourceGeneralOnly,
       );
     }
-    if (sourceId == GallerySourceId.aiTag) {
+    if (sourceId == GallerySourceId.aiTag ||
+        sourceId == GallerySourceId.characterAssets) {
       return sourceRatingStatus(
         icon: Icons.help_outline,
         label: context.l10n.onlineGallery_sourceUnrated,
@@ -409,6 +417,27 @@ class OnlineGalleryToolbarSourceControls {
     }
     if (activeSourceId == GallerySourceId.lfn) {
       if (state.viewMode == GalleryViewMode.search) {
+        if (state.activeLfnActivity == null) {
+          final access = ref.watch(lfnGalleryAccessProvider);
+          controls.add(
+            LfnDiscoveryControls(
+              key: ValueKey('lfn-discovery:${state.lfnScope}'),
+              filter: state.lfnFilter,
+              policy: access.policy,
+              suggestions: access.tagSuggestions,
+              total: state.currentCache.total,
+              query: _controller.searchController,
+              wrap: wrapControls,
+              refresh: bindings.commands.actions.refresh,
+              onApply: (filter, query) {
+                bindings.commands.saveScrollOffset();
+                unawaited(
+                  _galleryNotifier.applyLfnFilter(filter, query: query),
+                );
+              },
+            ),
+          );
+        }
         controls.add(
           LfnActivityControls(
             state: state,
@@ -419,6 +448,26 @@ class OnlineGalleryToolbarSourceControls {
       } else if (state.viewMode == GalleryViewMode.favorites) {
         controls.add(Text(context.l10n.lfnGalleryLocal));
       }
+    } else if (activeSourceId == GallerySourceId.characterAssets) {
+      controls.add(
+        CharacterAssetsControls(
+          filter: state.characterAssetsFilter,
+          wrap: wrapControls,
+          onChanged: (filter) {
+            bindings.commands.saveScrollOffset();
+            final controller = state.viewMode == GalleryViewMode.favorites
+                ? _controller.favoriteSearchController
+                : _controller.searchController;
+            unawaited(
+              _galleryNotifier.setCharacterAssetsFilter(
+                filter,
+                draftQuery: controller.text,
+              ),
+            );
+          },
+          onRetry: bindings.commands.actions.refresh,
+        ),
+      );
     } else if (activeSourceId == GallerySourceId.quickTagCloud) {
       controls.add(
         QuickTagCloudToolbar(
@@ -484,6 +533,15 @@ class OnlineGalleryToolbarSourceControls {
       }
     }
 
+    if (activeSourceId != GallerySourceId.lfn) {
+      controls.add(
+        OnlineGalleryFilterSummary(
+          gallery: state,
+          wrap: wrapControls,
+          saveScroll: bindings.commands.saveScrollOffset,
+        ),
+      );
+    }
     if (wrapControls) {
       return Wrap(
         spacing: 8,

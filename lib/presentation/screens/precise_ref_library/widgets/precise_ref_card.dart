@@ -10,8 +10,8 @@ import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../../core/extensions/precise_ref_type_extensions.dart';
 import '../../../../data/models/precise_ref/precise_ref_library_entry.dart';
-import '../../../../data/services/precise_ref_library_storage_service.dart';
 import '../../../adaptive/interaction_policy.dart';
+import '../../../providers/precise_ref_library_provider.dart';
 import '../../../widgets/app_branch_visibility.dart';
 import '../../../widgets/common/card_action_buttons.dart';
 import '../../../widgets/common/image_card_actions.dart';
@@ -57,11 +57,7 @@ class PreciseRefCard extends ConsumerStatefulWidget {
 }
 
 class _PreciseRefCardState extends ConsumerState<PreciseRefCard> {
-  Uint8List? _thumbnail;
-  bool _thumbnailRequested = false;
   bool _hovering = false;
-  bool _isBranchVisible = true;
-  Future<Uint8List?>? _hoverImageFuture;
   final ImageHoverPreviewController _hoverController =
       ImageHoverPreviewController();
   final LayerLink _layerLink = LayerLink();
@@ -69,11 +65,7 @@ class _PreciseRefCardState extends ConsumerState<PreciseRefCard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final wasVisible = _isBranchVisible;
-    _isBranchVisible = AppBranchVisibility.of(context);
-    if (_isBranchVisible && !wasVisible && _thumbnail == null) {
-      _thumbnailRequested = false;
-    }
+    if (!AppBranchVisibility.of(context)) _hoverController.dismiss();
   }
 
   @override
@@ -82,9 +74,6 @@ class _PreciseRefCardState extends ConsumerState<PreciseRefCard> {
     if (widget.isSelectionMode) _hoverController.dismiss();
     if (oldWidget.entry.id != widget.entry.id) {
       _hoverController.dismissFor(oldWidget.entry.id);
-      _thumbnail = null;
-      _thumbnailRequested = false;
-      _hoverImageFuture = null;
       _hovering = false;
     }
   }
@@ -93,34 +82,6 @@ class _PreciseRefCardState extends ConsumerState<PreciseRefCard> {
   void dispose() {
     _hoverController.dispose();
     super.dispose();
-  }
-
-  void _loadThumbnailIfNeeded() {
-    if (_thumbnailRequested) return;
-    _thumbnailRequested = true;
-    final id = widget.entry.id;
-    final storage = ref.read(preciseRefLibraryStorageServiceProvider);
-    // 内存缓存同步命中时直接赋值，让卡片重建后的首帧就有图
-    final cached = storage.peekDisplayThumbnail(id);
-    if (cached != null && cached.isNotEmpty) {
-      _thumbnail = cached;
-      return;
-    }
-    storage
-        .getDisplayThumbnail(
-          id,
-          isCancelled: () =>
-              !mounted || widget.entry.id != id || !_isBranchVisible,
-        )
-        .then((bytes) {
-          if (!mounted || widget.entry.id != id) return;
-          if (_isBranchVisible) {
-            setState(() => _thumbnail = bytes);
-          } else {
-            // IndexedStack 会保留隐藏分支；只缓存结果，不把隐藏卡片标脏。
-            _thumbnail = bytes;
-          }
-        });
   }
 
   String _typeDisplayName(BuildContext context) {
@@ -151,27 +112,26 @@ class _PreciseRefCardState extends ConsumerState<PreciseRefCard> {
       layerLink: _layerLink,
       targetRect: targetRect,
       previewSize: previewSize,
-      // 滚动时卡片不断从静止的指针下经过，读原图必须等预览真正弹出
-      onIntent: _loadHoverImage,
-      onDismissIntent: _releaseHoverImage,
-      builder: (_) => PreciseRefHoverPreview(
-        entry: widget.entry,
-        imageFuture: _hoverImageFuture!,
-        fallbackImage: _thumbnail,
-        maxWidth: previewSize.width,
-        maxHeight: previewSize.height,
+      // 仅在浮层弹出后读取原图，替换时用新 Future 隔离旧快照。
+      builder: (_) => Consumer(
+        builder: (_, ref, _) {
+          final id = widget.entry.id;
+          final image = ref.watch(preciseRefLibraryHoverImageProvider(id));
+          return PreciseRefHoverPreview(
+            key: ObjectKey(image),
+            entry: widget.entry,
+            imageFuture: image,
+            fallbackImage: ref
+                .watch(preciseRefLibraryThumbnailProvider(id))
+                .unwrapPrevious()
+                .value,
+            maxWidth: previewSize.width,
+            maxHeight: previewSize.height,
+          );
+        },
       ),
     );
   }
-
-  void _loadHoverImage() {
-    _hoverImageFuture ??= ref
-        .read(preciseRefLibraryStorageServiceProvider)
-        .readImageBytes(widget.entry.id);
-  }
-
-  // 原图只服务于预览，关闭后不再随卡片常驻
-  void _releaseHoverImage() => _hoverImageFuture = null;
 
   void _onHoverExit(PointerEvent event) {
     setState(() => _hovering = false);
@@ -179,15 +139,27 @@ class _PreciseRefCardState extends ConsumerState<PreciseRefCard> {
   }
 
   @override
-  Widget build(BuildContext context) => ImageCardActionRegion(
-    resourceId: widget.entry.id,
-    actions: _buildActions(),
-    onMenuOpened: () => _hoverController.dismiss(),
-    builder: _buildCard,
-  );
+  Widget build(BuildContext context) {
+    final id = widget.entry.id;
+    final thumbnail = AppBranchVisibility.of(context)
+        ? ref
+              .watch(preciseRefLibraryThumbnailProvider(id))
+              .unwrapPrevious()
+              .value
+        : null;
+    return ImageCardActionRegion(
+      resourceId: id,
+      actions: _buildActions(),
+      onMenuOpened: () => _hoverController.dismiss(),
+      builder: (context, actions) => _buildCard(context, actions, thumbnail),
+    );
+  }
 
-  Widget _buildCard(BuildContext context, List<ImageCardAction> actions) {
-    _loadThumbnailIfNeeded();
+  Widget _buildCard(
+    BuildContext context,
+    List<ImageCardAction> actions,
+    Uint8List? thumbnail,
+  ) {
     final theme = Theme.of(context);
     final isTouch = context.interactionPolicy.usesTouchActionMenu;
 
@@ -217,7 +189,7 @@ class _PreciseRefCardState extends ConsumerState<PreciseRefCard> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _buildThumbnail(theme),
+                _buildThumbnail(thumbnail),
                 _buildInfoOverlay(theme),
                 if (isTouch || !_hovering) _buildTypeBadge(),
                 if (widget.isSelectionMode)
@@ -265,13 +237,9 @@ class _PreciseRefCardState extends ConsumerState<PreciseRefCard> {
     );
   }
 
-  Widget _buildThumbnail(ThemeData theme) {
-    if (_thumbnail != null) {
-      return Image.memory(
-        _thumbnail!,
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-      );
+  Widget _buildThumbnail(Uint8List? thumbnail) {
+    if (thumbnail != null) {
+      return Image.memory(thumbnail, fit: BoxFit.cover);
     }
     return const ColoredBox(
       color: ImageViewportSurface.background,

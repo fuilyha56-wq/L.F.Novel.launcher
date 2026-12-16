@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/autocomplete/autocomplete_settings.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
 import 'package:lfn_launcher/data/models/tag_library/tag_library_category.dart';
 import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
@@ -36,6 +37,10 @@ void main() {
   testWidgets(
     '320px 3x text SafeArea and IME keep search, selection and confirm reachable',
     (tester) async {
+      PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+        TargetPlatform.android,
+      );
+      addTearDown(() => PlatformCapabilities.debugOverride = null);
       await _setCompactImeViewport(tester);
       TagLibraryEntry? result;
 
@@ -64,6 +69,7 @@ void main() {
       final panelRect = tester.getRect(panel);
       expect(panelRect.top, greaterThanOrEqualTo(24));
       expect(panelRect.bottom, lessThanOrEqualTo(500));
+      expect(tester.testTextInput.isVisible, isFalse);
 
       await tester.enterText(find.byType(TextField), '目标标签');
       await tester.pump();

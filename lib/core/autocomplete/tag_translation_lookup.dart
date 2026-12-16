@@ -360,11 +360,18 @@ class TagTranslationLookup extends ChangeNotifier {
 
   Future<bool> hasTranslation(String tag) async => await translate(tag) != null;
 
+  /// Offsets refer to the exact input supplied, not the normalized dictionary key.
+  static Iterable<({int start, int end, String label})> tagRanges(
+    String text,
+  ) => _TranslatableTagSlice.scan(text).map(
+    (slice) => (start: slice.start, end: slice.end, label: slice.rawPayload),
+  );
+
   /// Raw labels, without weights, grouping syntax or opaque library references.
   static List<String> extractTagPayloads(String source) =>
-      _TranslatableTagSlice.scan(source)
-          .map((slice) => slice.rawPayload)
-          .toList(growable: false);
+      _TranslatableTagSlice.scan(
+        source,
+      ).map((slice) => slice.rawPayload).toList(growable: false);
 
   /// Extracts normalized dictionary keys from prompt-like tag text.
   ///
@@ -507,9 +514,7 @@ class _TranslatableTagSlice {
   String get lookupKey =>
       TagNormalizer.normalize(rawPayload.replaceAll(r'\_', '_'));
 
-  static final RegExp _weightPrefix = RegExp(
-    r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)::',
-  );
+  static final RegExp _weightPrefix = RegExp(r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)::');
   static final RegExp _placeholder = RegExp(
     '${PromptLiteralMask.tokenStart}+[0-9]+${PromptLiteralMask.tokenEnd}',
   );

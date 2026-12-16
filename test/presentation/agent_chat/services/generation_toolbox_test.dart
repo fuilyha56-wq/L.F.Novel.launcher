@@ -23,6 +23,7 @@ import 'package:lfn_launcher/data/models/image/image_params.dart'
 import 'package:lfn_launcher/data/models/queue/replication_task.dart';
 import 'package:lfn_launcher/data/models/queue/replication_task_generation_snapshot.dart';
 import 'package:lfn_launcher/data/models/user/user_subscription.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/defined_agent_tool.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/execution_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/generation_queue_task_service.dart';
@@ -41,6 +42,7 @@ import 'package:lfn_launcher/presentation/providers/subscription_provider.dart';
 import 'package:lfn_launcher/core/storage/replication_queue_blob_store_provider.dart';
 
 import '../../../helpers/memory_queue_blob_store.dart';
+import '../../../helpers/stale_opus_subscription.dart';
 
 final _refProvider = Provider<Ref>((ref) => ref);
 
@@ -67,6 +69,9 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             imageGenerationNotifierProvider.overrideWith(() => fake),
+            subscriptionNotifierProvider.overrideWith(
+              () => StaleOpusSubscription(StaleOpusRefreshOutcome.stillFresh),
+            ),
             generationParamsNotifierProvider.overrideWith(
               _TestGenerationParamsNotifier.new,
             ),
@@ -111,6 +116,134 @@ void main() {
       },
     );
   }
+
+  group('submission billing', () {
+    const request = ImageParams(
+      prompt: 'quota',
+      model: ImageModels.animeDiffusionV5Full,
+      width: 832,
+      height: 1216,
+      steps: 28,
+    );
+    late _SubmissionBilling billing;
+    late _FakeImageGenerationNotifier fake;
+    late GenerationPreparationRuntime runtime;
+    late GenerationToolbox toolbox;
+
+    setUp(() {
+      billing = _SubmissionBilling();
+      fake = _FakeImageGenerationNotifier();
+      final container = ProviderContainer(
+        overrides: [
+          subscriptionNotifierProvider.overrideWith(() => billing),
+          imageGenerationNotifierProvider.overrideWith(() => fake),
+          replicationQueueNotifierProvider.overrideWith(
+            _TestReplicationQueueNotifier.new,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      runtime = GenerationPreparationRuntime();
+      toolbox = GenerationToolbox(_makeRef(container), runtime: runtime);
+    });
+
+    GenerationPreparation prepare({
+      GenerationPreparationKind kind = GenerationPreparationKind.generate,
+      bool paid = false,
+    }) => runtime.add(
+      GenerationPreparation(
+        kind: kind,
+        baseParams: request,
+        params: request,
+        count: kind == GenerationPreparationKind.queue ? 3 : 1,
+        batchSize: 1,
+        autoStart: false,
+        estimatedAnlas: paid ? 10 : 0,
+        billing: paid ? _SubmissionBilling.paid : _SubmissionBilling.free,
+        arguments: const {'prompt': 'quota'},
+      ),
+    );
+
+    Future<Map<String, dynamic>> submit(
+      GenerationPreparation prepared, {
+      bool confirmed = false,
+    }) async => _json(
+      await toolbox
+          .tools()
+          .firstWhere((t) => t.name == 'submit_generation')
+          .execute('submit', {
+            'preparation_id': prepared.id,
+            if (confirmed) 'confirmed': true,
+          }),
+    );
+
+    for (final kind in GenerationPreparationKind.values) {
+      test('${kind.name} rejects a stale free quote before dispatch', () async {
+        final prepared = prepare(kind: kind);
+        billing.view = _SubmissionBilling.paid;
+        final result = await submit(prepared);
+        expect(result['code'], 'confirmation_required');
+        expect(result['estimated_anlas'], greaterThan(0));
+        final retry = await submit(prepared, confirmed: true);
+        expect(retry['code'], 'generation_cost_changed');
+        expect(prepared.status, GenerationPreparationStatus.prepared);
+        expect(fake.generateCalls, 0);
+      });
+    }
+
+    test('a now-free request no longer needs a paid confirmation', () async {
+      expect((await submit(prepare(paid: true)))['ok'], isTrue);
+      expect(fake.generateCalls, 1);
+    });
+
+    test('a cancellation during the billing refresh wins', () async {
+      final prepared = prepare();
+      billing.onCheck = () => runtime.cancel(prepared.id);
+      expect((await submit(prepared))['code'], 'preparation_not_active');
+      expect(prepared.status, GenerationPreparationStatus.cancelled);
+      expect(fake.generateCalls, 0);
+    });
+
+    test('a price increase while waiting prevents generation', () async {
+      var checks = 0;
+      billing.onCheck = () {
+        if (++checks == 2) billing.view = _SubmissionBilling.paid;
+      };
+      expect((await submit(prepare()))['code'], 'generation_cost_changed');
+      expect(fake.generateCalls, 0);
+    });
+  });
+
+  test('same-price LFN login change invalidates a preparation', () async {
+    var epoch = 1;
+    final fake = _FakeImageGenerationNotifier();
+    final container = _savePathContainer(
+      overrides: [
+        lfnSessionProvider.overrideWith((_) => _BillingSession(epoch)),
+        imageGenerationNotifierProvider.overrideWith(() => fake),
+      ],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(lfnSessionProvider)?.epoch, 1);
+    final tools = GenerationToolbox(_makeRef(container)).tools();
+    final prepared = _json(
+      await tools.firstWhere((t) => t.name == 'prepare_generation').execute(
+        'prepare',
+        const {'operation': 'generate', 'prompt': 'flowers'},
+      ),
+    );
+    expect(prepared['ok'], isTrue, reason: '$prepared');
+    epoch++;
+    expect(container.refresh(lfnSessionProvider)?.epoch, 2);
+    final result = await tools
+        .firstWhere((t) => t.name == 'submit_generation')
+        .execute('submit', {
+          'preparation_id': prepared['preparation_id'],
+          'confirmed': true,
+        });
+    expect(_json(result)['code'], 'generation_account_changed');
+    expect(fake.generateCalls, 0);
+  });
 
   test('registers image generation tools', () {
     final container = ProviderContainer();
@@ -694,7 +827,10 @@ void main() {
       );
       expect(event.error, 'StateError');
       expect(event.stackTrace.toString(), 'original enqueue stack');
-      expect('${event.message} ${event.error}', isNot(contains('must not leak')));
+      expect(
+        '${event.message} ${event.error}',
+        isNot(contains('must not leak')),
+      );
     },
   );
 
@@ -981,80 +1117,77 @@ void main() {
   );
 
   for (final route in ['submit_generation', 'generate_image']) {
-    test(
-      '$route sends the prompt text resolved during preparation',
-      () async {
-        final fake = _FakeImageGenerationNotifier();
-        final container = ProviderContainer(
-          overrides: [
-            imageGenerationNotifierProvider.overrideWith(() => fake),
-            generationParamsNotifierProvider.overrideWith(
-              _TestGenerationParamsNotifier.new,
-            ),
-            characterPromptNotifierProvider.overrideWith(
-              _TestCharacterPromptNotifier.new,
-            ),
-            subscriptionNotifierProvider.overrideWith(
-              _TestSubscriptionNotifier.new,
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
-        final positive = AgentChatResourceReference(
-          kind: AgentChatResourceKind.tagLibraryEntry,
-          source: 'tag_library',
-          resourceId: 'blue-hair',
-        );
-        final negative = AgentChatResourceReference(
-          kind: AgentChatResourceKind.tagLibraryEntry,
-          source: 'tag_library',
-          resourceId: 'bad-anatomy',
-        );
-        final tools = GenerationToolbox(
+    test('$route sends the prompt text resolved during preparation', () async {
+      final fake = _FakeImageGenerationNotifier();
+      final container = ProviderContainer(
+        overrides: [
+          imageGenerationNotifierProvider.overrideWith(() => fake),
+          generationParamsNotifierProvider.overrideWith(
+            _TestGenerationParamsNotifier.new,
+          ),
+          characterPromptNotifierProvider.overrideWith(
+            _TestCharacterPromptNotifier.new,
+          ),
+          subscriptionNotifierProvider.overrideWith(
+            _TestSubscriptionNotifier.new,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final positive = AgentChatResourceReference(
+        kind: AgentChatResourceKind.tagLibraryEntry,
+        source: 'tag_library',
+        resourceId: 'blue-hair',
+      );
+      final negative = AgentChatResourceReference(
+        kind: AgentChatResourceKind.tagLibraryEntry,
+        source: 'tag_library',
+        resourceId: 'bad-anatomy',
+      );
+      final tools = GenerationToolbox(
+        _makeRef(container),
+        resourceResolver: _TestResourceResolver(
           _makeRef(container),
-          resourceResolver: _TestResourceResolver(
-            _makeRef(container),
-            textByResourceId: const {
-              'blue-hair': 'blue hair',
-              'bad-anatomy': 'bad anatomy',
-            },
-          ),
-        ).tools();
-        final prepareTool = route == 'generate_image'
-            ? 'generate_image'
-            : 'prepare_generation';
-        final prepared = _json(
-          await tools.firstWhere((tool) => tool.name == prepareTool).execute(
-            'prepare-$route-refs',
-            {
-              if (route == 'submit_generation') 'operation': 'generate',
-              'prompt': '1girl',
-              'negative_prompt': 'lowres',
-              'prompt_refs': [
-                AgentChatResourceReferenceCodec.encodeJsonMap(positive),
-              ],
-              'negative_prompt_refs': [
-                AgentChatResourceReferenceCodec.encodeJsonMap(negative),
-              ],
-            },
-          ),
-        );
-        expect(prepared['parameters']['prompt'], '1girl, blue hair');
+          textByResourceId: const {
+            'blue-hair': 'blue hair',
+            'bad-anatomy': 'bad anatomy',
+          },
+        ),
+      ).tools();
+      final prepareTool = route == 'generate_image'
+          ? 'generate_image'
+          : 'prepare_generation';
+      final prepared = _json(
+        await tools.firstWhere((tool) => tool.name == prepareTool).execute(
+          'prepare-$route-refs',
+          {
+            if (route == 'submit_generation') 'operation': 'generate',
+            'prompt': '1girl',
+            'negative_prompt': 'lowres',
+            'prompt_refs': [
+              AgentChatResourceReferenceCodec.encodeJsonMap(positive),
+            ],
+            'negative_prompt_refs': [
+              AgentChatResourceReferenceCodec.encodeJsonMap(negative),
+            ],
+          },
+        ),
+      );
+      expect(prepared['parameters']['prompt'], '1girl, blue hair');
 
-        final submitted = await tools
-            .firstWhere((tool) => tool.name == route)
-            .execute('submit-$route-refs', {
-              'preparation_id': prepared['preparation_id'],
-              'confirmed': true,
-            });
+      final submitted = await tools
+          .firstWhere((tool) => tool.name == route)
+          .execute('submit-$route-refs', {
+            'preparation_id': prepared['preparation_id'],
+            'confirmed': true,
+          });
 
-        expect(submitted.isError, isFalse);
-        expect(fake.generateCalls, 1);
-        expect(fake.params?.prompt, '1girl, blue hair');
-        expect(fake.params?.negativePrompt, 'lowres, bad anatomy');
-        expect(fake.bypassRandomPrompt, isTrue);
-      },
-    );
+      expect(submitted.isError, isFalse);
+      expect(fake.generateCalls, 1);
+      expect(fake.params?.prompt, '1girl, blue hair');
+      expect(fake.params?.negativePrompt, 'lowres, bad anatomy');
+      expect(fake.bypassRandomPrompt, isTrue);
+    });
   }
 
   test(
@@ -1108,23 +1241,24 @@ void main() {
     },
   );
 
-  for (final scenario in <(String, ImageGenerationState, GenerationOutcome, String)>[
-    (
-      'busy after an earlier failure',
-      const ImageGenerationState(
-        status: GenerationStatus.error,
-        errorMessage: 'earlier failure',
-      ),
-      const GenerationBusy(),
-      'generation_page_busy',
-    ),
-    (
-      'login required after an earlier cancellation',
-      const ImageGenerationState(status: GenerationStatus.cancelled),
-      const GenerationAuthRequired(),
-      'generation_not_started',
-    ),
-  ]) {
+  for (final scenario
+      in <(String, ImageGenerationState, GenerationOutcome, String)>[
+        (
+          'busy after an earlier failure',
+          const ImageGenerationState(
+            status: GenerationStatus.error,
+            errorMessage: 'earlier failure',
+          ),
+          const GenerationBusy(),
+          'generation_page_busy',
+        ),
+        (
+          'login required after an earlier cancellation',
+          const ImageGenerationState(status: GenerationStatus.cancelled),
+          const GenerationAuthRequired(),
+          'generation_not_started',
+        ),
+      ]) {
     test('submission reports its own outcome, not the state left by an '
         'earlier generation: ${scenario.$1}', () async {
       final fake = _FakeImageGenerationNotifier()
@@ -2044,6 +2178,36 @@ void main() {
     expect(image.containsKey('save_error'), isFalse);
   });
 
+  test(
+    'export and report stay with the completed batch after replacement',
+    () async {
+      final workspace = await Directory.systemTemp.createTemp('batch-owner-');
+      addTearDown(() => workspace.delete(recursive: true));
+      final original = File('${workspace.path}/first.png');
+      await original.writeAsBytes(
+        image_lib.encodePng(image_lib.Image(width: 1, height: 1)),
+      );
+      final fake = _FakeImageGenerationNotifier(original.path)
+        ..replaceAfterCompletion = true;
+      final container = _savePathContainer(
+        overrides: [imageGenerationNotifierProvider.overrideWith(() => fake)],
+      );
+      addTearDown(container.dispose);
+
+      final image = await _submitWithSavePath(container, workspace);
+      final reference = AgentChatResourceReferenceCodec.decodeJsonMap(
+        image['resource_ref'] as Map<String, dynamic>,
+      );
+      expect(reference.resourceId, 'generated-1');
+      expect(image['path'], 'first.png');
+      expect(image['size'], '1x1');
+      final saved = await File(image['saved_path'] as String).readAsBytes();
+      expect(image_lib.decodePng(saved)!.width, 1);
+      final current = container.read(imageGenerationNotifierProvider);
+      expect(current.currentImages.single.id, 'later');
+    },
+  );
+
   test('a failed save_path write never fails the generation', () async {
     final workspace = await Directory.systemTemp.createTemp(
       'generation-save-path-conflict-',
@@ -2379,6 +2543,7 @@ class _FakeImageGenerationNotifier extends ImageGenerationNotifier {
   _FakeImageGenerationNotifier([this.savedPath = 'saved.png']);
 
   final String savedPath;
+  bool replaceAfterCompletion = false;
   GenerationOutcome? unstartedOutcome;
   ImageGenerationState initial = const ImageGenerationState();
   int generateCalls = 0;
@@ -2406,6 +2571,7 @@ class _FakeImageGenerationNotifier extends ImageGenerationNotifier {
     this.focusedOverride = focusedOverride;
     this.bypassRandomPrompt = bypassRandomPrompt;
     if (unstartedOutcome case final outcome?) return outcome;
+    state = const ImageGenerationState(status: GenerationStatus.generating);
     state = ImageGenerationState(
       status: GenerationStatus.completed,
       currentImages: [
@@ -2416,10 +2582,30 @@ class _FakeImageGenerationNotifier extends ImageGenerationNotifier {
           ),
           width: 1,
           height: 1,
-          filePath: savedPath,
+          filePath: replaceAfterCompletion ? null : savedPath,
         ),
       ],
     );
+    if (replaceAfterCompletion) {
+      // 自动保存已补齐历史路径，但生成器还在收尾时下一批已占用页面。
+      final saved = state.currentImages.single.copyWithFilePath(savedPath);
+      state = ImageGenerationState(
+        status: GenerationStatus.generating,
+        history: [saved],
+      );
+      state = state.copyWith(
+        status: GenerationStatus.completed,
+        currentImages: [
+          GeneratedImage(
+            id: 'later',
+            bytes: image_lib.encodePng(image_lib.Image(width: 2, height: 2)),
+            width: 2,
+            height: 2,
+            filePath: 'later.png',
+          ),
+        ],
+      );
+    }
     return const GenerationRunCompleted();
   }
 }
@@ -2431,6 +2617,41 @@ class _TestFixedTagsNotifier extends FixedTagsNotifier {
 
   @override
   FixedTagsState build() => FixedTagsState(entries: [entry]);
+}
+
+class _BillingSession extends Fake implements LfnSession {
+  _BillingSession(this.epoch);
+
+  @override
+  final int epoch;
+  @override
+  String get accountId => 'billing-test';
+  @override
+  String get ownerId => 'test';
+  @override
+  String get origin => 'https://images.invalid';
+  @override
+  bool get isCurrent => true;
+}
+
+class _SubmissionBilling extends _TestSubscriptionNotifier {
+  static const free = SubscriptionBillingView(
+    isOpus: true,
+    opusQuotaExhausted: false,
+  );
+  static const paid = SubscriptionBillingView(
+    isOpus: true,
+    opusQuotaExhausted: true,
+  );
+
+  SubscriptionBillingView view = free;
+  void Function()? onCheck;
+
+  @override
+  Future<SubscriptionBillingView> freshBillingView() async {
+    onCheck?.call();
+    return view;
+  }
 }
 
 class _TestSubscriptionNotifier extends SubscriptionNotifier {

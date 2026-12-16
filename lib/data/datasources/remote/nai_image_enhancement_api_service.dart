@@ -9,7 +9,9 @@ import '../../../core/network/browser_multipart_body.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/critical_network_activity.dart';
 import '../../../core/network/js_compatible_json.dart';
+import '../../../core/network/nai_api_endpoint.dart';
 import '../../../core/network/nai_api_endpoint_service.dart';
+import '../../../core/services/anlas_calculator.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/decoded_image_size.dart';
 import '../../../core/utils/exif_orientation.dart';
@@ -52,76 +54,138 @@ class NAIImageEnhancementApiService {
   static const String _upscaleModel = ImageModels.animeDiffusionV5Curated;
   static const int _upscaleDeclaredBlurSigma = 0;
 
-  /// 调用 NovelAI `/ai/upscale` 端点进行超分辨率放大。
-  ///
-  /// V5 上线后接口换代：图片与 `{image, model, declared_blur_sigma}` 请求
-  /// 描述通过 multipart 发往图像生成域。仅当服务端明确不认新格式
-  /// （400/404/405/422）时回退旧版 `{image, width, height, scale}` 发主 API；
-  /// 计费类与服务器错误（401/402/429/5xx）不回退，避免重复扣费。
+  /// V5 的一次 `/ai/upscale` 只做 2×，不接受倍率字段。4× 需要把
+  /// 第一轮解包后的图片原样再传一次；只有最终结果交给调用方。
   Future<Uint8List> upscaleImage(
     Uint8List image, {
     int scale = 2,
     void Function(int, int)? onProgress,
+    void Function(int current, int total)? onPass,
+    CancelToken? cancelToken,
   }) async {
-    final upload = await ExifOrientation.bakeToPngAsync(
+    final endpoint = _endpointService.current;
+    if (scale != 2 && scale != 4) {
+      throw ArgumentError.value(scale, 'scale', 'Expected 2 or 4');
+    }
+    if (scale == 4 && !endpoint.isOfficial) {
+      throw UnsupportedError('4× requires the official NovelAI endpoint');
+    }
+    void checkActive() {
+      if (cancelToken?.cancelError case final error?) throw error;
+      if (endpoint != _endpointService.current) {
+        throw StateError('Upscale account endpoint changed');
+      }
+    }
+
+    checkActive();
+    var upload = await ExifOrientation.bakeToPngAsync(
       LfnGenerationInput.snapshot(image),
     );
+    final (width, height) = await _readImageSize(upload);
+    final limit = AnlasCalculator.novelAiUpscaleInputLimit(scale);
+    if (width > limit ~/ height) {
+      throw ArgumentError('Upscale input exceeds $limit pixels at $scale×');
+    }
+    checkActive();
     final activity = _networkActivity.acquire(
       CriticalNetworkActivityType.cloudUpscale,
     );
     try {
-      final body = _buildImageToolMultipart(upload, <String, dynamic>{
-        'image': 'image',
-        'model': _upscaleModel,
-        'declared_blur_sigma': _upscaleDeclaredBlurSigma,
-      });
-
-      final response = await _dio.post(
-        _endpointService.imageUrl(ApiConstants.upscaleEndpoint),
-        data: body.bytes,
-        options: Options(
-          responseType: ResponseType.bytes,
-          contentType: body.contentType,
-        ),
-        onReceiveProgress: onProgress,
-      );
-
-      return await _extractUpscaleResult(response.data as Uint8List);
-    } on DioException catch (e) {
-      final status = e.response?.statusCode;
-      const legacyFallbackStatuses = {400, 404, 405, 422};
-      if (status == null || !legacyFallbackStatuses.contains(status)) {
-        AppLogger.w('Upscale image failed: ${e.message}', 'NAIEnhancement');
-        throw Exception('图像放大失败: ${_mapDioError(e)}');
+      final passes = scale == 4 ? 2 : 1;
+      for (var pass = 1; pass <= passes; pass++) {
+        checkActive();
+        onPass?.call(pass, passes);
+        checkActive();
+        final result = await _upscalePass(
+          upload,
+          endpoint: endpoint,
+          allowLegacy: scale == 2,
+          onProgress: onProgress,
+          cancelToken: cancelToken,
+        );
+        checkActive();
+        if (pass == passes) {
+          await _readImageSize(result);
+          checkActive();
+          return result;
+        }
+        // 不信任 ZIP 文件名或图片头；损坏、未放大或超过原报价的结果不再扣费。
+        upload = LfnGenerationInput.snapshot(result);
+        final size = DecodedImageSize.readDeclaredSize(upload);
+        if (size == null ||
+            size.$1 <= width ||
+            size.$2 <= height ||
+            size.$1 > width * height * 4 ~/ size.$2 ||
+            await DecodedImageSize.decode(upload) != size) {
+          throw const FormatException('Invalid intermediate upscale image');
+        }
       }
-      AppLogger.w(
-        'Upscale v2 rejected with $status, falling back to legacy format',
-        'NAIEnhancement',
-      );
-      // 不 await 时 finally 会在回退请求完成前释放租约
-      return await _upscaleImageLegacy(
-        upload,
-        scale: scale,
-        onProgress: onProgress,
-      );
+      throw StateError('Missing upscale result');
     } finally {
       activity.release();
     }
   }
 
+  Future<Uint8List> _upscalePass(
+    Uint8List upload, {
+    required NaiApiEndpointConfig endpoint,
+    required bool allowLegacy,
+    required void Function(int, int)? onProgress,
+    required CancelToken? cancelToken,
+  }) async {
+    final body = _buildImageToolMultipart(upload, <String, dynamic>{
+      'image': 'image',
+      'model': _upscaleModel,
+      'declared_blur_sigma': _upscaleDeclaredBlurSigma,
+    });
+    try {
+      final response = await _dio.post(
+        endpoint.imageUrl(ApiConstants.upscaleEndpoint),
+        data: body.bytes,
+        options: Options(
+          responseType: ResponseType.bytes,
+          contentType: body.contentType,
+        ),
+        cancelToken: cancelToken,
+        onReceiveProgress: onProgress,
+      );
+      return await _extractUpscaleResult(response.data as Uint8List);
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      final status = e.response?.statusCode;
+      const legacyFallbackStatuses = {400, 404, 405, 422};
+      // 仅保留旧 2× 请求的格式兼容；4× 绝不回退或重跑已完成的步骤。
+      if (!allowLegacy || !legacyFallbackStatuses.contains(status)) {
+        AppLogger.w('Upscale image failed: ${e.message}', 'NAIEnhancement');
+        throw Exception('图像放大失败: ${_mapDioError(e)}');
+      }
+      return _upscaleImageLegacy(
+        upload,
+        endpoint: endpoint,
+        cancelToken: cancelToken,
+        onProgress: onProgress,
+      );
+    }
+  }
+
   Future<Uint8List> _upscaleImageLegacy(
     Uint8List image, {
-    required int scale,
+    required NaiApiEndpointConfig endpoint,
+    required CancelToken? cancelToken,
     void Function(int, int)? onProgress,
   }) async {
     try {
       final (width, height) = await _readImageSize(image);
-
+      if (cancelToken?.cancelError case final error?) throw error;
+      if (endpoint != _endpointService.current) {
+        throw StateError('Upscale account endpoint changed');
+      }
       final response = await _dio.post(
-        _endpointService.mainUrl(ApiConstants.upscaleEndpoint),
+        endpoint.mainUrl(ApiConstants.upscaleEndpoint),
+        cancelToken: cancelToken,
         data: {
           'image': base64Encode(image),
-          'scale': scale,
+          'scale': 2,
           'width': width,
           'height': height,
         },

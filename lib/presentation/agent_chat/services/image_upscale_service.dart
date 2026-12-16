@@ -198,7 +198,10 @@ final class ImageUpscaleService {
       );
     }
     final rawScale = args['scale'];
-    if (rawScale == null) return ok(page.copyWith(backend: backend));
+    // Agent/MCP 的报价和协议都是单次 2×，不继承生成页的两次扣费选择。
+    if (rawScale == null) {
+      return ok(page.copyWith(backend: backend, novelAiScale: 2));
+    }
     if (backend == UpscaleBackend.novelai) {
       return err(
         agentToolError(
@@ -379,6 +382,10 @@ final class ImageUpscaleService {
       ImageUpscaleFailure.sourceDecodeFailed => agentToolError(
         'invalid_image',
         'The provided data could not be decoded as an image.',
+      ),
+      ImageUpscaleFailure.cancelled => agentToolError(
+        'upscale_cancelled',
+        'Upscale cancelled or account changed. Do not retry automatically.',
       ),
       ImageUpscaleFailure.busy => agentToolError(
         'upscale_busy',

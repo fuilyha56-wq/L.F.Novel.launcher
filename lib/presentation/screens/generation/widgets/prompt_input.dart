@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/platform/platform_capabilities.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../prompt_assistant/widgets/prompt_assistant_overlay.dart';
 import '../../../providers/image_generation_provider.dart';
@@ -78,7 +79,7 @@ class _PromptInputWidgetState extends ConsumerState<PromptInputWidget> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _coordinator.consumePendingPrompt();
-      if (widget.autofocus) _controller.promptFocusNode.requestFocus();
+      _autofocusActivePrompt();
       setState(() {});
     });
   }
@@ -105,13 +106,22 @@ class _PromptInputWidgetState extends ConsumerState<PromptInputWidget> {
         widget.autofocus &&
         (!oldWidget.active || !oldWidget.autofocus)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !widget.active) return;
-        final focusNode = _controller.isNegativeMode
-            ? _controller.negativeFocusNode
-            : _controller.promptFocusNode;
-        focusNode.requestFocus();
+        if (mounted) _autofocusActivePrompt();
       });
     }
+  }
+
+  void _autofocusActivePrompt() {
+    // Expanding the workbench is not a request to open the soft keyboard.
+    if (!widget.active ||
+        !widget.autofocus ||
+        !PlatformCapabilities.current.isDesktop) {
+      return;
+    }
+    final node = _controller.isNegativeMode
+        ? _controller.negativeFocusNode
+        : _controller.promptFocusNode;
+    if (node.context != null && node.canRequestFocus) node.requestFocus();
   }
 
   @override
@@ -196,12 +206,15 @@ class _PromptInputWidgetState extends ConsumerState<PromptInputWidget> {
     );
 
     if (widget.compact) {
-      return _CompactPromptInput(
-        editorKey: _editorKey,
-        assistant: assistant,
-        controller: _controller,
-        commands: commands,
-        viewData: viewData,
+      return ExcludeFocus(
+        excluding: !widget.active,
+        child: _CompactPromptInput(
+          editorKey: _editorKey,
+          assistant: assistant,
+          controller: _controller,
+          commands: commands,
+          viewData: viewData,
+        ),
       );
     }
     return _FullPromptInput(

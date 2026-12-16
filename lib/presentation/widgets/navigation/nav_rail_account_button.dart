@@ -4,21 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
-import '../../../core/services/auth_error_service.dart';
 import '../../../data/models/auth/saved_account.dart';
 import '../../../data/services/account_manager_provider.dart';
 import '../../../data/services/auth_provider.dart';
-import '../../adaptive/adaptive_presenter.dart';
-import '../../adaptive/content_sized_adaptive_form.dart';
-import '../../providers/auth_mode_provider.dart';
 import '../../router/app_routes.dart';
 import '../../themes/theme_extension.dart';
 import '../auth/account_avatar.dart';
-import '../auth/login_form_container.dart';
-import '../auth/saved_account_token_reader.dart';
-import '../common/app_toast.dart';
 import '../common/menu_action_label.dart';
 import '../settings/account_profile_sheet.dart';
+import '../settings/lfn_account_entry.dart';
 import 'nav_rail_expansion.dart';
 import 'nav_rail_metrics.dart';
 
@@ -167,7 +161,10 @@ class _NavRailAccountButtonState extends State<NavRailAccountButton> {
     final theme = Theme.of(context);
     final authState = widget.ref.read(authNotifierProvider);
     final accounts = authState.isAuthenticated
-        ? widget.ref.read(accountManagerNotifierProvider).accounts
+        ? widget.ref
+              .read(accountManagerNotifierProvider)
+              .accounts
+              .where((account) => account.id != authState.accountId)
         : const <SavedAccount>[];
     final menuCurrentAccount = authState.isAuthenticated
         ? currentAccount
@@ -227,7 +224,7 @@ class _NavRailAccountButtonState extends State<NavRailAccountButton> {
           ),
 
         // 分割线
-        if (menuCurrentAccount != null && accounts.length > 1)
+        if (menuCurrentAccount != null && accounts.isNotEmpty)
           const PopupMenuDivider(),
 
         // 账号列表
@@ -244,8 +241,7 @@ class _NavRailAccountButtonState extends State<NavRailAccountButton> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (account.id == authState.accountId)
-                  Icon(Icons.check, color: theme.colorScheme.primary, size: 20),
+                if (account.isLfn) Text(context.l10n.lfnAuthLabel),
               ],
             ),
           ),
@@ -283,19 +279,16 @@ class _NavRailAccountButtonState extends State<NavRailAccountButton> {
       ],
     );
 
-    if (value == null || !mounted) return;
+    if (value == null || !context.mounted) return;
 
     if (value == 'login') {
-      // ignore: use_build_context_synchronously
       context.push(AppRoutes.login);
     } else if (value == 'add') {
-      if (mounted) {
-        // ignore: use_build_context_synchronously
-        _showAddAccountDialog(context);
-      }
-    } else if (value == 'manage' &&
-        menuCurrentAccount != null &&
-        context.mounted) {
+      await showAddLauncherAccount(
+        context,
+        scrollViewKey: const Key('main-nav-add-account-form'),
+      );
+    } else if (value == 'manage' && menuCurrentAccount != null) {
       AccountProfileBottomSheet.show(
         context: context,
         account: menuCurrentAccount,
@@ -313,102 +306,14 @@ class _NavRailAccountButtonState extends State<NavRailAccountButton> {
       });
     } else if (value.startsWith('switch_')) {
       final accountId = value.substring(7);
-      _switchAccount(accountId);
-    }
-  }
-
-  /// 切换账号
-  Future<void> _switchAccount(String accountId) async {
-    final accounts = widget.ref.read(accountManagerNotifierProvider).accounts;
-    final account = accounts.firstWhere((a) => a.id == accountId);
-
-    if (account.isLfn) {
-      final ok = await widget.ref
-          .read(authNotifierProvider.notifier)
-          .switchLfn(account);
-      if (!ok && mounted) {
-        AppToast.error(context, context.l10n.auth_loginFailed);
-      }
-      return;
-    }
-    final token = await readSavedAccountTokenForSwitch(
-      context: context,
-      ref: widget.ref,
-      account: account,
-    );
-    if (!mounted || token == null) return;
-
-    // 使用 switchAccount（根据账号类型选择验证方式）
-    final success = await widget.ref
-        .read(authNotifierProvider.notifier)
-        .switchAccount(
-          account.id,
-          token,
-          displayName: account.displayName,
-          accountType: account.accountType,
-        );
-
-    if (!success) {
-      // 切换失败，显示错误提示并停留在当前账号
-      if (mounted) {
-        final authState = widget.ref.read(authNotifierProvider);
-        String errorMessage;
-
-        switch (authState.errorCode) {
-          case AuthErrorCode.networkTimeout:
-            errorMessage = context.l10n.auth_error_networkTimeout;
-            break;
-          case AuthErrorCode.networkError:
-            errorMessage = context.l10n.auth_error_networkError;
-            break;
-          case AuthErrorCode.authFailed:
-          case AuthErrorCode.tokenInvalid:
-            errorMessage = context.l10n.auth_error_authFailed;
-            break;
-          case AuthErrorCode.credentialsLoginUnavailable:
-            errorMessage = context.l10n.auth_error_credentialsLoginUnavailable;
-            break;
-          case AuthErrorCode.endpointIncompatible:
-            errorMessage = context.l10n.auth_error_endpointIncompatible;
-            break;
-          case AuthErrorCode.serverError:
-            errorMessage = context.l10n.auth_error_serverError;
-            break;
-          case AuthErrorCode.secureStorageUnavailable:
-            errorMessage = context.l10n.common_secureStorageUnavailable;
-            break;
-          default:
-            errorMessage = context.l10n.auth_loginFailed;
-        }
-
-        AppToast.error(context, errorMessage);
+      final account = widget.ref
+          .read(accountManagerNotifierProvider)
+          .accounts
+          .where((account) => account.id == accountId)
+          .firstOrNull;
+      if (account != null) {
+        await switchSavedLauncherAccount(context, widget.ref, account);
       }
     }
-  }
-
-  /// 显示添加账号对话框
-  void _showAddAccountDialog(BuildContext context) {
-    // 重置 AuthMode 为当前默认登录模式
-    widget.ref.read(authModeNotifierProvider.notifier).reset();
-    // 立即清除之前的登录错误状态（无延迟）
-    widget.ref.read(authNotifierProvider.notifier).clearError(delayMs: 0);
-
-    AdaptivePresenter.showForm<void>(
-      context: context,
-      title: context.l10n.auth_addAccount,
-      dialogWidth: 450,
-      headerScrollsWithContent: true,
-      builder: (panelContext, scrollController) => ContentSizedAdaptiveForm(
-        scrollViewKey: const Key('main-nav-add-account-form'),
-        scrollController: scrollController,
-        padding: const EdgeInsets.fromLTRB(8, 16, 8, 32),
-        content: [
-          LoginFormContainer(
-            addOnly: true,
-            onLoginSuccess: () => Navigator.pop(panelContext),
-          ),
-        ],
-      ),
-    );
   }
 }

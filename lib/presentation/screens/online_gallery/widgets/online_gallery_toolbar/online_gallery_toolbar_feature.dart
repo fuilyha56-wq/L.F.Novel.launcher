@@ -11,6 +11,7 @@ import '../../../../../data/services/danbooru_auth_service.dart';
 import '../../../../../data/services/gelbooru_auth_service.dart';
 import '../../../../adaptive/interaction_policy.dart';
 import '../../../../adaptive/window_size_class.dart';
+import '../../../../providers/online_gallery_active_filters.dart';
 import '../../../../providers/online_gallery_blacklist_provider.dart';
 import '../../../../providers/online_gallery_output_filter_provider.dart';
 import '../../../../providers/online_gallery_prompt_tag_settings_provider.dart';
@@ -241,10 +242,17 @@ class _OnlineGalleryToolbarPresenter {
     required double availableWidth,
   }) {
     final compact = availableWidth < 350;
-    final sourceWidth = compact ? 72.0 : 132.0;
+    final activeSource = _activeSource(state);
+    final fullSourceLabel =
+        activeSource == GallerySourceId.lfn ||
+        activeSource == GallerySourceId.characterAssets;
+    final sourceWidth = fullSourceLabel
+        ? 44.0 + MediaQuery.textScalerOf(context).scale(128)
+        : compact
+        ? 72.0
+        : 132.0;
     final modeWidth = compact ? 62.0 : 76.0;
     final filterWidth = compact ? 76.0 : 88.0;
-    final activeSource = _activeSource(state);
     final sourceLabel = compact
         ? switch (activeSource) {
             GallerySourceId.danbooru => 'DB',
@@ -252,7 +260,7 @@ class _OnlineGalleryToolbarPresenter {
             GallerySourceId.gelbooru => 'GB',
             GallerySourceId.aiTag => 'AI',
             GallerySourceId.quickTagCloud => 'QT',
-            GallerySourceId.lfn => 'LFN',
+            GallerySourceId.lfn || GallerySourceId.characterAssets => null,
           }
         : null;
 
@@ -433,15 +441,10 @@ class _OnlineGalleryToolbarPresenter {
       _search.buildMobile(theme);
 
   Widget _buildMobileFilterButton(ThemeData theme, OnlineGalleryState state) {
-    final blacklistCount = ref.watch(
-      onlineGalleryBlacklistNotifierProvider.select(
-        (value) => value.tags.length,
-      ),
-    );
-    final outputCount = ref.watch(
-      onlineGalleryOutputFilterProvider.select((value) => value.tags.length),
-    );
-    final filterCount = blacklistCount + outputCount;
+    final discovery = state.activeLfnFilter;
+    final filterCount = discovery == null
+        ? state.activeFilters.length
+        : discovery.count + (state.searchQuery.trim().isEmpty ? 0 : 1);
     final showLabel = MediaQuery.textScalerOf(context).scale(14) <= 20;
     return Semantics(
       button: true,

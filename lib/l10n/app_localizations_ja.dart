@@ -18,12 +18,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnAuthOrigin => 'LFN サイト';
 
   @override
-  String get lfnAuthLoad => 'ログイン方法を取得';
-
-  @override
-  String get lfnAuthRefresh => 'ログイン方法を更新';
-
-  @override
   String get lfnAuthPassword => 'アカウント';
 
   @override
@@ -155,9 +149,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnPresetsResetDraft => '編集中の内容を既定のプリセットで置き換えますか？元に戻せます。';
 
   @override
-  String get lfnPayTitle => '画像生成の確認';
-
-  @override
   String get lfnPayBalance => '残高';
 
   @override
@@ -168,9 +159,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lfnPayPersonalDebit => '個人';
-
-  @override
-  String get lfnPaySteps => 'ステップ';
 
   @override
   String get lfnPayPersonal => '個人残高';
@@ -200,7 +188,78 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnPaySaveFailed => '保存に失敗しました。別名で保存してください。';
 
   @override
-  String get lfnGallerySource => 'LFN ギャラリー (Love for NAI)';
+  String get lfnDiscoverySearchHint => '作品名・作者・タグを検索';
+
+  @override
+  String get lfnDiscoveryTags => 'タグをカンマで区切る';
+
+  @override
+  String get lfnDiscoveryCategory => '元データ分類';
+
+  @override
+  String get lfnDiscoverySort => '並び順';
+
+  @override
+  String get lfnDiscoveryAllImages => 'すべての画像';
+
+  @override
+  String get lfnDiscoveryNoData => '元データなし';
+
+  @override
+  String get lfnDiscoveryRandom => 'ランダム';
+
+  @override
+  String get lfnDiscoveryNewest => '新着順';
+
+  @override
+  String get lfnDiscoveryLikes => 'いいね数順';
+
+  @override
+  String get lfnDiscoveryDownloads => 'ダウンロード数順';
+
+  @override
+  String get lfnDiscoveryUses => '使用回数順';
+
+  @override
+  String get settings_androidEnhancedKeepAlive => 'バックグラウンド動作を強化';
+
+  @override
+  String get settings_androidEnhancedKeepAliveDesc => '一括生成・ツール・拡大にも適用';
+
+  @override
+  String get agentChat_showThinkingContent => '思考内容を表示';
+
+  @override
+  String get agentChat_collapseStatusBar => 'ステータスバーを折りたたむ';
+
+  @override
+  String onlineGallery_loadedCount(int count) {
+    return '$count 件読み込み済み';
+  }
+
+  @override
+  String get lfnGallerySource => 'Love for nai';
+
+  @override
+  String get characterAssetsSource => 'キャラクター素材';
+
+  @override
+  String get characterAssetsGame => 'ゲーム';
+
+  @override
+  String get characterAssetsCategory => 'カテゴリ';
+
+  @override
+  String get characterAssetsSearchHint => 'キャラクター・ゲームを検索';
+
+  @override
+  String get galleryAddToPreciseLibrary => '精密参照ライブラリに追加';
+
+  @override
+  String get galleryAddToVibeLibrary => 'Vibe ライブラリに追加';
+
+  @override
+  String get importDataPackage => 'データパックをインポート';
 
   @override
   String get lfnGalleryGuest => 'LFN ゲスト · ログイン';
@@ -1190,10 +1249,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get auth_loginFailed => 'ログインに失敗しました';
-
-  @override
-  String get auth_loginTip =>
-      'LFN と NovelAI のアカウントと残高は別々です。\nログインせずにローカルギャラリーを利用できます。';
 
   @override
   String get auth_emailRequired => 'メールアドレスを入力してください';
@@ -2961,6 +3016,12 @@ class AppLocalizationsJa extends AppLocalizations {
       'コピーまたは切り取り時に <ライブラリ名> をその内容に置き換えます';
 
   @override
+  String get prompt_inlineTranslation => '行間翻訳';
+
+  @override
+  String get prompt_inlineTranslationSubtitle => 'プロンプトを変更せず、英語タグの下に中国語訳を表示';
+
+  @override
   String get prompt_zhToEnLocalTranslation => '中英翻訳でローカル辞書を優先';
 
   @override
@@ -3497,7 +3558,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get img2img_disabled => '無効';
 
   @override
-  String get img2img_novelAiCloudUpscale => 'NovelAI クラウド拡大 (2x 固定)';
+  String get img2img_novelAiCloudUpscale => 'NovelAI クラウド拡大';
+
+  @override
+  String get img2img_novelAiUpscaleFourHint =>
+      '4× は 2× を2回実行し、個別に課金されます。中止・失敗時も完了分は課金される場合があります。';
+
+  @override
+  String get img2img_novelAiUpscaleLimit =>
+      '元画像が大きすぎます。上限は 2× で 3,145,728 画素、4× で 786,432 画素です。';
+
+  @override
+  String img2img_novelAiUpscalePass(int current, int total) {
+    return '拡大中（$current/$total 回目）';
+  }
+
+  @override
+  String get img2img_novelAiUpscaleOfficialOnly =>
+      'クラウド拡大には NovelAI 公式アカウントが必要です。';
 
   @override
   String get img2img_comfyuiEnableHint =>

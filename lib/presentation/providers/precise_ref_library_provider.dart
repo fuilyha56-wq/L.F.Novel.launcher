@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -10,6 +11,27 @@ import '../../data/services/precise_ref_library_storage_service.dart';
 
 part 'precise_ref_library_provider.freezed.dart';
 part 'precise_ref_library_provider.g.dart';
+
+/// 只保留可见卡片与选择器正在使用的缩略图。内存命中时首帧同步返回。
+final preciseRefLibraryThumbnailProvider = FutureProvider.autoDispose
+    .family<Uint8List?, String>((ref, id) {
+      final storage = ref.watch(preciseRefLibraryStorageServiceProvider);
+      final cached = storage.peekDisplayThumbnail(id);
+      if (cached != null && cached.isNotEmpty) return cached;
+      var cancelled = false;
+      ref.onCancel(() => cancelled = true);
+      ref.onResume(() => cancelled = false);
+      return storage.getDisplayThumbnail(
+        id,
+        isCancelled: () => cancelled || !ref.mounted,
+      );
+    });
+
+/// 仅由已弹出的悬浮预览订阅，关闭即释放原图 Future。
+final preciseRefLibraryHoverImageProvider = Provider.autoDispose.family(
+  (ref, String id) =>
+      ref.watch(preciseRefLibraryStorageServiceProvider).readImageBytes(id),
+);
 
 /// 精准参考库排序方式
 enum PreciseRefLibrarySortOrder { createdAt, lastUsed, usedCount, name }
@@ -107,6 +129,9 @@ class PreciseRefLibraryNotifier extends _$PreciseRefLibraryNotifier {
 
   /// 重新加载数据
   Future<void> reload({bool showLoading = false}) {
+    // 原图替换可保留 ID、路径和全部元数据；即使合并到在途加载也要复核缓存。
+    ref.invalidate(preciseRefLibraryThumbnailProvider);
+    ref.invalidate(preciseRefLibraryHoverImageProvider);
     return _activeLoadFuture ??= _loadData(
       showLoading: showLoading,
     ).whenComplete(() => _activeLoadFuture = null);

@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/online_gallery/gallery_tag_query.dart';
 import '../../data/datasources/remote/danbooru_api_service.dart';
 import '../../data/datasources/remote/online_gallery/quick_tag_cloud_gallery_query.dart';
+import '../../data/models/online_gallery/character_assets_catalog.dart';
 import '../../data/models/online_gallery/gallery_source.dart';
+import '../../data/models/online_gallery/lfn_discovery_filter.dart';
 import '../../data/services/gelbooru_auth_service.dart';
+import 'online_gallery_active_filters.dart';
 import 'online_gallery_state.dart';
 import 'quick_tag_cloud_gallery_provider.dart';
 
@@ -163,7 +166,9 @@ class OnlineGalleryCommandService {
       clearDateRange: true,
       clearError: true,
     );
-    if (!GalleryTagQueryParser.parse(normalizedQuery).isValid) {
+    if (sourceId != GallerySourceId.characterAssets &&
+        sourceId != GallerySourceId.lfn &&
+        !GalleryTagQueryParser.parse(normalizedQuery).isValid) {
       state = state.copyWith(
         errorCode: OnlineGalleryErrorCode.tooManySearchTags,
       );
@@ -255,6 +260,126 @@ class OnlineGalleryCommandService {
       favoriteSearchQuery: normalized,
       viewMode: GalleryViewMode.favorites,
       clearError: true,
+    );
+    await _loadPosts(refresh: true);
+  }
+
+  Future<void> applyLfnFilter(
+    LfnDiscoveryFilter filter, {
+    required String query,
+  }) async {
+    if (state.activeSourceId != GallerySourceId.lfn ||
+        state.viewMode != GalleryViewMode.search) {
+      return;
+    }
+    _cancelCurrentRequest();
+    state = state.startLfnDiscovery(filter, query: query);
+    // The new discovery cache already starts at page one with a fresh seed.
+    await _loadPosts();
+  }
+
+  Future<void> resetSourceFilters({OnlineGalleryFilter? only}) async {
+    final active = state.activeFilters;
+    if (active.isEmpty || (only != null && !active.contains(only))) return;
+    final clear = only == null ? active : {only};
+    _cancelCurrentRequest();
+    final generation = _continuationGeneration;
+    String? codexKey;
+    if (state.activeSourceId == GallerySourceId.quickTagCloud &&
+        clear.any((filter) => filter != OnlineGalleryFilter.query)) {
+      await _clearCodexFilters(clear);
+      if (!_isCurrentContinuation(
+        generation,
+        sourceId: GallerySourceId.quickTagCloud,
+      )) {
+        return;
+      }
+      codexKey = _ref.read(quickTagCloudFilterProvider).stableKey;
+    }
+    final query = clear.contains(OnlineGalleryFilter.query) ? '' : null;
+    final prompt = clear.contains(OnlineGalleryFilter.prompt) ? '' : null;
+    final mode = state.viewMode;
+    final aiHunt = clear.contains(OnlineGalleryFilter.artistHunt);
+    if (aiHunt) {
+      _normalRestorePoint = _normalRestorePoint?.copyWith(
+        artistHuntEnabled: false,
+      );
+    }
+    state = state.copyWith(
+      searchQuery: mode == GalleryViewMode.search ? query : null,
+      promptQuery: mode == GalleryViewMode.search ? prompt : null,
+      popularQuery: mode == GalleryViewMode.popular ? query : null,
+      popularPromptQuery: mode == GalleryViewMode.popular ? prompt : null,
+      favoriteSearchQuery: mode == GalleryViewMode.favorites ? query : null,
+      fuzzySearchEnabled: clear.contains(OnlineGalleryFilter.fuzzy)
+          ? false
+          : null,
+      clearDateRange: clear.contains(OnlineGalleryFilter.dateRange),
+      clearPopularDate: clear.contains(OnlineGalleryFilter.rankDate),
+      popularScale: clear.contains(OnlineGalleryFilter.rankScale)
+          ? PopularScale.day
+          : null,
+      aiTagTimeRange: clear.contains(OnlineGalleryFilter.aiTime) ? 'all' : null,
+      aiTagPopularPeriod: clear.contains(OnlineGalleryFilter.aiPeriod)
+          ? 'current'
+          : null,
+      artistHuntEnabled: aiHunt ? false : null,
+      quickTagCloudFilterKey: codexKey,
+      characterAssetsFilter: state.activeCharacterAssetsFilter?.copyWith(
+        game: clear.contains(OnlineGalleryFilter.game) ? '' : null,
+        category: clear.contains(OnlineGalleryFilter.category) ? '' : null,
+      ),
+      randomSession: const RandomGallerySession(),
+      clearError: true,
+      clearNotice: true,
+    );
+    await _loadPosts(refresh: true);
+  }
+
+  Future<void> _clearCodexFilters(Set<OnlineGalleryFilter> clear) async {
+    final notifier = _ref.read(quickTagCloudFilterProvider.notifier);
+    final current = _ref.read(quickTagCloudFilterProvider);
+    final clearBook = clear.contains(OnlineGalleryFilter.codex);
+    if (!clearBook && clear.contains(OnlineGalleryFilter.codexCategory)) {
+      notifier.selectCategory(const []);
+      if (clear.length == 1) return;
+    }
+    // A category and update batch belong to a specific book. The access
+    // preferences, by contrast, must never be widened by a browsing reset.
+    await notifier.applyFilters(
+      codexId: clearBook ? 'all' : current.codexId,
+      updateFilterId:
+          clearBook || clear.contains(OnlineGalleryFilter.codexUpdate)
+          ? ''
+          : current.updateFilterId,
+      scope: clear.contains(OnlineGalleryFilter.codexScope)
+          ? QuickTagCloudBrowseScope.catalog
+          : current.scope,
+      mediaFilter: clear.contains(OnlineGalleryFilter.codexMedia)
+          ? QuickTagCloudMediaFilter.all
+          : current.mediaFilter,
+      allowNsfw: current.allowNsfw,
+      allowR18g: current.allowR18g,
+    );
+  }
+
+  Future<void> setCharacterAssetsFilter(
+    CharacterAssetsFilter filter, {
+    String? draftQuery,
+  }) async {
+    if (state.activeSourceId != GallerySourceId.characterAssets) return;
+    final favorites = state.viewMode == GalleryViewMode.favorites;
+    final current = favorites ? state.favoriteSearchQuery : state.searchQuery;
+    final query = draftQuery?.trim() ?? current;
+    if (state.characterAssetsFilter == filter && query == current) return;
+    _cancelCurrentRequest();
+    state = state.copyWith(
+      characterAssetsFilter: filter,
+      searchQuery: favorites ? null : query,
+      favoriteSearchQuery: favorites ? query : null,
+      randomSession: const RandomGallerySession(),
+      clearError: true,
+      clearNotice: true,
     );
     await _loadPosts(refresh: true);
   }
@@ -353,7 +478,6 @@ class OnlineGalleryCommandService {
   }) async {
     if (state.randomEnabled) {
       final normalized = query.trim();
-      final parsed = GalleryTagQueryParser.parse(normalized);
       _cancelCurrentRequest();
       state = switch (state.viewMode) {
         GalleryViewMode.search => state.copyWith(
@@ -371,7 +495,9 @@ class OnlineGalleryCommandService {
           clearError: true,
         ),
       };
-      if (state.viewMode != GalleryViewMode.favorites && !parsed.isValid) {
+      if (state.viewMode != GalleryViewMode.favorites &&
+          state.activeSourceId != GallerySourceId.characterAssets &&
+          !GalleryTagQueryParser.parse(normalized).isValid) {
         state = state.copyWith(
           errorCode: OnlineGalleryErrorCode.tooManySearchTags,
         );
@@ -397,8 +523,11 @@ class OnlineGalleryCommandService {
       searchWithPrompt(query, prompt: state.promptQuery);
 
   Future<void> searchWithPrompt(String query, {required String prompt}) async {
+    if (state.sourceId == GallerySourceId.lfn &&
+        state.viewMode == GalleryViewMode.search) {
+      return applyLfnFilter(state.lfnFilter, query: query);
+    }
     final normalized = query.trim();
-    final parsed = GalleryTagQueryParser.parse(normalized);
     _cancelCurrentRequest();
     state = state.copyWith(
       searchQuery: normalized,
@@ -407,7 +536,9 @@ class OnlineGalleryCommandService {
       viewMode: GalleryViewMode.search,
       clearError: true,
     );
-    if (!parsed.isValid) {
+    if (state.sourceId != GallerySourceId.characterAssets &&
+        state.sourceId != GallerySourceId.lfn &&
+        !GalleryTagQueryParser.parse(normalized).isValid) {
       state = state.copyWith(
         errorCode: OnlineGalleryErrorCode.tooManySearchTags,
       );

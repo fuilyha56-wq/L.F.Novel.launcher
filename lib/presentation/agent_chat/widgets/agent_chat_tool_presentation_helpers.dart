@@ -21,6 +21,16 @@ String agentToolLabel(BuildContext context, String toolName) {
     'generate_image' => l10n.agentChat_toolGenerateImage,
     'queue_image_task' => l10n.agentChat_toolQueueImageTask,
     'interrogate_image' => l10n.agentChat_toolInterrogateImage,
+    'browse_character_assets' => l10n.characterAssetsSource,
+    'read_image_metadata' => l10n.metadataImport_readImageMetadata,
+    'read_precise_reference_image' =>
+      '${l10n.agentChat_preciseRefLibrary} · ${l10n.agentChat_toolInspectImages}',
+    'read_vibe_library_image' =>
+      '${l10n.agentChat_vibeLibrary} · ${l10n.agentChat_toolInspectImages}',
+    'replace_precise_reference_image' =>
+      '${l10n.agentChat_preciseRefLibrary} · ${l10n.common_replace}',
+    'replace_vibe_library_image' =>
+      '${l10n.agentChat_vibeLibrary} · ${l10n.common_replace}',
     'get_recent_images' => l10n.agentChat_toolRecentImages,
     'inspect_images' => l10n.agentChat_toolInspectImages,
     'display_images' => l10n.agentChat_toolDisplayImages,
@@ -88,6 +98,12 @@ IconData agentToolIcon(String toolName) => switch (toolName) {
   'queue_image_task' => Icons.schedule_send_outlined,
   'tiled_upscale' => Icons.grid_view_rounded,
   'upscale_image' => Icons.zoom_out_map_rounded,
+  'browse_character_assets' ||
+  'read_image_metadata' ||
+  'read_precise_reference_image' ||
+  'read_vibe_library_image' => Icons.visibility_outlined,
+  'replace_precise_reference_image' ||
+  'replace_vibe_library_image' => Icons.swap_horiz_outlined,
   'interrogate_image' ||
   'get_recent_images' ||
   'preview_generated_image' ||

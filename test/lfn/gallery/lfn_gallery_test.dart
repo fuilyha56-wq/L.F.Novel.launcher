@@ -13,6 +13,7 @@ import 'package:lfn_launcher/data/datasources/remote/online_gallery/lfn_activity
 import 'package:lfn_launcher/data/datasources/remote/online_gallery/lfn_gallery_source_adapter.dart';
 import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
 import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/data/models/online_gallery/lfn_discovery_filter.dart';
 import 'package:lfn_launcher/data/models/online_gallery/lfn_gallery.dart';
 import 'package:lfn_launcher/data/models/online_gallery/online_gallery_favorite_record.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
@@ -70,10 +71,8 @@ class _CardGallery extends OnlineGalleryNotifier {
   final String scope;
 
   @override
-  OnlineGalleryState build() => OnlineGalleryState(
-    sourceId: GallerySourceId.lfn,
-    lfnScope: scope,
-  );
+  OnlineGalleryState build() =>
+      OnlineGalleryState(sourceId: GallerySourceId.lfn, lfnScope: scope);
 }
 
 class _Session extends Fake implements LfnSession {
@@ -282,7 +281,9 @@ void main() {
     'existing defaults remain intact; LFN supports local favorites, not ranking or random',
     () {
       expect(const OnlineGalleryState().sourceId, GallerySourceId.danbooru);
-      expect(GallerySourceId.values.last, GallerySourceId.lfn);
+      expect(GallerySourceId.lfn.index, 5);
+      expect(GallerySourceId.lfn.label, 'Love for nai');
+      expect(GallerySourceId.values.last, GallerySourceId.characterAssets);
       expect(adapter.capabilities.supportsLocalFavorites, isTrue);
       expect(
         adapter.capabilities.remoteFavorites,
@@ -291,6 +292,77 @@ void main() {
       expect(adapter.capabilities.supportsRanking, isFalse);
       expect(adapter.capabilities.randomFeeds, isEmpty);
       expect(adapter.capabilities.supportsRatings, isFalse);
+    },
+  );
+
+  test(
+    'discovery sends native text and one random seed across pages',
+    () async {
+      const filter = LfnDiscoveryFilter(
+        category: 'no-original-data',
+        tags: ['blue bells', 'flowers'],
+        rating: 'general',
+        seed: 'stable-order',
+      );
+      final data = client.responses['/api/gallery']! as LfnJson;
+      data.addAll({'pageCount': 2, 'total': 61});
+      for (final page in [1, 2]) {
+        data['page'] = page;
+        final result = await adapter.search(
+          GallerySearchRequest(
+            cursor: '$page',
+            pageSize: 60,
+            query: '  Z A -title user:abc 一 二 三 四  ',
+            lfnFilter: filter,
+          ),
+        );
+        expect(result.nextCursor, page == 1 ? '2' : null);
+        expect(client.requests.last.$2, {
+          'page': page,
+          'pageSize': 60,
+          'sort': 'random',
+          'seed': 'stable-order',
+          'category': 'no-original-data',
+          'tags': 'blue bells,flowers',
+          'rating': 'general',
+          'q': 'Z A -title user:abc 一 二 三 四',
+        });
+      }
+      expect(access.policy.ratings, LfnGalleryPolicy.defaults);
+      expect(client.saved, isEmpty);
+    },
+  );
+
+  test(
+    'temporary rating respects access and leaves preferences intact',
+    () async {
+      final denied = await adapter.search(
+        const GallerySearchRequest(
+          cursor: '1',
+          pageSize: 60,
+          lfnFilter: LfnDiscoveryFilter(rating: 'r18'),
+        ),
+      );
+      expect(denied.items, isEmpty);
+      expect(denied.hasMore, isFalse);
+      expect(client.requests, isEmpty);
+      await adapter.search(
+        const GallerySearchRequest(
+          cursor: '1',
+          pageSize: 60,
+          lfnFilter: LfnDiscoveryFilter(sort: 'likes', rating: 'general'),
+        ),
+      );
+      expect(client.requests.single.$2, {
+        'page': 1,
+        'pageSize': 60,
+        'sort': 'likes',
+        'rating': 'general',
+      });
+      await adapter.search(_first);
+      expect(client.requests.last.$2['rating'], 'all');
+      expect(client.saved, isEmpty);
+      expect(access.policy.ratings, LfnGalleryPolicy.defaults);
     },
   );
 
@@ -344,75 +416,87 @@ void main() {
     },
   );
 
-  test('list and detail use their own public size, not generation settings', () async {
-    final data = client.responses['/api/gallery']! as LfnJson;
-    final row = {
-      ..._work,
-      'title': '  Blue bells  ',
-      'authorName': '  Artist  ',
-      'parametersLocked': true,
-      'parameters': {'width': 512, 'height': 512},
-    };
-    data['items'] = [
-      {...row, 'imageWidth': 960, 'imageHeight': 1440, 'score': 12},
-      {...row, 'id': 'gone', 'width': 960, 'height': 1440, 'status': 'withdrawn'},
-    ];
-    final item = (await adapter.search(_first)).items.single;
-    _expectDimensions(item, 960, 1440);
-    expect(item.title, 'Blue bells');
-    expect(item.author, 'Artist');
-    expect(item.favoriteCount, 5);
-    expect(item.score, 12);
-    expect(item.rank, isNull);
-    expect(item.cover.metadata, isNot(contains('parameters')));
-    expect(client.requests, hasLength(1));
-
-    client.responses[_detailPath] = <String, dynamic>{
-      'item': {...row, 'width': 1800.0, 'height': 1200, 'likes': 0},
-    };
-    final detail = await adapter.detail(item);
-    _expectDimensions(detail.item, 1800, 1200);
-    final media = detail.media.single;
-    expect((media.width, media.height), (1800, 1200));
-    expect(detail.item.favoriteCount, 0);
-    expect(detail.item.score, isNull);
-    expect(media.generationParametersFor(GallerySourceId.lfn), isEmpty);
-    expect(detail.prompt, isNull);
-  });
-
-  test('invalid or unmatched public axes leave both dimensions unknown', () async {
-    final invalid = <LfnJson>[
-      {},
-      {'width': 900},
-      {'imageHeight': 700},
-      {'imageWidth': 900, 'height': 700},
-      {'mediaWidth': 900, 'imageHeight': 700},
-      {'imageWidth': 900, 'imageHeight': 0},
-      {'width': -1, 'height': 700},
-      {'width': 900.5, 'height': 700},
-      {'width': 900, 'height': double.infinity},
-      {'width': double.nan, 'height': 700},
-      {'width': true, 'height': 700},
-      {'width': 900, 'height': 'bad'},
-    ];
-    final data = client.responses['/api/gallery']! as LfnJson;
-    data['items'] = [
-      for (final (i, fields) in invalid.indexed)
+  test(
+    'list and detail use their own public size, not generation settings',
+    () async {
+      final data = client.responses['/api/gallery']! as LfnJson;
+      final row = {
+        ..._work,
+        'title': '  Blue bells  ',
+        'authorName': '  Artist  ',
+        'parametersLocked': true,
+        'parameters': {'width': 512, 'height': 512},
+      };
+      data['items'] = [
+        {...row, 'imageWidth': 960, 'imageHeight': 1440, 'score': 12},
         {
-          ..._work,
-          'id': 'work-$i',
-          ...fields,
-          'parametersLocked': true,
-          'parameters': {'width': 640, 'height': 832},
+          ...row,
+          'id': 'gone',
+          'width': 960,
+          'height': 1440,
+          'status': 'withdrawn',
         },
-    ];
-    data['total'] = invalid.length;
-    final page = await adapter.search(_first);
-    expect(page.items, hasLength(invalid.length));
-    for (final item in page.items) {
-      _expectDimensions(item, 0, 0);
-    }
-  });
+      ];
+      final item = (await adapter.search(_first)).items.single;
+      _expectDimensions(item, 960, 1440);
+      expect(item.title, 'Blue bells');
+      expect(item.author, 'Artist');
+      expect(item.favoriteCount, 5);
+      expect(item.score, 12);
+      expect(item.rank, isNull);
+      expect(item.cover.metadata, isNot(contains('parameters')));
+      expect(client.requests, hasLength(1));
+
+      client.responses[_detailPath] = <String, dynamic>{
+        'item': {...row, 'width': 1800.0, 'height': 1200, 'likes': 0},
+      };
+      final detail = await adapter.detail(item);
+      _expectDimensions(detail.item, 1800, 1200);
+      final media = detail.media.single;
+      expect((media.width, media.height), (1800, 1200));
+      expect(detail.item.favoriteCount, 0);
+      expect(detail.item.score, isNull);
+      expect(media.generationParametersFor(GallerySourceId.lfn), isEmpty);
+      expect(detail.prompt, isNull);
+    },
+  );
+
+  test(
+    'invalid or unmatched public axes leave both dimensions unknown',
+    () async {
+      final invalid = <LfnJson>[
+        {},
+        {'width': 900},
+        {'imageHeight': 700},
+        {'imageWidth': 900, 'height': 700},
+        {'mediaWidth': 900, 'imageHeight': 700},
+        {'imageWidth': 900, 'imageHeight': 0},
+        {'width': -1, 'height': 700},
+        {'width': 900.5, 'height': 700},
+        {'width': 900, 'height': double.infinity},
+        {'width': double.nan, 'height': 700},
+        {'width': true, 'height': 700},
+        {'width': 900, 'height': 'bad'},
+      ];
+      final data = client.responses['/api/gallery']! as LfnJson;
+      data['items'] = [
+        for (final (i, fields) in invalid.indexed)
+          {
+            ..._work,
+            'id': 'work-$i',
+            ...fields,
+            'parametersLocked': true,
+            'parameters': {'width': 640, 'height': 832},
+          },
+      ];
+      data['total'] = invalid.length;
+      final page = await adapter.search(_first);
+      expect(page.items, hasLength(invalid.length));
+      for (final item in page.items) {
+        _expectDimensions(item, 0, 0);
+      }
+    },
+  );
 
   test(
     'title-only positive q stays server-side, tag negatives require no details',
@@ -1334,7 +1418,18 @@ void main() {
           .actions;
       expect(
         actions(visible).map((a) => a.id),
-        unorderedEquals([ImageCardActionId.viewDetail, ImageCardActionId.favorite]),
+        unorderedEquals([
+          ImageCardActionId.viewDetail,
+          ImageCardActionId.favorite,
+          ImageCardActionId.sendToGeneration,
+          ImageCardActionId.addToQueue,
+          ImageCardActionId.copyPrompt,
+          ImageCardActionId.addToAgent,
+          ImageCardActionId.export,
+          ImageCardActionId.reversePrompt,
+          ImageCardActionId.saveToPreciseRefLibrary,
+          ImageCardActionId.saveToVibeLibrary,
+        ]),
       );
       expect(actions(hidden), isEmpty);
       final remove = actions(removed).single;

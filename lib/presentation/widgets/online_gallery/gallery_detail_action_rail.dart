@@ -72,7 +72,9 @@ class _GalleryDetailActionRailState extends State<GalleryDetailActionRail> {
     final canDownload =
         media != null &&
         galleryMediaHasOriginal(media) &&
-        galleryMediaDownloadUrl(media).isNotEmpty;
+        galleryMediaDownloadUrl(media).isNotEmpty &&
+        (viewModel.item.sourceId != GallerySourceId.lfn ||
+            actions.imageOutputs?.call(media) != null);
     final canReverse =
         media != null &&
         media.capability.isFlutterImage &&

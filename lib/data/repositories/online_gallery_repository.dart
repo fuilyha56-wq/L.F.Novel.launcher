@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../datasources/remote/danbooru_api_service.dart';
 import '../datasources/remote/gelbooru_api_service.dart';
+import '../datasources/remote/online_gallery/character_assets_gallery_source_adapter.dart';
 import '../datasources/remote/online_gallery/gallery_source_adapter.dart';
 import '../models/online_gallery/gallery_item.dart';
 import '../models/online_gallery/gallery_source.dart';
@@ -55,6 +58,25 @@ class OnlineGalleryRepository {
     GalleryItem item, {
     required CancelToken cancelToken,
   }) => adapter(item.sourceId).detail(item, cancelToken: cancelToken);
+
+  Future<Uint8List> downloadCharacterAsset(
+    GalleryItem item, {
+    bool thumbnail = false,
+    CancelToken? cancelToken,
+  }) {
+    const source = GallerySourceId.characterAssets;
+    final assets = _adapters[source];
+    if (item.sourceId != source ||
+        assets is! CharacterAssetsGallerySourceAdapter) {
+      throw const GallerySourceException(
+        GallerySourceErrorCode.configurationUnavailable,
+        source: source,
+      );
+    }
+    return thumbnail
+        ? assets.downloadThumbnail(item, cancelToken: cancelToken)
+        : assets.downloadOriginal(item, cancelToken: cancelToken);
+  }
 
   Future<OnlineGalleryRemoteFavoritesPage> danbooruFavorites({
     required String username,

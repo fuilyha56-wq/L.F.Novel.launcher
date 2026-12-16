@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import '../../../core/cache/online_gallery_character_assets.dart';
 import '../gallery/nai_image_metadata.dart';
+import 'character_assets_catalog.dart';
 import 'artist_chain.dart';
 import 'gallery_item.dart';
 import 'gallery_source.dart';
@@ -122,9 +124,47 @@ class OnlineGalleryFavoriteRecord {
       sourceId: sourceId,
       sourceWorkId: sourceWorkId,
       savedAt: savedAt,
-      detail: detail,
+      detail: sourceId == GallerySourceId.characterAssets
+          ? _restoreCharacterAsset(detail)
+          : detail,
     );
   }
+}
+
+GalleryDetail _restoreCharacterAsset(GalleryDetail detail) {
+  var item = detail.item;
+  final cover = item.cover;
+  for (final url in [cover.previewUrl, cover.displayUrl, cover.downloadUrl]) {
+    if (url.isNotEmpty && !CharacterAssetTransport.trusted(url)) {
+      throw const FormatException('Invalid character favorite URL');
+    }
+  }
+  // Cloud compaction keeps the source work ID, category path and one cover,
+  // not the local image integrity descriptor. Resolve full media by ID later.
+  if (item.fileSize == null && detail.categoryPath.length >= 2) {
+    item = item.copyWith(
+      rawSourceMetadata: {
+        'game': detail.categoryPath.first,
+        'category': detail.categoryPath[1],
+      },
+      searchTerms: [item.sourceWorkId, ...detail.categoryPath],
+    );
+  } else {
+    final original = CharacterAssetEntry.imageFor(item);
+    if (original == null) {
+      throw const FormatException('Invalid character favorite image');
+    }
+    original.register();
+  }
+  CharacterAssetEntry.imageFor(item, thumbnail: true)?.register();
+  return GalleryDetail(
+    item: item,
+    media: [cover],
+    description: item.description,
+    categoryPath: detail.categoryPath,
+    sourceUrl: item.sourceId.baseUrl,
+    rawSourceMetadata: item.rawSourceMetadata,
+  );
 }
 
 Map<String, dynamic> _detailToMap(GalleryDetail detail) => {
@@ -211,6 +251,8 @@ Map<String, dynamic> _itemToMap(GalleryItem item) => {
   'imageHeight': item.imageHeight,
   'tagString': item.tagString,
   'tags': item.tags,
+  if (item.sourceId == GallerySourceId.characterAssets)
+    'searchTerms': item.searchTerms,
   'tagStringGeneral': item.tagStringGeneral,
   'tagStringCharacter': item.tagStringCharacter,
   'tagStringCopyright': item.tagStringCopyright,
@@ -268,6 +310,11 @@ GalleryItem _itemFromMap(Map<dynamic, dynamic> map) {
     imageHeight: _int(map['imageHeight']),
     tagString: _string(map['tagString']),
     tags: _stringList(map['tags']),
+    searchTerms:
+        sourceId == GallerySourceId.characterAssets &&
+            map['searchTerms'] is List
+        ? _stringList(map['searchTerms'])
+        : const [],
     tagStringGeneral: _string(map['tagStringGeneral']),
     tagStringCharacter: _string(map['tagStringCharacter']),
     tagStringCopyright: _string(map['tagStringCopyright']),

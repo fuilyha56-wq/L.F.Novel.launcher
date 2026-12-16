@@ -275,6 +275,7 @@ void main() {
       portableSettingKeys,
       isNot(contains(StorageKeys.watermarkLogoPathV1)),
     );
+    expect(portableSettingKeys, contains(StorageKeys.promptInlineTranslation));
     expect(
       portableSettingKeys,
       contains(StorageKeys.autocompleteOpenOnTagClick),

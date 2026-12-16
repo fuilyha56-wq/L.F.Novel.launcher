@@ -8,6 +8,7 @@ import '../../core/storage/local_storage_service.dart';
 import '../../data/datasources/remote/danbooru_api_service.dart';
 import '../../data/datasources/remote/gelbooru_api_service.dart';
 import '../../data/datasources/remote/online_gallery/ai_tag_gallery_source_adapter.dart';
+import '../../data/datasources/remote/online_gallery/character_assets_gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/donmai_gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/lfn_gallery_source_adapter.dart';
@@ -57,6 +58,22 @@ final onlineGalleryTagCatalogProvider = Provider<TagCatalogRepository>((ref) {
 final onlineGalleryTagMetadataLoaderProvider =
     Provider<GalleryTagMetadataLoader>((ref) {
       return ref.watch(onlineGalleryTagCatalogProvider).resolveExactTags;
+    });
+
+final characterAssetsGallerySourceAdapterProvider =
+    Provider<CharacterAssetsGallerySourceAdapter>((ref) {
+      return CharacterAssetsGallerySourceAdapter(
+        dio: ref.watch(onlineGalleryHttpClientProvider),
+      );
+    });
+
+final characterAssetsCatalogProvider =
+    FutureProvider.autoDispose<CharacterAssetsCatalog>((ref) {
+      final token = CancelToken();
+      ref.onDispose(() => token.cancel());
+      return ref
+          .watch(characterAssetsGallerySourceAdapterProvider)
+          .getCatalog(cancelToken: token);
     });
 
 final quickTagCloudGallerySourceAdapterProvider =
@@ -115,6 +132,9 @@ Map<GallerySourceId, GallerySourceAdapter> onlineGallerySourceAdapters(
     GallerySourceId.aiTag: AiTagGallerySourceAdapter(dio: dio),
     GallerySourceId.lfn: LfnGallerySourceAdapter(
       () => ref.read(lfnGalleryAccessProvider),
+    ),
+    GallerySourceId.characterAssets: ref.watch(
+      characterAssetsGallerySourceAdapterProvider,
     ),
     GallerySourceId.quickTagCloud: ref.watch(
       quickTagCloudGallerySourceAdapterProvider,

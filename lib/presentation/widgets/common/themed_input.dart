@@ -81,6 +81,7 @@ class ThemedInput extends StatefulWidget {
 
   /// 文本样式
   final TextStyle? style;
+  final StrutStyle? strutStyle;
 
   /// 提示文字样式
   final TextStyle? hintStyle;
@@ -165,6 +166,7 @@ class ThemedInput extends StatefulWidget {
     this.obscureText = false,
     this.maxLength,
     this.style,
+    this.strutStyle,
     this.hintStyle,
     this.surfaceColor,
     this.hasError = false,
@@ -334,6 +336,7 @@ class _ThemedInputState extends State<ThemedInput> {
         obscureText: widget.obscureText,
         maxLength: widget.maxLength,
         style: widget.style,
+        strutStyle: widget.strutStyle,
         autofocus: widget.autofocus,
         textAlign: widget.textAlign,
         textAlignVertical:

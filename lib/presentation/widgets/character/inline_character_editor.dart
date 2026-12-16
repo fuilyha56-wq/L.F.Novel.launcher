@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/autocomplete/autocomplete_settings.dart'
     show replaceUnderscoresPreferenceProvider;
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../data/models/character/character_prompt.dart';
 import '../../../data/models/image/image_params.dart' show ImageParamsExtension;
 import '../../adaptive/adaptive_presenter.dart';
@@ -26,7 +27,7 @@ import '../prompt/unified/unified.dart';
 /// 角色提示词编辑器（正/负切换 + 统一提示词编辑器）
 ///
 /// 官网布局的卡内编辑与经典布局的全宽编辑面板共用。
-/// 挂载时自动把光标送进当前输入框；输入实时写回 provider。
+/// 桌面端进入编辑态时聚焦当前输入框；移动端点入正文后开始输入。
 class CharacterPromptEditor extends ConsumerStatefulWidget {
   static String tapRegionGroupId(String characterId) =>
       'character-prompt-editor-$characterId';
@@ -62,15 +63,18 @@ class _CharacterPromptEditorState extends ConsumerState<CharacterPromptEditor> {
   @override
   void initState() {
     super.initState();
-    // 编辑器只在进入编辑态时挂载，挂载即聚焦
     _focusCurrentTab();
   }
 
   @override
   void didUpdateWidget(CharacterPromptEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 切换编辑目标（同一面板复用 State）时重置输入框并重新聚焦
+    // 同一面板复用 State 时，旧角色的输入连接不应跟着切换到新角色。
     if (oldWidget.character.id != widget.character.id) {
+      if (!PlatformCapabilities.current.isDesktop) {
+        _promptFocusNode.unfocus();
+        _negativeFocusNode.unfocus();
+      }
       _promptController.text = widget.character.prompt;
       _negativeController.text = widget.character.negativePrompt;
       _focusCurrentTab();
@@ -103,9 +107,11 @@ class _CharacterPromptEditorState extends ConsumerState<CharacterPromptEditor> {
       _promptFocusNode.hasFocus || _negativeFocusNode.hasFocus;
 
   void _focusCurrentTab() {
+    if (!PlatformCapabilities.current.isDesktop) return;
+    final node = _tabIndex == 0 ? _promptFocusNode : _negativeFocusNode;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      (_tabIndex == 0 ? _promptFocusNode : _negativeFocusNode).requestFocus();
+      if (!mounted || node.context == null || !node.canRequestFocus) return;
+      node.requestFocus();
     });
   }
 

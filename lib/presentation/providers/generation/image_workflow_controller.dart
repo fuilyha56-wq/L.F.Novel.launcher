@@ -298,6 +298,21 @@ class ImageWorkflowController extends Notifier<ImageWorkflowState> {
     _persistence.persistUpscaleSettings(nextSettings);
   }
 
+  /// 刷新云端还原的倍率，不重建正在编辑的源图、蒙版和本地后端设置。
+  void refreshNovelAiUpscaleScale() {
+    final scale = _persistence.readNovelAiUpscaleScale();
+    if (scale != state.upscale.novelAiScale) {
+      state = state.copyWith(
+        upscale: state.upscale.copyWith(novelAiScale: scale),
+      );
+    }
+  }
+
+  void updateUpscaleNovelAiScale(int scale) {
+    if (scale != 2 && scale != 4) return;
+    _updateUpscaleSettings(state.upscale.copyWith(novelAiScale: scale));
+  }
+
   void updateUpscaleComfyScale(double scale) =>
       _updateUpscaleSettings(state.upscale.withComfyScale(scale));
 

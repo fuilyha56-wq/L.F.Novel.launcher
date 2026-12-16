@@ -93,9 +93,21 @@ void main() {
           'precise-ref-library-import-button',
           'precise-ref-library-export-button',
           'precise-ref-library-refresh-button',
+          'precise-ref-library-import-package-button',
         ]) {
           expect(find.byKey(Key(key)), findsOneWidget);
         }
+        final toolbar = tester.widget<GalleryLibraryToolbar>(
+          find.byType(GalleryLibraryToolbar),
+        );
+        final package = toolbar.actions.last as GalleryLibraryAction;
+        expect(
+          package.key,
+          const Key('precise-ref-library-import-package-button'),
+        );
+        expect(package.label, '导入数据包');
+        expect(package.icon, Icons.unarchive_outlined);
+        expect(package.onPressed, isNotNull);
         if (width >= 1050) {
           final titleRect = tester.getRect(
             find.byKey(const Key('precise-ref-library-page-title')),
@@ -538,6 +550,12 @@ void main() {
       );
       await _pumpLibrary(tester, textScale: 3);
 
+      final package = find.byKey(
+        const Key('precise-ref-library-import-package-button'),
+      );
+      await tester.ensureVisible(package);
+      await tester.pumpAndSettle();
+      expect(package.hitTestable(), findsOneWidget);
       final search = _preciseRefSearchField();
       await tester.tap(search);
       await tester.enterText(search, '目标');

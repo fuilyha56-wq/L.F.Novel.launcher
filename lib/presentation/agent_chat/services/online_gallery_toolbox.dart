@@ -6,6 +6,7 @@ import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 import '../../../core/online_gallery/gallery_tag_query.dart';
 import '../../../data/datasources/remote/danbooru_api_service.dart';
 import '../../../data/datasources/remote/online_gallery/gallery_source_adapter.dart';
+import '../../../data/models/online_gallery/character_assets_catalog.dart';
 import '../../../data/models/online_gallery/gallery_item.dart';
 import '../../../data/models/online_gallery/gallery_source.dart';
 import '../../providers/online_gallery_command_service.dart';
@@ -20,12 +21,17 @@ import 'toolbox_json.dart';
 class OnlineGalleryToolbox {
   OnlineGalleryToolbox(this._ref);
 
+  // The registry may rebuild tools between turns. Keep pagination local to
+  // the owning Ref, not shared between unrelated Agent and MCP callers.
+  static final _histories = Expando<_BrowseHistory>();
   final Ref _ref;
+  late final _history = _histories[_ref] ??= _BrowseHistory();
 
   List<AgentTool> tools() => [
     _listSources(),
     _browse(),
     _searchCompatibility(),
+    _browseCharacterAssets(),
     _detail(),
     _toggleFavorite(),
   ];
@@ -50,7 +56,8 @@ class OnlineGalleryToolbox {
     description:
         'Browse an online gallery and return structured stable resource_ref objects only; this tool never displays images. '
         'When source is omitted, the request uses danbooru; an explicit valid source is always respected. '
-        'Every call is defined by its own parameters: omitted filters use their defaults and never inherit what the visible gallery had before. '
+        'New searches use default filters rather than inheriting the visible gallery. For load_more, repeat the source and mode; omitted filters retain their previous values. '
+        'Use browse_character_assets to filter character_assets by game or category. '
         'quick_tag_cloud is the exception: it browses the codex, category and filters currently selected in the gallery and returns them as quick_tag_cloud. '
         'A query may contain at most 6 ordinary tags globally. Sources can enforce lower server limits, so the client pushes down a supported seed and applies remaining tags as residual local filters. '
         'When random=true, limit=N means randomly sample exactly N items from the matching feed (when available); never fetch a larger page and choose items yourself. '
@@ -72,7 +79,7 @@ class OnlineGalleryToolbox {
           'type': 'string',
           'maxLength': 1000,
           'description':
-              'Space/comma-separated query with at most 6 ordinary tags; metatags do not count toward this global cap.',
+              'Space/comma-separated query with at most 6 ordinary tags; metatags do not count toward this global cap. Character assets use multilingual aliases.',
         },
         'prompt': {
           'type': 'string',
@@ -116,7 +123,7 @@ class OnlineGalleryToolbox {
         'load_more': {
           'type': 'boolean',
           'description':
-              'Loads the next page of the browse made with the same parameters; repeat them unchanged. Fails with pagination_scope_changed once the gallery shows anything else.',
+              'Continue the previous source and mode. Omitted filters carry over; conflicting filters or a changed gallery return pagination_scope_changed.',
         },
         'limit': {
           'type': 'integer',
@@ -132,10 +139,50 @@ class OnlineGalleryToolbox {
         _executeBrowse(params, signal),
   );
 
+  DefinedAgentTool _browseCharacterAssets() => DefinedAgentTool(
+    name: 'browse_character_assets',
+    label: 'Browse Character Assets',
+    description:
+        'Search character_assets by multilingual name, game and category, '
+        'or browse local favorites. Returns stable resource_ref objects only. '
+        'Use load_more to continue the same filters without repeating them.',
+    parameters: toolboxObject(
+      properties: {
+        'mode': {
+          'type': 'string',
+          'enum': ['search', 'favorites'],
+          'default': 'search',
+        },
+        'query': {'type': 'string', 'maxLength': 1000},
+        ..._characterFilterProperties,
+        'random': {'type': 'boolean'},
+        'load_more': {'type': 'boolean'},
+        'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100},
+      },
+    ),
+    executeWithControl: (_, params, signal, __) => _executeBrowse(
+      {
+        ...params,
+        'source': GallerySourceId.characterAssets.key,
+        'mode': params['mode'] ?? 'search',
+      },
+      signal,
+      characterTool: true,
+    ),
+  );
+
   Future<AgentToolResult> _executeBrowse(
     Map<String, dynamic> params,
-    AbortSignal? signal,
-  ) async {
+    AbortSignal? signal, {
+    bool characterTool = false,
+  }) async {
+    if (!characterTool &&
+        params.keys.any(_characterFilterProperties.containsKey)) {
+      return agentToolError(
+        'unsupported_filter',
+        'Use browse_character_assets for game or category filters.',
+      );
+    }
     final source = _browseSource(params['source']);
     if (source == null) {
       return agentToolError('unknown_source', 'Unknown gallery source.');
@@ -150,7 +197,7 @@ class OnlineGalleryToolbox {
       );
     }
     final query = GalleryTagQueryParser.parse(params['query'] as String? ?? '');
-    if (!query.isValid) {
+    if (source != GallerySourceId.characterAssets && !query.isValid) {
       return agentToolError(
         'too_many_query_tags',
         'Online gallery queries support at most $maxGallerySearchTags ordinary tags; received ${query.ordinaryTagCount}.',
@@ -168,102 +215,133 @@ class OnlineGalleryToolbox {
       );
     }
 
-    final scope = _BrowseScope(source, feed, params);
-    final notifier = _ref.read(onlineGalleryNotifierProvider.notifier);
-    void abortGallery(String? reason) => notifier.cancelActiveRequests(
-      reason: reason ?? 'Agent gallery tool cancelled',
-      cancelDetails: true,
+    final continuing = params['load_more'] == true;
+    final previous = continuing ? _history.page : null;
+    if (continuing &&
+        (previous == null ||
+            previous.scope.source != source ||
+            previous.scope.feed != feed ||
+            !previous.matches(_ref.read(onlineGalleryNotifierProvider)))) {
+      return _scopeChanged();
+    }
+    final _BrowseScope scope;
+    try {
+      scope = _BrowseScope(source, feed, params, previous?.scope);
+    } on FormatException {
+      return agentToolError('invalid_ranking_date', 'Invalid ranking date.');
+    }
+    if (continuing &&
+        !scope.describes(_ref.read(onlineGalleryNotifierProvider))) {
+      return _scopeChanged();
+    }
+    final limit = (params['limit'] as int? ?? previous?.limit ?? 30).clamp(
+      1,
+      100,
     );
+    final revision = ++_history.revision;
+    if (!continuing) _history.page = null;
+    final notifier = _ref.read(onlineGalleryNotifierProvider.notifier);
+    void abortGallery(String? reason) {
+      if (revision == _history.revision) {
+        notifier.cancelActiveRequests(
+          reason: reason ?? 'Agent gallery tool cancelled',
+          cancelDetails: true,
+        );
+      }
+    }
 
     signal?.addListener(abortGallery);
     try {
       throwIfAborted(signal);
-      return await notifier.runWithExplicitNetworkAccess(() async {
-        final limit = (params['limit'] as int? ?? 30).clamp(1, 100);
-        if (params['load_more'] == true) {
-          if (!scope.describes(_ref.read(onlineGalleryNotifierProvider))) {
-            return agentToolError(
-              'pagination_scope_changed',
-              'The gallery no longer shows the browse these parameters describe; repeat the request without load_more.',
-            );
-          }
-          await notifier.loadMore();
-        } else {
-          await _configureBrowse(notifier, scope, signal);
-        }
-        throwIfAborted(signal);
-        var state = _ref.read(onlineGalleryNotifierProvider);
-        if (state.activeSourceId != source) {
-          return agentToolError(
-            'pagination_scope_changed',
-            'The gallery source has changed.',
-          );
-        }
-        if (state.errorCode != null || state.error != null) {
-          return agentToolError(
-            state.errorCode?.name ?? 'gallery_error',
-            state.error ?? 'Online gallery request failed.',
-          );
-        }
-        if (params['random'] == true && params['load_more'] != true) {
-          while (state.posts.length < limit && state.hasMore) {
-            final previousCount = state.posts.length;
-            await notifier.loadMore();
-            throwIfAborted(signal);
-            state = _ref.read(onlineGalleryNotifierProvider);
-            if (state.activeSourceId != source) {
-              return agentToolError(
-                'pagination_scope_changed',
-                'The gallery source has changed.',
-              );
-            }
-            if (state.errorCode != null || state.error != null) {
-              return agentToolError(
-                state.errorCode?.name ?? 'gallery_error',
-                state.error ?? 'Online gallery random sampling failed.',
-              );
-            }
-            if (state.posts.length <= previousCount && state.hasMore) {
-              return agentToolError(
-                'random_sampling_stalled',
-                'The gallery could not make progress while sampling matching results.',
-              );
-            }
-          }
-          if (state.posts.length < limit) {
-            return agentToolError(
-              'insufficient_random_matches',
-              'Only ${state.posts.length} matching random items are available; $limit were requested.',
-            );
-          }
-        }
-        throwIfAborted(signal);
-        if (state.posts
-            .take(limit)
-            .any((item) => item.sourceId == GallerySourceId.lfn)) {
-          return agentToolError(
-            'pagination_scope_changed',
-            'The gallery source has changed.',
-          );
-        }
-        return agentToolJsonResult({
-          'ok': true,
-          'source': source.key,
-          'mode': feed.name,
-          if (source == GallerySourceId.quickTagCloud)
-            'quick_tag_cloud': quickTagCloudFiltersJson(state),
-          'random': params['random'] == true,
-          'requested_limit': limit,
-          'page': state.page,
-          'has_more': state.hasMore,
-          'total': state.currentCache.total,
-          'items': [
-            for (final item in state.posts.take(limit)) _itemJson(item),
-          ],
-        });
-      });
+      return await notifier.runWithExplicitNetworkAccess(
+        () => _loadPage(notifier, scope, previous, limit, revision, signal),
+      );
     } finally {
       signal?.removeListener(abortGallery);
+    }
+  }
+
+  Future<AgentToolResult> _loadPage(
+    OnlineGalleryNotifier notifier,
+    _BrowseScope scope,
+    _BrowsePage? previous,
+    int limit,
+    int revision,
+    AbortSignal? signal,
+  ) async {
+    final start = previous?.offset ?? 0;
+    if (previous == null) {
+      await _configureBrowse(notifier, scope, signal);
+    } else {
+      final current = _ref.read(onlineGalleryNotifierProvider);
+      // The gallery accumulates pages, but a tool limit can split one page
+      // across several responses. Drain the unread tail before fetching more.
+      if (current.posts.length == start && current.hasMore) {
+        await notifier.loadMore();
+      }
+    }
+    int? previousCount;
+    while (true) {
+      throwIfAborted(signal);
+      if (!_ref.mounted || revision != _history.revision) {
+        return _scopeChanged();
+      }
+      final state = _ref.read(onlineGalleryNotifierProvider);
+      if (!scope.describes(state) ||
+          (previous != null && !previous.matches(state)) ||
+          state.isLoading ||
+          state.isLoadingMore) {
+        return _scopeChanged();
+      }
+      final cache = state.randomEnabled
+          ? state.randomSession.cache
+          : state.currentCache;
+      final errorCode = state.errorCode ?? cache.appendErrorCode;
+      if (errorCode != null || state.error != null) {
+        return agentToolError(
+          errorCode?.name ?? 'gallery_error',
+          state.error ?? 'Online gallery request failed.',
+        );
+      }
+      final posts = state.posts;
+      if (scope.random && previous == null && posts.length < limit) {
+        if (!state.hasMore) {
+          return agentToolError(
+            'insufficient_random_matches',
+            'Only ${posts.length} matching random items are available; $limit were requested.',
+          );
+        }
+        if (previousCount != null && posts.length <= previousCount) {
+          return agentToolError(
+            'random_sampling_stalled',
+            'The gallery could not make progress while sampling matching results.',
+          );
+        }
+        previousCount = posts.length;
+        await notifier.loadMore();
+        continue;
+      }
+      final items = posts.skip(start).take(limit).toList(growable: false);
+      if (items.any((item) => item.sourceId != scope.source)) {
+        return _scopeChanged();
+      }
+      final end = start + items.length;
+      final result = agentToolJsonResult({
+        'ok': true,
+        'source': scope.source.key,
+        'mode': scope.feed.name,
+        if (scope.source == GallerySourceId.quickTagCloud)
+          'quick_tag_cloud': quickTagCloudFiltersJson(state),
+        ...characterAssetsFiltersJson(state),
+        'random': scope.random,
+        'requested_limit': limit,
+        'page': cache.pageForItemIndex(start) ?? state.page,
+        'has_more': end < posts.length || state.hasMore,
+        'total': cache.total,
+        'items': [for (final item in items) _itemJson(item)],
+      });
+      _history.page = _BrowsePage(scope, state, limit, end);
+      return result;
     }
   }
 
@@ -355,7 +433,7 @@ class OnlineGalleryToolbox {
       signal?.removeListener(abortDetail);
     }
     throwIfAborted(signal);
-    if (detail == null) {
+    if (detail == null || !identity.matches(detail.item)) {
       return agentToolError('not_found', 'The requested work was not found.');
     }
     return agentToolJsonResult(
@@ -370,8 +448,11 @@ class OnlineGalleryToolbox {
     name: 'toggle_online_gallery_favorite',
     label: 'Toggle Online Gallery Favorite',
     description: 'Toggle the existing device-local favorite for a loaded work.',
-    parameters: _identitySchema,
+    parameters: _favoriteSchema,
     executeFn: (_, params) async {
+      if (params['source'] == GallerySourceId.characterAssets.key) {
+        return agentToolError('unsupported', 'Character assets are read-only.');
+      }
       final item = _find(params);
       if (item == null) {
         return agentToolError('not_loaded', 'Browse the work first.');
@@ -406,6 +487,9 @@ class OnlineGalleryToolbox {
       await notifier.setRatings(scope.ratings);
       await notifier.setFuzzySearchEnabled(scope.fuzzy);
       await notifier.setArtistHuntEnabled(_browseDefaults.artistHuntEnabled);
+      // A ranking tab keeps its own source. Leave it before selecting a
+      // catalog that has no ranking feed, or the tab will restore its source.
+      if (scope.characterFilter != null) await notifier.switchToSearch();
       switch (scope.feed) {
         case GalleryFeedKind.ranking:
           await notifier.setPopularSource(scope.source);
@@ -428,6 +512,9 @@ class OnlineGalleryToolbox {
           await notifier.setAiTagTimeRange(scope.aiTagTimeRange);
           await notifier.searchWithPrompt(scope.query, prompt: scope.prompt);
       }
+      if (scope.characterFilter case final filter?) {
+        await notifier.setCharacterAssetsFilter(filter);
+      }
       if (scope.random) await notifier.setRandomEnabled(true);
     });
     throwIfAborted(signal);
@@ -447,32 +534,104 @@ class OnlineGalleryToolbox {
 
 const _browseDefaults = OnlineGalleryState();
 
+const _characterFilterProperties = <String, dynamic>{
+  'game': {
+    'type': 'string',
+    'maxLength': 256,
+    'description': 'character_assets game ID. Omit to search all games.',
+  },
+  'category': {
+    'type': 'string',
+    'maxLength': 256,
+    'description': 'character_assets category ID. Omit for all categories.',
+  },
+};
+
+AgentToolResult _scopeChanged() => agentToolError(
+  'pagination_scope_changed',
+  'The gallery or filters changed. Start a new browse without load_more.',
+);
+
+class _BrowseHistory {
+  int revision = 0;
+  _BrowsePage? page;
+}
+
+class _BrowsePage {
+  _BrowsePage(this.scope, OnlineGalleryState state, this.limit, this.offset)
+    : cacheKey = state.currentCacheKey,
+      lastKey = offset == 0 ? null : state.posts[offset - 1].stableKey;
+
+  final _BrowseScope scope;
+  final String cacheKey;
+  final int limit;
+  final int offset;
+  final String? lastKey;
+
+  bool matches(OnlineGalleryState state) =>
+      scope.describes(state) &&
+      state.currentCacheKey == cacheKey &&
+      state.posts.length >= offset &&
+      (offset == 0 || state.posts[offset - 1].stableKey == lastKey);
+}
+
 class _BrowseScope {
-  _BrowseScope(this.source, this.feed, Map<String, dynamic> params)
-    : query = (params['query'] as String? ?? '').trim(),
-      prompt = (params['prompt'] as String? ?? '').trim(),
-      ratings = OnlineGalleryCommandService.normalizeRatings(
-        toolboxStrings(params['ratings']).toSet(),
-      ),
-      fuzzy = params['fuzzy'] as bool? ?? _browseDefaults.fuzzySearchEnabled,
-      random = params['random'] as bool? ?? _browseDefaults.randomEnabled,
+  _BrowseScope(
+    this.source,
+    this.feed,
+    Map<String, dynamic> params,
+    _BrowseScope? previous,
+  ) : query = (params['query'] as String? ?? previous?.query ?? '').trim(),
+      characterFilter = source == GallerySourceId.characterAssets
+          ? CharacterAssetsFilter(
+              game:
+                  (params['game'] as String? ??
+                          previous?.characterFilter?.game ??
+                          '')
+                      .trim(),
+              category:
+                  (params['category'] as String? ??
+                          previous?.characterFilter?.category ??
+                          '')
+                      .trim(),
+            )
+          : null,
+      prompt = (params['prompt'] as String? ?? previous?.prompt ?? '').trim(),
+      ratings = previous != null && !params.containsKey('ratings')
+          ? previous.ratings
+          : OnlineGalleryCommandService.normalizeRatings(
+              toolboxStrings(params['ratings']).toSet(),
+            ),
+      fuzzy =
+          params['fuzzy'] as bool? ??
+          previous?.fuzzy ??
+          _browseDefaults.fuzzySearchEnabled,
+      random =
+          params['random'] as bool? ??
+          previous?.random ??
+          _browseDefaults.randomEnabled,
       rankingScale = switch (params['ranking_scale']) {
-        final String name => PopularScale.values.byName(name),
-        _ => _browseDefaults.popularScale,
+        final String name when feed == GalleryFeedKind.ranking =>
+          PopularScale.values.byName(name),
+        _ => previous?.rankingScale ?? _browseDefaults.popularScale,
       },
       rankingDate = switch (params['ranking_date']) {
-        final String date => DateTime.parse(date),
-        _ => _browseDefaults.popularDate,
+        final String date when feed == GalleryFeedKind.ranking =>
+          DateTime.parse(date),
+        _ => previous?.rankingDate ?? _browseDefaults.popularDate,
       },
       aiTagPeriod =
           params['ai_tag_period'] as String? ??
+          previous?.aiTagPeriod ??
           _browseDefaults.aiTagPopularPeriod,
       aiTagTimeRange =
           params['ai_tag_time_range'] as String? ??
+          previous?.aiTagTimeRange ??
           _browseDefaults.aiTagTimeRange;
 
   final GallerySourceId source;
   final GalleryFeedKind feed;
+  final CharacterAssetsFilter? characterFilter;
   final String query;
   final String prompt;
   final Set<String> ratings;
@@ -486,6 +645,7 @@ class _BrowseScope {
   bool describes(OnlineGalleryState state) =>
       state.activeSourceId == source &&
       state.activeFeedKind == feed &&
+      state.activeCharacterAssetsFilter == characterFilter &&
       state.randomEnabled == random &&
       state.fuzzySearchEnabled == fuzzy &&
       state.artistHuntEnabled == _browseDefaults.artistHuntEnabled &&
@@ -520,6 +680,7 @@ Map<String, dynamic> _capabilitiesJson(GallerySourceId source) {
     'label': source.label,
     'search': value.supportsSearch,
     'fuzzy': value.supportsFuzzySearch,
+    'date_range': value.supportsDateRange,
     'ratings': value.supportsRatings,
     'prompt_query': value.supportsPromptQuery,
     'ranking': value.rankingKinds.map((kind) => kind.name).toList(),
@@ -662,7 +823,16 @@ final _identityProperties = <String, dynamic>{
   'work_id': {'type': 'string'},
 };
 
-final _identitySchema = toolboxObject(
-  properties: _identityProperties,
+final _favoriteSchema = toolboxObject(
+  properties: {
+    ..._identityProperties,
+    'source': {
+      'type': 'string',
+      'enum': [
+        for (final source in agentGallerySources)
+          if (source != GallerySourceId.characterAssets) source.key,
+      ],
+    },
+  },
   required: const ['source', 'work_id'],
 );

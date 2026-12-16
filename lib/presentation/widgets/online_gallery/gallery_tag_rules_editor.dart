@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../adaptive/interaction_policy.dart';
 import '../autocomplete/autocomplete_config.dart';
@@ -130,6 +131,10 @@ class GalleryTagRulesInput extends StatelessWidget {
                 hintText: hintText,
                 helperText: helperText,
               ),
+              // Keep desktop Enter in the field without refocusing after save.
+              onEditingComplete: PlatformCapabilities.current.isDesktop
+                  ? controller.clearComposing
+                  : null,
               onSubmitted: (_) => onAdd(),
             ),
           ),

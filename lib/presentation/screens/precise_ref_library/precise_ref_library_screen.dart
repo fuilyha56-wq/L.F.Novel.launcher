@@ -22,6 +22,7 @@ import '../../../core/utils/file_explorer_utils.dart';
 import '../../../core/utils/precise_ref_library_path_helper.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/models/precise_ref/precise_ref_library_entry.dart';
+import '../../../data/services/image_zip_import.dart';
 import '../../../data/services/precise_ref_library_archive_service.dart';
 import '../../../data/services/precise_ref_library_storage_service.dart';
 import '../../adaptive/adaptive_presenter.dart';
@@ -66,6 +67,11 @@ class _PreciseRefLibraryScreenState
   Timer? _searchDebounceTimer;
   bool _isDragging = false;
   bool _isPickingFile = false;
+  bool _isImportingPackage = false;
+  bool get _importBusy => _isPickingFile || _isImportingPackage;
+  static const _packagePicker = ImageZipImport(
+    extensions: PreciseRefLibraryArchiveService.importExtensions,
+  );
   bool _isExporting = false;
   bool _showCategoryPanel = true;
   int _currentPage = 0;
@@ -105,8 +111,42 @@ class _PreciseRefLibraryScreenState
       ref.read(preciseRefLibraryNotifierProvider).typeFilter ??
       PreciseRefType.characterAndStyle;
 
+  Future<void> _importDataPackage() async {
+    if (_importBusy) return;
+    setState(() => _isImportingPackage = true);
+    try {
+      final file = await _packagePicker.pick(context.l10n.importDataPackage);
+      if (!mounted || file == null) return;
+      final service = PreciseRefLibraryArchiveService(
+        ref.read(preciseRefLibraryStorageServiceProvider),
+      );
+      final entries = await _packagePicker.withFile(
+        file,
+        service.importFromPath,
+      );
+      if (!mounted) return;
+      await ref.read(preciseRefLibraryNotifierProvider.notifier).reload();
+      if (!mounted) return;
+      AppToast.success(
+        context,
+        context.l10n.preciseRefLib_importedCount(entries.length),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final l10n = context.l10n;
+      final message = switch (error) {
+        FormatException() => l10n.drop_unsupportedFormat,
+        InvalidPreciseRefImageException() => l10n.preciseRefLib_invalidImage,
+        _ => '$error',
+      };
+      AppToast.error(context, l10n.preciseRefLib_importFailed(message));
+    } finally {
+      if (mounted) setState(() => _isImportingPackage = false);
+    }
+  }
+
   Future<void> _importImages() async {
-    if (_isPickingFile) return;
+    if (_importBusy) return;
     setState(() => _isPickingFile = true);
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -118,9 +158,11 @@ class _PreciseRefLibraryScreenState
           'webp',
           'gif',
           'bmp',
-          PreciseRefLibraryArchiveService.extension,
+          ...PreciseRefLibraryArchiveService.importExtensions,
         ],
         allowMultiple: true,
+        allowCompression: false,
+        compressionQuality: 0,
         withData: false,
       );
       if (result == null || !mounted) return;
@@ -131,28 +173,23 @@ class _PreciseRefLibraryScreenState
       final archiveService = PreciseRefLibraryArchiveService(
         ref.read(preciseRefLibraryStorageServiceProvider),
       );
-      for (final file in result.files.where(
-        (file) =>
-            p.extension(file.name).toLowerCase() ==
-            '.${PreciseRefLibraryArchiveService.extension}',
-      )) {
-        final path = file.path;
-        if (path == null) {
-          archiveFailedCount++;
-          continue;
-        }
+      for (final file in result.files) {
+        if (!_packagePicker.accepts(file.name)) continue;
+        if (!mounted) return;
         try {
-          archiveImportedCount += (await archiveService.importFromPath(
-            path,
-          )).length;
+          final imported = await _packagePicker.withFile(
+            file,
+            archiveService.importFromPath,
+          );
+          archiveImportedCount += imported.length;
         } on Object {
           archiveFailedCount++;
         }
       }
+      if (!mounted) return;
       final sources = [
         for (final file in result.files)
-          if (p.extension(file.name).toLowerCase() !=
-              '.${PreciseRefLibraryArchiveService.extension}')
+          if (!_packagePicker.accepts(file.name))
             PreciseRefLibraryImportSource(
               name: p.basenameWithoutExtension(file.name),
               type: importType,
@@ -167,7 +204,7 @@ class _PreciseRefLibraryScreenState
       final batch = await ref
           .read(preciseRefLibraryNotifierProvider.notifier)
           .importMany(sources);
-      if (archiveImportedCount > 0) {
+      if (mounted && archiveImportedCount > 0) {
         await ref
             .read(preciseRefLibraryNotifierProvider.notifier)
             .reload(showLoading: false);
@@ -817,7 +854,7 @@ class _PreciseRefLibraryScreenState
     );
     final importButton = GalleryLibraryAction(
       key: const Key('precise-ref-library-import-button'),
-      onPressed: _isPickingFile ? null : _importImages,
+      onPressed: _importBusy ? null : _importImages,
       icon: Icons.add_photo_alternate_outlined,
       label: l10n.preciseRefLib_import,
       tooltip: l10n.preciseRefLib_import,
@@ -885,6 +922,13 @@ class _PreciseRefLibraryScreenState
               : () => ref
                     .read(preciseRefLibraryNotifierProvider.notifier)
                     .reload(showLoading: true),
+        ),
+        GalleryLibraryAction(
+          key: const Key('precise-ref-library-import-package-button'),
+          icon: Icons.unarchive_outlined,
+          label: context.l10n.importDataPackage,
+          isLoading: _isImportingPackage,
+          onPressed: _importBusy ? null : _importDataPackage,
         ),
       ],
     );
@@ -1184,7 +1228,7 @@ class _PreciseRefLibraryScreenState
               const SizedBox(height: 16),
               FilledButton.icon(
                 key: const Key('precise-ref-library-empty-import-button'),
-                onPressed: _isPickingFile ? null : _importImages,
+                onPressed: _importBusy ? null : _importImages,
                 icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
                 label: Text(l10n.preciseRefLib_import),
               ),

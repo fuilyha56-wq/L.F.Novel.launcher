@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/lfn/lfn_model_migration.dart';
 import '../../../models/online_gallery/gallery_item.dart';
 import '../../../models/online_gallery/gallery_source.dart';
+import '../../../models/online_gallery/lfn_discovery_filter.dart';
 import '../../../models/online_gallery/lfn_gallery.dart';
 import '../../../services/lfn/lfn_client.dart';
 import '../../../services/online_gallery/lfn_gallery_access.dart';
@@ -13,6 +14,8 @@ import 'lfn_activity_api.dart';
 
 class LfnGallerySourceAdapter extends GallerySourceAdapter {
   LfnGallerySourceAdapter(this.access);
+  // Fallback for direct adapter callers without a browsing session.
+  late final String _fallbackSeed = const LfnDiscoveryFilter().reseed().seed;
   final LfnGalleryAccess Function() access;
   @override
   GallerySourceId get sourceId => GallerySourceId.lfn;
@@ -37,22 +40,47 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
       if (activity.key != response.header.key) throw const FormatException();
       return boardPage(a, response.board, page);
     }
+    final filter =
+        request.lfnFilter ?? const LfnDiscoveryFilter(sort: 'newest');
+    if (filter.tags.length > LfnDiscoveryFilter.maxTags ||
+        !LfnDiscoveryFilter.sorts.contains(filter.sort) ||
+        !LfnDiscoveryFilter.categories.contains(filter.category)) {
+      throw const FormatException('Invalid discovery filters');
+    }
+    final rating = filter.rating == 'all'
+        ? a.policy.queryRating
+        : filter.rating;
+    if (filter.rating != 'all' && !a.policy.allows(rating)) {
+      return GalleryPage(
+        items: const [],
+        cursor: '$page',
+        nextCursor: null,
+        hasMore: false,
+        total: 0,
+      );
+    }
     final data = await a.client.get(
       '/api/gallery',
       query: {
         'page': page,
         'pageSize': 60,
-        'sort': 'newest',
+        'sort': filter.sort,
+        if (filter.sort == 'random')
+          'seed': filter.seed.isEmpty ? _fallbackSeed : filter.seed,
+        if (filter.category != 'all') 'category': filter.category,
+        if (filter.tags.isNotEmpty) 'tags': filter.tags.join(','),
         // LFN accepts one exact rating or `all`; for a multi-selection keep
         // its native pagination/order, then apply the same filter as boards.
-        'rating': a.policy.queryRating,
+        'rating': rating,
         if (request.query.trim().isNotEmpty) 'q': request.query.trim(),
       },
       cancelToken: token,
     );
     a.check(expected, token);
     a.updateServerPolicy(data['policy'] as LfnJson);
-    return _page(a, data, page, board: false);
+    final result = _page(a, data, page, board: false);
+    if (a.scope == expected) a.updateTagSuggestions(data['tags']);
+    return result;
   });
 
   GalleryPage boardPage(LfnGalleryAccess a, LfnJson board, int page) =>

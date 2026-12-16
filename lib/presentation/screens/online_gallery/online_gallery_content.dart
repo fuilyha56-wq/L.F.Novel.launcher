@@ -244,7 +244,14 @@ class _OnlineGalleryContentPresenter {
           ),
           const SizedBox(height: 12),
           Text(message, style: theme.textTheme.titleMedium),
-          if (activeCache.queryScanPaused) ...[
+          if (state.activeSourceId == GallerySourceId.characterAssets) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => _refreshFromVisibleDraft(state),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(context.l10n.onlineGallery_refresh),
+            ),
+          ] else if (activeCache.queryScanPaused) ...[
             const SizedBox(height: 8),
             Text(
               context.l10n.onlineGallery_scanPaused,
@@ -489,9 +496,11 @@ class _OnlineGalleryContentPresenter {
               : null,
           selectionMode: selectionState.$1,
           isSelected: selectionState.$2,
-          canSelect: post.sourceId == GallerySourceId.lfn
-              ? post.rawSourceMetadata['unavailable'] != true
-              : projection.hasUsableOutput,
+          canSelect: switch (post.sourceId) {
+            GallerySourceId.lfn || GallerySourceId.characterAssets =>
+              post.rawSourceMetadata['unavailable'] != true,
+            _ => projection.hasUsableOutput,
+          },
           tagPrompt: projection.positivePrompt,
           promptOverride: projection.positivePrompt,
           negativePromptOverride: projection.negativePrompt.trim().isEmpty
@@ -657,6 +666,7 @@ class _OnlineGalleryContentPresenter {
   Widget _buildPageContent(ThemeData theme, OnlineGalleryState state) {
     if (state.isLoading && state.posts.isEmpty) {
       final grid = _buildImageGrid(theme, state);
+      if (state.activeSourceId == GallerySourceId.characterAssets) return grid;
       final cache = state.currentCache;
       final tagCount = GalleryTagQueryParser.parse(
         state.viewMode == GalleryViewMode.popular

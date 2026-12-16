@@ -171,6 +171,7 @@ class OnlineGalleryLifecycleService {
         }
         return;
       case GallerySourceId.lfn:
+      case GallerySourceId.characterAssets:
       case GallerySourceId.safebooru:
       case GallerySourceId.aiTag:
       case GallerySourceId.quickTagCloud:

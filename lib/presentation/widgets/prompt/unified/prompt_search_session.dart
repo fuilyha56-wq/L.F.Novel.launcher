@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/platform/platform_capabilities.dart';
 import '../nai_syntax_controller.dart';
 import 'prompt_search_utils.dart';
 
@@ -89,8 +90,9 @@ class PromptSearchSession {
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!getIsMounted()) return;
+      if (!getIsMounted() || !visible) return;
       if (focusReplaceField) {
+        if (!replaceVisible || replaceFocusNode.context == null) return;
         replaceFocusNode.requestFocus();
         replaceController.selection = TextSelection(
           baseOffset: 0,
@@ -98,6 +100,7 @@ class PromptSearchSession {
         );
         return;
       }
+      if (searchFocusNode.context == null) return;
       searchFocusNode.requestFocus();
       searchController.selection = TextSelection(
         baseOffset: 0,
@@ -115,7 +118,15 @@ class PromptSearchSession {
     activeMatchIndex = -1;
     onStateChanged();
     clearHighlights();
-    getRestoreFocusNode().requestFocus();
+    if (PlatformCapabilities.current.isDesktop) {
+      final target = getRestoreFocusNode();
+      if (target.context != null && target.canRequestFocus) {
+        target.requestFocus();
+      }
+    } else {
+      searchFocusNode.unfocus();
+      replaceFocusNode.unfocus();
+    }
   }
 
   void toggleReplaceVisible() {
@@ -125,12 +136,10 @@ class PromptSearchSession {
     final nextVisible = !replaceVisible;
     replaceVisible = nextVisible;
     onStateChanged();
-    if (!nextVisible) {
-      return;
-    }
+    if (!nextVisible || !PlatformCapabilities.current.isDesktop) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!getIsMounted()) return;
-      replaceFocusNode.requestFocus();
+      if (!getIsMounted() || !visible || !replaceVisible) return;
+      if (replaceFocusNode.context != null) replaceFocusNode.requestFocus();
     });
   }
 

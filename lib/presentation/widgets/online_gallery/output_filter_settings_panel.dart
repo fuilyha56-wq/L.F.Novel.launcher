@@ -76,15 +76,15 @@ class _OnlineGalleryOutputFilterSettingsPanelState
   }
 
   Future<void> _addTags() async {
-    final values = _tagController.text
+    final input = _tagController.text;
+    final values = input
         .split(RegExp(r'[,\n，、]+'))
         .map((value) => value.trim())
         .where((value) => value.isNotEmpty);
     if (values.isEmpty) return;
     await ref.read(onlineGalleryOutputFilterProvider.notifier).addTags(values);
-    if (!mounted) return;
+    if (!mounted || _tagController.text != input) return;
     _tagController.clear();
-    _tagFocusNode.requestFocus();
   }
 
   Future<void> _resetDefaults() async {

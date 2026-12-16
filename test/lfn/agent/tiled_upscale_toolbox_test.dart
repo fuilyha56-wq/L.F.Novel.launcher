@@ -6,9 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/agent/agent_media_display_policy.dart';
 import 'package:lfn_launcher/core/agent/agent_types.dart';
 import 'package:lfn_launcher/core/agent/audit/audit_sink.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_messages.dart';
 import 'package:lfn_launcher/core/agent/permissions/permissions.dart';
 import 'package:image/image.dart' as img;
 import 'package:lfn_launcher/data/services/tiled/local_tile_service.dart';
+import 'package:lfn_launcher/presentation/agent_chat/models/agent_chat_prompt_envelope.dart';
 import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/agent_tool_permission_controller.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/agent_tool_registry_builder.dart';
@@ -27,16 +29,20 @@ const _local = {
   'resourceId': '17',
 };
 
-BeforeToolCallContext _call([String id = 'call']) {
-  final call = ToolCallContent(id: id, name: _name, arguments: _args);
+BeforeToolCallContext _call([
+  String id = 'call',
+  Map<String, dynamic> args = _args,
+  List<Message> contextMessages = const [],
+]) {
+  final call = ToolCallContent(id: id, name: _name, arguments: args);
   return BeforeToolCallContext(
     toolCall: call,
-    args: _args,
+    args: args,
     assistantMessage: AssistantMessage(
       content: [call],
       stopReason: StopReason.toolUse,
     ),
-    context: const AgentContext(systemPrompt: '', messages: []),
+    context: AgentContext(systemPrompt: '', messages: contextMessages),
   );
 }
 
@@ -210,6 +216,48 @@ void main() {
     expect(box.resolve(current, true), isFalse);
   });
 
+  test('reported attachment parameters are frozen before approval', () async {
+    const args = {'factor': 2, 'attachment_index': 1, 'strength': 0.25};
+    final approval = await box.prepare('reported', args, null);
+    expect(approval.summary['source'], '#1');
+    expect(approval.summary['factor'], 2);
+    expect(approval.summary['strength'], 0.25);
+    expect(approval.summary['input'], '16×16');
+  });
+
+  test(
+    'a clear text follow-up can use the preceding sole attachment',
+    () async {
+      final sent = DateTime(2026, 1, 2, 3, 4, 5).millisecondsSinceEpoch;
+      final followUp = DateTime(2026, 1, 2, 3, 5, 6).millisecondsSinceEpoch;
+      final history = [
+        UserMessage(
+          timestamp: sent,
+          content: [
+            UserImageContent(
+              ImageContent(
+                source: ImageSource.base64(
+                  mimeType: 'image/png',
+                  base64Data: base64Encode(original),
+                ),
+              ),
+            ),
+          ],
+        ),
+        UserMessage.text('把刚才的图分块放大', timestamp: followUp),
+      ];
+      final approval = await box.prepare(
+        'history',
+        const {'factor': 2, 'attachment_index': 1, 'strength': 0.25},
+        null,
+        turnMessages: history,
+      );
+      expect(approval.summary['source'], contains('History ·'));
+      expect(approval.summary['source'], contains('#1'));
+      expect(approval.summary['strength'], 0.25);
+    },
+  );
+
   test(
     'reject remote sources, mixed selectors, unsupported parameters and older attachments',
     () async {
@@ -237,8 +285,127 @@ void main() {
       messages.add(UserMessage.text('new turn without images'));
       await expectLater(
         box.prepare('call', _args, null),
-        throwsA(code('tiled_source')),
+        throwsA(code('tiled_attachment_missing')),
       );
+    },
+  );
+
+  test('only the active tool turn can supply a referenced image', () async {
+    const args = {'attachment_index': 1, 'factor': 2, 'strength': 0.25};
+    HarnessCustomMessage envelope(Map<String, dynamic> ref) =>
+        HarnessCustomMessage(
+          customType: agentPromptEnvelopeType,
+          timestamp: 1,
+          display: true,
+          blockContent: const [
+            UserTextContent('resource prefix'),
+            UserTextContent('放大附件'),
+          ],
+          details: {
+            'visibleContentOffset': 1,
+            'references': [ref],
+          },
+        );
+    for (final ref in [
+      _local,
+      {
+        ..._local,
+        'kind': 'generatedImage',
+        'source': 'generation_history',
+        'resourceId': 'generated-17',
+      },
+    ]) {
+      final turn = [envelope(ref)];
+      final result = await permissions.beforeToolCall(
+        _call('ref', args, turn),
+        null,
+      );
+      expect(result, isNull);
+      expect(prompts.last.args['source'], contains(ref['source']));
+      expect(prompts.last.args['strength'], 0.25);
+      expect(box.revokePending(), isTrue);
+    }
+    final remote = envelope({
+      ..._local,
+      'kind': 'onlineGalleryMedia',
+      'source': 'lfn',
+    });
+    final blocked = await permissions.beforeToolCall(
+      _call('remote', args, [...messages, remote]),
+      null,
+    );
+    expect(blocked?.reason, contains('tiled_resource_unavailable'));
+    expect(prompts, hasLength(2));
+  });
+
+  test(
+    'invalid or ambiguous images do not fall back to a cached image',
+    () async {
+      final old = await box.prepare('old', _args, null);
+      expect(box.resolve(old, false), isFalse);
+      final image = (messages.single as UserMessage).content.single;
+      final followUp = UserMessage.text('请放大上一张图');
+      final result = ToolResultMessage(
+        toolCallId: 'other',
+        toolName: 'display_images',
+        content: const [],
+      );
+      for (final turn in <List<Message>>[
+        [...messages, result, followUp],
+        [...messages, followUp, result],
+        [...messages, UserMessage.text('不要放大上一张图，改用另一张')],
+        [...messages, UserMessage.text('放大第二张图')],
+        [...messages, UserMessage.text('upscale a different image')],
+        [
+          UserMessage(content: [image, image]),
+          followUp,
+        ],
+        [...messages, UserMessage.text('another task'), followUp],
+        [followUp],
+      ]) {
+        final blocked = await permissions.beforeToolCall(
+          _call('missing', _args, turn),
+          null,
+        );
+        expect(blocked?.reason, contains('tiled_attachment_missing'));
+        expect(blocked?.reason, contains('attach the intended image'));
+      }
+      await expectLater(
+        box.prepare(
+          'bounds',
+          {..._args, 'attachment_index': 2},
+          null,
+          turnMessages: [
+            UserMessage(content: [image, image]),
+            ...messages,
+          ],
+        ),
+        throwsA(code('tiled_attachment_missing')),
+      );
+      messages.add(
+        UserMessage(
+          content: const [
+            UserImageContent(
+              ImageContent(
+                source: ImageSource.base64(
+                  mimeType: 'image/png',
+                  base64Data: '%%%',
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      final invalid = await permissions.beforeToolCall(_call('invalid'), null);
+      expect(invalid?.reason, contains('decoded'));
+      messages.removeLast();
+      gallery = '';
+      final noFolder = await permissions.beforeToolCall(
+        _call('noFolder'),
+        null,
+      );
+      expect(noFolder?.reason, contains('Configure the local gallery folder'));
+      expect(prompts, isEmpty);
     },
   );
 

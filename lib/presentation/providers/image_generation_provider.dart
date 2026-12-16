@@ -594,7 +594,11 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       apiService: ref.read(naiImageGenerationApiServiceProvider),
       paidRequest: invocation.session == null
           ? null
-          : bindLfnGeneration(ref, invocation.session!),
+          : bindLfnGeneration(
+              ref,
+              invocation.session!,
+              batchCount: prepared.params.nSamples,
+            ),
       postprocess: invocation.session == null ? dlss.automaticSnapshot() : null,
       onPostprocessError: dlss.reportEnhancementError,
     );

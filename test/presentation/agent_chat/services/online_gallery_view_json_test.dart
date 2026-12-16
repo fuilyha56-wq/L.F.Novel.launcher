@@ -128,13 +128,33 @@ void main() {
     });
   });
 
+  test('prompt_query mirrors only the active prompt for older clients', () {
+    const search = OnlineGalleryState(
+      sourceId: GallerySourceId.aiTag,
+      promptQuery: 'blue eyes',
+    );
+    const ranking = OnlineGalleryState(
+      viewMode: GalleryViewMode.popular,
+      popularSourceId: GallerySourceId.aiTag,
+      popularPromptQuery: 'ranking prompt',
+      promptQuery: 'not active',
+    );
+    expect(agentGalleryContext(search)!['prompt_query'], 'blue eyes');
+    expect(agentGalleryContext(ranking)!['prompt_query'], 'ranking prompt');
+    final favorites = search.copyWith(viewMode: GalleryViewMode.favorites);
+    expect(agentGalleryContext(favorites)!['prompt_query'], isEmpty);
+  });
+
   test('every key is a browse parameter or a page-only filter', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final browse = OnlineGalleryToolbox(
-      container.read(_refProvider),
-    ).tools().singleWhere((tool) => tool.name == 'browse_online_gallery');
+    final tools = OnlineGalleryToolbox(container.read(_refProvider)).tools();
+    final browse = tools.singleWhere((t) => t.name == 'browse_online_gallery');
+    final characters = tools.singleWhere(
+      (t) => t.name == 'browse_character_assets',
+    );
     final properties = browse.parameters['properties'] as Map;
+    final characterProperties = characters.parameters['properties'] as Map;
     const pageOnly = {
       'date_start',
       'date_end',
@@ -163,10 +183,12 @@ void main() {
       final context = agentGalleryContext(state)!;
       expect(context['visible_count'], state.posts.length);
       expect(context['source'], state.activeSourceId.key);
-      expect(
-        properties.keys,
-        containsAll(view.keys.toSet().difference(pageOnly)),
-      );
+      final allowedKeys = {
+        ...properties.keys,
+        if (state.activeSourceId == GallerySourceId.characterAssets)
+          ...characterProperties.keys,
+      };
+      expect(allowedKeys, containsAll(view.keys.toSet().difference(pageOnly)));
       expect(properties['mode']['enum'], contains(view['mode']));
       expect(properties['source']['enum'], contains(view['source']));
     }

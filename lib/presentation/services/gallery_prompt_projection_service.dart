@@ -50,6 +50,12 @@ class GalleryPromptProjectionService {
         outputFilter: outputFilter,
         characters: detail?.characterPrompts ?? const [],
       ),
+      GallerySourceId.characterAssets => _structuredOutput(
+        '',
+        '',
+        const [],
+        outputFilter,
+      ),
       GallerySourceId.quickTagCloud => _projectStructured(
         item: item,
         detail: detail,
@@ -69,8 +75,9 @@ class GalleryPromptProjectionService {
   }) {
     final keys = <String>[];
     for (final item in items) {
-      // LFN supports batch local favorites, independent of prompt disclosure.
-      if (item.sourceId == GallerySourceId.lfn) {
+      // Image-only actions do not depend on the presence of a prompt.
+      if (item.sourceId == GallerySourceId.lfn ||
+          item.sourceId == GallerySourceId.characterAssets) {
         if (item.rawSourceMetadata['unavailable'] != true) {
           keys.add(item.stableKey);
         }

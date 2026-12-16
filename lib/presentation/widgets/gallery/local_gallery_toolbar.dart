@@ -32,6 +32,8 @@ class LocalGalleryToolbar extends ConsumerStatefulWidget {
   /// Callback when refresh button is pressed
   /// 刷新按钮回调
   final VoidCallback? onRefresh;
+  final VoidCallback? onImportDataPackage;
+  final bool isImportingPackage;
 
   /// Callback when enter selection mode button is pressed
   /// 进入选择模式按钮回调
@@ -81,6 +83,8 @@ class LocalGalleryToolbar extends ConsumerStatefulWidget {
     super.key,
     this.onOpenFolder,
     this.onRefresh,
+    this.onImportDataPackage,
+    this.isImportingPackage = false,
     this.onEnterSelectionMode,
     this.onUndo,
     this.onRedo,
@@ -346,6 +350,15 @@ class _LocalGalleryToolbarState extends ConsumerState<LocalGalleryToolbar> {
           tooltip: l10n.localGallery_refreshTooltip,
           shortcutId: ShortcutIds.refreshGallery,
           onPressed: widget.onRefresh,
+        ),
+        GalleryLibraryAction(
+          key: const Key('local-gallery-import-package-button'),
+          icon: Icons.unarchive_outlined,
+          label: context.l10n.importDataPackage,
+          isLoading: widget.isImportingPackage,
+          onPressed: widget.isImportingPackage
+              ? null
+              : widget.onImportDataPackage,
         ),
       ],
       supplementary: state.filterCriteria.selectedTags.isEmpty

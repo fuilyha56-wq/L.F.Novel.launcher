@@ -2,8 +2,10 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 
+import '../../../models/online_gallery/character_assets_catalog.dart';
 import '../../../models/online_gallery/gallery_item.dart';
 import '../../../models/online_gallery/gallery_source.dart';
+import '../../../models/online_gallery/lfn_discovery_filter.dart';
 import '../../../models/online_gallery/lfn_gallery.dart';
 import 'gallery_random_sampler.dart';
 
@@ -48,8 +50,10 @@ class GallerySearchRequest {
     required this.pageSize,
     this.query = '',
     this.activity,
+    this.lfnFilter,
     this.prompt = '',
     this.timeRange = 'all',
+    this.characterAssetsFilter,
     this.ratings = const {'g', 's', 'q', 'e'},
     this.dateStart,
     this.dateEnd,
@@ -61,11 +65,13 @@ class GallerySearchRequest {
   final String query;
   final String prompt;
   final String timeRange;
+  final CharacterAssetsFilter? characterAssetsFilter;
   final Set<String> ratings;
   final DateTime? dateStart;
   final DateTime? dateEnd;
   final Set<String> blacklistTags;
   final LfnActivity? activity;
+  final LfnDiscoveryFilter? lfnFilter;
 }
 
 class GalleryRankingRequest {
@@ -112,6 +118,7 @@ class GalleryRandomSearchRequest extends GalleryRandomRequest {
     this.query = '',
     this.prompt = '',
     this.timeRange = 'all',
+    this.characterAssetsFilter,
     this.dateStart,
     this.dateEnd,
     this.cursor,
@@ -120,6 +127,7 @@ class GalleryRandomSearchRequest extends GalleryRandomRequest {
   final String query;
   final String prompt;
   final String timeRange;
+  final CharacterAssetsFilter? characterAssetsFilter;
   final DateTime? dateStart;
   final DateTime? dateEnd;
   final String? cursor;

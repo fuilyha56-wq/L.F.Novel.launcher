@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/android_foreground_task_service.dart';
@@ -8,18 +9,25 @@ import '../../../data/datasources/remote/nai_image_enhancement_api_service.dart'
 import '../../../data/services/auth_provider.dart';
 import '../subscription_provider.dart';
 
-enum NovelAiUpscaleTaskStatus { idle, running, completed, failed }
+enum NovelAiUpscaleTaskStatus { idle, running, completed, failed, cancelled }
 
 class NovelAiUpscaleTaskState {
   const NovelAiUpscaleTaskState({
     this.status = NovelAiUpscaleTaskStatus.idle,
     this.errorMessage,
+    this.pass = 1,
+    this.passes = 1,
+    this.registering = false,
   });
 
   final NovelAiUpscaleTaskStatus status;
   final String? errorMessage;
+  final int pass;
+  final int passes;
+  final bool registering;
 
   bool get isRunning => status == NovelAiUpscaleTaskStatus.running;
+  bool get canCancel => isRunning && !registering;
 }
 
 sealed class NovelAiUpscaleOutcome {
@@ -29,6 +37,11 @@ sealed class NovelAiUpscaleOutcome {
 /// 结果已在运行态内交给 adopt 登记。
 final class NovelAiUpscaleCompleted extends NovelAiUpscaleOutcome {
   const NovelAiUpscaleCompleted();
+}
+
+/// 在途取消不代表服务端未扣费。
+final class NovelAiUpscaleCancelled extends NovelAiUpscaleOutcome {
+  const NovelAiUpscaleCancelled();
 }
 
 enum NovelAiUpscaleSkipReason { busy, unauthenticated }
@@ -53,63 +66,114 @@ final novelAiUpscaleTaskProvider =
 
 class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
   static const String _tag = 'NovelAI-Upscale';
+  CancelToken? _active;
 
   @override
-  NovelAiUpscaleTaskState build() => const NovelAiUpscaleTaskState();
+  NovelAiUpscaleTaskState build() {
+    ref.onDispose(() {
+      _active?.cancel('Upscale disposed');
+      _active = null;
+    });
+    return const NovelAiUpscaleTaskState();
+  }
+
+  void cancel() {
+    if (state.canCancel) _active?.cancel('Upscale cancelled');
+  }
 
   /// [adopt] 在运行态内登记结果，登记完成前放大入口保持禁用。
   Future<NovelAiUpscaleOutcome> execute({
     required Uint8List sourceImage,
     required Future<void> Function(Uint8List result) adopt,
+    int scale = 2,
+    CancelToken? cancelToken,
+    void Function(int current, int total)? onPass,
   }) async {
     if (state.isRunning) {
       return const NovelAiUpscaleSkipped(NovelAiUpscaleSkipReason.busy);
     }
-    if (ref.read(authNotifierProvider).lfnSession != null ||
+    final session = ref.read(authNotifierProvider);
+    if (session.lfnSession != null ||
         !requireAuthenticatedAction(ref, AuthPromptReason.novelAiUpscale)) {
       return const NovelAiUpscaleSkipped(
         NovelAiUpscaleSkipReason.unauthenticated,
       );
     }
-
-    state = const NovelAiUpscaleTaskState(
+    final token = cancelToken ?? CancelToken();
+    if (token.isCancelled) return const NovelAiUpscaleCancelled();
+    _active = token;
+    final auth = ref.listen(authNotifierProvider, (_, next) {
+      if (!identical(session, next)) token.cancel('Upscale session changed');
+    });
+    bool current() => ref.mounted && identical(_active, token);
+    bool sameSession() =>
+        current() && identical(session, ref.read(authNotifierProvider));
+    final passes = scale == 4 ? 2 : 1;
+    state = NovelAiUpscaleTaskState(
       status: NovelAiUpscaleTaskStatus.running,
+      passes: passes,
     );
-    final subscriptionNotifier = ref.read(
-      subscriptionNotifierProvider.notifier,
+    AppLogger.i(
+      'Upscale begin: scale=$scale, sourceBytes=${sourceImage.length}',
+      _tag,
     );
-
-    AppLogger.i('Upscale begin: sourceBytes=${sourceImage.length}', _tag);
     try {
       await ref.read(androidForegroundTaskServiceProvider).run(() async {
-        if (!ref.mounted) throw StateError('Upscale task disposed');
+        if (!sameSession() || token.isCancelled) return;
         final apiService = ref.read(naiImageEnhancementApiServiceProvider);
-        final result = await apiService.upscaleImage(sourceImage, scale: 2);
-        AppLogger.i('Upscale API returned: bytes=${result.length}', _tag);
-        if (!ref.mounted) throw StateError('Upscale task disposed');
-        await adopt(result);
-      }, context: 'NovelAIUpscale');
-
-      if (ref.mounted) {
-        state = const NovelAiUpscaleTaskState(
-          status: NovelAiUpscaleTaskStatus.completed,
+        final result = await apiService.upscaleImage(
+          sourceImage,
+          scale: scale,
+          cancelToken: token,
+          onPass: (pass, total) {
+            if (!sameSession() || token.isCancelled) return;
+            state = NovelAiUpscaleTaskState(
+              status: NovelAiUpscaleTaskStatus.running,
+              pass: pass,
+              passes: total,
+            );
+            onPass?.call(pass, total);
+          },
         );
-      }
-      AppLogger.i('Upscale result registered', _tag);
+        if (!sameSession() || token.isCancelled) return;
+        state = NovelAiUpscaleTaskState(
+          status: NovelAiUpscaleTaskStatus.running,
+          pass: passes,
+          passes: passes,
+          registering: true,
+        );
+        if (sameSession() && !token.isCancelled) await adopt(result);
+      }, context: 'NovelAIUpscale');
+      if (!sameSession() || token.isCancelled) return _cancelled(token);
+      state = const NovelAiUpscaleTaskState(
+        status: NovelAiUpscaleTaskStatus.completed,
+      );
       return const NovelAiUpscaleCompleted();
     } catch (error, stackTrace) {
-      final message = error.toString();
-      if (ref.mounted) {
-        state = NovelAiUpscaleTaskState(
-          status: NovelAiUpscaleTaskStatus.failed,
-          errorMessage: message,
-        );
-      }
+      if (!sameSession() || token.isCancelled) return _cancelled(token);
+      state = NovelAiUpscaleTaskState(
+        status: NovelAiUpscaleTaskStatus.failed,
+        errorMessage: error.toString(),
+      );
       AppLogger.e('Upscale failed', error, stackTrace, _tag);
-      return NovelAiUpscaleFailed(message);
+      return NovelAiUpscaleFailed(error.toString());
     } finally {
-      if (ref.mounted) subscriptionNotifier.schedulePostBillingRefresh();
-      AppLogger.d('Upscale end', _tag);
+      auth.close();
+      if (sameSession()) {
+        ref
+            .read(subscriptionNotifierProvider.notifier)
+            .schedulePostBillingRefresh();
+      }
+      if (current()) _active = null;
     }
+  }
+
+  NovelAiUpscaleCancelled _cancelled(CancelToken token) {
+    if (ref.mounted && identical(_active, token)) {
+      state = const NovelAiUpscaleTaskState(
+        status: NovelAiUpscaleTaskStatus.cancelled,
+      );
+    }
+    return const NovelAiUpscaleCancelled();
   }
 }

@@ -12,10 +12,9 @@ import '../../../data/services/auth_provider.dart';
 import '../../../data/services/saved_account_removal_service.dart';
 import '../auth/account_avatar.dart';
 import '../auth/saved_account_removal_flow.dart';
-import '../auth/saved_account_token_reader.dart';
-import 'lfn_account_entry.dart';
 import '../common/app_toast.dart';
 import '../common/themed_divider.dart';
+import 'lfn_account_entry.dart';
 import 'nickname_edit_dialog.dart';
 
 /// 账号资料编辑面板，按内容收紧并在可用高度不足时滚动。
@@ -218,36 +217,15 @@ class _AccountProfileBottomSheetState
 
   /// 切换到指定账号
   Future<void> _switchToAccount(SavedAccount account) async {
-    // 面板关闭后会卸载，读取 Token 可能因存储重试持续数秒，await 之后不能再碰 ref
-    final authNotifier = ref.read(authNotifierProvider.notifier);
-    if (account.isLfn) {
-      final ok = await authNotifier.switchLfn(account);
-      if (!mounted) return;
-      if (ok) {
+    if (_isOperationInProgress) return;
+    _setOperationInProgress(true);
+    try {
+      final success = await switchSavedLauncherAccount(context, ref, account);
+      if (success && mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.of(context).pop();
-      } else {
-        AppToast.error(context, context.l10n.auth_loginFailed);
       }
-      return;
-    }
-    Navigator.of(context).pop();
-
-    final token = await readSavedAccountTokenForSwitch(
-      context: context,
-      ref: ref,
-      account: account,
-    );
-    if (token == null) return;
-
-    final success = await authNotifier.switchAccount(
-      account.id,
-      token,
-      displayName: account.displayName,
-      accountType: account.accountType,
-    );
-
-    if (!success && mounted) {
-      AppToast.error(context, context.l10n.auth_loginFailed);
+    } finally {
+      _setOperationInProgress(false);
     }
   }
 
@@ -329,7 +307,9 @@ class _AccountProfileBottomSheetState
           key: const Key('account-profile-add-button'),
           icon: const Icon(Icons.person_add_alt_1_outlined),
           label: Text(context.l10n.auth_addAccount),
-          onPressed: () => showAddLauncherAccount(context),
+          onPressed: _isOperationInProgress
+              ? null
+              : () => showAddLauncherAccount(context),
         ),
         _buildRemoveAccountRow(context),
         const SizedBox(height: 16),
@@ -523,10 +503,16 @@ class _AccountProfileBottomSheetState
 
   /// 构建账号详情
   Widget _buildAccountDetails(BuildContext context) {
+    final profile = currentAccount;
     final endpoint = ref
         .watch(accountManagerNotifierProvider)
-        .accountApiEndpoints[currentAccount.id];
+        .accountApiEndpoints[profile.id];
     final isThirdParty = endpoint?.isThirdParty ?? false;
+    final site = profile.isLfn
+        ? profile.lfnOrigin
+        : isThirdParty
+        ? endpoint?.mainBaseUrl
+        : null;
 
     return Column(
       children: [
@@ -544,21 +530,21 @@ class _AccountProfileBottomSheetState
           context,
           icon: Icons.account_circle_outlined,
           label: context.l10n.settings_accountType,
-          value: currentAccount.isLfn
-              ? 'LFN · ${currentAccount.lfnOrigin ?? ''}'
+          value: profile.isLfn
+              ? context.l10n.lfnAuthLabel
               : isThirdParty
               ? context.l10n.settings_thirdPartyApiAccount
-              : currentAccount.accountType == AccountType.credentials
+              : profile.accountType == AccountType.credentials
               ? context.l10n.settings_emailAccount
               : context.l10n.settings_tokenAccount,
         ),
-        if (isThirdParty && endpoint != null) ...[
+        if (site != null && site.isNotEmpty) ...[
           const SizedBox(height: 8),
           _buildDetailRow(
             context,
             icon: Icons.public_outlined,
             label: context.l10n.settings_apiSite,
-            value: endpoint.mainBaseUrl,
+            value: site,
           ),
         ],
       ],

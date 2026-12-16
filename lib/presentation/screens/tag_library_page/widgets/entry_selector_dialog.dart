@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
+import '../../../../core/platform/platform_capabilities.dart';
 import '../../../../data/models/tag_library/tag_library_category.dart';
 import '../../../../data/models/tag_library/tag_library_entry.dart';
 import '../../../adaptive/adaptive_presenter.dart';
@@ -125,7 +126,7 @@ class _EntrySelectorDialogState extends ConsumerState<EntrySelectorDialog> {
                 child: TextField(
                   controller: _searchController,
                   focusNode: _searchFocusNode,
-                  autofocus: true,
+                  autofocus: PlatformCapabilities.current.isDesktop,
                   textAlignVertical: TextAlignVertical.center,
                   decoration: InputDecoration(
                     hintText: l10n.tagLibrary_searchHint,

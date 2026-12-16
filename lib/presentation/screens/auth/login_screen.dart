@@ -11,13 +11,12 @@ import '../../../data/models/auth/saved_account.dart';
 import '../../adaptive/adaptive_layout.dart';
 import '../../adaptive/adaptive_presenter.dart';
 import '../../../data/services/account_manager_provider.dart';
-import '../../providers/auth_mode_provider.dart';
 import '../../../data/services/auth_provider.dart';
 import '../../widgets/auth/account_avatar.dart';
 import '../../widgets/auth/login_form_container.dart';
 import '../../widgets/auth/network_troubleshooting_dialog.dart';
 import '../../widgets/auth/saved_account_removal_flow.dart';
-import '../../widgets/auth/saved_account_token_reader.dart';
+import '../../widgets/settings/lfn_account_entry.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../widgets/common/themed_divider.dart';
 import '../../widgets/common/update_notice_banner.dart';
@@ -77,9 +76,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accountState = ref.watch(accountManagerNotifierProvider);
-    final isLfn = ref.watch(
-      authModeNotifierProvider.select((s) => s.currentMode == AuthMode.lfn),
-    );
 
     ref.listen<AuthState>(authNotifierProvider, (previous, next) {
       _handleAuthStateChange(previous, next);
@@ -112,10 +108,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             icon: const Icon(Icons.arrow_forward_rounded),
             label: Text(skipLabel, textAlign: TextAlign.center),
           ),
-          const SizedBox(height: 16),
-          if (_showTroubleshootingButton) _TroubleshootingButton(),
-          const SizedBox(height: 24),
-          if (!isLfn) _LoginTip(theme: theme),
+          if (_showTroubleshootingButton) ...[
+            const SizedBox(height: 16),
+            _TroubleshootingButton(),
+          ],
         ],
       ),
     );
@@ -253,46 +249,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ref.read(authNotifierProvider.notifier).clearError(delayMs: 500);
   }
 
-  Future<void> _handleQuickLogin(
+  Future<bool> _handleQuickLogin(
     BuildContext context,
     WidgetRef ref,
     SavedAccount account,
-  ) async {
-    final authNotifier = ref.read(authNotifierProvider.notifier);
-
-    // 如果已经认证，不执行
-    if (ref.read(authNotifierProvider).isAuthenticated) return;
-
-    if (account.isLfn) {
-      await authNotifier.switchLfn(account);
-      return;
-    }
-    final token = await readSavedAccountTokenForSwitch(
-      context: context,
-      ref: ref,
-      account: account,
-    );
-    if (token == null || !context.mounted) return;
-
-    // 再次检查是否已认证
-    if (ref.read(authNotifierProvider).isAuthenticated) return;
-
-    AppLogger.d(
-      '[LoginScreen] _handleQuickLogin: switching account with type ${account.accountType}...',
-      'LOGIN',
-    );
-
-    final success = await authNotifier.switchAccount(
-      account.id,
-      token,
-      displayName: account.displayName,
-      accountType: account.accountType,
-    );
-
-    if (!context.mounted) return;
-
-    AppLogger.d('[LoginScreen] _handleQuickLogin: result=$success', 'LOGIN');
-  }
+  ) => switchSavedLauncherAccount(context, ref, account, quickLogin: true);
 
   void _showAccountSelector(
     BuildContext context,
@@ -368,23 +329,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _showAddAccountDialog(BuildContext context) {
-    ref.read(authModeNotifierProvider.notifier).reset();
-    AdaptivePresenter.showPanel<void>(
-      context: context,
-      title: context.l10n.auth_addAccount,
-      initialChildSize: 0.9,
-      minChildSize: 0.62,
-      builder: (panelContext, scrollController) => ListView(
-        controller: scrollController,
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(8, 16, 8, 32),
-        children: [
-          LoginFormContainer(
-            addOnly: true,
-            onLoginSuccess: () => Navigator.pop(panelContext),
-          ),
-        ],
-      ),
+    showAddLauncherAccount(
+      context,
+      addOnly: false,
+      scrollViewKey: const Key('login-add-account-form'),
     );
   }
 
@@ -509,24 +457,6 @@ class _Header extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
       ],
-    );
-  }
-}
-
-/// 登录提示文本
-class _LoginTip extends StatelessWidget {
-  final ThemeData theme;
-
-  const _LoginTip({required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      context.l10n.auth_loginTip,
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-      ),
-      textAlign: TextAlign.center,
     );
   }
 }

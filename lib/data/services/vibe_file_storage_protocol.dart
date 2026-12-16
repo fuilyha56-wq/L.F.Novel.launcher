@@ -17,6 +17,14 @@ abstract interface class VibeFileRepositoryProtocol {
     required String displayName,
     String? defaultModel,
   });
+  Future<void> overwriteVibeFileWithRawImage(
+    String filePath,
+    VibeReference vibe, {
+    required String displayName,
+    required DateTime createdAt,
+    required Future<void> Function() commit,
+    void Function()? ensureCurrent,
+  });
   Future<String> saveBundleToFile(
     List<VibeReference> vibes, {
     String? bundleName,

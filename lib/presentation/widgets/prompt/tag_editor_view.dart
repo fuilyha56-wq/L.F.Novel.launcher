@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/autocomplete/autocomplete_providers.dart';
 import '../../../core/autocomplete/tag_translation_lookup.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/prompt_edit_document.dart';
@@ -78,6 +79,7 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
   bool _boxSelecting = false;
   bool _draggingTags = false;
   bool _adding = false;
+  ({int id, FocusNode? origin})? _pendingEditFocus;
   bool _menuOpen = false;
   int? _insertOffset;
   TextRange? _pendingAddRange;
@@ -104,9 +106,13 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
     _addFocus.addListener(_additionFocusChanged);
     _scroll = ScrollController(initialScrollOffset: session.scrollOffset)
       ..addListener(_scrolled);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
-    });
+    if (PlatformCapabilities.current.isDesktop) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.enabled && !_focus.hasFocus) {
+          _focus.requestFocus();
+        }
+      });
+    }
   }
 
   @override
@@ -115,6 +121,9 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
     if (oldWidget.focusNode != widget.focusNode) {
       if (oldWidget.focusNode == null) _focus.dispose();
       _focus = widget.focusNode ?? FocusNode();
+    }
+    if (oldWidget.session != session || !widget.enabled) {
+      _pendingEditFocus = null;
     }
     if (oldWidget.session != session) {
       oldWidget.session.removeListener(_sessionChanged);
@@ -152,6 +161,7 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
   }
 
   void _sessionChanged() {
+    if (session.editing != _pendingEditFocus?.id) _pendingEditFocus = null;
     final source = session.controller.text;
     if (!_writingAddition &&
         source != _lastSourceText &&
@@ -237,6 +247,23 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
     super.dispose();
   }
 
+  // A mounted editing capsule can be a rebuilt draft, not a new edit intent.
+  void _beginEdit(int id, {FocusNode? origin, bool selectText = true}) {
+    if (!widget.enabled || !_focus.canRequestFocus) return;
+    _pendingEditFocus = (id: id, origin: origin);
+    session.edit(id, selectText: selectText);
+  }
+
+  bool _takeEditFocus(int id) {
+    final pending = _pendingEditFocus;
+    if (pending == null || pending.id != id) return false;
+    _pendingEditFocus = null;
+    return widget.enabled &&
+        session.editing == id &&
+        (pending.origin?.hasFocus ?? true) &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+  }
+
   void _select(PromptEditorTag tag) {
     if (!widget.enabled) return;
     if (tag.children.isNotEmpty) {
@@ -251,7 +278,7 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
         !keyboard.isControlPressed &&
         !keyboard.isMetaPressed &&
         !keyboard.isShiftPressed) {
-      session.edit(tag.id);
+      _beginEdit(tag.id);
     } else {
       _focus.requestFocus();
       session.select(
@@ -275,20 +302,37 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
     if (previousText == session.controller.text) _syncTranslations();
     if (_composing) return;
     final parsed = PromptEditDocument.parse(value.text);
+    // Autocomplete writes ", ". Only a typed comma starts a new input.
+    final append = value.text.endsWith(',');
     if (parsed.length > 1 ||
-        (value.text.endsWith(',') && parsed.every((span) => span.complete))) {
-      session.endEdit();
+        (append && parsed.every((span) => span.complete))) {
+      final editor = session;
+      final source = editor.controller.value;
+      final origin = FocusManager.instance.primaryFocus;
+      final continuing = _focus.hasFocus && !_focus.hasPrimaryFocus;
+      editor.endEdit();
+      // A composition can be committed by blur. Keep that text but never
+      // reopen an editor after focus, selection or the document has moved.
+      if (!continuing || origin == null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (value.text.endsWith(',')) {
-          _insertOffset = session.controller.selection.extentOffset;
+        if (!mounted ||
+            !widget.enabled ||
+            !origin.hasPrimaryFocus ||
+            session != editor ||
+            editor.controller.value != source ||
+            editor.editing != null ||
+            !(ModalRoute.of(context)?.isCurrent ?? true)) {
+          return;
+        }
+        final cursor = source.selection.extentOffset;
+        if (append) {
+          _insertOffset = cursor;
           _openAddition();
         } else {
-          final cursor = session.controller.selection.extentOffset;
-          final matches = session.leaves.where(
+          final matches = editor.leaves.where(
             (item) => item.span.end == cursor,
           );
-          if (matches.isNotEmpty) session.edit(matches.last.id);
+          if (matches.isNotEmpty) _beginEdit(matches.last.id);
         }
       });
     }
@@ -308,14 +352,12 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
 
   void _submitAdd() {
     if (!_add.value.composing.isCollapsed) return;
-    if (_add.text.isEmpty) {
-      _addFocus.unfocus();
-      _focus.requestFocus();
-      return;
-    }
-    _startAddedTag(_add.text);
+    if (_add.text.isNotEmpty) _startAddedTag(_add.text);
+    // Done is different from typing a separator to continue adding tags.
     session.endEdit();
-    _openAddition();
+    if (!_addFocus.hasFocus) return;
+    _addFocus.unfocus();
+    _focus.requestFocus();
   }
 
   void _clearAddition() {
@@ -367,13 +409,21 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
     }
     final cursor = _pendingAddRange!.end;
     _pendingAddRange = null;
-    _insertOffset = text.endsWith(',') ? cursor : null;
+    final append = text.trimRight().endsWith(',');
+    _insertOffset = append ? cursor : null;
     _clearAddition();
-    if (text.endsWith(',')) return;
+    if (!_addFocus.hasPrimaryFocus) {
+      _adding = false;
+      _refresh();
+      return;
+    }
+    if (append) return;
     final added = session.leaves
         .where((tag) => tag.span.end == cursor)
         .lastOrNull;
-    if (added != null) session.edit(added.id, selectText: false);
+    if (added != null) {
+      _beginEdit(added.id, origin: _addFocus, selectText: false);
+    }
   }
 
   bool get _wheelAdjustmentEnabled =>
@@ -438,7 +488,7 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
           ),
         );
       case TagEditorAction.edit:
-        session.edit(session.selected.single);
+        _beginEdit(session.selected.single);
       case TagEditorAction.enable:
         session.toggleEnabled(session.selected, enabled: true);
       case TagEditorAction.disable:
@@ -785,6 +835,7 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
               horizontal: 8,
             ),
           ),
+          onTapOutside: (_) => _addFocus.unfocus(),
           onSubmitted: (_) => _submitAdd(),
         ),
       ),
@@ -835,6 +886,7 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
                   onRetryTranslation: () => _translations?.retry(),
                   onSelect: _select,
                   onEdit: _edit,
+                  takeEditFocus: _takeEditFocus,
                   onMenu: (position, tag) => _menu(position, tag: tag),
                   onWheel: (event, id) => _wheel(event, tagId: id),
                 ),

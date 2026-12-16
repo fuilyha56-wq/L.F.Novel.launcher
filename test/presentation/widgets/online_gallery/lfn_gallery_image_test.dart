@@ -14,6 +14,8 @@ import 'package:lfn_launcher/presentation/providers/online_gallery_dependencies.
 import 'package:lfn_launcher/presentation/providers/online_gallery_provider.dart';
 import 'package:lfn_launcher/presentation/screens/online_gallery/online_gallery_grid.dart';
 import 'package:lfn_launcher/presentation/screens/online_gallery/online_gallery_screen_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action_region.dart';
 import 'package:lfn_launcher/presentation/widgets/danbooru_post_card.dart';
 import 'package:lfn_launcher/presentation/widgets/online_gallery/coordinated_gallery_image.dart';
 import 'package:lfn_launcher/presentation/widgets/online_gallery/lfn_gallery_image.dart';
@@ -87,7 +89,9 @@ Future<Uint8List> _png() async {
 // Native codec completions enter the test isolate outside the fake clock.
 Future<void> _finishDecode(WidgetTester tester, _Access access) async {
   for (var i = 0; i < 100 && access.releases == 0; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
     await tester.pump();
   }
   expect(access.releases, 1);
@@ -95,6 +99,61 @@ Future<void> _finishDecode(WidgetTester tester, _Access access) async {
 }
 
 void main() {
+  testWidgets('LFN card actions stop when the captured account changes', (
+    tester,
+  ) async {
+    final access = _Access();
+    final post = _item.copyWith(
+      rawSourceMetadata: {
+        ..._item.rawSourceMetadata,
+        'status': 'approved',
+        'promptMode': 'full',
+        // A summary never grants access to the original by itself.
+        'approvedDetail': false,
+        'hasOriginal': false,
+      },
+    );
+    await tester.pumpWidget(
+      _host(
+        access,
+        DanbooruPostCard(
+          post: post,
+          itemWidth: 224,
+          loadMedia: false,
+          isFavorited: false,
+          onTap: () {},
+          onTagTap: (_) {},
+        ),
+      ),
+    );
+    final actions = tester
+        .widget<ImageCardActionRegion>(find.byType(ImageCardActionRegion))
+        .actions;
+    final ids = actions.map((action) => action.id).toList();
+    expect(ids.toSet(), hasLength(ids.length));
+    expect(
+      ids,
+      containsAll([
+        ImageCardActionId.copyPrompt,
+        ImageCardActionId.sendToGeneration,
+        ImageCardActionId.addToQueue,
+        ImageCardActionId.export,
+        ImageCardActionId.reversePrompt,
+        ImageCardActionId.saveToPreciseRefLibrary,
+        ImageCardActionId.saveToVibeLibrary,
+      ]),
+    );
+    expect(access.requests, isEmpty);
+    access.scope = 'revoked';
+    for (final action in actions) {
+      if (action.id != ImageCardActionId.viewDetail) await action.invoke();
+    }
+    expect(access.requests, isEmpty);
+    expect(find.byType(CachedNetworkImage), findsNothing);
+    expect(find.byType(CoordinatedGalleryImage), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('one authenticated decode supplies full dimensions to the grid', (
     tester,
   ) async {
@@ -159,48 +218,51 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('hidden or superseded frames release their leases and never report', (
-    tester,
-  ) async {
-    final access = _Access();
-    final sizes = <Size>[];
-    Widget card(GalleryItem post, {bool active = true}) => _host(
-      access,
-      DanbooruPostCard(
-        post: post,
-        itemWidth: 224,
-        mediaRequestActive: active,
-        onDecodedSize: sizes.add,
-        isFavorited: false,
-        onTap: () {},
-        onTagTap: (_) {},
-      ),
-    );
-    await tester.pumpWidget(card(_item));
-    await tester.pumpWidget(card(_item, active: false));
-    expect(access.releases, 1);
-    expect(find.byType(LfnGalleryImage), findsNothing);
-    await tester.pumpWidget(card(_item));
-    final updated = _item.copyWith(rawSourceMetadata: {
-      ..._item.rawSourceMetadata,
-      'publicationVersion': 'b',
-    });
-    await tester.pumpWidget(card(updated));
-    expect(access.requests, hasLength(3));
-    expect(access.releases, 2);
-    access.scope = 'revoked';
-    for (final request in access.requests) {
-      request.complete(Uint8List(0));
-    }
-    await tester.pump();
-    await tester.pumpWidget(card(updated));
-    expect(access.releases, 3);
-    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
-    expect(find.byType(RawImage), findsNothing);
-    expect(find.byType(CachedNetworkImage), findsNothing);
-    expect(sizes, isEmpty);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'hidden or superseded frames release their leases and never report',
+    (tester) async {
+      final access = _Access();
+      final sizes = <Size>[];
+      Widget card(GalleryItem post, {bool active = true}) => _host(
+        access,
+        DanbooruPostCard(
+          post: post,
+          itemWidth: 224,
+          mediaRequestActive: active,
+          onDecodedSize: sizes.add,
+          isFavorited: false,
+          onTap: () {},
+          onTagTap: (_) {},
+        ),
+      );
+      await tester.pumpWidget(card(_item));
+      await tester.pumpWidget(card(_item, active: false));
+      expect(access.releases, 1);
+      expect(find.byType(LfnGalleryImage), findsNothing);
+      await tester.pumpWidget(card(_item));
+      final updated = _item.copyWith(
+        rawSourceMetadata: {
+          ..._item.rawSourceMetadata,
+          'publicationVersion': 'b',
+        },
+      );
+      await tester.pumpWidget(card(updated));
+      expect(access.requests, hasLength(3));
+      expect(access.releases, 2);
+      access.scope = 'revoked';
+      for (final request in access.requests) {
+        request.complete(Uint8List(0));
+      }
+      await tester.pump();
+      await tester.pumpWidget(card(updated));
+      expect(access.releases, 3);
+      expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+      expect(find.byType(RawImage), findsNothing);
+      expect(find.byType(CachedNetworkImage), findsNothing);
+      expect(sizes, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('failed decode never publishes dimensions and supports retry', (
     tester,

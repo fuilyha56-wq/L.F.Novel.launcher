@@ -8,6 +8,7 @@ import '../../../../core/autocomplete/autocomplete_settings.dart'
 import '../../../../core/utils/localization_extension.dart';
 import '../../../adaptive/interaction_policy.dart';
 import '../../../providers/image_generation_provider.dart';
+import '../../../providers/prompt_inline_translation_settings.dart';
 import '../../../providers/prompt_regex_rules_provider.dart';
 import '../../../widgets/character/character_prompt_button.dart';
 import '../../../widgets/common/horizontal_action_strip.dart';
@@ -306,6 +307,14 @@ class PromptInputToolbar extends ConsumerWidget {
       _toggleItem(
         context,
         theme,
+        'prompt_inline_translation',
+        ref.read(promptInlineTranslationSettingsProvider),
+        l10n.prompt_inlineTranslation,
+        l10n.prompt_inlineTranslationSubtitle,
+      ),
+      _toggleItem(
+        context,
+        theme,
         'zh_to_en_local_translation',
         ref.read(zhToEnLocalTranslationSettingsProvider),
         l10n.prompt_zhToEnLocalTranslation,
@@ -369,6 +378,8 @@ class PromptInputToolbar extends ConsumerWidget {
         RegexRulesDialog.show(context);
       case 'resolve_alias_on_copy':
         ref.read(resolveAliasOnCopySettingsProvider.notifier).toggle();
+      case 'prompt_inline_translation':
+        ref.read(promptInlineTranslationSettingsProvider.notifier).toggle();
       case 'zh_to_en_local_translation':
         ref.read(zhToEnLocalTranslationSettingsProvider.notifier).toggle();
       case 'protect_prompt_segments_on_translate':

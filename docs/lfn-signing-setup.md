@@ -2,6 +2,51 @@
 
 [准备脚本](<../scripts/setup_signing_environment.ps1>)只针对 GitHub.com 的 `fuilyha56-wq/L.F.Novel.launcher`、默认分支 `main`。它不创建或推送标签，不触发构建、签包、发布或启用发布开关。本页只说明环境初始化，不替代项目的发布流程。
 
+## 没有证书时，先区分发布通道
+
+- **GitHub 安装测试包无需等待正式证书。** [LFN packages](<../.github/workflows/lfn-packages.yml>) 在 `main` 手动构建，产物本身只是 Actions artifacts；[LFN verified test downloads](<../.github/workflows/lfn-preview-release.yml>) 使用成功构建的 `run_id` 和完整 40 位 `commit`，校验后发布 `preview-<版本>-build<构建号>` 预发布及 SHA-256 清单。同名标签或发布已存在时直接使用[已有下载](https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases)，不覆盖。Windows 未正式签名、Android 使用临时调试证书、macOS 为临时签名且未经公证；不标记 Latest，不接入自动更新。校验和用于检查文件，不代替发布者签名。
+- **正式 [Release](<../.github/workflows/release.yml>) 没有无证书回退。** 要求受保护的触发引用、锁定的发布提交、`lfn-signing` 与 `lfn-release` 审批和相应开关。还要通过云盘 OAuth 配置检查、Windows 签名、Android 正式签名、macOS Developer ID 签名与公证等检查；仅配齐某一个平台不等于可正式发布。`Plan` 说明预期配置，不代表远端现状。
+
+## 免费签名选择
+
+**Android（GitHub 直接分发 APK）**：可由维护者用免费 JDK 的 `keytool` 自主管理长期发布密钥与自签证书，无需购买 Windows 代码签名证书。先核实 `com.lfn.launcher` 是否已有正式签名身份；若有，延续原密钥和证书指纹，不运行首次生成。预览版调试证书不是正式身份，切换签名通常无法覆盖安装。见 [Android 应用签名](https://developer.android.com/studio/publish/app-signing?hl=zh-cn)。
+
+本地与正式 CI 的 Temurin 17 对齐。先用下面的只读命令核对 `PATH` 和 `JAVA_HOME`；仅设置 `JAVA_HOME` 不会让准备脚本找到 `keytool.exe`。未找到时由维护者定位或准备可信的 [JDK 17](https://adoptium.net/temurin/releases/?version=17)，将其 `bin` 放在当前终端 `PATH` 前部，再复查。无需打开任何密钥库。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+if ($env:JAVA_HOME) { Test-Path -LiteralPath "$env:JAVA_HOME/bin/keytool.exe" -PathType Leaf }
+Get-Command java.exe,javac.exe,keytool.exe -CommandType Application -All -ErrorAction Stop |
+  Select-Object Name,Source,Version
+```
+
+确认解析到同一可信 JDK 17 后，分别用 `java.exe -version`、`javac.exe -version`、`keytool.exe -help` 检查工具可运行。首次配置流程见下文；请勿把密钥、口令、Base64 或本机真实路径写入文档、工单或仓库。
+
+**Windows（GitHub 直接分发 EXE/DLL）**：本地自签只适用于测试，不会让普通用户系统默认信任，也不符合[正式签名脚本](<../scripts/sign_windows_binary.ps1>)的 CA 签发、有效代码签名 EKU、可信链和时间戳检查。不要要求用户安装信任根。即便签名有效，也不保证 [SmartScreen](https://learn.microsoft.com/zh-cn/windows/apps/package-and-deploy/smartscreen-reputation) 永不告警。
+
+当前正式工作流读取带私钥的 PFX。按 [CA/Browser Forum 代码签名要求 §6.2.7](https://cabforum.org/working-groups/code-signing/requirements/) 和 [DigiCert 的导出说明](https://knowledge.digicert.com/general-information/export-a-code-signing-certificate-as-a-pfx-file)，新签发的公开信任代码签名证书通常要求硬件保护私钥，不能预设能拿到可导出的 PFX。
+
+[SignPath Foundation](https://signpath.org/) 为符合条件的开源项目免费提供托管签名；发布者是 **SignPath Foundation**，私钥保存在其 HSM 中，不发给项目可导出的 PFX。**现有 PFX 入口不能直接接入**，也不要把服务令牌当成证书。下列清单用来判断是否值得[申请](https://signpath.org/apply)，不是已获得服务的声明。
+
+### SignPath Foundation 申请前核对
+
+按[官方条件（草案）](https://signpath.org/terms)区分免费 OSS 订阅与使用基金会证书的额外条件。**本项目目前只能证明部分条件，不能按已符合资格处理。**
+
+- [ ] **项目与声誉**：证明团队控制仓库并实际维护源码和构建脚本，提供功能说明、同形式已有发布、真实使用记录与信誉证据。[公开仓库信息](https://api.github.com/repos/fuilyha56-wq/L.F.Novel.launcher)和预发布下载页可作材料，预发布是否足够由基金会判断。条款未给固定星数或保证获批。
+- [ ] **衍生关系**：本仓库是 `Aaalice233/Aaalice_NAI_Launcher` 的可见 GitHub Fork，[MIT](<../LICENSE>) 和[上游署名](<../README.md>)只证明许可及来源。改版还需提供上游已发布签名构建的证据、通常签名的上游分支与本发布分支的基线关系，并审查全部上游变更。保留签名工作流、Git 提交的 Verified 标记、哈希或 APK 有签名都不足以证明上游 Windows 产物已签名。
+- [ ] **包内许可**：逐项核对 OSI 许可、无商业双重许可、无专有非开源组件；系统库例外按条款判断。当前[构建](<../windows/dlss/CMakeLists.txt>)把[固定版本](<../windows/dlss/ngx_sdk.cmake>)的 NVIDIA `nvsdk_ngx_khr_s.lib` 链接进必装的 `lfn_dlss_worker.exe`。[第三方声明](<../THIRD_PARTY_NOTICES.md>)区分了 MIT 的 DLSS-COM、适用 NVIDIA 专有许可的 NGX SDK 和另行下载的模型 DLL。须核对该版本随包的 `licenses/NVIDIA-DLSS.txt`，不能将整个 worker 视为纯 MIT；[NGX 许可概述](https://docs.nvidia.com/ngx/ngx-eula/index.html)不替代随包条款。除非基金会确认适用系统库例外，否则应先解决专有代码问题。只跳过给 worker 签名、仍将它打进 Setup 并不能解决。另逐项说明[运行时清单](<../scripts/stage_windows_runtime.ps1>)中的 `d3dcompiler_47.dll` 和可能附带的 `WebView2Loader.dll` 等依赖，不把可再分发等同于开源。
+- [ ] **团队与审批**：全员在代码托管和 SignPath 启用 MFA，列明 Authors、Reviewers、Approvers，审查外部提交，每个签名请求人工批准。与本项目 GitHub 环境的防自审规则分开核对；后者要求至少一名不同于配置人的真人协作者，触发者不能自批。
+- [ ] **用户与披露**：确认无恶意软件、不受欢迎程序或条款禁止的攻击功能；披露系统变更并提供卸载。列明第三方服务、数据流和隐私政策；若向用户未指定的系统传输所收集的用户数据，需在安装时展示政策并允许禁用。获准使用后在主页及下载/发布页用 **Code signing policy** 标题或链接列出团队角色与成员、隐私政策，以及条款要求的署名 “Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)”。未获准前不要发布此背书。
+- [ ] **构建与元数据**：按 [GitHub 接入文档](https://docs.signpath.io/trusted-build-systems/github)准备可追溯源码构建；请求前相关作业使用 GitHub 托管 runner，先上传 Actions artifact，再按 artifact ID 申请签名。对每个待签 PE 设置并强制校验项目 `ProductName` 和同一构建的统一 `ProductVersion`。主程序有 [Runner.rc](<../windows/runner/Runner.rc>)，不代表辅助程序、DLL 和 NSIS Setup 也已具备元数据。获批后仍需另行评审托管签名接入，保持既有审批与验签要求。
+
+### Windows 签名范围与验收
+
+正式工作流及[契约测试](<../test/lfn/release/check_release_workflow.ps1>)要求两段签名。无论今后选用哪种签名服务，按以下顺序验收：
+
+1. 先签并逐个验证项目构建的 **6 个** PE：`lfn_launcher.exe`、`lfn_launcher_mcp.exe`、`lfn_dlss_probe.exe`、`lfn_dlss_worker.exe`、`lfn_nvngx.dll`、`nai_png_codec.dll`。基金会签名还须先通过上述资格核对。不要用通配符重签第三方 DLL。
+2. 保存签后 SHA-256；[打包脚本](<../scripts/package_windows_release.ps1>)使用 `-SkipFlutterBuild -LfnRelease`，从同一暂存目录制作 Portable 和 NSIS Setup，不重编。CI 逐项比较 ZIP 内六个文件与签后输入的哈希；ZIP 本身不是 Authenticode 目标。
+3. 最后单独签名并验证 `LFN_Windows_x64_<版本>_Setup.exe`，再生成最终校验和。复核六项和 Setup 的发布者、可信签名及时间戳；安装验收时将安装目录六项哈希与 Portable 对照。当前 CI 未实装验收；[NSIS](<../installer/windows/lfn_launcher.nsi>) 另写出的 `Uninstall.exe` 没有单独签名步骤，Setup 签名不自动覆盖该文件。新增自有 PE 时同步复核签名名单、暂存范围和验收项。
+
 ## 先确定模式
 
 | 调用 | 网络与副作用 |

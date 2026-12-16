@@ -7,10 +7,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/data/datasources/remote/nai_image_enhancement_api_service.dart';
 import 'package:lfn_launcher/data/models/user/user_subscription.dart';
 import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:mocktail/mocktail.dart' show Mock;
 import 'package:lfn_launcher/presentation/providers/generation/novel_ai_upscale_task_provider.dart';
 import 'package:lfn_launcher/presentation/providers/subscription_provider.dart';
 
+class _MockLfnSession extends Mock implements LfnSession {}
+
 void main() {
+  test(
+    'LFN sessions never dispatch an official upscale or prompt for login',
+    () async {
+      final api = _BlockingEnhancementApiService()..complete(Uint8List(1));
+      final container = _createContainer(api);
+      addTearDown(container.dispose);
+      final auth =
+          container.read(authNotifierProvider.notifier) as _TestAuthNotifier;
+      auth.simulateLfnLogin();
+      for (final scale in [2, 4]) {
+        final outcome = await container
+            .read(novelAiUpscaleTaskProvider.notifier)
+            .execute(
+              sourceImage: Uint8List(1),
+              scale: scale,
+              adopt: (_) async => fail('LFN must not adopt an official result'),
+            );
+        expect(outcome, isA<NovelAiUpscaleSkipped>());
+      }
+      expect(api.requestCount, 0);
+      expect(container.read(authPromptRequestProvider), isNull);
+    },
+  );
+
   test(
     'continues and adopts the result after UI listeners are removed',
     () async {
@@ -158,6 +186,41 @@ void main() {
     expect(adoptCalls, 0);
   });
 
+  for (final switchAccount in [true, false]) {
+    test(
+      '4× cancellation or account switch discards late results ($switchAccount)',
+      () async {
+        final api = _BlockingEnhancementApiService();
+        final container = _createContainer(api);
+        addTearDown(container.dispose);
+        final notifier = container.read(novelAiUpscaleTaskProvider.notifier);
+        final pending = notifier.execute(
+          sourceImage: Uint8List.fromList([1]),
+          scale: 4,
+          adopt: (_) async => fail('cancelled output must not be adopted'),
+        );
+        expect(api.requestedScale, 4);
+        expect(container.read(novelAiUpscaleTaskProvider).passes, 2);
+        api.progress?.call(2, 2);
+        expect(container.read(novelAiUpscaleTaskProvider).pass, 2);
+        if (switchAccount) {
+          (container.read(authNotifierProvider.notifier) as _TestAuthNotifier)
+              .simulateUpscaleAccountChange();
+        } else {
+          notifier.cancel();
+        }
+        expect(api.token!.isCancelled, isTrue);
+        api.complete(Uint8List.fromList([9]));
+        expect(await pending, isA<NovelAiUpscaleCancelled>());
+        expect(container.read(novelAiUpscaleTaskProvider).isRunning, isFalse);
+        final subscription =
+            container.read(subscriptionNotifierProvider.notifier)
+                as _TestSubscriptionNotifier;
+        expect(subscription.refreshScheduleCount, switchAccount ? 0 : 1);
+      },
+    );
+  }
+
   test('a result that cannot be registered is a failure', () async {
     final apiService = _BlockingEnhancementApiService();
     final container = _createContainer(apiService);
@@ -199,6 +262,20 @@ class _TestAuthNotifier extends AuthNotifier {
 
   @override
   AuthState build() => AuthState(status: authStatus);
+
+  void simulateLfnLogin() {
+    state = AuthState(
+      status: AuthStatus.authenticated,
+      lfnSession: _MockLfnSession(),
+    );
+  }
+
+  void simulateUpscaleAccountChange() {
+    state = const AuthState(
+      status: AuthStatus.authenticated,
+      accountId: 'other',
+    );
+  }
 }
 
 class _BlockingEnhancementApiService extends NAIImageEnhancementApiService {
@@ -207,13 +284,19 @@ class _BlockingEnhancementApiService extends NAIImageEnhancementApiService {
   final Completer<Uint8List> _completer = Completer<Uint8List>();
   int? requestedScale;
   int requestCount = 0;
+  CancelToken? token;
+  void Function(int, int)? progress;
 
   @override
   Future<Uint8List> upscaleImage(
     Uint8List image, {
     int scale = 2,
     void Function(int, int)? onProgress,
+    void Function(int, int)? onPass,
+    CancelToken? cancelToken,
   }) {
+    token = cancelToken;
+    progress = onPass;
     requestCount++;
     requestedScale = scale;
     return _completer.future;

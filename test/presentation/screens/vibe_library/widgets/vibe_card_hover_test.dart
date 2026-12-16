@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
@@ -6,11 +7,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lfn_launcher/core/cache/box_fit_resize_image.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_category.dart';
 import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
 import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_provider.dart';
 import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_card.dart';
 import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_hover_preview.dart';
 import 'package:lfn_launcher/presentation/widgets/common/card_action_buttons.dart';
@@ -28,6 +31,80 @@ void main() {
       computeVibeHoverPreviewBounds(const Size(1200, 1000)),
       const Size(420, 620),
     );
+  });
+
+  testWidgets('同 ID 换图刷新缩略图及已弹出的详情，旧请求迟到不覆盖', (tester) async {
+    final entry = _entry(rawImageData: _onePixelPng);
+    final storage = _HoverStorage(entry, _onePixelPng);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          vibeLibraryStorageServiceProvider.overrideWithValue(storage),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: Consumer(
+                builder: (_, ref, _) {
+                  final state = ref.watch(vibeLibraryNotifierProvider);
+                  return VibeCard(
+                    entry: state.entries.firstOrNull ?? entry.toDisplayEntry(),
+                    width: 180,
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final card = find.byType(VibeCard);
+    final container = ProviderScope.containerOf(
+      tester.element(card),
+      listen: false,
+    );
+    final notifier = container.read(vibeLibraryNotifierProvider.notifier);
+    final thumbnail = find.descendant(of: card, matching: find.byType(Image));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(card));
+    await tester.pump(const Duration(milliseconds: 281));
+    await tester.pump();
+    expect(thumbnail, findsOneWidget);
+    storage.entry = entry.copyWith(name: 'Renamed');
+    await notifier.loadFromCache();
+    await tester.pump();
+    expect(storage.thumbnailReads, 1);
+    expect(storage.detailRequests, hasLength(1));
+
+    final pending = Completer<Uint8List?>();
+    storage.pending = pending;
+    await notifier.reload(showLoading: true);
+    await tester.pump();
+    expect(thumbnail, findsNothing);
+    expect(storage.thumbnailReads, 2);
+
+    final replacement = Uint8List.fromList(_onePixelPng);
+    storage.pending = null;
+    storage.thumbnail = replacement;
+    storage.entry = storage.entry.copyWith(rawImageData: replacement);
+    await notifier.reload(showLoading: true);
+    await tester.pump();
+    await tester.pump();
+    pending.complete(_onePixelPng);
+    await tester.pump();
+    final resized = tester.widget<Image>(thumbnail).image as BoxFitResizeImage;
+    expect((resized.imageProvider as MemoryImage).bytes, same(replacement));
+    final preview = tester.widget<VibeHoverPreview>(
+      find.byType(VibeHoverPreview),
+    );
+    expect((await preview.detailFuture)?.entry.rawImageData, same(replacement));
+    expect(preview.fallbackImage, same(replacement));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Vibe 卡片悬浮显示高清图和关键信息且不会被窗口截断', (tester) async {
@@ -654,14 +731,31 @@ VibeLibraryEntry _entry({required Uint8List rawImageData}) {
 class _HoverStorage extends VibeLibraryStorageService {
   _HoverStorage(this.entry, this.thumbnail, {this.copyOnRead = false});
 
-  final VibeLibraryEntry entry;
-  final Uint8List thumbnail;
+  VibeLibraryEntry entry;
+  Uint8List thumbnail;
   final bool copyOnRead;
   final List<String> detailRequests = [];
   final List<Uint8List?> rawImageReads = [];
+  Uint8List? cached;
+  Completer<Uint8List?>? pending;
+  int thumbnailReads = 0;
 
   @override
-  Future<Uint8List?> getDisplayThumbnail(String id) async => thumbnail;
+  Future<List<VibeLibraryEntry>> getDisplayEntries() async => [
+    entry.toDisplayEntry(),
+  ];
+
+  @override
+  Future<List<VibeLibraryCategory>> getAllCategories() async => [];
+
+  @override
+  Uint8List? peekDisplayThumbnail(String id) => cached;
+
+  @override
+  Future<Uint8List?> getDisplayThumbnail(String id) {
+    thumbnailReads++;
+    return pending?.future ?? Future.value(thumbnail);
+  }
 
   @override
   Future<VibeLibraryDetailData?> getDetailData(String id) async {

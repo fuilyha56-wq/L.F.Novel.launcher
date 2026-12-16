@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/providers/online_gallery_output_filter_provider.dart';
@@ -12,6 +13,10 @@ void main() {
   testWidgets('adds multiple output filter tags from one input', (
     tester,
   ) async {
+    PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+      TargetPlatform.android,
+    );
+    addTearDown(() => PlatformCapabilities.debugOverride = null);
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -55,6 +60,9 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Custom Tag，watermark');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
+    final tagInput = tester.widget<TextField>(find.byType(TextField));
+    expect(tagInput.focusNode!.hasFocus, isFalse);
+    expect(tester.testTextInput.isVisible, isFalse);
 
     expect(container.read(onlineGalleryOutputFilterProvider).tags, {
       'custom_tag',

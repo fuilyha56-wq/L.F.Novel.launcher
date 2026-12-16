@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/comfyui/seedvr2_support.dart';
@@ -41,6 +42,7 @@ enum ImageUpscaleFailure {
 
   /// 同一后端已有放大在进行。
   busy,
+  cancelled,
   authenticationRequired,
 
   /// 请求在本地被拦截或执行失败，detail 携带原因。
@@ -66,9 +68,16 @@ final class ImageUpscaleRejected extends ImageUpscaleResult {
 
 /// 一次放大的输入：原图与这次使用的后端设置。
 final class ImageUpscaleRequest {
-  const ImageUpscaleRequest({required this.source, required this.settings});
+  const ImageUpscaleRequest({
+    required this.source,
+    required this.settings,
+    this.cancelToken,
+    this.onPass,
+  });
   final Uint8List source;
   final UpscaleWorkflowSettings settings;
+  final CancelToken? cancelToken;
+  final void Function(int current, int total)? onPass;
 }
 
 /// 后端产出的放大结果，由调用方决定如何登记。
@@ -105,10 +114,16 @@ base class ImageUpscaleCoordinator {
     }
     final settings = ref.read(imageWorkflowControllerProvider).upscale;
     AppLogger.i('Start requested: ${_sourceSummary(params, source)}', _logTag);
+    final request = ImageUpscaleRequest(
+      source: source,
+      settings: settings,
+      cancelToken: settings.backend == UpscaleBackend.novelai
+          ? CancelToken()
+          : null,
+    );
     return execute(
-      ImageUpscaleRequest(source: source, settings: settings),
-      adopt: (output) =>
-          _adoptOnGenerationPage(output, params, source, settings),
+      request,
+      adopt: (output) => _adoptOnGenerationPage(output, params, request),
     );
   }
 
@@ -127,17 +142,17 @@ base class ImageUpscaleCoordinator {
         detail: LfnGenerationInput.protectedError,
       );
     }
+    final settings = request.settings;
+    AppLogger.i('Execute: ${_settingsSummary(settings)}', _logTag);
+    if (settings.backend == UpscaleBackend.novelai) {
+      return _runNovelAi(request, adopt);
+    }
     // 两个 ComfyUI provider 是 autoDispose，生成页未挂载时得自己订阅住整次执行。
     final keepAlive = [
       ref.listen(comfyUITaskProvider, (_, _) {}),
       ref.listen(comfyUISeedvr2ModelsProvider, (_, _) {}),
     ];
     try {
-      final settings = request.settings;
-      AppLogger.i('Execute: ${_settingsSummary(settings)}', _logTag);
-      if (settings.backend == UpscaleBackend.novelai) {
-        return await _runNovelAi(request.source, adopt);
-      }
       return await switch (settings.comfyModule) {
         ComfyUpscaleModule.regular => _runRegular(request, adopt),
         ComfyUpscaleModule.seedvr2 => _runSeedVr2(request, adopt),
@@ -151,7 +166,7 @@ base class ImageUpscaleCoordinator {
   }
 
   Future<ImageUpscaleResult> _runNovelAi(
-    Uint8List source,
+    ImageUpscaleRequest request,
     ImageUpscaleAdopter adopt,
   ) async {
     int? width;
@@ -159,7 +174,10 @@ base class ImageUpscaleCoordinator {
     final outcome = await ref
         .read(novelAiUpscaleTaskProvider.notifier)
         .execute(
-          sourceImage: source,
+          sourceImage: request.source,
+          scale: request.settings.novelAiScale,
+          cancelToken: request.cancelToken,
+          onPass: request.onPass,
           adopt: (bytes) {
             final size = NaiResolutionAdapter.readImageSize(bytes);
             width = size?.$1;
@@ -179,6 +197,9 @@ base class ImageUpscaleCoordinator {
         kind: ImageUpscaleKind.novelAi,
         width: width,
         height: height,
+      ),
+      NovelAiUpscaleCancelled() => const ImageUpscaleRejected(
+        ImageUpscaleFailure.cancelled,
       ),
       NovelAiUpscaleSkipped(reason: NovelAiUpscaleSkipReason.busy) =>
         const ImageUpscaleRejected(ImageUpscaleFailure.busy),
@@ -419,23 +440,23 @@ base class ImageUpscaleCoordinator {
   Future<void> _adoptOnGenerationPage(
     ImageUpscaleOutput output,
     ImageParams params,
-    Uint8List source,
-    UpscaleWorkflowSettings settings,
+    ImageUpscaleRequest request,
   ) async {
     final generation = ref.read(imageGenerationNotifierProvider.notifier);
     // Persisting before startup restore completes would evict older records.
     await generation.ensureGenerationHistoryRestored();
+    if (!ref.mounted || request.cancelToken?.isCancelled == true) return;
     final saveSettings = ref.read(imageSaveSettingsNotifierProvider);
     await generation.registerExternalImage(
       output.bytes,
       params: params,
       width: output.width,
       height: output.height,
-      comparisonSourceImage: source,
+      comparisonSourceImage: request.source,
       saveToLocal: saveSettings.autoSave,
       replaceCurrentDisplay: true,
       embedNaiMetadata: output.kind.isSeedVr2
-          ? settings.seedvr2EmbedNaiMetadata
+          ? request.settings.seedvr2EmbedNaiMetadata
           : true,
     );
   }
@@ -444,5 +465,7 @@ base class ImageUpscaleCoordinator {
       'sourceBytes=${source.length}, paramsSize=${params.width}x${params.height}, action=${params.action.name}, model=${params.model}';
 
   static String _settingsSummary(UpscaleWorkflowSettings upscale) =>
-      'backend=${upscale.backend.name}, module=${upscale.comfyModule.name}, scale=${upscale.comfyScale}, comfyModel=${upscale.comfyModel}';
+      upscale.backend == UpscaleBackend.novelai
+      ? 'backend=novelai, scale=${upscale.novelAiScale}'
+      : 'backend=${upscale.backend.name}, module=${upscale.comfyModule.name}, scale=${upscale.comfyScale}, comfyModel=${upscale.comfyModel}';
 }

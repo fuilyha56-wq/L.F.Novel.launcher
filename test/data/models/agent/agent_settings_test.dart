@@ -36,6 +36,32 @@ void main() {
       );
     });
 
+    test('display defaults survive old profiles, round trips and copyWith', () {
+      final old = const AgentSettings().toJson()..['schemaVersion'] = 7;
+      final previous = AgentSettings.decode(jsonEncode(old));
+      expect(previous.chat.showThinkingContent, isTrue);
+      expect(previous.chat.collapseStatusBar, isFalse);
+      final saved = previous.copyWith(
+        chat: previous.chat.copyWith(
+          showThinkingContent: false,
+          collapseStatusBar: true,
+        ),
+      );
+      final chat = AgentSettings.decode(
+        saved.encode(),
+      ).chat.copyWith(readingTextScale: 1.15);
+      expect(chat.showThinkingContent, isFalse);
+      expect(chat.collapseStatusBar, isTrue);
+      for (final key in ['showThinkingContent', 'collapseStatusBar']) {
+        final broken = saved.toJson();
+        (broken['chat'] as Map<String, dynamic>)[key] = 'true';
+        expect(
+          () => AgentSettings.decode(jsonEncode(broken)),
+          throwsFormatException,
+        );
+      }
+    });
+
     test('memory defaults off for new, migrated and missing settings', () {
       const defaults = AgentSettings();
       expect(defaults.chat.memoryEnabled, isFalse);
@@ -45,7 +71,11 @@ void main() {
       );
       expect(migrated.chat.memoryEnabled, isFalse);
 
-      for (var version = 1; version <= AgentSettings.currentSchemaVersion; version++) {
+      for (
+        var version = 1;
+        version <= AgentSettings.currentSchemaVersion;
+        version++
+      ) {
         final chat = const AgentChatConfig().toJson()..remove('memoryEnabled');
         final raw = {
           'schemaVersion': version,
@@ -80,7 +110,10 @@ void main() {
         final encoded = settings.encode();
         expect(jsonDecode(encoded)['chat']['memoryEnabled'], enabled);
         settings = AgentSettings.decode(encoded);
-        expect(settings.chat.copyWith(webAccessEnabled: true).memoryEnabled, enabled);
+        expect(
+          settings.chat.copyWith(webAccessEnabled: true).memoryEnabled,
+          enabled,
+        );
       }
     });
 

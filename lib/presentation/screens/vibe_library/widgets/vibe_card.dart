@@ -12,6 +12,7 @@ import '../../../../core/utils/localization_extension.dart';
 import '../../../../data/models/vibe/vibe_library_entry.dart';
 import '../../../../data/services/vibe_library_storage_service.dart';
 import '../../../adaptive/interaction_policy.dart';
+import '../../../providers/vibe_library_provider.dart';
 import '../../../widgets/app_branch_visibility.dart';
 import '../../../widgets/common/card_action_buttons.dart';
 import '../../../widgets/common/decoded_memory_image.dart';
@@ -78,9 +79,6 @@ class _VibeCardState extends ConsumerState<VibeCard>
   bool _isHovered = false;
   bool _isFocused = false;
   bool _branchVisible = true;
-  Uint8List? _lazyThumbnailData;
-  Future<void>? _thumbnailLoadFuture;
-  Future<VibeLibraryDetailData?>? _hoverDetailFuture;
   final ImageHoverPreviewController _hoverController =
       ImageHoverPreviewController();
   final LayerLink _layerLink = LayerLink();
@@ -106,9 +104,8 @@ class _VibeCardState extends ConsumerState<VibeCard>
     super.didChangeDependencies();
     final wasVisible = _branchVisible;
     _branchVisible = AppBranchVisibility.of(context);
-    if (_branchVisible) {
-      _loadThumbnailIfNeeded();
-    } else if (wasVisible) {
+    if (!_branchVisible && wasVisible) {
+      _hoverController.dismiss();
       ref
           .read(vibeLibraryStorageServiceProvider)
           .cancelPendingDisplayThumbnailLoads();
@@ -135,21 +132,12 @@ class _VibeCardState extends ConsumerState<VibeCard>
     if (widget.selectionMode) _hoverController.dismiss();
     if (oldWidget.entry.id != widget.entry.id) {
       _hoverController.dismissFor(oldWidget.entry.id);
-      _lazyThumbnailData = null;
-      _thumbnailLoadFuture = null;
-      _hoverDetailFuture = null;
       _animationController.value = 0;
-      _loadThumbnailIfNeeded();
       if (_isInteractive) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _isInteractive) _scheduleHoverPreview();
         });
       }
-      return;
-    }
-
-    if (_thumbnailData == null) {
-      _loadThumbnailIfNeeded();
     }
   }
 
@@ -158,39 +146,6 @@ class _VibeCardState extends ConsumerState<VibeCard>
     _hoverController.dispose();
     _animationController.dispose();
     super.dispose();
-  }
-
-  void _loadThumbnailIfNeeded() {
-    if (!_branchVisible ||
-        _thumbnailData != null ||
-        _thumbnailLoadFuture != null) {
-      return;
-    }
-
-    final entryId = widget.entry.id;
-    final storage = ref.read(vibeLibraryStorageServiceProvider);
-    // 内存缓存同步命中时直接赋值，让卡片重建后的首帧就有图
-    final cached = storage.peekDisplayThumbnail(entryId);
-    if (cached != null && cached.isNotEmpty) {
-      _lazyThumbnailData = cached;
-      return;
-    }
-    _thumbnailLoadFuture = storage
-        .getDisplayThumbnail(entryId)
-        .then((thumbnail) {
-          if (!mounted || widget.entry.id != entryId) {
-            return;
-          }
-
-          if (thumbnail != null && thumbnail.isNotEmpty) {
-            setState(() => _lazyThumbnailData = thumbnail);
-          }
-        })
-        .whenComplete(() {
-          if (mounted && widget.entry.id == entryId) {
-            _thumbnailLoadFuture = null;
-          }
-        });
   }
 
   bool get _isInteractive => _isHovered || _isFocused;
@@ -232,7 +187,7 @@ class _VibeCardState extends ConsumerState<VibeCard>
   }
 
   void _scheduleHoverPreview() {
-    if (widget.selectionMode) return;
+    if (!_branchVisible || widget.selectionMode) return;
     final renderObject = context.findRenderObject();
     if (renderObject is! RenderBox || !renderObject.hasSize) return;
     final viewport = MediaQuery.sizeOf(context);
@@ -248,47 +203,54 @@ class _VibeCardState extends ConsumerState<VibeCard>
       targetRect: targetRect,
       previewSize: previewSize,
       verticalAlignment: ImageHoverPreviewVerticalAlignment.targetTop,
-      // 滚动时卡片不断从静止的指针下经过，加载必须等预览真正弹出
-      onIntent: _loadHoverDetail,
-      onDismissIntent: _releaseHoverDetail,
-      builder: (_) => VibeHoverPreview(
-        displayEntry: widget.entry,
-        detailFuture: _hoverDetailFuture!,
-        fallbackImage: _thumbnailData,
-        maxWidth: previewSize.width,
-        maxHeight: previewSize.height,
+      // 仅在浮层弹出后读取详情，替换时用新 Future 隔离旧快照。
+      builder: (_) => Consumer(
+        builder: (_, ref, _) {
+          final detail = ref.watch(
+            vibeLibraryHoverDetailProvider(widget.entry.id),
+          );
+          return VibeHoverPreview(
+            key: ObjectKey(detail),
+            displayEntry: widget.entry,
+            detailFuture: detail,
+            fallbackImage: _watchThumbnail(ref),
+            maxWidth: previewSize.width,
+            maxHeight: previewSize.height,
+          );
+        },
       ),
     );
   }
 
-  void _loadHoverDetail() {
-    _hoverDetailFuture ??= ref
-        .read(vibeLibraryStorageServiceProvider)
-        .getDetailData(widget.entry.id);
-  }
-
-  // 详情含整张原图，预览关闭后不再随卡片常驻
-  void _releaseHoverDetail() => _hoverDetailFuture = null;
-
-  Uint8List? get _thumbnailData {
+  Uint8List? _watchThumbnail(WidgetRef ref) {
     final thumbnail = widget.entry.thumbnail;
     if (thumbnail != null && thumbnail.isNotEmpty) return thumbnail;
 
     final vibeThumbnail = widget.entry.vibeThumbnail;
     if (vibeThumbnail != null && vibeThumbnail.isNotEmpty) return vibeThumbnail;
 
-    return _lazyThumbnailData;
+    return ref
+        .watch(vibeLibraryThumbnailProvider(widget.entry.id))
+        .unwrapPrevious()
+        .value;
   }
 
   @override
-  Widget build(BuildContext context) => ImageCardActionRegion(
-    resourceId: widget.entry.id,
-    actions: _buildActions(),
-    onMenuOpened: () => _hoverController.dismiss(),
-    builder: _buildCard,
-  );
+  Widget build(BuildContext context) {
+    final thumbnail = _branchVisible ? _watchThumbnail(ref) : null;
+    return ImageCardActionRegion(
+      resourceId: widget.entry.id,
+      actions: _buildActions(),
+      onMenuOpened: () => _hoverController.dismiss(),
+      builder: (context, actions) => _buildCard(context, actions, thumbnail),
+    );
+  }
 
-  Widget _buildCard(BuildContext context, List<ImageCardAction> actions) {
+  Widget _buildCard(
+    BuildContext context,
+    List<ImageCardAction> actions,
+    Uint8List? thumbnail,
+  ) {
     final cardHeight = widget.height ?? widget.width;
     final colorScheme = Theme.of(context).colorScheme;
     final isTouch = context.interactionPolicy.usesTouchActionMenu;
@@ -348,7 +310,7 @@ class _VibeCardState extends ConsumerState<VibeCard>
                 fit: StackFit.expand,
                 children: [
                   // 主内容层
-                  _buildMainContent(),
+                  _buildMainContent(thumbnail),
 
                   // Bundle 扑克牌层叠展开层
                   if (widget.entry.isBundle)
@@ -416,12 +378,13 @@ class _VibeCardState extends ConsumerState<VibeCard>
     );
   }
 
-  Widget _buildMainContent() {
+  Widget _buildMainContent(Uint8List? thumbnail) {
     return Container(
       color: ImageViewportSurface.background,
-      child: _thumbnailData != null
+      child: thumbnail != null
           ? DecodedMemoryImage(
-              bytes: _thumbnailData!,
+              key: ObjectKey(thumbnail),
+              bytes: thumbnail,
               filterQuality: FilterQuality.medium,
               maxLogicalWidth: widget.width,
               maxLogicalHeight: widget.height ?? widget.width,

@@ -14,12 +14,16 @@ class ImageGenerationResult {
     this.vibeEncodings = const {},
     this.isCancelled = false,
     this.error,
+    this.cause,
   });
 
   final List<GeneratedImage> images;
   final Map<String, String> vibeEncodings;
   final bool isCancelled;
   final String? error;
+
+  /// Preserve typed failures for batch control without parsing UI messages.
+  final Object? cause;
 
   bool get isSuccess => error == null && !isCancelled && images.isNotEmpty;
 
@@ -237,7 +241,11 @@ class ImageGenerationService {
         );
       }
       if (error != null && _coordinator.paidRequest != null) {
-        return ImageGenerationResult(images: images, error: error.toString());
+        return ImageGenerationResult(
+          images: images,
+          error: error.toString(),
+          cause: error,
+        );
       }
       if (images.isEmpty && error != null) {
         return ImageGenerationResult.error(error.toString());

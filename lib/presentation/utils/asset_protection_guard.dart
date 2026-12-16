@@ -7,6 +7,9 @@ import '../providers/share_image_settings_provider.dart';
 import '../widgets/common/themed_confirm_dialog.dart';
 import '../../core/utils/localization_extension.dart';
 
+typedef HighAnlasCostWarning =
+    Future<bool> Function(GenerationCostEstimate estimate, int threshold);
+
 class AssetProtectionGuard {
   const AssetProtectionGuard._();
 
@@ -56,10 +59,7 @@ class AssetProtectionGuard {
     return ThemedConfirmDialog.show(
       context: context,
       title: l10n.settings_confirmExternalSendTitle,
-      content: l10n.settings_confirmExternalSendContent(
-        imageCount,
-        targetName,
-      ),
+      content: l10n.settings_confirmExternalSendContent(imageCount, targetName),
       confirmText: l10n.settings_confirmExternalSend,
       cancelText: l10n.common_cancel,
       type: ThemedConfirmDialogType.warning,
@@ -81,11 +81,30 @@ class AssetProtectionGuard {
 
     final estimate = await estimateCost();
     if (estimate == null || !context.mounted) return false;
-    final cost = estimate.confirmationCost;
-    if (cost < threshold) {
-      return true;
-    }
+    return confirmEstimatedAnlasCost(
+      estimate: estimate,
+      threshold: threshold,
+      warn: (estimate, threshold) =>
+          showHighAnlasCostWarning(context, estimate, threshold),
+    );
+  }
 
+  /// Applied to the complete user action, not each HTTP request it produces.
+  static Future<bool> confirmEstimatedAnlasCost({
+    required GenerationCostEstimate estimate,
+    required int? threshold,
+    required HighAnlasCostWarning warn,
+  }) async {
+    if (threshold == null || estimate.confirmationCost < threshold) return true;
+    return warn(estimate, threshold);
+  }
+
+  static Future<bool> showHighAnlasCostWarning(
+    BuildContext context,
+    GenerationCostEstimate estimate,
+    int threshold,
+  ) {
+    final cost = estimate.confirmationCost;
     final l10n = context.l10n;
     return ThemedConfirmDialog.show(
       context: context,

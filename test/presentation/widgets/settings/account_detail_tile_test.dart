@@ -7,6 +7,9 @@ import 'package:lfn_launcher/data/models/user/user_subscription.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/data/services/account_manager_provider.dart';
 import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_billing.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/presentation/providers/lfn_generation_billing.dart';
 import 'package:lfn_launcher/presentation/providers/subscription_provider.dart';
 import 'package:lfn_launcher/presentation/widgets/settings/account_detail_tile.dart';
 
@@ -30,6 +33,11 @@ class _AccountManagerNotifier extends AccountManagerNotifier {
   );
 }
 
+class _Session extends Fake implements LfnSession {
+  @override
+  bool get isCurrent => true;
+}
+
 class _LoadedSubscriptionNotifier extends SubscriptionNotifier {
   @override
   SubscriptionState build() => const SubscriptionState.loaded(
@@ -49,6 +57,50 @@ class _Subscription extends SubscriptionNotifier {
 }
 
 void main() {
+  testWidgets('LFN 摘要保留站点身份与余额，不复用 NovelAI 订阅', (tester) async {
+    final account = SavedAccount(
+      id: 'account-1',
+      email: 'LFN #42 · auth.example.invalid',
+      nickname: 'Profile',
+      accountType: AccountType.lfn,
+      lfnOrigin: 'https://auth.example.invalid',
+      lfnOwnerId: '42',
+      createdAt: DateTime(2026),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authNotifierProvider.overrideWith(_AuthenticatedAuthNotifier.new),
+          accountManagerNotifierProvider.overrideWithBuild(
+            (_, _) => AccountManagerState(accounts: [account]),
+          ),
+          subscriptionNotifierProvider.overrideWith(
+            _LoadedSubscriptionNotifier.new,
+          ),
+          lfnSessionProvider.overrideWithValue(_Session()),
+          lfnDisplayBillingProvider.overrideWithValue(
+            const AsyncData<LfnBilling?>(
+              LfnBilling({}, {
+                'aff': {'enabled': true, 'totalBalance': 12.5},
+              }),
+            ),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: AccountDetailTile()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(account.displayName), findsOneWidget);
+    expect(find.text(account.email), findsOneWidget);
+    expect(find.text('12.5 AFF'), findsOneWidget);
+    expect(find.text('Opus'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   for (final locale in AppLocalizations.supportedLocales) {
     testWidgets('expiry is localized and wraps at 3x text: $locale', (
       tester,

@@ -128,7 +128,7 @@ void main() {
         );
         expect(find.text('5'), findsOneWidget);
 
-        for (final label in ['分类', '筛选', '日期', '多选', '刷新']) {
+        for (final label in ['分类', '筛选', '日期', '多选', '刷新', '导入数据包']) {
           final labelFinder = find.text(label);
           expect(labelFinder, findsOneWidget);
           expect(
@@ -158,13 +158,46 @@ void main() {
           find.byKey(const ValueKey('gallery-library-toolbar-actions')),
           findsOneWidget,
         );
-        for (final label in ['分类', '筛选', '日期', '多选', '刷新']) {
+        for (final label in ['分类', '筛选', '日期', '多选', '刷新', '导入数据包']) {
           expect(find.text(label), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
       },
     );
   }
+
+  testWidgets('末位数据包操作可横向滚动到，导入中禁止重复点击', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var calls = 0;
+    await _pumpToolbar(
+      tester,
+      selectionActive: false,
+      onImportDataPackage: () => calls++,
+    );
+    const key = Key('local-gallery-import-package-button');
+    final toolbar = tester.widget<GalleryLibraryToolbar>(
+      find.byType(GalleryLibraryToolbar),
+    );
+    expect(toolbar.actions.last.key, key);
+    final button = find.byKey(key);
+    expect(
+      tester.widget<GalleryLibraryAction>(button).icon,
+      Icons.unarchive_outlined,
+    );
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    expect(calls, 1);
+    await _pumpToolbar(
+      tester,
+      selectionActive: false,
+      onImportDataPackage: () => calls++,
+      isImportingPackage: true,
+    );
+    expect(tester.widget<GalleryLibraryAction>(button).onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('compact action strip shows a forward scroll hint when clipped', (
     tester,
@@ -292,6 +325,8 @@ Future<ProviderContainer> _pumpToolbar(
   bool showPageTitle = true,
   FocusNode? searchFocusNode,
   VoidCallback? onPageSelectAll,
+  VoidCallback? onImportDataPackage,
+  bool isImportingPackage = false,
 }) async {
   Widget withPageSelectAll(Widget toolbar) => onPageSelectAll == null
       ? toolbar
@@ -350,6 +385,8 @@ Future<ProviderContainer> _pumpToolbar(
                   showPageTitle: showPageTitle,
                   searchFocusNode: searchFocusNode,
                   onToggleCategoryPanel: _noop,
+                  onImportDataPackage: onImportDataPackage,
+                  isImportingPackage: isImportingPackage,
                   batchActions: [
                     const ImageCardAction(
                       id: ImageCardActionId.classify,

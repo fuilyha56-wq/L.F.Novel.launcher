@@ -12,6 +12,11 @@ final class ImageWorkflowPersistenceService {
 
   final LocalStorageService _storage;
 
+  int readNovelAiUpscaleScale() =>
+      _storage.getSetting<Object?>(StorageKeys.workflowNovelAiUpscaleScale) == 4
+      ? 4
+      : UpscaleWorkflowSettings.defaultNovelAiScale;
+
   UpscaleWorkflowSettings readUpscaleSettings() {
     final persistedScale = _readPersistedUpscaleScale();
     final legacyPersistedModel = _readPersistedStringSetting(
@@ -93,6 +98,7 @@ final class ImageWorkflowPersistenceService {
 
     return UpscaleWorkflowSettings(
       backend: persistedBackend,
+      novelAiScale: readNovelAiUpscaleScale(),
       comfyModule: persistedComfyModule,
       comfyScale: persistedScale,
       comfyModel: currentModel,
@@ -214,6 +220,12 @@ final class ImageWorkflowPersistenceService {
         ),
       );
     }
+    unawaited(
+      _storage.setSetting(
+        StorageKeys.workflowNovelAiUpscaleScale,
+        settings.novelAiScale,
+      ),
+    );
     unawaited(
       _storage.setSetting(StorageKeys.comfyuiUpscaleScale, settings.comfyScale),
     );

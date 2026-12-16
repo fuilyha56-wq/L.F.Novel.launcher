@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -19,6 +20,21 @@ import '../../data/services/vibe_library_storage_service.dart';
 
 part 'vibe_library_provider.freezed.dart';
 part 'vibe_library_provider.g.dart';
+
+/// 只为挂载中的卡片取图，重载时优先复用存储未失效的内存缩略图。
+final vibeLibraryThumbnailProvider = FutureProvider.autoDispose
+    .family<Uint8List?, String>((ref, id) {
+      final storage = ref.watch(vibeLibraryStorageServiceProvider);
+      final cached = storage.peekDisplayThumbnail(id);
+      if (cached != null && cached.isNotEmpty) return cached;
+      return storage.getDisplayThumbnail(id);
+    });
+
+/// 悬浮层弹出后才订阅，原图不随网格卡片常驻。
+final vibeLibraryHoverDetailProvider = Provider.autoDispose.family(
+  (ref, String id) =>
+      ref.watch(vibeLibraryStorageServiceProvider).getDetailData(id),
+);
 
 typedef _VibeLibraryCriteria = ({
   List<VibeLibraryEntry> entries,
@@ -166,6 +182,9 @@ class VibeLibraryNotifier extends _$VibeLibraryNotifier {
     bool showLoading = false,
   }) async {
     if (syncFileSystem) await syncWithFileSystem();
+    // 换图后的展示条目可能完全相等；即使有在途列表加载，也要复核图片缓存。
+    ref.invalidate(vibeLibraryThumbnailProvider);
+    ref.invalidate(vibeLibraryHoverDetailProvider);
     await _load(isInitializing: false, showLoading: showLoading);
   }
 

@@ -274,9 +274,9 @@ class AgentChatPanelCoordinator {
         accepted = true;
         release(); // Permit another queued prompt before this run finishes.
         if (!sameDraft()) return;
+        _controller.inputFocus.unfocus();
         _controller.finishEditingUserMessage();
         _controller.takePendingImages();
-        _controller.inputFocus.requestFocus();
         await _notifier.clearComposerText();
       },
     );

@@ -131,6 +131,8 @@ class AgentChatConfig {
     this.migratedChatRules = const [],
     this.readingTextScale = 1.0,
     this.density = AgentChatDensity.comfortable,
+    this.showThinkingContent = true,
+    this.collapseStatusBar = false,
     this.contextWindowOverrides = const {},
   });
 
@@ -145,6 +147,8 @@ class AgentChatConfig {
   final List<AgentMigratedChatRule> migratedChatRules;
   final double readingTextScale;
   final AgentChatDensity density;
+  final bool showThinkingContent;
+  final bool collapseStatusBar;
 
   /// 用户手填的上下文窗口，键为 [contextWindowKey]。内置目录认不出的模型
   /// （中转站、自建网关、目录未收录的新旧模型）只能靠这里拿到窗口。
@@ -187,6 +191,8 @@ class AgentChatConfig {
     List<AgentMigratedChatRule>? migratedChatRules,
     double? readingTextScale,
     AgentChatDensity? density,
+    bool? showThinkingContent,
+    bool? collapseStatusBar,
     Map<String, int>? contextWindowOverrides,
   }) {
     return AgentChatConfig(
@@ -199,6 +205,8 @@ class AgentChatConfig {
       migratedChatRules: migratedChatRules ?? this.migratedChatRules,
       readingTextScale: readingTextScale ?? this.readingTextScale,
       density: density ?? this.density,
+      showThinkingContent: showThinkingContent ?? this.showThinkingContent,
+      collapseStatusBar: collapseStatusBar ?? this.collapseStatusBar,
       contextWindowOverrides:
           contextWindowOverrides ?? this.contextWindowOverrides,
     );
@@ -214,6 +222,9 @@ class AgentChatConfig {
     'migratedChatRules': [for (final rule in migratedChatRules) rule.toJson()],
     'readingTextScale': readingTextScale,
     'density': density.name,
+    // 默认值不写入，避免旧版本的字段白名单拒绝未改动的配置。
+    if (!showThinkingContent) 'showThinkingContent': false,
+    if (collapseStatusBar) 'collapseStatusBar': true,
     // 空表不落盘：旧版本的字段白名单里没有这个键，写出去会让降级后的解码整体失败。
     if (contextWindowOverrides.isNotEmpty)
       'contextWindowOverrides': Map.fromEntries(
@@ -237,6 +248,10 @@ class AgentChatConfig {
     if (permission is! String ||
         webAccess is! bool ||
         customPrompt is! String ||
+        (value.containsKey('showThinkingContent') &&
+            value['showThinkingContent'] is! bool) ||
+        (value.containsKey('collapseStatusBar') &&
+            value['collapseStatusBar'] is! bool) ||
         (value.containsKey('memoryEnabled') && memoryEnabledRaw is! bool)) {
       throw const FormatException('chat contains invalid field types.');
     }
@@ -250,6 +265,8 @@ class AgentChatConfig {
       'migratedChatRules',
       'readingTextScale',
       'density',
+      if (schemaVersion >= 8) 'showThinkingContent',
+      if (schemaVersion >= 8) 'collapseStatusBar',
       if (schemaVersion >= 6) 'contextWindowOverrides',
     }, 'chat');
     final permissionMode = AgentPermissionMode.values
@@ -324,6 +341,8 @@ class AgentChatConfig {
       migratedChatRules: List.unmodifiable(migratedRules),
       readingTextScale: readingTextScale,
       density: density,
+      showThinkingContent: value['showThinkingContent'] != false,
+      collapseStatusBar: value['collapseStatusBar'] == true,
       contextWindowOverrides: Map.unmodifiable(
         schemaVersion < 6
             ? const <String, int>{}
@@ -366,7 +385,7 @@ class AgentSettings {
     this.skillEnabledOverrides = const {},
   });
 
-  static const int currentSchemaVersion = 7;
+  static const int currentSchemaVersion = 8;
   static const int maxCustomPromptLength = 50000;
   static const int maxSkillPreferences = 5000;
   static const int maxMigratedChatRules = 100;

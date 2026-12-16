@@ -111,6 +111,62 @@ class VibeFileRepository implements VibeFileRepositoryProtocol {
     AppLogger.i('Vibe 文件覆盖成功: $filePath', _tag);
   }
 
+  /// 覆盖为未编码原图模式；不合并旧文件中的模型编码。
+  @override
+  Future<void> overwriteVibeFileWithRawImage(
+    String filePath,
+    VibeReference vibe, {
+    required String displayName,
+    required DateTime createdAt,
+    required Future<void> Function() commit,
+    void Function()? ensureCurrent,
+  }) async {
+    final file = File(filePath);
+    if (p.extension(filePath).toLowerCase() != _singleFileExtension ||
+        await FileSystemEntity.type(filePath, followLinks: false) !=
+            FileSystemEntityType.file ||
+        !vibe.canReencodeFromRawSource ||
+        vibe.hasVibeEncoding) {
+      throw const FormatException('Expected a single raw-image Vibe');
+    }
+    final json = NovelAiVibeCodec.encodeJson(
+      NovelAiVibeCodec.buildSingleMap(
+        vibe,
+        name: displayName,
+        createdAt: createdAt,
+        includeEncoding: false,
+      ),
+    );
+    final staging = await file.parent.createTemp('.vibe-replace-');
+    final temporary = File(p.join(staging.path, 'new'));
+    final backup = File(p.join(staging.path, 'original'));
+    var restoring = false;
+    try {
+      await temporary.writeAsString(json, flush: true);
+      ensureCurrent?.call();
+      await file.rename(backup.path);
+      try {
+        await temporary.rename(file.path);
+        ensureCurrent?.call();
+        await commit();
+      } catch (_) {
+        // Even if restoration itself fails, retain the only original copy.
+        restoring = true;
+        await backup.rename(file.path);
+        restoring = false;
+        rethrow;
+      }
+    } finally {
+      if (!restoring) {
+        try {
+          await staging.delete(recursive: true);
+        } on FileSystemException catch (error) {
+          AppLogger.w(fileSystemErrorSummary(error), _tag);
+        }
+      }
+    }
+  }
+
   /// 保存多个 Vibe 到 .naiv4vibebundle 文件
   @override
   Future<String> saveBundleToFile(

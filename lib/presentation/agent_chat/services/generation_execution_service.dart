@@ -5,8 +5,10 @@ import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/focused_inpaint_utils.dart';
 import '../../providers/image_generation_provider.dart';
 import 'defined_agent_tool.dart';
+import 'generation_anlas_estimator.dart';
 import 'generation_image_read_contract.dart';
 import 'generation_preparation_runtime.dart';
+import 'generation_preparation_service.dart';
 import 'generation_save_path_exporter.dart';
 
 class GenerationExecutionService {
@@ -73,6 +75,29 @@ class GenerationExecutionService {
       throwIfAborted(signal);
     }
 
+    // 排队或冷却可能跨过订阅刷新窗口，实际发起前再检查本次提交的上限。
+    final cost = await prepared.currentCost(GenerationAnlasEstimator(_ref));
+    throwIfAborted(signal);
+    if (!prepared.belongsTo(_ref)) return _accountChanged();
+    if (cost < 0 || cost > (args['_submission_cost'] as int)) {
+      return agentToolError(
+        'generation_cost_changed',
+        'The cost changed while waiting. Prepare the request again.',
+      );
+    }
+
+    // generate() 在收尾的异步操作前已释放忙碌标志；等 Future 返回再读页面
+    // 可能拿到下一轮。只捕获首次生成完成事件，忽略历史恢复和后续批次。
+    List<GeneratedImage>? completed;
+    final subscription = _ref.listen(imageGenerationNotifierProvider, (
+      previous,
+      next,
+    ) {
+      if (previous?.status == GenerationStatus.generating &&
+          next.status == GenerationStatus.completed) {
+        completed ??= List<GeneratedImage>.unmodifiable(next.currentImages);
+      }
+    });
     try {
       onUpdate?.call(agentToolTextResult('Generating $count image(s)...'));
       var lastProgress = -1;
@@ -116,37 +141,74 @@ class GenerationExecutionService {
         );
       }
       if (_unsuccessfulResult(outcome) case final error?) return error;
-      if (_ref.read(imageGenerationNotifierProvider).currentImages.isEmpty) {
+      final captured = completed;
+      if (captured == null || captured.isEmpty) {
         return agentToolError(
           'generation_interrupted',
-          'Another generation replaced the results before they were read. '
-              'Check get_recent_images.',
+          'This generation returned no images. Check get_recent_images.',
         );
       }
+      if (!prepared.belongsTo(_ref)) return _accountChanged();
       onUpdate?.call(agentToolTextResult('Saving images...'));
-      // 等待自动保存回填 filePath（保存是异步的，随张数放宽时限）。
-      final saveDeadline = DateTime.now().add(
-        Duration(seconds: 30 + 10 * count),
+      final images = await _withSavedPaths(captured, prepared, signal);
+      if (!prepared.belongsTo(_ref)) return _accountChanged();
+      final exports = await _exportToSavePath(
+        prepared,
+        images,
+        signal,
+        onUpdate,
       );
-      while (DateTime.now().isBefore(saveDeadline)) {
-        throwIfAborted(signal);
-        if (_ref
-            .read(imageGenerationNotifierProvider)
-            .currentImages
-            .every((image) => image.filePath != null)) {
-          break;
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      }
-      final exports = await _exportToSavePath(prepared, signal, onUpdate);
-      return await _imageReadContract.buildResult(
-        _ref.read(imageGenerationNotifierProvider).currentImages,
+      if (!prepared.belongsTo(_ref)) return _accountChanged();
+      final result = await _imageReadContract.buildResult(
+        images,
         exports: exports,
       );
+      return prepared.belongsTo(_ref) ? result : _accountChanged();
     } on Object catch (error) {
       AppLogger.w('Agent generation failed: $error', 'AgentChat');
       return agentToolError('generation_failed', 'Generation failed to start.');
+    } finally {
+      subscription.close();
     }
+  }
+
+  AgentToolResult _accountChanged() => agentToolError(
+    'generation_account_changed',
+    'The generation account changed. Check generation history before retrying.',
+  );
+
+  // 保存回填只补同 ID 的路径，不改变完成时的图像内容、数量或顺序。
+  Future<List<GeneratedImage>> _withSavedPaths(
+    List<GeneratedImage> captured,
+    GenerationPreparation prepared,
+    AbortSignal? signal,
+  ) async {
+    final deadline = DateTime.now().add(
+      Duration(seconds: 30 + 10 * prepared.count),
+    );
+    final images = captured.toList(growable: false);
+    while (images.any((image) => image.filePath == null) &&
+        prepared.belongsTo(_ref) &&
+        DateTime.now().isBefore(deadline)) {
+      throwIfAborted(signal);
+      final state = _ref.read(imageGenerationNotifierProvider);
+      final paths = {
+        for (final image in state.history.followedBy(state.currentImages))
+          if (image.filePath case final path?) image.id: path,
+      };
+      for (var i = 0; i < images.length; i++) {
+        final path = paths[images[i].id];
+        if (images[i].filePath == null && path != null) {
+          images[i] = images[i].copyWithFilePath(path);
+        }
+      }
+      if (images.every((image) => image.filePath != null) ||
+          !state.currentImages.any(images.contains)) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    return images;
   }
 
   /// 只按这次调用的结局判断，状态里可能还留着上一次生成的终态与结果。
@@ -190,6 +252,7 @@ class GenerationExecutionService {
   /// 按 preparation 选定的落盘来源逐张处理；失败只记在该图的结果里。
   Future<Map<String, GeneratedImageExportOutcome>> _exportToSavePath(
     GenerationPreparation prepared,
+    List<GeneratedImage> images,
     AbortSignal? signal,
     AgentToolUpdateCallback? onUpdate,
   ) async {
@@ -203,9 +266,10 @@ class GenerationExecutionService {
             : 'Exporting images...',
       ),
     );
-    final images = _ref.read(imageGenerationNotifierProvider).currentImages;
     final outcomes = <String, GeneratedImageExportOutcome>{};
     for (var index = 0; index < images.length; index++) {
+      throwIfAborted(signal);
+      if (!prepared.belongsTo(_ref)) break;
       final image = images[index];
       outcomes[image.id] = await _exporter.export(
         source: source,

@@ -2,9 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 
 import '../../../data/models/online_gallery/gallery_item.dart';
+import '../common/image_card_action.dart';
 import '../common/image_output_actions.dart';
 
 typedef GalleryImageOutputs = ImageOutputActions? Function(GalleryMedia media);
+typedef GalleryLibraryActions =
+    List<ImageCardAction> Function(GalleryMedia media);
 
 /// All user-facing copy used by GalleryDetailDialog.
 @immutable
@@ -182,6 +185,7 @@ class GalleryDetailActions {
     required this.searchTag,
     this.downloadAndWatermark,
     this.imageOutputs,
+    this.libraryActions = const [],
     required this.showTagMenu,
     this.downloadAll,
     this.sendToReverse,
@@ -199,6 +203,7 @@ class GalleryDetailActions {
   final Future<void> Function(GalleryMedia media) downloadCurrentOriginal;
   final Future<void> Function(GalleryMedia media)? downloadAndWatermark;
   final GalleryImageOutputs? imageOutputs;
+  final List<ImageCardAction> libraryActions;
   final ValueChanged<String> searchTag;
   final void Function(String tag, TapUpDetails details) showTagMenu;
   final Future<void> Function(List<GalleryMedia> media)? downloadAll;

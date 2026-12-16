@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/platform/platform_capabilities.dart';
 import '../../providers/prompt_editor_preferences_provider.dart';
 import '../../../core/utils/localization_extension.dart';
 import 'prompt_tag_mode_toggle.dart';
@@ -97,8 +98,11 @@ class _TagModePromptFieldState extends ConsumerState<TagModePromptField> {
     widget.onModeChanged?.call(_session.tagMode);
     if (_session.tagMode) {
       widget.sourceFocusNode?.unfocus();
-    } else {
+    } else if (widget.enabled && PlatformCapabilities.current.isDesktop) {
       widget.sourceFocusNode?.requestFocus();
+    } else {
+      // Leaving a tag editor is not a tap on the underlying text field.
+      widget.tagFocusNode?.unfocus();
     }
   }
 

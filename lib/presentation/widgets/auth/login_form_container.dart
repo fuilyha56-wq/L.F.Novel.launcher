@@ -16,15 +16,20 @@ class LoginFormContainer extends ConsumerWidget {
   /// 添加 LFN 账号时仅保存，不激活；成功回调只负责关闭弹窗。
   final bool addOnly;
 
+  /// 指定渠道的入口直接展示对应表单，不修改其他登录窗口的选择。
+  final AuthMode? preset;
+
   const LoginFormContainer({
     super.key,
     this.onLoginSuccess,
     this.addOnly = false,
+    this.preset,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currentMode = ref.watch(authModeProvider);
+    final AuthMode currentMode =
+        preset ?? ref.watch<AuthMode>(authModeProvider);
     final effectiveMode =
         currentMode == AuthMode.credentials &&
             !AuthFeatureFlags.credentialsLoginEnabled
@@ -48,8 +53,10 @@ class LoginFormContainer extends ConsumerWidget {
         key: const Key('lfn_form'),
         addOnly: addOnly,
         onSuccess: onLoginSuccess,
+        followMode: preset == null,
       ),
     };
+    if (preset != null) return form;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),

@@ -25,6 +25,7 @@ class TagEditorCapsule extends StatefulWidget {
     required this.maxWidth,
     this.enableAutocomplete = true,
     this.selectTextOnEdit = true,
+    this.takeEditFocus,
     this.autocompleteOverlay,
     this.emphasisColor,
   });
@@ -41,6 +42,7 @@ class TagEditorCapsule extends StatefulWidget {
   final double maxWidth;
   final bool enableAutocomplete;
   final bool selectTextOnEdit;
+  final bool Function(int id)? takeEditFocus;
   final AutocompleteOverlayHandle? autocompleteOverlay;
   final Color? emphasisColor;
   @override
@@ -65,6 +67,11 @@ class _TagEditorCapsuleState extends State<TagEditorCapsule> {
   void _requestFocus() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !widget.editing) return;
+      if (widget.takeEditFocus?.call(widget.tag.id) == false ||
+          !_focus.canRequestFocus ||
+          _focus.hasFocus) {
+        return;
+      }
       _focus.requestFocus();
       _controller.selection = widget.selectTextOnEdit
           ? TextSelection(baseOffset: 0, extentOffset: _controller.text.length)

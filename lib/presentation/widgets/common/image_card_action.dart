@@ -27,6 +27,7 @@ enum ImageCardActionId {
   vibeTransfer,
   preciseReference,
   saveToPreciseRefLibrary,
+  saveToVibeLibrary,
   editImage,
   inpaint,
   generateVariations,
@@ -117,6 +118,7 @@ class ImageCardAction {
         ImageCardActionId.saveAs ||
         ImageCardActionId.saveToLibrary ||
         ImageCardActionId.saveToPreciseRefLibrary ||
+        ImageCardActionId.saveToVibeLibrary ||
         ImageCardActionId.favorite ||
         ImageCardActionId.export ||
         ImageCardActionId.classify ||

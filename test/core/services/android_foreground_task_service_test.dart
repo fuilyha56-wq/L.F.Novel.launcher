@@ -10,21 +10,115 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late List<String> calls;
+  late List<Object?> startArguments;
   late AndroidForegroundTaskService service;
 
   setUp(() {
     calls = [];
+    startArguments = [];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
+      if (call.method == 'start') startArguments.add(call.arguments);
       return null;
     });
     service = AndroidForegroundTaskService(
       supported: true,
+      enhanced: () => true,
       channel: channel,
       requestNotificationPermission: () async {},
     );
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test(
+    'default mode shares only generation and Agent, without progress',
+    () async {
+      var permissions = 0;
+      final legacy = AndroidForegroundTaskService(
+        supported: true,
+        channel: channel,
+        requestNotificationPermission: () async {
+          permissions++;
+        },
+      );
+      expect(await legacy.run(() async => 42, context: 'upscale'), 42);
+      final ignored = await legacy.tryAcquire(context: 'batch');
+      expect(calls, isEmpty);
+      expect(permissions, 0);
+
+      final generation = await legacy.acquire();
+      final agent = await legacy.acquire();
+      await legacy.updateProgress(progress: 1, max: 2, force: true);
+      await ignored();
+      await generation();
+      await generation();
+      expect(permissions, 1);
+      expect(startArguments, [null]);
+      expect(calls, ['start']);
+      await agent();
+      expect(calls, ['start', 'stop']);
+    },
+  );
+
+  test(
+    'legacy permission failure leaves the next owner free to start',
+    () async {
+      var first = true;
+      final legacy = AndroidForegroundTaskService(
+        supported: true,
+        channel: channel,
+        requestNotificationPermission: () async {
+          if (first) {
+            first = false;
+            throw StateError('permission unavailable');
+          }
+        },
+      );
+      await expectLater(legacy.acquire(), throwsStateError);
+      expect(calls, isEmpty);
+      final release = await legacy.acquire();
+      await release();
+      expect(calls, ['start', 'stop']);
+    },
+  );
+
+  test('changing modes never restarts or steals an active lease', () async {
+    var enhanced = false;
+    final shared = AndroidForegroundTaskService(
+      supported: true,
+      enhanced: () => enhanced,
+      channel: channel,
+      requestNotificationPermission: () async {},
+    );
+    final generation = await shared.acquire();
+    enhanced = true;
+    final agent = await shared.acquire();
+    await shared.updateProgress(progress: 1, force: true);
+    await generation();
+    expect(calls, ['start']);
+    await agent();
+
+    final batch = await shared.tryAcquire(context: 'batch');
+    final nextAgent = await shared.acquire();
+    enhanced = false;
+    final ignored = await shared.tryAcquire(context: 'upscale');
+    await ignored();
+    await nextAgent();
+    await shared.updateProgress(progress: 2, force: true);
+    expect(calls, ['start', 'stop', 'start', 'update']);
+    await batch();
+    final next = await shared.acquire();
+    await batch();
+    await shared.updateProgress(progress: 3, force: true);
+    expect(startArguments, [
+      null,
+      {'enhanced': true},
+      null,
+    ]);
+    expect(calls, ['start', 'stop', 'start', 'update', 'stop', 'start']);
+    await next();
+    expect(calls.last, 'stop');
+  });
 
   test(
     'generation and Agent keep service until the last owner finishes',
@@ -58,6 +152,7 @@ void main() {
     final permission = Completer<void>();
     final pending = AndroidForegroundTaskService(
       supported: true,
+      enhanced: () => true,
       channel: channel,
       requestNotificationPermission: () {
         entered.complete();
@@ -78,39 +173,52 @@ void main() {
       final stalled = Completer<void>();
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call.method);
-        if (call.method == method && calls.indexOf(method) == calls.length - 1) {
+        if (call.method == method &&
+            calls.indexOf(method) == calls.length - 1) {
           await stalled.future;
         }
         return null;
       });
       final bounded = AndroidForegroundTaskService(
         supported: true,
+        enhanced: () => true,
         channel: channel,
         requestNotificationPermission: () async {},
         channelTimeout: const Duration(milliseconds: 20),
       );
       final release = await bounded.tryAcquire();
       if (method == 'update') unawaited(bounded.updateProgress(progress: 1));
-      await Future.wait([release(), release()]).timeout(const Duration(seconds: 1));
+      await Future.wait([
+        release(),
+        release(),
+      ]).timeout(const Duration(seconds: 1));
       final next = await bounded.acquire();
       stalled.complete();
       await pumpEventQueue();
-      expect(calls, ['start', if (method == 'update') 'update', 'stop', 'start']);
+      expect(calls, [
+        'start',
+        if (method == 'update') 'update',
+        'stop',
+        'start',
+      ]);
       await next();
       expect(calls.last, 'stop');
     });
   }
 
-  test('late update from the previous owner is not sent to a new session', () async {
-    final release = await service.acquire();
-    final stopping = release();
-    final starting = service.acquire();
-    await service.updateProgress(progress: 3, max: 4);
-    await stopping;
-    final next = await starting;
-    await next();
-    expect(calls, ['start', 'stop', 'start', 'stop']);
-  });
+  test(
+    'late update from the previous owner is not sent to a new session',
+    () async {
+      final release = await service.acquire();
+      final stopping = release();
+      final starting = service.acquire();
+      await service.updateProgress(progress: 3, max: 4);
+      await stopping;
+      final next = await starting;
+      await next();
+      expect(calls, ['start', 'stop', 'start', 'stop']);
+    },
+  );
 
   test('new owner waits for pending stop before starting again', () async {
     final stop = Completer<void>();
@@ -187,6 +295,7 @@ void main() {
     () async {
       final failingService = AndroidForegroundTaskService(
         supported: true,
+        enhanced: () => true,
         channel: channel,
         requestNotificationPermission: () async =>
             throw StateError('permission channel unavailable'),
@@ -196,6 +305,7 @@ void main() {
 
       final hangingService = AndroidForegroundTaskService(
         supported: true,
+        enhanced: () => true,
         channel: channel,
         permissionTimeout: const Duration(milliseconds: 20),
         requestNotificationPermission: () => Completer<void>().future,
@@ -207,29 +317,32 @@ void main() {
     },
   );
 
-  test('tryAcquire degrades to no-op release when start or stop throws', () async {
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call.method);
-      throw PlatformException(code: 'fgs_not_allowed');
-    });
-    final release = await service.tryAcquire(context: 'test');
-    await release();
-    expect(calls, ['start']);
+  test(
+    'tryAcquire degrades to no-op release when start or stop throws',
+    () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        throw PlatformException(code: 'fgs_not_allowed');
+      });
+      final release = await service.tryAcquire(context: 'test');
+      await release();
+      expect(calls, ['start']);
 
-    calls.clear();
-    var shouldFailStop = false;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call.method);
-      if (call.method == 'stop' && shouldFailStop) {
-        throw PlatformException(code: 'stop_failed');
-      }
-      return null;
-    });
-    shouldFailStop = true;
-    final release2 = await service.tryAcquire(context: 'test-stop');
-    await release2();
-    expect(calls, ['start', 'stop']);
-  });
+      calls.clear();
+      var shouldFailStop = false;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (call.method == 'stop' && shouldFailStop) {
+          throw PlatformException(code: 'stop_failed');
+        }
+        return null;
+      });
+      shouldFailStop = true;
+      final release2 = await service.tryAcquire(context: 'test-stop');
+      await release2();
+      expect(calls, ['start', 'stop']);
+    },
+  );
 
   test(
     'updateProgress throttles updates within window and ignores inactive service',
@@ -245,6 +358,7 @@ void main() {
       var now = DateTime(2026, 1, 1, 12, 0, 0);
       final throttledService = AndroidForegroundTaskService(
         supported: true,
+        enhanced: () => true,
         channel: channel,
         requestNotificationPermission: () async {},
         updateThrottle: const Duration(milliseconds: 500),

@@ -11,8 +11,10 @@ import '../../core/online_gallery/online_gallery_load_coordinator.dart';
 import '../../core/online_gallery/online_gallery_session_repository.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../data/datasources/remote/danbooru_api_service.dart';
+import '../../data/models/online_gallery/character_assets_catalog.dart';
 import '../../data/models/online_gallery/gallery_item.dart';
 import '../../data/models/online_gallery/gallery_source.dart';
+import '../../data/models/online_gallery/lfn_discovery_filter.dart';
 import '../../data/repositories/online_gallery_repository.dart';
 import '../../data/services/danbooru_auth_service.dart';
 import '../../data/services/gelbooru_auth_service.dart';
@@ -21,6 +23,7 @@ import '../../data/services/online_gallery/online_gallery_blacklist_filter_servi
 import '../../data/services/online_gallery/online_gallery_error_mapper.dart';
 import '../../data/services/online_gallery/online_gallery_query.dart';
 import '../../data/services/online_gallery/online_gallery_search_service.dart';
+import 'online_gallery_active_filters.dart';
 import 'online_gallery_blacklist_provider.dart';
 import 'online_gallery_command_service.dart';
 import 'online_gallery_dependencies.dart';
@@ -43,6 +46,8 @@ export 'online_gallery_dependencies.dart'
         GalleryTagMetadataLoader,
         OnlineGalleryHttpClientRef,
         OnlineGallerySourceAdaptersRef,
+        characterAssetsCatalogProvider,
+        characterAssetsGallerySourceAdapterProvider,
         onlineGalleryHttpClient,
         onlineGalleryHttpClientProvider,
         onlineGalleryQueryProvider,
@@ -333,6 +338,17 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
   }
 
   void _applyGalleryCommand(OnlineGalleryState next) {
+    if (next.randomEnabled && !next.supportsRandom) {
+      _commands.invalidateRandomSnapshot();
+      next = next.copyWith(
+        randomEnabled: false,
+        randomSession: const RandomGallerySession(),
+      );
+    } else if (next.randomEnabled &&
+        (state.activeSourceId != next.activeSourceId ||
+            state.viewMode != next.viewMode)) {
+      next = next.copyWith(randomSession: const RandomGallerySession());
+    }
     if (state.activeSourceId != next.activeSourceId) {
       if (next.activeSourceId == GallerySourceId.lfn) {
         _commands.invalidateRandomSnapshot();
@@ -359,12 +375,19 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
     _cancelCurrentRequest();
     _detailCoordinator?.clear();
     _search.clearSource(GallerySourceId.lfn);
-    final activity = state.lfnScope.startsWith('${access.favoriteScope}:')
-        ? state.activeLfnActivity
-        : null;
+    final sameIdentity = state.lfnScope.startsWith('${access.favoriteScope}:');
+    final filter = state.lfnFilter;
+    final permitted =
+        filter.rating == 'all' || access.policy.allows(filter.rating);
     state = state
         .resetLfn(access.scope)
-        .copyWith(clearError: true, lfnActivity: activity);
+        .copyWith(
+          clearError: true,
+          lfnActivity: sameIdentity ? state.activeLfnActivity : null,
+          lfnFilter: sameIdentity
+              ? (permitted ? filter : filter.copyWith(rating: 'all'))
+              : null,
+        );
     if (_networkRequestsPaused) {
       _resumeInitialLoadAfterBackgroundPause = true;
     } else {
@@ -505,6 +528,19 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
   Future<void> searchFavorites(String query) =>
       _commands.searchFavorites(query);
 
+  Future<void> resetSourceFilters({OnlineGalleryFilter? only}) =>
+      _commands.resetSourceFilters(only: only);
+
+  Future<void> applyLfnFilter(
+    LfnDiscoveryFilter filter, {
+    required String query,
+  }) => _commands.applyLfnFilter(filter, query: query);
+
+  Future<void> setCharacterAssetsFilter(
+    CharacterAssetsFilter filter, {
+    String? draftQuery,
+  }) => _commands.setCharacterAssetsFilter(filter, draftQuery: draftQuery);
+
   void syncQuickTagCloudFilterKey() => _commands.syncQuickTagCloudFilterKey();
 
   Future<void> _ensureQuickTagCloudFilterInitialized() =>
@@ -529,11 +565,20 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
   Future<void> refreshWithDraft({
     required String query,
     required String prompt,
-  }) =>
-      state.activeLfnActivity != null &&
-          query.trim() == state.searchQuery.trim()
-      ? lfnActivities.open()
-      : _commands.refreshWithDraft(query: query, prompt: prompt);
+  }) {
+    if (state.activeLfnActivity != null &&
+        query.trim() == state.searchQuery.trim()) {
+      return lfnActivities.open();
+    }
+    _refreshCharacterAssetsCatalog();
+    return _commands.refreshWithDraft(query: query, prompt: prompt);
+  }
+
+  void _refreshCharacterAssetsCatalog() {
+    if (state.activeSourceId != GallerySourceId.characterAssets) return;
+    ref.read(characterAssetsGallerySourceAdapterProvider).invalidateCatalog();
+    ref.invalidate(characterAssetsCatalogProvider);
+  }
 
   Future<void> search(String query) => _commands.search(query);
 
@@ -622,6 +667,7 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
   Future<void> refresh() async {
     if (_networkRequestsPaused) return;
     if (state.activeLfnActivity != null) return lfnActivities.open();
+    _refreshCharacterAssetsCatalog();
     _cancelCurrentRequest();
     await loadPosts(refresh: true);
   }

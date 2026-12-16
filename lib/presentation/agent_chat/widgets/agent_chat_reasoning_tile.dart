@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../adaptive/interaction_policy.dart';
+import 'agent_chat_reading_preferences.dart';
 
 class AgentChatReasoningTile extends StatefulWidget {
   const AgentChatReasoningTile({
@@ -18,38 +19,26 @@ class AgentChatReasoningTile extends StatefulWidget {
 }
 
 class _AgentChatReasoningTileState extends State<AgentChatReasoningTile> {
-  late bool _expanded;
-  bool _userOverrodeExpansion = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _expanded = widget.live;
-  }
-
-  @override
-  void didUpdateWidget(covariant AgentChatReasoningTile oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!_userOverrodeExpansion && oldWidget.live != widget.live) {
-      _expanded = widget.live;
-    }
-  }
+  bool? _manualExpansion;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final preferences = AgentChatExpansionPreferences.maybeOf(context);
+    final expanded =
+        _manualExpansion ??
+        (widget.live && (preferences?.showThinkingContent ?? true));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           button: true,
-          expanded: _expanded,
+          expanded: expanded,
           child: InkWell(
             key: const ValueKey('agent-reasoning-toggle'),
             onTap: () {
               setState(() {
-                _userOverrodeExpansion = true;
-                _expanded = !_expanded;
+                _manualExpansion = !expanded;
               });
             },
             borderRadius: BorderRadius.circular(8),
@@ -80,7 +69,7 @@ class _AgentChatReasoningTileState extends State<AgentChatReasoningTile> {
                       ),
                     ),
                     Icon(
-                      _expanded
+                      expanded
                           ? Icons.expand_less_rounded
                           : Icons.expand_more_rounded,
                       size: 18,
@@ -92,7 +81,7 @@ class _AgentChatReasoningTileState extends State<AgentChatReasoningTile> {
             ),
           ),
         ),
-        if (_expanded)
+        if (expanded)
           Padding(
             padding: const EdgeInsets.fromLTRB(28, 0, 8, 8),
             child: SelectableText(

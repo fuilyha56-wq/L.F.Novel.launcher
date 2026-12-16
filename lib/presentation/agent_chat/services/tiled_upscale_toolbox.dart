@@ -104,6 +104,8 @@ final class TiledUpscaleToolbox {
   final GenerationWorkspacePathResolver workspace;
   final Future<int?> Function(String) indexOriginal;
   final Future<String?> Function() galleryRoot;
+  final _images = AgentChatImageCache();
+  String? _imageChat;
   TiledApproval? _pending;
   AbortController? _active;
 
@@ -113,8 +115,11 @@ final class TiledUpscaleToolbox {
     description:
         'Upscale one image locally by enhancing pixels in tiles. Set factor '
         'to an integer from 2 to 6 and optional strength to 0–1 (default 0.35). '
-        'Use exactly one latest user attachment_index (1-based), a local '
-        'gallery or generation history resource_ref, or a workspace image_path. '
+        'Choose one input: a local gallery or generation history resource_ref, '
+        'a workspace image_path, or a 1-based attachment_index. Index inline '
+        'images in user message order; for reference-only messages, prefer '
+        'the exact resource_ref. A clear text follow-up can use the sole '
+        'attachment of the preceding user message if no other image intervened. '
         'The launcher asks once per call before saving a new PNG in the local '
         'gallery. Never automatically resubmit.',
     parameters: {
@@ -140,6 +145,8 @@ final class TiledUpscaleToolbox {
   void cancel() {
     revokePending();
     _active?.abort();
+    _images.clear();
+    _imageChat = null;
   }
 
   AbortSignal? _pendingSignal;
@@ -158,78 +165,127 @@ final class TiledUpscaleToolbox {
     if (!_current(chat)) throw const LocalTileException('session_changed');
   }
 
-  Future<(Uint8List, String)> _load(Map<String, dynamic> args) async {
-    const invalid = LocalTileException('tiled_source');
-    const limit = LocalTileSource.maxBytes;
+  Future<(Uint8List, String)> _loadReference(
+    AgentChatResourceReference reference,
+  ) async {
+    final local =
+        reference.kind == AgentChatResourceKind.localGalleryImage &&
+        reference.source == 'local_gallery' &&
+        (int.tryParse(reference.resourceId) ?? 0) > 0;
+    final generated =
+        reference.kind == AgentChatResourceKind.generatedImage &&
+        reference.source == 'generation_history';
+    if (!local && !generated) {
+      throw const LocalTileException('tiled_resource_unavailable');
+    }
     final Uint8List? bytes;
-    final String label;
+    try {
+      bytes = await resolveImage(reference);
+    } on FileSystemException {
+      throw const LocalTileException('tiled_resource_unavailable');
+    }
+    if (bytes == null || bytes.isEmpty) {
+      throw const LocalTileException('tiled_resource_unavailable');
+    }
+    return (bytes, '${reference.source} · ${reference.resourceId}');
+  }
+
+  Future<(Uint8List, String)> _loadAttachment(
+    Object? index,
+    List<Message> turnMessages,
+    String chat,
+  ) async {
+    const missing = LocalTileException('tiled_attachment_missing');
+    if (index is! int || index < 1) throw missing;
+    final selected = tiledChatAttachment(turnMessages, index);
+    if (selected == null) throw missing;
+    var label = '#$index';
+    if (selected.previousTimestamp case final timestamp?) {
+      final sent = DateTime.fromMillisecondsSinceEpoch(timestamp);
+      label = 'History · ${sent.toIso8601String()} · $label';
+    }
+    if (selected.reference case final reference?) {
+      final (bytes, name) = await _loadReference(reference);
+      return (bytes, '$label · $name');
+    }
+    final source = selected.inline!;
+    final data = source.base64Data;
+    if (data == null || data.isEmpty) throw missing;
+    if (data.length > ((LocalTileSource.maxBytes + 2) ~/ 3) * 4) {
+      throw const LocalTileException('tiled_size');
+    }
+    if (_imageChat != chat) {
+      _images.clear();
+      _imageChat = chat;
+    }
+    final bytes = await _images.resolve(source);
+    if (bytes == null || bytes.isEmpty) {
+      throw const LocalTileException('tiled_source');
+    }
+    return (bytes, label);
+  }
+
+  Future<(Uint8List, String)> _load(
+    Map<String, dynamic> args,
+    String chat,
+    List<Message>? turnMessages,
+  ) async {
+    const invalid = LocalTileException('tiled_source');
     if (args.containsKey('attachment_index')) {
-      final index = args['attachment_index'];
-      if (index is! int || index < 1) throw invalid;
-      final source = agentAttachedImageSource(messages(), index);
-      if (source == null ||
-          (source.base64Data?.length ?? 0) > ((limit + 2) ~/ 3) * 4) {
-        throw invalid;
-      }
-      bytes = await AgentChatImageCache().resolve(source);
-      label = '#$index';
-    } else if (args.containsKey('resource_ref')) {
+      return _loadAttachment(
+        args['attachment_index'],
+        turnMessages ?? messages(),
+        chat,
+      );
+    }
+    if (args.containsKey('resource_ref')) {
       final raw = args['resource_ref'];
       if (raw is! Map) throw invalid;
-      final AgentChatResourceReference reference;
       try {
-        reference = AgentChatResourceReferenceCodec.decodeJsonMap(
-          Map<String, dynamic>.from(raw),
+        return await _loadReference(
+          AgentChatResourceReferenceCodec.decodeJsonMap(
+            Map<String, dynamic>.from(raw),
+          ),
         );
       } on FormatException {
         throw invalid;
       }
-      final local =
-          reference.kind == AgentChatResourceKind.localGalleryImage &&
-          reference.source == 'local_gallery' &&
-          (int.tryParse(reference.resourceId) ?? 0) > 0;
-      final generated =
-          reference.kind == AgentChatResourceKind.generatedImage &&
-          reference.source == 'generation_history';
-      if (!local && !generated) throw invalid;
-      bytes = await resolveImage(reference);
-      label = '${reference.source} · ${reference.resourceId}';
-    } else {
-      final raw = args['image_path'];
-      if (raw is! String ||
-          raw.trim().isEmpty ||
-          raw.contains('\x00') ||
-          raw.replaceAll('\\', '/').startsWith('//') ||
-          (Uri.tryParse(raw)?.hasScheme == true && !p.isAbsolute(raw))) {
-        throw invalid;
-      }
-      final path = await workspace.readPathForExistingFile(raw);
-      if (path == null) throw invalid;
-      final file = File(await workspace.resolveLocalImagePath(path));
-      final stat = await file.stat();
-      if (stat.type != FileSystemEntityType.file ||
-          stat.size <= 0 ||
-          stat.size > limit) {
-        throw invalid;
-      }
-      final handle = await file.open();
-      try {
-        bytes = await handle.read(stat.size);
-        if (bytes.length != stat.size) throw invalid;
-      } finally {
-        await handle.close();
-      }
-      label = path;
     }
-    if (bytes == null || bytes.isEmpty || bytes.length > limit) throw invalid;
-    return (bytes, label);
+    return _loadPath(args['image_path']);
+  }
+
+  Future<(Uint8List, String)> _loadPath(Object? raw) async {
+    const invalid = LocalTileException('tiled_source');
+    const limit = LocalTileSource.maxBytes;
+    if (raw is! String ||
+        raw.trim().isEmpty ||
+        raw.contains('\x00') ||
+        raw.replaceAll('\\', '/').startsWith('//') ||
+        (Uri.tryParse(raw)?.hasScheme == true && !p.isAbsolute(raw))) {
+      throw invalid;
+    }
+    final path = await workspace.readPathForExistingFile(raw);
+    if (path == null) throw invalid;
+    final file = File(await workspace.resolveLocalImagePath(path));
+    final stat = await file.stat();
+    if (stat.type != FileSystemEntityType.file || stat.size <= 0) throw invalid;
+    if (stat.size > limit) throw const LocalTileException('tiled_size');
+    final handle = await file.open();
+    try {
+      final bytes = await handle.read(stat.size);
+      if (bytes.length != stat.size) throw invalid;
+      return (bytes, path);
+    } finally {
+      await handle.close();
+    }
   }
 
   Future<TiledApproval> prepare(
     String id,
     Map<String, dynamic> args,
-    AbortSignal? signal,
-  ) async {
+    AbortSignal? signal, {
+    List<Message>? turnMessages,
+  }) async {
     if (_pending case final item? when !_valid(item)) _clearPending();
     if (_active != null || _pending != null) {
       throw const LocalTileException('tiled_busy');
@@ -257,7 +313,7 @@ final class TiledUpscaleToolbox {
     signal?.addListener(token.abort);
     try {
       _guard(chat, token);
-      final (bytes, label) = await _load(args);
+      final (bytes, label) = await _load(args, chat, turnMessages);
       _guard(chat, token);
       final source = await LocalTileSource.fromBytes(bytes);
       _guard(chat, token);
@@ -433,6 +489,8 @@ String tiledFailureCode(Object error) {
     'tiled_approval',
     'tiled_busy',
     'tiled_cancelled',
+    'tiled_attachment_missing',
+    'tiled_resource_unavailable',
     'tiled_source',
     'tiled_protected',
     'tiled_parameters',

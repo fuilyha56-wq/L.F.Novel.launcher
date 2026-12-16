@@ -16,6 +16,8 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/permission_utils.dart';
 import '../../../data/models/gallery/gallery_category.dart';
 import '../../../data/repositories/gallery_folder_repository.dart';
+import '../../../data/services/gallery/local_gallery_zip_import_service.dart';
+import '../../../data/services/image_zip_import.dart';
 import '../../adaptive/adaptive_presenter.dart';
 import '../../providers/collection_provider.dart';
 import '../../providers/gallery_album_provider.dart';
@@ -80,7 +82,9 @@ class LocalGalleryScreenController extends ChangeNotifier {
   bool _refreshAfterScan = false;
   bool _showCategoryPanel = true;
   bool _isPackingImages = false;
+  bool _isImportingPackage = false;
 
+  bool get isImportingPackage => _isImportingPackage;
   bool get showCategoryPanel => _showCategoryPanel;
   bool get isPackingImages => _isPackingImages;
 
@@ -148,6 +152,48 @@ class LocalGalleryScreenController extends ChangeNotifier {
       await categories.syncWithFileSystem();
     } else {
       await categories.syncListing(listing);
+    }
+  }
+
+  Future<void> importDataPackage() async {
+    if (_isImportingPackage || !_mounted()) return;
+    _isImportingPackage = true;
+    notifyListeners();
+    final l10n = _context().l10n;
+    const picker = ImageZipImport();
+    try {
+      final selected = await picker.pick(l10n.importDataPackage);
+      if (selected == null || !_mounted()) return;
+      final root = await GalleryFolderRepository.instance.getRootPath();
+      if (!_mounted()) return;
+      if (root == null) throw const FileSystemException('No gallery root');
+      final count = await picker.withFile(
+        selected,
+        (path) => const LocalGalleryZipImportService().importFromPath(
+          path,
+          rootPath: root,
+        ),
+      );
+      if (!_mounted()) return;
+      AppToast.success(_context(), l10n.preciseRefLib_importedCount(count));
+      await refreshGallery();
+    } on FormatException {
+      if (_mounted()) {
+        AppToast.error(
+          _context(),
+          l10n.tagLibrary_importFailedWithError(l10n.drop_unsupportedFormat),
+        );
+      }
+    } catch (error) {
+      if (_mounted()) {
+        AppToast.error(
+          _context(),
+          l10n.tagLibrary_importFailedWithError('$error'),
+        );
+      }
+    } finally {
+      _isImportingPackage = false;
+      if (_mounted()) notifyListeners();
     }
   }
 

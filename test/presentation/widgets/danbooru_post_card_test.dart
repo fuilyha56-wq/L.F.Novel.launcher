@@ -32,6 +32,168 @@ void main() {
     PlatformCapabilities.debugOverride = null;
   });
 
+  const assetUrl =
+      'https://raw.githubusercontent.com/2786886095/'
+      'novelai-reference-assets/main/assets/sample.png';
+  const asset = GalleryItem(
+    id: 51,
+    sourceId: GallerySourceId.characterAssets,
+    fileSize: 92,
+    cover: GalleryMedia(
+      id: '51:precise',
+      mediaType: 'image',
+      width: 480,
+      height: 180,
+      previewUrl: assetUrl,
+      displayUrl: assetUrl,
+      downloadUrl: assetUrl,
+    ),
+  );
+  const moreKey = ValueKey('online-gallery-card-more');
+  final l10n = lookupAppLocalizations(const Locale('en'));
+  Widget menuCard(GalleryItem post, {bool touch = false, double scale = 1}) {
+    return ProviderScope(
+      child: InteractionPolicyScope(
+        initialPolicy: touch
+            ? InteractionPolicy.touchFirst
+            : const InteractionPolicy(
+                modality: InteractionModality.pointer,
+                touchAvailable: false,
+                precisePointerAvailable: true,
+              ),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              disableAnimations: true,
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Center(
+              child: DanbooruPostCard(
+                post: post,
+                itemWidth: 160,
+                isFavorited: false,
+                loadMedia: false,
+                onTap: () => fail('Menu must not open the detail'),
+                onTagTap: (_) {},
+                onFavoriteToggle: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  for (final platform in [
+    TargetPlatform.windows,
+    TargetPlatform.macOS,
+    TargetPlatform.android,
+  ]) {
+    testWidgets('$platform: character download sits directly left of More', (
+      tester,
+    ) async {
+      PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+        platform,
+      );
+      final touch = platform == TargetPlatform.android;
+      await tester.pumpWidget(menuCard(asset, touch: touch));
+      final frame = find.byType(ImageCardFrame);
+      final rect = tester.getRect(frame);
+      final pointer = await tester.createGesture(
+        kind: touch ? PointerDeviceKind.touch : PointerDeviceKind.mouse,
+      );
+      addTearDown(pointer.removePointer);
+      if (!touch) {
+        await pointer.addPointer(location: Offset.zero);
+        await pointer.moveTo(rect.center);
+        await tester.pump();
+      }
+      final download = find.byTooltip(l10n.onlineGallery_downloadOriginal);
+      final more = find.byKey(moreKey);
+      expect(download, findsOneWidget);
+      expect(more, findsOneWidget);
+      final left = tester.getRect(download);
+      final right = tester.getRect(more);
+      expect(left.center.dy, closeTo(right.center.dy, 0.01));
+      expect(left.right, lessThan(right.left));
+      expect(rect.contains(left.center), isTrue);
+      expect(rect.contains(right.center), isTrue);
+      if (touch) expect(left.width, greaterThanOrEqualTo(48));
+      await pointer.down(right.center);
+      await pointer.up();
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.galleryAddToPreciseLibrary), findsOneWidget);
+      expect(find.text(l10n.galleryAddToVibeLibrary), findsOneWidget);
+      expect(find.text(l10n.onlineGallery_downloadOriginal), findsOneWidget);
+      expect(find.text(l10n.onlineGallery_addToQueue), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('all public sources share two unique library actions', (
+    tester,
+  ) async {
+    for (final source in GallerySourceId.values) {
+      if (source == GallerySourceId.lfn) continue;
+      final post = source == GallerySourceId.characterAssets
+          ? asset
+          : GalleryItem(
+              id: 52,
+              sourceId: source,
+              fileUrl: 'https://example.invalid/original.png',
+            );
+      await tester.pumpWidget(menuCard(post, touch: true));
+      final actions = tester
+          .widget<ImageCardActionRegion>(find.byType(ImageCardActionRegion))
+          .actions;
+      final ids = actions.map((action) => action.id).toList();
+      expect(ids.toSet(), hasLength(ids.length), reason: source.name);
+      expect(ids, contains(ImageCardActionId.saveToPreciseRefLibrary));
+      expect(ids, contains(ImageCardActionId.saveToVibeLibrary));
+    }
+  });
+
+  testWidgets('short character cards never overflow at 3x type', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final short = asset.copyWith(cover: asset.cover.copyWith(height: 24));
+    for (final width in [320.0, 600.0, 840.0, 1180.0, 1600.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 320));
+      await tester.pumpWidget(menuCard(short, touch: true, scale: 3));
+      final rect = tester.getRect(find.byType(ImageCardFrame));
+      final download = tester.getCenter(find.byIcon(Icons.download));
+      final more = tester.getCenter(find.byKey(moreKey));
+      expect(download.dx, lessThan(more.dx));
+      expect(rect.contains(download), isTrue);
+      expect(rect.contains(more), isTrue);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('right click opens library actions even without a hover rail', (
+    tester,
+  ) async {
+    await tester.pumpWidget(menuCard(asset));
+    final pointer = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    addTearDown(pointer.removePointer);
+    await pointer.down(tester.getCenter(find.byType(ImageCardFrame)));
+    await pointer.up();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.galleryAddToPreciseLibrary), findsOneWidget);
+    expect(find.text(l10n.galleryAddToVibeLibrary), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('hover actions expose the Agent reference callback', (
     tester,
   ) async {
@@ -131,7 +293,7 @@ void main() {
         tester.getRect(actionsFinder.at(index)),
     ];
 
-    expect(actionRects, hasLength(7));
+    expect(actionRects, hasLength(8));
     expect(actionRects.take(4).map((rect) => rect.left).toSet(), hasLength(1));
     expect(actionRects.skip(4).map((rect) => rect.left).toSet(), hasLength(1));
     expect(actionRects[4].left - actionRects[0].right, closeTo(4, 0.01));
@@ -597,7 +759,7 @@ void main() {
         tester.getRect(actionsFinder.at(index)),
     ];
 
-    expect(actionRects, hasLength(6));
+    expect(actionRects, hasLength(7));
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('online-gallery-card-action-buttons')),
@@ -1039,104 +1201,138 @@ void main() {
           ),
         );
         final frame = find.byType(ImageCardFrame);
-        expect(tester.getSize(frame).height, closeTo(160 * height / width, 0.001));
+        expect(
+          tester.getSize(frame).height,
+          closeTo(160 * height / width, 0.001),
+        );
         final footer = find.byKey(const ValueKey('online-gallery-card-footer'));
         expect(find.descendant(of: frame, matching: footer), findsOneWidget);
-        for (final text in ['Title', 'Artist', '37', '123456789', '987654321']) {
-          expect(find.descendant(of: footer, matching: find.text(text)), findsOneWidget);
+        for (final text in [
+          'Title',
+          'Artist',
+          '37',
+          '123456789',
+          '987654321',
+        ]) {
+          expect(
+            find.descendant(of: footer, matching: find.text(text)),
+            findsOneWidget,
+          );
         }
         expect(find.text('#2'), findsOneWidget);
         expect(find.byIcon(Icons.more_vert_rounded), findsOneWidget);
-        expect(tester.takeException(), isNull, reason: '$source $width:$height');
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '$source $width:$height',
+        );
       }
     }
   });
 
-  testWidgets('private cards share favorite, selection and detail interaction', (
-    tester,
-  ) async {
-    const post = GalleryItem(
-      id: 78,
-      sourceId: GallerySourceId.lfn,
-      title: 'Private title',
-      author: 'Artist',
-      previewFileUrl: 'https://example.invalid/not-public.png',
-      rawSourceMetadata: {'score': 1.25, 'likes': 42},
-    );
-    var details = 0;
-    var favorites = 0;
-    var longPresses = 0;
-    var selections = 0;
-    Widget subject({bool selection = false, bool loading = false}) =>
-        ProviderScope(
-          child: _pointerPolicy(
-            MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: SizedBox(
-                  width: 200,
-                  child: ImageCardActionScope(
-                    onAddToAgent: () => fail('No private Agent references'),
-                    child: DanbooruPostCard(
-                      post: post,
-                      itemWidth: 200,
-                      mediaRequestActive: false,
-                      selectionMode: selection,
-                      isSelected: selection,
-                      isFavorited: false,
-                      isFavoriteLoading: loading,
-                      onFavoriteToggle: () => favorites++,
-                      onTap: () => details++,
-                      onLongPress: () => longPresses++,
-                      onSelectionToggle: () => selections++,
-                      onTagTap: (_) {},
+  testWidgets(
+    'private cards share favorite, selection and detail interaction',
+    (tester) async {
+      const post = GalleryItem(
+        id: 78,
+        sourceId: GallerySourceId.lfn,
+        title: 'Private title',
+        author: 'Artist',
+        previewFileUrl: 'https://example.invalid/not-public.png',
+        rawSourceMetadata: {'score': 1.25, 'likes': 42},
+      );
+      var details = 0;
+      var favorites = 0;
+      var longPresses = 0;
+      var selections = 0;
+      Widget subject({bool selection = false, bool loading = false}) =>
+          ProviderScope(
+            child: _pointerPolicy(
+              MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 200,
+                    child: ImageCardActionScope(
+                      onAddToAgent: () => fail('No private Agent references'),
+                      child: DanbooruPostCard(
+                        post: post,
+                        itemWidth: 200,
+                        mediaRequestActive: false,
+                        selectionMode: selection,
+                        isSelected: selection,
+                        isFavorited: false,
+                        isFavoriteLoading: loading,
+                        onFavoriteToggle: () => favorites++,
+                        onTap: () => details++,
+                        onLongPress: () => longPresses++,
+                        onSelectionToggle: () => selections++,
+                        onTagTap: (_) {},
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-    await tester.pumpWidget(subject());
-    expect(find.byType(CachedNetworkImage), findsNothing);
-    expect(find.text('1.25'), findsOneWidget);
-    expect(find.text('42'), findsOneWidget);
-    final region = tester.widget<ImageCardActionRegion>(
-      find.byType(ImageCardActionRegion),
-    );
-    expect(region.actions.map((a) => a.id), [
-      ImageCardActionId.viewDetail,
-      ImageCardActionId.select,
-      ImageCardActionId.favorite,
-    ]);
-    final card = find.byType(DanbooruPostCard);
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    addTearDown(mouse.removePointer);
-    await mouse.addPointer(location: const Offset(450, 450));
-    await mouse.moveTo(tester.getCenter(card));
-    await tester.pump();
-    final favorite = tester.getCenter(find.byIcon(Icons.favorite_border));
-    await mouse.moveTo(favorite);
-    await mouse.down(favorite);
-    await mouse.up();
-    await tester.pump();
-    expect(favorites, 1);
-    await tester.pumpWidget(subject(loading: true));
-    expect(tester.widget<IconButton>(find.byType(IconButton)).onPressed, isNull);
-    await mouse.moveTo(const Offset(450, 450));
-    await tester.pump();
-    await tester.tap(card);
-    await tester.longPress(card);
-    expect((details, longPresses), (1, 1));
-    await tester.pumpWidget(subject(selection: true));
-    expect(tester.widget<ImageCardFrame>(find.byType(ImageCardFrame)).selected, isTrue);
-    expect(find.byIcon(Icons.check), findsOneWidget);
-    expect(find.byKey(const ValueKey('online-gallery-card-footer')), findsNothing);
-    await tester.tap(card);
-    expect((details, favorites, selections), (1, 1, 1));
-    expect(tester.takeException(), isNull);
-  });
+          );
+      await tester.pumpWidget(subject());
+      expect(find.byType(CachedNetworkImage), findsNothing);
+      expect(find.text('1.25'), findsOneWidget);
+      expect(find.text('42'), findsOneWidget);
+      final region = tester.widget<ImageCardActionRegion>(
+        find.byType(ImageCardActionRegion),
+      );
+      expect(region.actions.map((a) => a.id), [
+        ImageCardActionId.viewDetail,
+        ImageCardActionId.select,
+        ImageCardActionId.favorite,
+      ]);
+      final card = find.byType(DanbooruPostCard);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(450, 450));
+      await mouse.moveTo(tester.getCenter(card));
+      await tester.pump();
+      final favorite = tester.getCenter(find.byIcon(Icons.favorite_border));
+      await mouse.moveTo(favorite);
+      await mouse.down(favorite);
+      await mouse.up();
+      await tester.pump();
+      expect(favorites, 1);
+      await tester.pumpWidget(subject(loading: true));
+      expect(
+        tester.widget<IconButton>(find.byType(IconButton).first).onPressed,
+        isNull,
+      );
+      expect(
+        find.byKey(const ValueKey('online-gallery-card-more')),
+        findsOneWidget,
+      );
+      await mouse.moveTo(const Offset(450, 450));
+      await tester.pumpWidget(subject());
+      await tester.tap(card);
+      await tester.longPress(card);
+      await tester.pumpAndSettle();
+      expect((details, longPresses), (1, 0));
+      await tester.tap(find.byIcon(Icons.check_circle_outline));
+      await tester.pumpAndSettle();
+      expect((details, longPresses), (1, 1));
+      await tester.pumpWidget(subject(selection: true));
+      expect(
+        tester.widget<ImageCardFrame>(find.byType(ImageCardFrame)).selected,
+        isTrue,
+      );
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('online-gallery-card-footer')),
+        findsNothing,
+      );
+      await tester.tap(card);
+      expect((details, favorites, selections), (1, 1, 1));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Gelbooru favorite cards show a static read-only marker', (
     tester,

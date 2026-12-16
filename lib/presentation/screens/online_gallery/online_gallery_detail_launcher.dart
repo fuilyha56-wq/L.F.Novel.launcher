@@ -40,7 +40,11 @@ import '../../providers/tag_library_page_provider.dart';
 import '../../providers/watermark_settings_provider.dart';
 import '../../services/gallery_prompt_projection_service.dart';
 import '../../services/generation_prompt_transfer_service.dart';
+import '../../agent_chat/widgets/agent_image_attachment.dart';
 import '../../widgets/common/app_toast.dart';
+import '../../widgets/common/image_card_action.dart';
+import 'gallery_media_actions.dart';
+import 'gallery_original_reader.dart';
 import '../../widgets/queue/enqueue_result_toast.dart';
 import '../../widgets/online_gallery/gallery_detail_dialog.dart';
 import '../../widgets/online_gallery/gallery_generation_transfer_dialog.dart';
@@ -62,6 +66,226 @@ class OnlineGalleryDetailLauncher {
   final WidgetRef ref;
   final OnlineGalleryScreenController? controller;
   static final Set<String> _standalonePendingDetails = <String>{};
+
+  List<ImageCardAction> libraryActions(
+    GalleryItem item, {
+    required bool Function() isCurrent,
+    GalleryMedia? media,
+  }) {
+    if (!GalleryMediaActions.canUseOriginal(item, media: media)) {
+      return const [];
+    }
+    return [
+      ImageCardAction(
+        id: ImageCardActionId.saveToPreciseRefLibrary,
+        icon: Icons.bookmark_add_outlined,
+        label: context.l10n.galleryAddToPreciseLibrary,
+        showOnHover: false,
+        invoke: () async {
+          if (!isCurrent()) return;
+          await GalleryMediaActions.addToPreciseLibrary(
+            context,
+            ref,
+            item,
+            media: media,
+            isCurrent: isCurrent,
+          );
+        },
+      ),
+      ImageCardAction(
+        id: ImageCardActionId.saveToVibeLibrary,
+        icon: Icons.palette_outlined,
+        label: context.l10n.galleryAddToVibeLibrary,
+        showOnHover: false,
+        invoke: () async {
+          if (!isCurrent()) return;
+          await GalleryMediaActions.addToVibeLibrary(
+            context,
+            ref,
+            item,
+            media: media,
+            isCurrent: isCurrent,
+          );
+        },
+      ),
+    ];
+  }
+
+  /// An LFN summary is not an original or a prompt. Resolve a newly approved
+  /// detail only on activation, without publishing a public URL or thumbnail.
+  List<ImageCardAction> lfnCardActions(
+    GalleryItem post, {
+    required bool Function() isCurrent,
+  }) {
+    final info = post.rawSourceMetadata;
+    if (info['accessScope'] is! String) return const [];
+    final access = ref.watch(lfnGalleryAccessProvider);
+    bool current() => isCurrent() && access.allows(post);
+    if (!current()) return const [];
+    final canRead =
+        GalleryMediaActions.canUseOriginal(post) &&
+        (info['approvedDetail'] != true || access.canExport(post));
+    final mode = info['promptMode'];
+    final canPrompt =
+        info['parametersLocked'] != true &&
+        (mode == null || mode == 'full' || mode == 'partial');
+    ImageCardAction promptAction(
+      ImageCardActionId id,
+      IconData icon,
+      String label,
+    ) => ImageCardAction(
+      id: id,
+      icon: icon,
+      label: label,
+      invoke: () => _runLfnCardAction(post, access, id, current),
+    );
+    return [
+      if (canPrompt) ...[
+        promptAction(
+          ImageCardActionId.sendToGeneration,
+          Icons.send,
+          context.l10n.onlineGallery_sendToTextToImage,
+        ),
+        promptAction(
+          ImageCardActionId.addToQueue,
+          Icons.playlist_add,
+          context.l10n.onlineGallery_addToQueue,
+        ),
+        promptAction(
+          ImageCardActionId.copyPrompt,
+          Icons.copy,
+          context.l10n.onlineGallery_copyPrompt,
+        ),
+      ],
+      if (canRead) ...[
+        agentImageAttachmentAction(
+          ref: ref,
+          fileName: 'LFN',
+          isCurrent: current,
+          loadOriginal: () async {
+            final detail = await _lfnCardDetail(post, access, current);
+            if (!context.mounted || !current()) {
+              throw const GalleryOriginalUnavailable();
+            }
+            _checkLfnOriginal(detail, access);
+            return _verifiedLfnBytes(
+              context,
+              access,
+              detail.item,
+              isCurrent: current,
+            );
+          },
+        ),
+        ImageCardAction(
+          id: ImageCardActionId.export,
+          icon: Icons.download,
+          label: context.l10n.onlineGallery_downloadOriginal,
+          invoke: () => _runLfnCardAction(
+            post,
+            access,
+            ImageCardActionId.export,
+            current,
+          ),
+        ),
+        ImageCardAction(
+          id: ImageCardActionId.reversePrompt,
+          icon: Icons.manage_search_rounded,
+          label: context.l10n.onlineGallery_sendToReversePrompt,
+          invoke: () => sendCardToReverse(post, isCurrent: current),
+        ),
+        ...libraryActions(post, isCurrent: current),
+      ],
+    ];
+  }
+
+  Future<GalleryDetail> _lfnCardDetail(
+    GalleryItem post,
+    LfnGalleryAccess access,
+    bool Function() current,
+  ) async {
+    if (!current()) throw const GalleryOriginalUnavailable();
+    final detail = await ref
+        .read(onlineGalleryNotifierProvider.notifier)
+        .loadDetail(post, forceRefresh: true);
+    final item = detail.item;
+    final version = post.rawSourceMetadata['publicationVersion'];
+    if (!context.mounted ||
+        !current() ||
+        item.stableKey != post.stableKey ||
+        item.rating != post.rating ||
+        (version != null &&
+            version != '' &&
+            version != item.rawSourceMetadata['publicationVersion']) ||
+        !access.allows(item) ||
+        !identical(ref.read(lfnGalleryAccessProvider), access) ||
+        ref.read(onlineGalleryNotifierProvider).lfnScope != access.scope) {
+      throw const GalleryOriginalUnavailable();
+    }
+    return detail;
+  }
+
+  void _checkLfnOriginal(GalleryDetail detail, LfnGalleryAccess access) {
+    final media = detail.media.singleOrNull;
+    if (media == null ||
+        media.downloadUrl.isEmpty ||
+        !access.canExport(detail.item) ||
+        !GalleryMediaActions.canUseOriginal(detail.item, media: media)) {
+      throw const GalleryOriginalUnavailable();
+    }
+  }
+
+  Future<void> _runLfnCardAction(
+    GalleryItem post,
+    LfnGalleryAccess access,
+    ImageCardActionId id,
+    bool Function() current,
+  ) async {
+    if (!current()) return;
+    final l10n = context.l10n;
+    try {
+      final detail = await _lfnCardDetail(post, access, current);
+      final item = detail.item;
+      if (!context.mounted || !current() || !access.allows(item)) return;
+      final media = detail.media.singleOrNull;
+      if (id == ImageCardActionId.export) {
+        _checkLfnOriginal(detail, access);
+        await _saveLfn(context, access, item, isCurrent: current);
+        return;
+      }
+      final projection = _projectionFor(item, detail, media);
+      if (!projection.hasUsableOutput) {
+        AppToast.info(context, l10n.onlineGallery_noTagInfo);
+        return;
+      }
+      switch (id) {
+        case ImageCardActionId.copyPrompt:
+          await _showPromptCopy(
+            context,
+            item,
+            detail,
+            media,
+            isCurrentMedia: current,
+          );
+        case ImageCardActionId.addToQueue:
+          await _addCodexDetailToQueue(context, item, projection);
+        case ImageCardActionId.sendToGeneration:
+          await _sendDetailToGenerationWithOptions(
+            context,
+            item,
+            projection,
+            media,
+            closeDetail: false,
+            isCurrent: current,
+          );
+        default:
+          return;
+      }
+    } catch (_) {
+      if (context.mounted && current()) {
+        AppToast.error(context, l10n.lfnGalleryUnavailable);
+      }
+    }
+  }
 
   Future<void> show(
     BuildContext context,
@@ -85,6 +309,9 @@ class OnlineGalleryDetailLauncher {
             detail.item.stableKey != item.stableKey) {
           return;
         }
+        item = detail.item;
+      } else if (item.sourceId == GallerySourceId.characterAssets) {
+        if (item.stableKey != detail.item.stableKey) return;
         item = detail.item;
       }
       if (item.sourceId == GallerySourceId.quickTagCloud) {
@@ -120,7 +347,8 @@ class OnlineGalleryDetailLauncher {
       bool isCurrentMedia(GalleryMedia? media) {
         if (media == null) return detail.media.isEmpty;
         final index = mediaPage ?? detail.media.indexOf(media);
-        return index >= 0 && identical(detail.media.elementAtOrNull(index), media);
+        return index >= 0 &&
+            identical(detail.media.elementAtOrNull(index), media);
       }
 
       await AdaptivePresenter.showForm<void>(
@@ -145,10 +373,19 @@ class OnlineGalleryDetailLauncher {
             // LFN publishes one original per work. Bind the draft destination
             // in this Consumer, not inside a descendant's menu callback.
             final original = detail.media.singleOrNull;
-            final outputs =
-                access != null &&
-                    original?.metadata['hasOriginal'] == true &&
-                    access.canExport(item)
+            final canExport =
+                access == null ||
+                (original != null &&
+                    original.metadata['hasOriginal'] == true &&
+                    original.mediaType == 'image' &&
+                    original.downloadUrl.isNotEmpty &&
+                    access.canExport(item));
+            bool current(GalleryMedia media) =>
+                ctx.mounted &&
+                isCurrentMedia(media) &&
+                (access == null ||
+                    identical(media, original) && access.canExport(item));
+            final outputs = access != null && canExport
                 ? LfnImageOutputs.online(
                     context: ctx,
                     ref: dialogRef,
@@ -158,6 +395,17 @@ class OnlineGalleryDetailLauncher {
                 : null;
             final dialog = GalleryDetailDialog(
               embedded: true,
+              libraryActions: !canExport
+                  ? null
+                  : (media) =>
+                        OnlineGalleryDetailLauncher(
+                          context: ctx,
+                          ref: dialogRef,
+                        ).libraryActions(
+                          item,
+                          media: media,
+                          isCurrent: () => current(media),
+                        ),
               imageOutputs: outputs == null
                   ? null
                   : (media) => identical(media, original) ? outputs : null,
@@ -171,11 +419,13 @@ class OnlineGalleryDetailLauncher {
               prefetchCoordinator: controller?.prefetchCoordinator,
               canToggleFavorite: true,
               labels: GalleryDetailDialogLabels(
-                sourceName: isLfn
-                    ? l10n.lfnGallerySource
-                    : item.sourceId == GallerySourceId.quickTagCloud
-                    ? l10n.onlineGallery_sourceQuickTagCloud
-                    : item.sourceId.label,
+                sourceName: switch (item.sourceId) {
+                  GallerySourceId.lfn => l10n.lfnGallerySource,
+                  GallerySourceId.characterAssets => l10n.characterAssetsSource,
+                  GallerySourceId.quickTagCloud =>
+                    l10n.onlineGallery_sourceQuickTagCloud,
+                  _ => item.sourceId.label,
+                },
                 untitled: l10n.onlineGallery_codexUntitled,
                 codex: l10n.onlineGallery_codexLabel,
                 category: l10n.common_category,
@@ -266,23 +516,47 @@ class OnlineGalleryDetailLauncher {
                   _projectionFor(item, detail, media),
                 );
               },
-              onDownloadCurrentOriginal: (media) => access == null
-                  ? _downloadCodexMedia(context, item, media)
-                  : _saveLfn(ctx, access, item),
+              onDownloadCurrentOriginal: (media) async {
+                if (!canExport || !current(media)) return;
+                if (access != null) {
+                  return _saveLfn(
+                    ctx,
+                    access,
+                    item,
+                    isCurrent: () => current(media),
+                  );
+                }
+                if (item.sourceId == GallerySourceId.characterAssets) {
+                  return GalleryMediaActions.download(
+                    ctx,
+                    dialogRef,
+                    item,
+                    media: media,
+                    isCurrent: () => current(media),
+                  );
+                }
+                await _downloadCodexMedia(context, item, media);
+              },
               onDownloadAndWatermark: !isLfn && watermarkEnabled
-                  ? (media) => _downloadAndWatermark(context, item, media)
+                  ? (media) => _downloadAndWatermark(ctx, item, media)
                   : null,
               onTagSearch: (tag) {
                 controller?.searchController.text = tag;
                 galleryNotifier.search(tag);
               },
               onBlacklistChanged: () => galleryNotifier.refresh(),
-              onDownloadAll: isLfn
+              onDownloadAll:
+                  isLfn || item.sourceId == GallerySourceId.characterAssets
                   ? null
                   : (media) => _downloadGalleryMediaBatch(context, item, media),
-              onSendToReverse: isLfn
+              onSendToReverse: !canExport
                   ? null
-                  : (media) => _sendGalleryMediaToReverse(context, item, media),
+                  : (media) => _sendGalleryMediaToReverse(
+                      ctx,
+                      item,
+                      media,
+                      isCurrent: () => current(media),
+                    ),
             );
             if (detail.media.length < 2) return dialog;
             return NotificationListener<ScrollUpdateNotification>(
@@ -317,8 +591,10 @@ class OnlineGalleryDetailLauncher {
     LfnGalleryAccess access,
     GalleryItem item, {
     bool export = false,
+    bool Function()? isCurrent,
   }) async {
-    bool active() => ctx.mounted && access.canExport(item);
+    bool active() =>
+        ctx.mounted && access.canExport(item) && (isCurrent?.call() ?? true);
     if (!active()) throw const LfnProtectedImageException();
     final verified = await access.readImage(
       item,
@@ -334,8 +610,10 @@ class OnlineGalleryDetailLauncher {
   Future<void> _saveLfn(
     BuildContext ctx,
     LfnGalleryAccess access,
-    GalleryItem item,
-  ) async {
+    GalleryItem item, {
+    required bool Function() isCurrent,
+  }) async {
+    if (!isCurrent() || !access.canExport(item)) return;
     final session = access.session;
     final l = ctx.l10n;
     try {
@@ -344,8 +622,9 @@ class OnlineGalleryDetailLauncher {
         access,
         item,
         export: session == null,
+        isCurrent: isCurrent,
       );
-      if (!ctx.mounted || !access.allows(item)) return;
+      if (!ctx.mounted || !isCurrent() || !access.canExport(item)) return;
       final path = session == null
           ? await ImageSaveAsService.saveGuestDownload(
               verified,
@@ -461,7 +740,8 @@ class OnlineGalleryDetailLauncher {
             ref.read(onlineGalleryNotifierProvider).lfnScope ==
                 ref.read(lfnGalleryAccessProvider).scope);
 
-    final hasArtistChain = canSaveFromDetail() &&
+    final hasArtistChain =
+        canSaveFromDetail() &&
         _artistChainFor(detail, media, projection.copy).isNotEmpty;
     var saveArtistChain = false;
     final selection = await GalleryPromptCopyDialog.show(
@@ -507,11 +787,13 @@ class OnlineGalleryDetailLauncher {
       GallerySourceId.aiTag when media?.prompt?.trim().isNotEmpty != true => '',
       GallerySourceId.quickTagCloud
           when media?.prompt?.trim().isNotEmpty != true &&
-              detail.prompt?.trim().isNotEmpty != true => '',
+              detail.prompt?.trim().isNotEmpty != true =>
+        '',
       // LFN Web publication and lock checks are part of the copy projection.
       _ => copy.mainPositive,
     };
-    final base = NaiMultiCharacterPromptCodec.tryDecode(positive)?.basePrompt ??
+    final base =
+        NaiMultiCharacterPromptCodec.tryDecode(positive)?.basePrompt ??
         positive;
     final chain = ArtistChainParser.parse(base);
     if (chain.isEmpty) return '';
@@ -546,37 +828,112 @@ class OnlineGalleryDetailLauncher {
     OnlineGalleryPromptTagCategory.meta => GalleryPromptCopyCategory.meta,
   };
 
+  Future<GalleryOriginal> _lfnOriginal(
+    GalleryItem item,
+    LfnGalleryAccess access,
+    bool Function() isCurrent, {
+    GalleryMedia? media,
+  }) => GalleryOriginalReader(
+    access: access,
+    isCurrent: () =>
+        context.mounted &&
+        isCurrent() &&
+        access.allows(item) &&
+        identical(ref.read(lfnGalleryAccessProvider), access) &&
+        ref.read(onlineGalleryNotifierProvider).lfnScope == access.scope,
+    loadDetail: (post) => ref
+        .read(onlineGalleryNotifierProvider.notifier)
+        .loadDetail(post, forceRefresh: true),
+    readCharacterAsset: (post) =>
+        ref.read(onlineGalleryRepositoryProvider).downloadCharacterAsset(post),
+  ).read(item, media: media);
+
+  Future<void> sendCardToReverse(
+    GalleryItem item, {
+    required bool Function() isCurrent,
+  }) => _sendGalleryMediaToReverse(
+    context,
+    item,
+    null,
+    isCurrent: isCurrent,
+    closeDetail: false,
+  );
+
   Future<void> _sendGalleryMediaToReverse(
     BuildContext dialogContext,
     GalleryItem item,
-    GalleryMedia media,
-  ) async {
-    final capability = media.capability;
-    final url = capability.isFlutterImage ? capability.imageDisplayUrl : '';
-    if (url.isEmpty) {
-      AppToast.info(dialogContext, dialogContext.l10n.onlineGallery_noImageUrl);
-      return;
-    }
-    final reversePrompt = ref.read(reversePromptProvider.notifier);
+    GalleryMedia? media, {
+    required bool Function() isCurrent,
+    bool closeDetail = true,
+  }) async {
+    GalleryOriginal? verified;
+    bool current() =>
+        context.mounted &&
+        dialogContext.mounted &&
+        isCurrent() &&
+        (verified?.isCurrent ?? true);
+    if (!current()) return;
+    final l10n = dialogContext.l10n;
+    final isLfn = item.sourceId == GallerySourceId.lfn;
     try {
-      final file = await OnlineGalleryImageCacheManager.instance.getSingleFile(
-        url,
-        key: onlineGalleryImageCacheKeyForUrl(url),
-        headers: onlineGalleryImageHeadersForUrl(url),
-      );
-      await reversePrompt.addImage(
-        await file.readAsBytes(),
-        name: '${item.sourceId.key}_${item.sourceWorkId}',
-      );
-      if (!context.mounted || !dialogContext.mounted) return;
-      Navigator.of(dialogContext, rootNavigator: true).pop();
+      final Uint8List bytes;
+      if (isLfn) {
+        final access = ref.read(lfnGalleryAccessProvider);
+        if (!access.allows(item)) return;
+        if (access.session == null) {
+          AppToast.info(dialogContext, l10n.lfnGalleryGuest);
+          await showLfnAccountEntry(dialogContext);
+          return;
+        }
+        final original = await _lfnOriginal(
+          item,
+          access,
+          isCurrent,
+          media: media,
+        );
+        verified = original;
+        bytes = original.bytes;
+      } else if (item.sourceId == GallerySourceId.characterAssets) {
+        bytes = await ref
+            .read(onlineGalleryRepositoryProvider)
+            .downloadCharacterAsset(item);
+      } else {
+        final capability = (media ?? item.cover).capability;
+        final url = capability.isFlutterImage ? capability.imageDisplayUrl : '';
+        if (url.isEmpty) {
+          AppToast.info(dialogContext, l10n.onlineGallery_noImageUrl);
+          return;
+        }
+        final file = await OnlineGalleryImageCacheManager.instance
+            .getSingleFile(
+              url,
+              key: onlineGalleryImageCacheKeyForUrl(url),
+              headers: onlineGalleryImageHeadersForUrl(url),
+            );
+        bytes = await file.readAsBytes();
+      }
+      if (!current()) return;
+      await ref
+          .read(reversePromptProvider.notifier)
+          .addImage(
+            bytes,
+            name: '${item.sourceId.key}_${item.sourceWorkId}'.replaceAll(
+              RegExp(r'[^A-Za-z0-9._-]'),
+              '_',
+            ),
+            isCurrent: current,
+          );
+      if (!context.mounted || !dialogContext.mounted || !current()) return;
+      if (closeDetail) Navigator.of(dialogContext, rootNavigator: true).pop();
       context.go('/');
-      AppToast.success(context, context.l10n.onlineGallery_sentToReversePrompt);
+      AppToast.success(context, l10n.onlineGallery_sentToReversePrompt);
     } catch (error) {
-      if (dialogContext.mounted) {
+      if (dialogContext.mounted && current()) {
         AppToast.error(
           dialogContext,
-          dialogContext.l10n.onlineGallery_reversePromptSendFailed('$error'),
+          isLfn
+              ? l10n.lfnGalleryUnavailable
+              : l10n.onlineGallery_reversePromptSendFailed('$error'),
         );
       }
     }
@@ -723,6 +1080,7 @@ class OnlineGalleryDetailLauncher {
     GalleryItem item,
     GalleryPromptProjection projection, {
     required GenerationPromptTransferService promptTransfer,
+    required bool closeDetail,
     GenerationTransferConfiguration? configuration,
     Set<GenerationTransferSetting>? configurationSettings,
   }) {
@@ -734,7 +1092,7 @@ class OnlineGalleryDetailLauncher {
         configuration: configuration,
         configurationSettings: configurationSettings,
       );
-    Navigator.of(dialogContext, rootNavigator: true).pop();
+    if (closeDetail) Navigator.of(dialogContext, rootNavigator: true).pop();
     if (!context.mounted) return;
     context.go('/');
     AppToast.success(context, context.l10n.onlineGallery_sentToTextToImage);
@@ -744,8 +1102,10 @@ class OnlineGalleryDetailLauncher {
     BuildContext dialogContext,
     GalleryItem item,
     GalleryPromptProjection projection,
-    GalleryMedia? media,
-  ) async {
+    GalleryMedia? media, {
+    bool closeDetail = true,
+    bool Function()? isCurrent,
+  }) async {
     if (item.sourceId == GallerySourceId.lfn && !projection.hasUsableOutput) {
       return;
     }
@@ -763,11 +1123,12 @@ class OnlineGalleryDetailLauncher {
       );
       if (selectedSettings == null || !dialogContext.mounted) return;
     }
-    if (!_current(item)) return;
+    if (!_current(item) || !(isCurrent?.call() ?? true)) return;
     _sendCodexDetailToGeneration(
       dialogContext,
       item,
       projection,
+      closeDetail: closeDetail,
       promptTransfer: promptTransfer,
       configuration: configuration,
       configurationSettings: selectedSettings,
@@ -829,7 +1190,9 @@ class OnlineGalleryDetailLauncher {
           prompt: prompt,
           negativePrompt: negativePrompt,
           applyNegativePrompt: negativePrompt.isNotEmpty,
-          thumbnailUrl: item.sourceId == GallerySourceId.lfn
+          thumbnailUrl:
+              item.sourceId == GallerySourceId.lfn ||
+                  item.sourceId == GallerySourceId.characterAssets
               ? null
               : item.previewUrl,
           source: ReplicationTaskSource.online,
@@ -907,6 +1270,23 @@ class OnlineGalleryDetailLauncher {
     GalleryMedia media,
   ) async {
     try {
+      if (item.sourceId == GallerySourceId.lfn) return;
+      if (item.sourceId == GallerySourceId.characterAssets) {
+        if (!context.mounted ||
+            !GalleryMediaActions.canUseOriginal(item, media: media)) {
+          return;
+        }
+        final bytes = await ref
+            .read(onlineGalleryRepositoryProvider)
+            .downloadCharacterAsset(item);
+        if (!dialogContext.mounted) return;
+        await WatermarkEditorLauncher.open(
+          context: dialogContext,
+          sourceBytes: bytes,
+          sourceFileName: GalleryMediaActions.characterAssetFileName(item),
+        );
+        return;
+      }
       final download = await _resolveDownloadedMedia(item, media);
       final bytes = await download.file.readAsBytes();
       if (!dialogContext.mounted) return;

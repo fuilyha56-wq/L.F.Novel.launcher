@@ -8,7 +8,9 @@ import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 import '../../../core/cache/online_gallery_image_cache_manager.dart';
 import '../../../core/database/database_providers.dart';
+import '../../../data/datasources/remote/online_gallery/gallery_source_adapter.dart';
 import '../../../data/models/online_gallery/gallery_item.dart';
+import '../../../data/models/online_gallery/gallery_source.dart';
 import '../../providers/fixed_tags_provider.dart';
 import '../../providers/image_generation_provider.dart';
 import '../../providers/online_gallery_provider.dart';
@@ -223,24 +225,41 @@ class AgentResourceResolver {
   }
 
   Future<bool> _onlineExists(OnlineGalleryResourceIdentity identity) async {
-    final source = identity.source;
     final visibleItem = visibleOnlineGalleryItem(_ref, identity);
     if (visibleItem != null &&
         (identity.mediaId == null ||
             identity.mediaId == visibleItem.coverMediaId)) {
       return true;
     }
-    final adapter = _ref.read(onlineGallerySourceAdaptersProvider)[source];
-    if (adapter == null) return false;
-    final item = await locateOnlineGalleryItem(
-      identity,
-      visibleItem: visibleItem,
-      adapter: adapter,
-    );
-    if (item == null) return false;
-    final detail = await adapter.detail(item, cancelToken: CancelToken());
-    return identity.mediaId == null ||
-        detail.media.any((media) => media.id == identity.mediaId);
+    final detail = await _onlineDetail(identity, visibleItem);
+    return detail != null &&
+        (identity.mediaId == null ||
+            detail.media.any((media) => media.id == identity.mediaId));
+  }
+
+  Future<GalleryDetail?> _onlineDetail(
+    OnlineGalleryResourceIdentity identity,
+    GalleryItem? visibleItem,
+  ) async {
+    final adapter = _ref.read(
+      onlineGallerySourceAdaptersProvider,
+    )[identity.source];
+    if (adapter == null) return null;
+    final token = CancelToken();
+    try {
+      final item = await locateOnlineGalleryItem(
+        identity,
+        visibleItem: visibleItem,
+        adapter: adapter,
+        cancelToken: token,
+      );
+      if (item == null) return null;
+      final detail = await adapter.detail(item, cancelToken: token);
+      return identity.matches(detail.item) ? detail : null;
+    } on GallerySourceException catch (error) {
+      if (error.code == GallerySourceErrorCode.detailNotFound) return null;
+      rethrow;
+    }
   }
 
   Future<ResolvedAgentResource?> _resolveLocal(
@@ -287,37 +306,48 @@ class AgentResourceResolver {
     final identity = OnlineGalleryResourceIdentity.fromReference(reference);
     if (identity == null) return null;
     final source = identity.source;
-    final adapter = _ref.read(onlineGallerySourceAdaptersProvider)[source]!;
-    final item = await locateOnlineGalleryItem(
+    final repository = source == GallerySourceId.characterAssets
+        ? _ref.read(onlineGalleryRepositoryProvider)
+        : null;
+    final detail = await _onlineDetail(
       identity,
-      visibleItem: visibleOnlineGalleryItem(_ref, identity),
-      adapter: adapter,
+      visibleOnlineGalleryItem(_ref, identity),
     );
-    if (item == null) return null;
-    final detail = await adapter.detail(item, cancelToken: CancelToken());
+    if (detail == null) return null;
     final media = identity.mediaId == null
         ? detail.media.firstOrNull
         : detail.media
               .where((value) => value.id == identity.mediaId)
               .firstOrNull;
     if (media == null) return null;
-    final url = media.downloadUrl.isNotEmpty
-        ? media.downloadUrl
-        : (media.displayUrl.isNotEmpty ? media.displayUrl : media.previewUrl);
-    if (url.isEmpty) return null;
-    final file = await OnlineGalleryImageCacheManager.instance.getSingleFile(
-      url,
-      key: onlineGalleryImageCacheKeyForUrl(url),
-      headers: onlineGalleryImageHeadersForUrl(url),
-    );
+    final label =
+        reference.display['label'] ??
+        detail.item.title ??
+        '${source.label} ${identity.workId}';
+    final Uint8List bytes;
+    String? filePath;
+    if (repository != null) {
+      // Character assets require catalog verification, never a URL fallback.
+      bytes = await repository.downloadCharacterAsset(detail.item);
+      if (bytes.isEmpty) return null;
+    } else {
+      final url = media.downloadUrl.isNotEmpty
+          ? media.downloadUrl
+          : (media.displayUrl.isNotEmpty ? media.displayUrl : media.previewUrl);
+      if (url.isEmpty) return null;
+      final file = await OnlineGalleryImageCacheManager.instance.getSingleFile(
+        url,
+        key: onlineGalleryImageCacheKeyForUrl(url),
+        headers: onlineGalleryImageHeadersForUrl(url),
+      );
+      bytes = await file.readAsBytes();
+      filePath = file.path;
+    }
     return ResolvedAgentResource(
       reference: _withResolvableMedia(reference, identity),
-      label:
-          reference.display['label'] ??
-          detail.item.title ??
-          '${source.label} ${identity.workId}',
-      bytes: await file.readAsBytes(),
-      filePath: file.path,
+      label: label,
+      bytes: bytes,
+      filePath: filePath,
       text: media.prompt ?? detail.prompt,
       onlineGalleryItem: detail.item.copyWith(focusedMediaId: media.id),
       onlineGalleryDetail: detail,

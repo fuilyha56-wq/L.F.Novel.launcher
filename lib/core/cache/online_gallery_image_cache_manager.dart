@@ -1,4 +1,9 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+
+import 'online_gallery_character_assets.dart';
 
 const _gelbooruReferer = 'https://gelbooru.com/';
 const _gelbooruContentCookie = 'fringeBenefits=yup';
@@ -40,6 +45,8 @@ Map<String, String> onlineGalleryImageHeadersForUrl(String url) {
 }
 
 String? onlineGalleryImageCacheKeyForUrl(String url) {
+  final asset = CharacterAssetImage.forUrl(url);
+  if (asset != null) return asset.cacheKey;
   final uri = Uri.tryParse(url);
   if (!_isGelbooruMediaHost(uri)) return null;
   return 'gelbooru-image-v2:$url';
@@ -78,9 +85,52 @@ class OnlineGalleryImageCacheManager extends CacheManager
           key,
           stalePeriod: const Duration(days: 7),
           maxNrOfCacheObjects: 1000,
+          fileService: OnlineGalleryFileService(),
         ),
       );
 
   /// 获取单例实例
   static OnlineGalleryImageCacheManager get instance => _instance;
+}
+
+/// Keep the existing HTTP path for all unrelated sources. A registered public
+/// character image must be verified before the disk cache receives any bytes.
+class OnlineGalleryFileService extends FileService {
+  OnlineGalleryFileService({Dio? dio}) : _client = dio;
+
+  Dio? _client;
+  final _default = HttpFileService();
+
+  @override
+  Future<FileServiceResponse> get(String url, {Map<String, String>? headers}) {
+    final asset = CharacterAssetImage.forUrl(url);
+    if (asset == null) return _default.get(url, headers: headers);
+    final dio = _client ??= Dio(
+      BaseOptions(connectTimeout: const Duration(seconds: 15)),
+    );
+    return asset.download(dio).then(_AssetResponse.new);
+  }
+}
+
+class _AssetResponse implements FileServiceResponse {
+  _AssetResponse(this.bytes);
+
+  final Uint8List bytes;
+
+  @override
+  Stream<List<int>> get content => Stream.value(bytes);
+  @override
+  int get contentLength => bytes.length;
+  @override
+  int get statusCode => 200;
+  @override
+  final validTill = DateTime.now().add(const Duration(days: 7));
+  @override
+  String? get eTag => null;
+  @override
+  String get fileExtension => switch (bytes.first) {
+    0x89 => '.png',
+    0xff => '.jpg',
+    _ => '.webp',
+  };
 }

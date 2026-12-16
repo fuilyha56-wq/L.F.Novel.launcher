@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -11,8 +12,10 @@ import 'package:lfn_launcher/data/models/precise_ref/precise_ref_library_entry.d
 import 'package:lfn_launcher/data/services/precise_ref_library_storage_service.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/providers/precise_ref_library_provider.dart';
 import 'package:lfn_launcher/presentation/screens/precise_ref_library/widgets/precise_ref_card.dart';
 import 'package:lfn_launcher/presentation/screens/precise_ref_library/widgets/precise_ref_hover_preview.dart';
+import 'package:lfn_launcher/presentation/screens/precise_ref_library/widgets/precise_ref_selector_dialog.dart';
 import 'package:lfn_launcher/presentation/widgets/common/image_card_actions.dart';
 import 'package:lfn_launcher/presentation/widgets/common/image_card_hover_motion.dart';
 import 'package:lfn_launcher/presentation/widgets/common/image_hover_preview.dart';
@@ -21,15 +24,30 @@ import 'package:lfn_launcher/presentation/widgets/common/library_card_badges.dar
 class _FakeStorage extends PreciseRefLibraryStorageService {
   _FakeStorage({this.imageBytes, this.copyOnRead = false});
 
-  final Uint8List? imageBytes;
+  Uint8List? imageBytes;
   final bool copyOnRead;
   final List<Uint8List?> imageReads = [];
+  List<PreciseRefLibraryEntry> entries = const [];
+  Uint8List? cached;
+  Completer<Uint8List?>? pending;
+  int thumbnailReads = 0;
+  bool Function()? cancelled;
+
+  @override
+  Future<List<PreciseRefLibraryEntry>> getAllEntries() async => entries;
+
+  @override
+  Uint8List? peekDisplayThumbnail(String id) => cached;
 
   @override
   Future<Uint8List?> getDisplayThumbnail(
     String id, {
     bool Function()? isCancelled,
-  }) async => imageBytes;
+  }) {
+    thumbnailReads++;
+    cancelled = isCancelled;
+    return pending?.future ?? Future.value(imageBytes);
+  }
 
   @override
   Future<Uint8List?> readImageBytes(String id) async {
@@ -115,6 +133,109 @@ void main() {
     );
     await tester.pump();
   }
+
+  Future<PreciseRefLibraryNotifier> pumpLibrary(
+    WidgetTester tester,
+    _FakeStorage storage, {
+    bool selector = false,
+  }) async {
+    storage.entries = [entry];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          preciseRefLibraryStorageServiceProvider.overrideWithValue(storage),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Row(
+              children: [
+                SizedBox(
+                  width: 160,
+                  height: 200,
+                  child: PreciseRefCard(entry: entry),
+                ),
+                if (selector) const Expanded(child: PreciseRefSelectorDialog()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PreciseRefCard)),
+      listen: false,
+    );
+    return container.read(preciseRefLibraryNotifierProvider.notifier);
+  }
+
+  testWidgets('同 ID 换图同步更新已挂载卡片、选择器与悬浮原图', (tester) async {
+    final storage = _FakeStorage(imageBytes: _onePixelPng)
+      ..cached = _onePixelPng;
+    final notifier = await pumpLibrary(tester, storage, selector: true);
+    final card = find.byType(PreciseRefCard);
+    final cardState = tester.state(card);
+    final item = find.byKey(const Key('precise-ref-selector-item-entry-1'));
+    Uint8List thumbnail(Finder parent) {
+      final image = tester.widget<Image>(
+        find.descendant(of: parent, matching: find.byType(Image)),
+      );
+      return (image.image as MemoryImage).bytes;
+    }
+
+    expect(thumbnail(card), same(_onePixelPng));
+    expect(thumbnail(item), same(_onePixelPng));
+    await tester.tap(item);
+    await tester.pump();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(card));
+    await tester.pump(const Duration(milliseconds: 281));
+    await tester.pump();
+    expect(storage.imageReads, hasLength(1));
+
+    final replacement = Uint8List.fromList(_onePixelPng);
+    storage.cached = replacement;
+    storage.imageBytes = replacement;
+    await notifier.reload(showLoading: true);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.state(card), same(cardState));
+    expect(thumbnail(card), same(replacement));
+    expect(thumbnail(item), same(replacement));
+    expect(
+      find.descendant(of: item, matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
+    final preview = tester.widget<PreciseRefHoverPreview>(
+      find.byType(PreciseRefHoverPreview),
+    );
+    expect(await preview.imageFuture, same(replacement));
+    expect(preview.fallbackImage, same(replacement));
+    expect(storage.thumbnailReads, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('换图取消精准参考旧缩略图请求，迟到的结果不回写', (tester) async {
+    final pending = Completer<Uint8List?>();
+    final storage = _FakeStorage()..pending = pending;
+    final notifier = await pumpLibrary(tester, storage);
+    final oldCancelled = storage.cancelled!;
+    expect(oldCancelled(), isFalse);
+    final replacement = Uint8List.fromList(_onePixelPng);
+    storage.cached = replacement;
+    await notifier.reload(showLoading: true);
+    await tester.pump();
+    expect(oldCancelled(), isTrue);
+    pending.complete(_onePixelPng);
+    await tester.pump();
+    final image = tester.widget<Image>(find.byType(Image));
+    expect((image.image as MemoryImage).bytes, same(replacement));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('显示名称、参数与类型徽标', (tester) async {
     await pumpCard(tester);

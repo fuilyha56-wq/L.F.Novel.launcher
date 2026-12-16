@@ -95,8 +95,26 @@ class AgentToolPermissionController {
     final args = context.args is Map<String, dynamic>
         ? Map<String, dynamic>.from(context.args as Map<String, dynamic>)
         : const <String, dynamic>{};
+    if (!descriptor.allowsImageSource(permissionPolicy, args)) {
+      await writeAudit(
+        id: '${context.toolCall.id}.decision',
+        summary: '${context.toolCall.name} image source permission',
+        result: AgentPermissionDecision.block,
+      );
+      return const BeforeToolCallResult(
+        block: true,
+        reason:
+            'The requested image source is blocked by its permission policy.',
+      );
+    }
     if (context.toolCall.name == TiledUpscaleToolbox.name) {
-      return _beforeTiled(context.toolCall.id, args, permissionPolicy, signal);
+      return _beforeTiled(
+        context.toolCall.id,
+        args,
+        permissionPolicy,
+        signal,
+        context.context.messages,
+      );
     }
     final isNonBillingPreparation =
         (context.toolCall.name == 'generate_image' ||
@@ -192,6 +210,7 @@ class AgentToolPermissionController {
     Map<String, dynamic> args,
     AgentPermissionPolicy policy,
     AbortSignal? signal,
+    List<Message> turnMessages,
   ) async {
     const blocked = BeforeToolCallResult(
       block: true,
@@ -216,7 +235,12 @@ class AgentToolPermissionController {
     }
     final TiledApproval item;
     try {
-      item = await tiled.prepare(id, args, signal);
+      item = await tiled.prepare(
+        id,
+        args,
+        signal,
+        turnMessages: turnMessages.isEmpty ? null : turnMessages,
+      );
     } on Object catch (error) {
       final code = tiledFailureCode(error);
       await writeAudit(
@@ -224,10 +248,26 @@ class AgentToolPermissionController {
         summary: 'tiled_upscale $code',
         result: AgentPermissionDecision.block,
       );
+      final hint = switch (code) {
+        'tiled_attachment_missing' =>
+          'The attachment index is missing or ambiguous. Ask the user to '
+              'attach the intended image again with the request, or supply its '
+              'exact local gallery or generation history resource_ref.',
+        'tiled_resource_unavailable' =>
+          'Choose an available local gallery or generation history image, '
+              'or ask the user to attach the original image directly.',
+        'tiled_source' =>
+          'The source could not be read or decoded. Check the selected file '
+              'or attach a valid single-frame PNG or JPEG.',
+        'artifact_gallery_missing' =>
+          'Configure the local gallery folder before saving a PNG.',
+        'tiled_size' || 'tiled_geometry' || 'tiled_capacity' =>
+          'Choose a smaller input image or a lower upscale factor.',
+        _ => 'Check the image, output size and gallery folder.',
+      };
       return BeforeToolCallResult(
         block: true,
-        reason:
-            '$code: No local upscale started. Check the image, output size and gallery folder.',
+        reason: '$code: No local upscale started. $hint',
       );
     }
     final completer = Completer<bool>();

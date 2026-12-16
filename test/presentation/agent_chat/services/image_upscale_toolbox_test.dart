@@ -135,6 +135,14 @@ void main() {
       harness.coordinator.requests.single.settings.backend,
       UpscaleBackend.novelai,
     );
+    expect(harness.coordinator.requests.single.settings.novelAiScale, 2);
+    expect(
+      harness.container
+          .read(imageWorkflowControllerProvider)
+          .upscale
+          .novelAiScale,
+      4,
+    );
     // 单次覆盖不写回生成页设置。
     expect(
       harness.container.read(imageWorkflowControllerProvider).upscale.backend,
@@ -338,7 +346,11 @@ final class _Harness {
         imageWorkflowControllerProvider.overrideWith(
           () => _StubWorkflowController(
             ImageWorkflowState(
-              upscale: UpscaleWorkflowSettings(backend: pageBackend),
+              // A 4× page preset must never authorize a second Agent/MCP charge.
+              upscale: UpscaleWorkflowSettings(
+                backend: pageBackend,
+                novelAiScale: 4,
+              ),
             ),
           ),
         ),

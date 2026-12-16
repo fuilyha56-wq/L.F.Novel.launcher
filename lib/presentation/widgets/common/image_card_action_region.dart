@@ -17,12 +17,14 @@ class ImageCardActionRegion extends StatefulWidget {
     required this.actions,
     required this.builder,
     this.onMenuOpened,
+    this.menuOnLongPress = false,
     this.menuActions,
     this.menuTitle,
     this.enabled = true,
     this.resourceId,
   });
 
+  final bool menuOnLongPress;
   final List<ImageCardAction> actions;
   final ImageCardActionsBuilder builder;
   final VoidCallback? onMenuOpened;
@@ -60,21 +62,27 @@ class _ImageCardActionRegionState extends State<ImageCardActionRegion> {
                 (batch != null && batch.targetIds.isNotEmpty
                     ? context.l10n.cardAction_singleScope
                     : null);
+      final canOpen = widget.enabled && menuActions.isNotEmpty;
+      void openMenu(Offset position) {
+        widget.onMenuOpened?.call();
+        unawaited(
+          ImageCardContextMenu.show(
+            context: context,
+            position: position,
+            actions: menuActions,
+            title: title,
+            listenable: useBatch ? batch!.runner : _runner,
+          ),
+        );
+      }
+
       return GestureDetector(
         behavior: HitTestBehavior.deferToChild,
-        onSecondaryTapUp: widget.enabled && menuActions.isNotEmpty
-            ? (details) {
-                widget.onMenuOpened?.call();
-                unawaited(
-                  ImageCardContextMenu.show(
-                    context: context,
-                    position: details.globalPosition,
-                    actions: menuActions,
-                    title: title,
-                    listenable: useBatch ? batch!.runner : _runner,
-                  ),
-                );
-              }
+        onSecondaryTapUp: canOpen
+            ? (details) => openMenu(details.globalPosition)
+            : null,
+        onLongPressStart: canOpen && widget.menuOnLongPress
+            ? (details) => openMenu(details.globalPosition)
             : null,
         child: ImageCardActionPresentationScope(
           runner: _runner,

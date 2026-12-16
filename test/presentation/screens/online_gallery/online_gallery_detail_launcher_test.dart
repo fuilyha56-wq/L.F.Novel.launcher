@@ -75,7 +75,59 @@ const _lfnItem = GalleryItem(
 const _lfnDetail = GalleryDetail(item: _lfnItem, media: [_original]);
 
 void main() {
+  testWidgets('详情长按与更多按当前页决定入库动作，不回退封面', (tester) async {
+    const media = GalleryMedia(
+      id: 'one',
+      mediaType: 'image',
+      downloadUrl: 'https://example.invalid/original.png',
+    );
+    const menuKey = ValueKey('gallery-detail-image-menu');
+    final l10n = lookupAppLocalizations(const Locale('zh'));
+    await _openDetail(
+      tester,
+      const GalleryDetail(item: _ai, media: [media, _second]),
+    );
+    expect(find.byKey(menuKey), findsOneWidget);
+    final viewer = find.byType(PageView);
+    await tester.longPress(viewer);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.galleryAddToPreciseLibrary), findsOneWidget);
+    expect(find.text(l10n.galleryAddToVibeLibrary), findsOneWidget);
+    Navigator.of(tester.element(find.text(l10n.galleryAddToVibeLibrary))).pop();
+    await tester.pumpAndSettle();
+    tester.widget<PageView>(viewer).controller!.jumpToPage(1);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.byKey(menuKey), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   group('LFN Web 详情图片菜单 #31/#34', () {
+    testWidgets('两项入库复用图片菜单；撤销导出权限后不读原图', (tester) async {
+      final access = _Access();
+      final item = _lfnItem.copyWith(
+        rawSourceMetadata: {
+          ..._lfnItem.rawSourceMetadata,
+          'status': 'approved',
+        },
+      );
+      await _openDetail(
+        tester,
+        GalleryDetail(item: item, media: const [_original]),
+        access: access,
+      );
+      await tester.tap(find.byKey(_outputMenu));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('zh'));
+      expect(find.text(l10n.galleryAddToPreciseLibrary), findsOneWidget);
+      expect(find.text(l10n.galleryAddToVibeLibrary), findsOneWidget);
+      expect(find.byKey(_sendToAgent), findsOneWidget);
+      access.exportAllowed = false;
+      await tester.tap(find.text(l10n.galleryAddToPreciseLibrary));
+      await tester.pumpAndSettle();
+      expect(access.reads, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('仅主动添加时读取最新详情的原图，保留原草稿且不发布', (tester) async {
       final access = _Access();
       final container = await _openOutputMenu(tester, access);
@@ -112,7 +164,9 @@ void main() {
         expect(access.reads, isEmpty);
         await tester.tap(find.byKey(ValueKey(action)));
         await tester.pumpAndSettle();
-        expect(access.reads, [(item: _lfnItem, large: true, guestExport: false)]);
+        expect(access.reads, [
+          (item: _lfnItem, large: true, guestExport: false),
+        ]);
         expect(access.outputCurrent!(), isTrue);
         access.exportAllowed = false;
         expect(access.outputCurrent!(), isFalse);
@@ -190,8 +244,8 @@ void main() {
       expect(find.byType(GalleryDetailDialog), findsNothing);
 
       final next = _original.copyWith(downloadUrl: 'memory:next.png');
-      final gallery = container.read(onlineGalleryNotifierProvider.notifier)
-          as _Gallery;
+      final gallery =
+          container.read(onlineGalleryNotifierProvider.notifier) as _Gallery;
       gallery.detail = GalleryDetail(
         item: _lfnItem.copyWith(
           cover: next,
@@ -222,7 +276,10 @@ void main() {
         tester,
         GalleryDetail(
           item: _lfnItem,
-          media: [_original, _original.copyWith(id: '34')],
+          media: [
+            _original,
+            _original.copyWith(id: '34'),
+          ],
         ),
         access: access,
       );
@@ -291,7 +348,9 @@ void main() {
       if (call.method == 'Clipboard.setData') writes.add(call);
       return null;
     });
-    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
     final category = TagLibraryCategory.create(name: 'Existing');
     await _openCopy(
       tester,
@@ -303,13 +362,19 @@ void main() {
       ),
     );
     final l10n = lookupAppLocalizations(const Locale('zh'));
-    expect(find.text(l10n.onlineGallery_saveArtistChainToLibrary), findsOneWidget);
+    expect(
+      find.text(l10n.onlineGallery_saveArtistChainToLibrary),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(_save));
     await tester.pumpAndSettle();
 
     expect(find.byType(GalleryPromptCopyDialog), findsNothing);
     final editor = tester.widget<EntryAddDialog>(find.byType(EntryAddDialog));
-    expect(editor.initialContent, '1.25::{artist:one}, artist:two::, [artist:three]');
+    expect(
+      editor.initialContent,
+      '1.25::{artist:one}, artist:two::, [artist:three]',
+    );
     expect(editor.categories, [category]);
     expect(editor.initialCategoryId, category.id);
     expect(writes, isEmpty);
@@ -365,7 +430,9 @@ void main() {
         ],
         prompt: 'artist:first',
         negativePrompt: 'artist:negative',
-        characterPrompts: [GalleryCharacterPrompt(label: '', prompt: 'artist:role')],
+        characterPrompts: [
+          GalleryCharacterPrompt(label: '', prompt: 'artist:role'),
+        ],
       ),
       page: 1,
     );
@@ -412,7 +479,9 @@ void main() {
 
   testWidgets('打开后全部画师被过滤时不进入词库', (tester) async {
     final container = await _openCopy(tester, _album);
-    await container.read(onlineGalleryOutputFilterProvider.notifier).addTag('first');
+    await container
+        .read(onlineGalleryOutputFilterProvider.notifier)
+        .addTag('first');
     await tester.pump();
     await tester.tap(find.byKey(_save));
     await tester.pumpAndSettle();
@@ -537,7 +606,8 @@ Future<ProviderContainer> _openDetail(
         onlineGalleryNotifierProvider.overrideWith(() => _Gallery(detail)),
         tagLibraryPageNotifierProvider.overrideWith(() => _Library(library)),
         agentChatNotifierProvider.overrideWith(_DraftChat.new),
-        if (access != null) lfnGalleryAccessProvider.overrideWith((_) => access),
+        if (access != null)
+          lfnGalleryAccessProvider.overrideWith((_) => access),
       ],
       child: MaterialApp(
         locale: const Locale('zh'),
@@ -562,10 +632,14 @@ Future<ProviderContainer> _openDetail(
     tester.element(find.text('open')),
     listen: false,
   );
-  await container.read(onlineGalleryOutputFilterProvider.notifier).addTags(filtered);
+  await container
+      .read(onlineGalleryOutputFilterProvider.notifier)
+      .addTags(filtered);
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
-  final dialog = tester.widget<GalleryDetailDialog>(find.byType(GalleryDetailDialog));
+  final dialog = tester.widget<GalleryDetailDialog>(
+    find.byType(GalleryDetailDialog),
+  );
   expect(dialog.detail, same(detail));
   return container;
 }
@@ -579,7 +653,8 @@ class _DraftChat extends AgentChatNotifier {
   );
 
   @override
-  void setComposerText(String value) => state = state.copyWith(composerText: value);
+  void setComposerText(String value) =>
+      state = state.copyWith(composerText: value);
 }
 
 class _Gallery extends OnlineGalleryNotifier {
@@ -590,7 +665,10 @@ class _Gallery extends OnlineGalleryNotifier {
   OnlineGalleryState build() {
     // Match the real notifier across closing and reopening a detail route.
     ref.keepAlive();
-    return OnlineGalleryState(sourceId: detail.item.sourceId, lfnScope: 'active');
+    return OnlineGalleryState(
+      sourceId: detail.item.sourceId,
+      lfnScope: 'active',
+    );
   }
 
   @override
@@ -625,7 +703,8 @@ class _Access extends Fake implements LfnGalleryAccess {
   bool Function()? outputCurrent;
 
   @override
-  bool allows(GalleryItem item) => item.rawSourceMetadata['accessScope'] == scope;
+  bool allows(GalleryItem item) =>
+      item.rawSourceMetadata['accessScope'] == scope;
 
   @override
   bool canExport(GalleryItem item) =>

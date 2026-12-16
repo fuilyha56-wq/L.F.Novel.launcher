@@ -5,8 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../widgets/common/image_viewport_surface.dart';
 import '../../../../core/comfyui/comfyui_models.dart';
 import '../../../../core/comfyui/seedvr2_support.dart';
+import '../../../../core/network/nai_api_endpoint_service.dart';
+import '../../../../core/services/anlas_calculator.dart';
 import '../../../../core/utils/localization_extension.dart';
+import '../../../../data/services/auth_provider.dart';
 import '../../../../data/services/lfn/lfn_session.dart';
+import '../../../providers/cost_estimate_provider.dart';
+import '../../../widgets/common/horizontal_segmented_control.dart';
+import 'img2img_novel_ai_upscale_controls.dart';
 import '../../../router/app_routes.dart';
 import 'package:go_router/go_router.dart';
 import '../../../providers/comfyui/comfyui_provider.dart';
@@ -118,6 +124,22 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
     );
     final isNai = settings.backend == UpscaleBackend.novelai;
     final useLfn = ref.watch(lfnSessionProvider) != null && isNai;
+    final auth = ref.watch(authNotifierProvider);
+    final official = ref
+        .watch(naiApiEndpointServiceProvider)
+        .current
+        .isOfficial;
+    final overLimit =
+        isNai &&
+        !useLfn &&
+        hasSource &&
+        ref.watch(estimatedCostProvider) == AnlasCalculator.invalidCost;
+    final insufficient =
+        isNai &&
+        !useLfn &&
+        hasSource &&
+        auth.isAuthenticated &&
+        ref.watch(isBalanceInsufficientProvider);
     final capabilities = ref
         .read(comfyUISeedvr2ModelsProvider.notifier)
         .capabilities;
@@ -141,7 +163,13 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
       currentModel: currentModel,
     );
     final canStart = isNai
-        ? hasSource && !naiTask.isRunning
+        ? hasSource &&
+              !naiTask.isRunning &&
+              !auth.isLoading &&
+              !useLfn &&
+              !overLimit &&
+              !insufficient &&
+              (settings.novelAiScale == 2 || official)
         : comfyEnabled &&
               hasSource &&
               !task.isRunning &&
@@ -164,13 +192,8 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
             ),
           ),
           const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) => SegmentedButton<UpscaleBackend>(
-              direction:
-                  constraints.maxWidth < 420 ||
-                      MediaQuery.textScalerOf(context).scale(1) > 1.5
-                  ? Axis.vertical
-                  : Axis.horizontal,
+          HorizontalSegmentedControl(
+            child: SegmentedButton<UpscaleBackend>(
               segments: [
                 const ButtonSegment(
                   value: UpscaleBackend.novelai,
@@ -188,16 +211,27 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
               onSelectionChanged: (value) =>
                   controller.updateUpscaleBackend(value.first),
               showSelectedIcon: false,
-              style: _compactButtonStyle,
+              style: const ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+                visualDensity: VisualDensity.standard,
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          if (isNai)
+          if (useLfn)
             Text(
-              context.l10n.img2img_novelAiCloudUpscale,
+              context.l10n.img2img_novelAiUpscaleOfficialOnly,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
+            )
+          else if (isNai)
+            NovelAiUpscaleControls(
+              scale: settings.novelAiScale,
+              official: official,
+              overLimit: overLimit,
+              insufficient: insufficient,
+              task: naiTask,
             )
           else if (!comfyEnabled)
             Text(
@@ -357,10 +391,23 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
                 ),
               ),
           ],
-          if (naiTask.isRunning) ...[
+          if (naiTask.isRunning && !useLfn) ...[
             const SizedBox(height: 8),
+            Text(
+              context.l10n.img2img_novelAiUpscalePass(
+                naiTask.pass,
+                naiTask.passes,
+              ),
+            ),
             const LinearProgressIndicator(),
+            if (naiTask.canCancel)
+              TextButton.icon(
+                onPressed: ref.read(novelAiUpscaleTaskProvider.notifier).cancel,
+                icon: const Icon(Icons.stop_circle_outlined),
+                label: Text(context.l10n.common_cancel),
+              ),
           ] else if (isNai &&
+              !useLfn &&
               naiTask.status == NovelAiUpscaleTaskStatus.failed &&
               naiTask.errorMessage != null) ...[
             const SizedBox(height: 8),
@@ -382,11 +429,12 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
             FilledButton.icon(
               onPressed: canStart ? _run : null,
               icon: const Icon(Icons.play_arrow, size: 20),
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
+              label: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(context.l10n.img2img_startUpscale),
-                  if (isNai)
+                  if (isNai && !overLimit)
                     AnlasCostBadge(
                       key: const ValueKey('upscale_anlas_cost_badge'),
                       isGenerating: naiTask.isRunning,
@@ -401,6 +449,11 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
   }
 
   Future<void> _run() async {
+    if (widget.workflow.upscale.backend == UpscaleBackend.novelai &&
+        !await confirmNovelAiUpscale(context, ref)) {
+      return;
+    }
+    if (!mounted) return;
     final result = await ref
         .read(imageUpscaleCoordinatorProvider)
         .runFromGenerationPage();
@@ -444,6 +497,7 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
         ImageUpscaleFailure.sourceMissing ||
         ImageUpscaleFailure.noResult ||
         ImageUpscaleFailure.busy ||
+        ImageUpscaleFailure.cancelled ||
         ImageUpscaleFailure.authenticationRequired ||
         ImageUpscaleFailure.requestFailed => null,
       };

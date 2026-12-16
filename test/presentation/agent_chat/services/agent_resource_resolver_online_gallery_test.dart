@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
 import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference_codec.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/character_assets_gallery_source_adapter.dart';
 import 'package:lfn_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
 import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
 import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
@@ -21,12 +24,16 @@ final _refProvider = Provider<Ref>((ref) => ref);
 void main() {
   late _AiTagAdapter adapter;
   late _QuickTagCloudAdapter quickTagCloud;
+  late _CharacterAssetsAdapter characters;
   late ProviderContainer container;
   late AgentResourceResolver resolver;
 
   setUp(() {
     adapter = _AiTagAdapter();
     quickTagCloud = _QuickTagCloudAdapter();
+    final dio = Dio();
+    addTearDown(() => dio.close(force: true));
+    characters = _CharacterAssetsAdapter(dio: dio);
     container = ProviderContainer(
       overrides: [
         localStorageServiceProvider.overrideWithValue(MemoryLocalStorage()),
@@ -38,6 +45,7 @@ void main() {
             source: switch (source) {
               GallerySourceId.aiTag => adapter,
               GallerySourceId.quickTagCloud => quickTagCloud,
+              GallerySourceId.characterAssets => characters,
               _ => EmptyGallerySourceAdapter(source),
             },
         }),
@@ -115,6 +123,87 @@ void main() {
     },
   );
 
+  test(
+    'character asset queries pass filters and expose read-only refs',
+    () async {
+      final tools = OnlineGalleryToolbox(container.read(_refProvider)).tools();
+      final browse = tools.singleWhere(
+        (t) => t.name == 'browse_character_assets',
+      );
+      expect(
+        (browse.parameters['properties'] as Map).keys,
+        isNot(contains('source')),
+      );
+      const params = {
+        'query': 'one two three four five six seven 角色',
+        'game': 'demo',
+        'category': 'npc',
+      };
+      final result = await browse.execute('characters', params);
+      expect(result.isError, isFalse, reason: '${result.details}');
+      expect(characters.requests.single.query, params['query']);
+      expect(
+        characters.requests.single.characterAssetsFilter,
+        const CharacterAssetsFilter(game: 'demo', category: 'npc'),
+      );
+      expect(result.details['game'], 'demo');
+      expect(result.details['category'], 'npc');
+      final item = (result.details['items'] as List).single as Map;
+      final reference = resolver.decode(item['resource_ref']);
+      expect(reference.source, 'character_assets');
+      expect(await resolver.existsWithoutExternalResolution(reference), isTrue);
+      expect(characters.downloads, isEmpty);
+
+      final changed = await browse.execute('other-page', {
+        ...params,
+        'category': 'other',
+        'load_more': true,
+      });
+      expect(changed.details['code'], 'pagination_scope_changed');
+      final favorite = tools.singleWhere(
+        (t) => t.name == 'toggle_online_gallery_favorite',
+      );
+      final properties = favorite.parameters['properties'] as Map;
+      expect(properties['source']['enum'], isNot(contains('character_assets')));
+      final blocked = await favorite.execute('favorite', {
+        'source': reference.source,
+        'work_id': _asset.sourceWorkId,
+      });
+      expect(blocked.details['code'], 'unsupported');
+    },
+  );
+
+  test('persisted character refs resolve only the verified original', () async {
+    final ref = OnlineGalleryResourceIdentity.coverOf(_asset).toReference();
+    final restored = AgentChatResourceReferenceCodec.decodeJson(
+      AgentChatResourceReferenceCodec.encodeJson(ref),
+    );
+    expect(await resolver.exists(restored), isTrue);
+    expect(characters.downloads, isEmpty);
+    final resolved = await resolver.resolve(restored);
+    expect(resolved?.bytes, same(characters.original));
+    expect(resolved?.filePath, isNull);
+    expect(resolved?.onlineGalleryItem?.focusedMediaId, _asset.cover.id);
+    expect(characters.downloads.single, same(_asset));
+    expect(characters.requests, isEmpty);
+  });
+
+  test('missing character media and LFN refs never download', () async {
+    for (final source in [
+      GallerySourceId.characterAssets,
+      GallerySourceId.lfn,
+    ]) {
+      final ref = OnlineGalleryResourceIdentity(
+        source: source,
+        workId: _asset.sourceWorkId,
+        mediaId: 'wrong',
+      ).toReference();
+      expect(await resolver.exists(ref), isFalse);
+      expect(await resolver.resolve(ref), isNull);
+    }
+    expect(characters.downloads, isEmpty);
+  });
+
   group('QuickTagCloud path-like work ids', () {
     AgentChatResourceReference quickTagCloudReference(String? mediaId) =>
         OnlineGalleryResourceIdentity(
@@ -173,6 +262,58 @@ void main() {
       expect(quickTagCloud.detailWorkIds, isEmpty);
     });
   });
+}
+
+const _asset = GalleryItem(
+  id: 37,
+  workId: 'game/角色-37',
+  sourceId: GallerySourceId.characterAssets,
+  title: '角色',
+  rawSourceMetadata: {'game': 'demo', 'category': 'npc', 'variant': 'winter'},
+  cover: GalleryMedia(id: 'game/角色-37:precise', mediaType: 'image'),
+);
+
+class _CharacterAssetsAdapter extends CharacterAssetsGallerySourceAdapter {
+  _CharacterAssetsAdapter({required super.dio});
+
+  final requests = <GallerySearchRequest>[];
+  final downloads = <GalleryItem>[];
+  final original = Uint8List.fromList([1, 2, 3]);
+
+  @override
+  Future<GalleryPage> search(
+    GallerySearchRequest request, {
+    CancelToken? cancelToken,
+  }) async {
+    requests.add(request);
+    return GalleryPage(
+      items: const [_asset],
+      cursor: request.cursor,
+      nextCursor: null,
+      hasMore: false,
+      total: 1,
+      rawItemCount: 1,
+    );
+  }
+
+  @override
+  Future<GalleryDetail> detail(
+    GalleryItem item, {
+    CancelToken? cancelToken,
+  }) async {
+    expect(item.sourceId, sourceId);
+    expect(item.sourceWorkId, _asset.sourceWorkId);
+    return GalleryDetail(item: _asset, media: [_asset.cover]);
+  }
+
+  @override
+  Future<Uint8List> downloadOriginal(
+    GalleryItem item, {
+    CancelToken? cancelToken,
+  }) async {
+    downloads.add(item);
+    return original;
+  }
 }
 
 final _quickTagCloudWorkId = quickTagCloudEntryWorkId(

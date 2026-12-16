@@ -8,6 +8,7 @@ import '../../../prompt_assistant/widgets/prompt_assistant_overlay.dart';
 import '../../autocomplete/autocomplete_wrapper.dart';
 import '../../common/weight_adjust_toolbar.dart';
 import '../comfyui_import_wrapper.dart';
+import '../prompt_inline_translation.dart';
 import '../prompt_tag_mode_toggle.dart';
 import '../prompt_weight_editing.dart';
 import '../tag_mode_prompt_field.dart';
@@ -69,38 +70,44 @@ Widget buildUnifiedPromptTextField({
   // 注意：focusNode 必须始终传给 ThemedInput，
   // 否则 TextField 会创建自己的内部 focusNode，
   // 导致 _onFocusChanged 监听不到失焦事件
-  final baseInput = ThemedInput(
+  final baseInput = PromptInlineTranslation(
     controller: textFieldController,
-    focusNode: effectiveFocusNode,
-    decoration: effectiveDecoration,
-    surfaceColor: surfaceColor,
-    maxLines: expands ? null : maxLines,
-    minLines: expands ? null : (minLines ?? 1),
-    expands: expands,
-    scrollPhysics:
-        enableWheelAdjustment &&
-            context.interactionPolicy.precisePointerAvailable
-        ? WeightAdjustScrollPhysics(
-            controllerProvider: effectiveControllerProvider,
-          )
-        : null,
-    textAlignVertical: expands ? TextAlignVertical.top : null,
-    readOnly: config.readOnly,
-    inputFormatters: config.readOnly
-        ? null
-        : [
-            TextInputFormatter.withFunction((oldValue, newValue) {
-              return TextSelectionUtils.wrapSelectionOnBracketReplacement(
-                oldValue,
-                newValue,
-              );
-            }),
-          ],
-    onSubmitted: (_) => onSubmitted?.call(effectiveController.text),
-    showClearButton: config.showClearButton,
-    onClearPressed: config.showClearButton ? onClear : null,
-    clearNeedsConfirm: config.clearNeedsConfirm,
-    contextMenuBuilder: contextMenuBuilder,
+    eligible: !tagMode && (expands || maxLines != 1),
+    builder: (style, strut) => ThemedInput(
+      style: style,
+      strutStyle: strut,
+      controller: textFieldController,
+      focusNode: effectiveFocusNode,
+      decoration: effectiveDecoration,
+      surfaceColor: surfaceColor,
+      maxLines: expands ? null : maxLines,
+      minLines: expands ? null : (minLines ?? 1),
+      expands: expands,
+      scrollPhysics:
+          enableWheelAdjustment &&
+              context.interactionPolicy.precisePointerAvailable
+          ? WeightAdjustScrollPhysics(
+              controllerProvider: effectiveControllerProvider,
+            )
+          : null,
+      textAlignVertical: expands ? TextAlignVertical.top : null,
+      readOnly: config.readOnly,
+      inputFormatters: config.readOnly
+          ? null
+          : [
+              TextInputFormatter.withFunction((oldValue, newValue) {
+                return TextSelectionUtils.wrapSelectionOnBracketReplacement(
+                  oldValue,
+                  newValue,
+                );
+              }),
+            ],
+      onSubmitted: (_) => onSubmitted?.call(effectiveController.text),
+      showClearButton: config.showClearButton,
+      onClearPressed: config.showClearButton ? onClear : null,
+      clearNeedsConfirm: config.clearNeedsConfirm,
+      contextMenuBuilder: contextMenuBuilder,
+    ),
   );
 
   // 接管 Ctrl+C / Ctrl+X：覆盖 EditableText 内置的 CopySelectionTextIntent

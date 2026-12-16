@@ -401,7 +401,11 @@ function Send-SigningSecret([string]$Name, [string]$Value) {
 if ($Mode -eq 'Plan' -or $WhatIfPreference) {
   Write-Output "Offline plan only: github.com/$repo; main baseline if unprotected, creation and immutable v* tag rules."
   Write-Output 'lfn-signing / lfn-release: human approval, prevent self-review, only main and v*, readiness false.'
+  Write-Output 'Preview downloads (preview-*): no production certificates. Formal Release (v*) still requires all platforms.'
+  Write-Output 'Android: free self-managed signing; keep the existing release identity. First use needs a trusted JDK 17 keytool.exe on PATH.'
   Write-Output "First Android provisioning pins the public certificate SHA-256 in lfn-signing/$pinName."
+  Write-Output 'Windows: sign and verify six project binaries before packaging, then sign and verify Setup.exe separately.'
+  Write-Output 'This setup expects a CA-issued code-signing PFX, not a self-signed certificate or hosted SignPath key. See docs/lfn-signing-setup.md.'
   foreach ($platform in $groups.Keys) {
     Write-Output "$platform (requested: $($platform -in $requested)): $($groups[$platform] -join ', ')"
   }

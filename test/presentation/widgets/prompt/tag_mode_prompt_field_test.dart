@@ -26,6 +26,7 @@ Future<void> pumpEditor(
   double scale = 1,
   double height = 800,
   EdgeInsets insets = EdgeInsets.zero,
+  FocusNode? sourceFocusNode,
   TagTranslationLookup? lookup,
   bool enabled = true,
   ThemeData? theme,
@@ -75,11 +76,13 @@ Future<void> pumpEditor(
                 initialPolicy: policy,
                 child: TagModePromptField(
                   controller: source,
+                  sourceFocusNode: sourceFocusNode,
                   surfaceColor: surfaceColor,
                   enabled: enabled,
                   enableAutocomplete: false,
                   child: ThemedInput(
                     controller: source,
+                    focusNode: sourceFocusNode,
                     surfaceColor: surfaceColor,
                     maxLines: null,
                     expands: true,

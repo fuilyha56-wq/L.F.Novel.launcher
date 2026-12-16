@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/services/android_foreground_task_service.dart';
+import '../../../core/services/anlas_calculator.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/datasources/remote/nai_image_generation_api_service.dart';
 import '../../../data/models/image/image_params.dart';
@@ -236,7 +237,12 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
       try {
         if (!service.isCancelled) service.cancel();
       } catch (error, stackTrace) {
-        AppLogger.e('Batch cancellation failed', error, stackTrace, 'BatchGeneration');
+        AppLogger.e(
+          'Batch cancellation failed',
+          error,
+          stackTrace,
+          'BatchGeneration',
+        );
       } finally {
         // A transport may never close its stream after cancellation. Only NR
         // needs to finish locally so we can retain an already received image.
@@ -302,31 +308,51 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
   }) async {
     if (!_isCurrent(epoch) || _cancelledEpoch == epoch) return;
     final retry = failedIndices != null;
-    final createService = _serviceFactory();
-    final semaphore = _Semaphore(
-      ref.read(lfnSessionProvider) == null && concurrency > 0 ? concurrency : 1,
-    );
+    final indices = failedIndices ?? Iterable<int>.generate(count);
+    final createService = _serviceFactory(indices.length);
+    final semaphore = _Semaphore(concurrency > 0 ? concurrency : 1);
+    final prepareEncoding =
+        concurrency > 1 &&
+        ref.read(lfnSessionProvider) != null &&
+        AnlasCalculator.resolveVibeEncodingCost(params) > 0;
     final releaseForeground = await ref
         .read(androidForegroundTaskServiceProvider)
-        .tryAcquire(context: retry ? 'BatchGeneration.retryFailed' : 'BatchGeneration');
+        .tryAcquire(
+          context: retry ? 'BatchGeneration.retryFailed' : 'BatchGeneration',
+        );
     try {
       // Semaphore.acquire starts available work synchronously. Never construct
       // these futures until foreground startup (or its fallback) has settled.
       if (!_isCurrent(epoch) || _cancelledEpoch == epoch) return;
-      final indices = failedIndices ?? Iterable<int>.generate(count);
+      // Prime the shared Vibe cache before parallel orders can buy the same
+      // standalone encoding. Requests without pending encodings start together.
+      if (prepareEncoding) {
+        await _generateSingle(
+          params,
+          indices.first,
+          count,
+          epoch,
+          createService,
+        );
+        if (!_isCurrent(epoch) || _cancelledEpoch == epoch) return;
+      }
       await Future.wait<void>(
-        indices.map(
-          (index) => semaphore.acquire(
-            () => _generateSingle(params, index, count, epoch, createService),
-          ),
-        ),
+        indices
+            .skip(prepareEncoding ? 1 : 0)
+            .map(
+              (index) => semaphore.acquire(
+                () =>
+                    _generateSingle(params, index, count, epoch, createService),
+              ),
+            ),
         eagerError: false,
       );
       if (!_isCurrent(epoch)) return;
 
       final completed = state.items.where((i) => i.isCompleted).length;
       final failed = state.items.where((i) => i.isFailed).length;
-      final cancelled = _cancelledEpoch == epoch ||
+      final cancelled =
+          _cancelledEpoch == epoch ||
           (!retry && state.items.any((item) => item.isCancelled));
       final hasError = retry ? failed > 0 : failed == count;
 
@@ -365,13 +391,15 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
     }
   }
 
-  ImageGenerationService Function() _serviceFactory() {
+  ImageGenerationService Function() _serviceFactory(int batchCount) {
     final dlss = ref.read(dlssProvider);
     final processor = dlss.automaticSnapshot();
     final api = ref.read(naiImageGenerationApiServiceProvider);
     final streamPreview = ref.read(generationStreamPreviewSettingsProvider);
     final session = ref.read(lfnSessionProvider);
-    final paid = session == null ? null : bindLfnGeneration(ref, session);
+    final paid = session == null
+        ? null
+        : bindLfnGeneration(ref, session, batchCount: batchCount);
     var reported = false;
     return () => ImageGenerationService(
       apiService: api,
@@ -445,6 +473,8 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
           epoch,
         );
         AppLogger.d('Image $index generation cancelled', 'BatchGeneration');
+      } else if (result.cause case final LfnException error) {
+        throw error;
       } else {
         throw Exception(result.error ?? '生成失败');
       }
@@ -462,9 +492,25 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
       // 更新失败计数
       final failed = state.items.where((i) => i.isFailed).length;
       state = state.copyWith(failedCount: failed);
-      if (ref.read(lfnSessionProvider) != null) cancel();
+      if (e is LfnException && _stopsPaidBatch(e)) cancel();
     }
   }
+
+  // A rejected item can fail independently. Account, settlement and uncertain
+  // purchase failures must stop further orders, not trigger a retry.
+  static bool _stopsPaidBatch(LfnException error) =>
+      const {401, 402, 403, 429}.contains(error.status) ||
+      const {
+        'session_changed',
+        'artifact_scope_changed',
+        'cancelled',
+        'model_unavailable',
+        'tiled_balance',
+        'tiled_pricing',
+        'insufficient_balance',
+        'quote_changed',
+        'generation_outcome_unknown',
+      }.contains(error.code);
 
   Future<ImageGenerationResult> _executeSingle(
     ImageParams params,

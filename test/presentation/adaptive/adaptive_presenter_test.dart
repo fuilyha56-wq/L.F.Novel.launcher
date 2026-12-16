@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
 import 'package:lfn_launcher/presentation/adaptive/adaptive_presenter.dart';
 
 void main() {
@@ -229,6 +230,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Required content'), findsNothing);
   });
+
+  for (final width in [360.0, 1180.0]) {
+    for (final kind in ['form', 'panel', 'picker']) {
+      testWidgets('Android $kind at $width does not reopen a hidden IME', (
+        tester,
+      ) async {
+        final old = PlatformCapabilities.debugOverride;
+        PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+          TargetPlatform.android,
+        );
+        addTearDown(() => PlatformCapabilities.debugOverride = old);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 800);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final focus = FocusNode();
+        addTearDown(focus.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: TextField(focusNode: focus)),
+          ),
+        );
+        final input = find.byType(TextField);
+        await tester.enterText(input, 'draft');
+        await tester.pump();
+        tester.testTextInput.hide();
+        expect(focus.hasFocus, isTrue);
+        expect(tester.testTextInput.isVisible, isFalse);
+        final start = tester.testTextInput.log.length;
+        final context = tester.element(input);
+        Widget body(BuildContext ctx, ScrollController scroll) => ListView(
+          shrinkWrap: true,
+          controller: scroll,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Return'),
+            ),
+          ],
+        );
+        final result = switch (kind) {
+          'picker' => AdaptivePresenter.showPicker<void>(
+            context: context,
+            builder: body,
+          ),
+          'panel' => AdaptivePresenter.showPanel<void>(
+            context: context,
+            title: 'Panel',
+            builder: body,
+          ),
+          _ => AdaptivePresenter.showForm<void>(
+            context: context,
+            title: 'Form',
+            builder: body,
+          ),
+        };
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Return'));
+        await tester.pumpAndSettle();
+        await result;
+        expect(find.text('draft'), findsOneWidget);
+        expect(
+          tester.testTextInput.log.skip(start).map((call) => call.method),
+          isNot(contains('TextInput.show')),
+        );
+        expect(focus.hasFocus, isFalse);
+        await tester.tap(input);
+        await tester.pump();
+        expect(tester.testTextInput.isVisible, isTrue);
+      });
+    }
+  }
 
   testWidgets('restores focus to the invoking control after close', (
     tester,

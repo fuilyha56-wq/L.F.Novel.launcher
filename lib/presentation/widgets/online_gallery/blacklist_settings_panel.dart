@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/online_gallery/gallery_blacklist.dart';
 import '../../../data/models/online_gallery/gallery_source.dart';
@@ -312,15 +313,15 @@ class _OnlineGalleryBlacklistSettingsPanelState
   }
 
   Future<void> _addTag() async {
-    final value = _tagController.text.trim();
+    final input = _tagController.text;
+    final value = input.trim();
     if (value.isEmpty) return;
     try {
       final added = await ref
           .read(onlineGalleryBlacklistNotifierProvider.notifier)
           .addTag(value);
-      if (!mounted || !added) return;
+      if (!mounted || !added || _tagController.text != input) return;
       _tagController.clear();
-      _tagFocusNode.requestFocus();
     } catch (error) {
       _showLocalSaveError(error);
     }
@@ -667,7 +668,7 @@ class _BlacklistImportFormState extends State<_BlacklistImportForm> {
               controller: _controller,
               minLines: 5,
               maxLines: 10,
-              autofocus: true,
+              autofocus: PlatformCapabilities.current.isDesktop,
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),
                 hintText: context.l10n.onlineGallery_blacklistImportHint,

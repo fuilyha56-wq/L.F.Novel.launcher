@@ -20,21 +20,24 @@ final reversePromptProvider =
 
 final reversePromptTaggerCategoriesProvider = FutureProvider.autoDispose
     .family<Set<OnnxTaggerLabelCategory>, String>((ref, labelsPath) {
-      return ref.read(localOnnxTaggerServiceProvider).labelCategories(labelsPath);
+      return ref
+          .read(localOnnxTaggerServiceProvider)
+          .labelCategories(labelsPath);
     });
 
-final reversePromptCharacterProvider = NotifierProvider<
-    ReversePromptCharacterNotifier, CharacterPromptConfig>(
-  ReversePromptCharacterNotifier.new,
-);
+final reversePromptCharacterProvider =
+    NotifierProvider<ReversePromptCharacterNotifier, CharacterPromptConfig>(
+      ReversePromptCharacterNotifier.new,
+    );
 
 class ReversePromptCharacterNotifier extends Notifier<CharacterPromptConfig> {
   LocalStorageService get _storage => ref.read(localStorageServiceProvider);
 
   @override
   CharacterPromptConfig build() {
-    final raw = _storage
-        .getSetting<String>(StorageKeys.reversePromptCharacterConfigJson);
+    final raw = _storage.getSetting<String>(
+      StorageKeys.reversePromptCharacterConfigJson,
+    );
     if (raw == null || raw.isEmpty) {
       return const CharacterPromptConfig();
     }
@@ -64,9 +67,7 @@ class ReversePromptCharacterNotifier extends Notifier<CharacterPromptConfig> {
 
   void setReplacementCharacter(CharacterPrompt character) {
     state = CharacterPromptConfig(
-      characters: [
-        character.copyWith(enabled: true),
-      ],
+      characters: [character.copyWith(enabled: true)],
     );
     _save();
   }
@@ -78,11 +79,7 @@ class ReversePromptCharacterNotifier extends Notifier<CharacterPromptConfig> {
 }
 
 class ReversePromptImage {
-  const ReversePromptImage({
-    required this.id,
-    required this.bytes,
-    this.name,
-  });
+  const ReversePromptImage({required this.id, required this.bytes, this.name});
 
   final String id;
   final Uint8List bytes;
@@ -185,25 +182,26 @@ class ReversePromptState {
           characterReplacePrompt ?? this.characterReplacePrompt,
       finalPrompt: finalPrompt ?? this.finalPrompt,
       isProcessing: isProcessing ?? this.isProcessing,
-      processingStage:
-          clearProcessingStage ? null : processingStage ?? this.processingStage,
+      processingStage: clearProcessingStage
+          ? null
+          : processingStage ?? this.processingStage,
       error: clearError ? null : error ?? this.error,
     );
   }
 
   Map<String, dynamic> toPersistedJson() => {
-        'useOnnxTagger': useOnnxTagger,
-        'useLlmReverse': useLlmReverse,
-        'useCharacterReplace': useCharacterReplace,
-        'selectedTaggerModelPath': selectedTaggerModelPath,
-        'selectedCharacterId': selectedCharacterId,
-        'taggerGeneralThreshold': taggerGeneralThreshold,
-        'taggerCharacterThreshold': taggerCharacterThreshold,
-        'taggerCategories': [
-          for (final category in OnnxTaggerLabelCategory.selectable)
-            if (taggerCategories.contains(category)) category.name,
-        ],
-      };
+    'useOnnxTagger': useOnnxTagger,
+    'useLlmReverse': useLlmReverse,
+    'useCharacterReplace': useCharacterReplace,
+    'selectedTaggerModelPath': selectedTaggerModelPath,
+    'selectedCharacterId': selectedCharacterId,
+    'taggerGeneralThreshold': taggerGeneralThreshold,
+    'taggerCharacterThreshold': taggerCharacterThreshold,
+    'taggerCategories': [
+      for (final category in OnnxTaggerLabelCategory.selectable)
+        if (taggerCategories.contains(category)) category.name,
+    ],
+  };
 
   factory ReversePromptState.fromPersistedJson(Map<String, dynamic> json) {
     final useOnnx = json['useOnnxTagger'] as bool? ?? true;
@@ -216,12 +214,12 @@ class ReversePromptState {
       selectedCharacterId: json['selectedCharacterId'] as String?,
       taggerGeneralThreshold:
           (json['taggerGeneralThreshold'] as num?)?.toDouble() ??
-              (json['taggerThreshold'] as num?)?.toDouble() ??
-              0.35,
+          (json['taggerThreshold'] as num?)?.toDouble() ??
+          0.35,
       taggerCharacterThreshold:
           (json['taggerCharacterThreshold'] as num?)?.toDouble() ??
-              (json['taggerThreshold'] as num?)?.toDouble() ??
-              0.35,
+          (json['taggerThreshold'] as num?)?.toDouble() ??
+          0.35,
       taggerCategories: _taggerCategoriesFromJson(json['taggerCategories']),
     );
   }
@@ -263,18 +261,20 @@ class ReversePromptNotifier extends Notifier<ReversePromptState> {
     );
   }
 
-  Future<void> addImage(Uint8List bytes, {String? name}) async {
+  Future<void> addImage(
+    Uint8List bytes, {
+    String? name,
+    bool Function()? isCurrent,
+  }) async {
+    if (isCurrent?.call() == false) return;
     final normalizedBytes = await _normalizeImage(bytes);
-    if (!ref.mounted) return;
+    if (!ref.mounted || isCurrent?.call() == false) return;
     final next = ReversePromptImage(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       bytes: normalizedBytes,
       name: name,
     );
-    state = state.copyWith(
-      images: [...state.images, next],
-      clearError: true,
-    );
+    state = state.copyWith(images: [...state.images, next], clearError: true);
   }
 
   Future<Uint8List> _normalizeImage(Uint8List bytes) async {
@@ -286,8 +286,9 @@ class ReversePromptNotifier extends Notifier<ReversePromptState> {
   }
 
   void removeImage(String id) {
-    state =
-        state.copyWith(images: state.images.where((e) => e.id != id).toList());
+    state = state.copyWith(
+      images: state.images.where((e) => e.id != id).toList(),
+    );
   }
 
   void clearImages() {
@@ -390,7 +391,9 @@ class ReversePromptNotifier extends Notifier<ReversePromptState> {
         );
         final model = await _resolveSelectedTaggerModel();
         if (!ref.mounted) return;
-        final result = await ref.read(localOnnxTaggerServiceProvider).tagImage(
+        final result = await ref
+            .read(localOnnxTaggerServiceProvider)
+            .tagImage(
               imageBytes: image.bytes,
               model: model,
               generalThreshold: state.taggerGeneralThreshold,
@@ -413,7 +416,9 @@ class ReversePromptNotifier extends Notifier<ReversePromptState> {
           processingStage: ReversePromptProcessingStage.llmReverse,
         );
         currentPrompt = await _collectStream(
-          ref.read(promptAssistantServiceProvider).reverseImagePrompt(
+          ref
+              .read(promptAssistantServiceProvider)
+              .reverseImagePrompt(
                 image.bytes,
                 sessionId: 'reverse_prompt_panel',
                 taggerPrompt: currentPrompt,
@@ -468,8 +473,9 @@ class ReversePromptNotifier extends Notifier<ReversePromptState> {
   }
 
   Future<LocalOnnxModelDescriptor> _resolveSelectedTaggerModel() async {
-    final models =
-        await ref.read(localOnnxModelServiceProvider).scanTaggerModels();
+    final models = await ref
+        .read(localOnnxModelServiceProvider)
+        .scanTaggerModels();
     if (models.isEmpty) {
       throw const _ReversePromptUiError('reversePrompt_noOnnxModel');
     }
@@ -493,7 +499,9 @@ class ReversePromptNotifier extends Notifier<ReversePromptState> {
     required CharacterPrompt character,
   }) {
     return _collectStream(
-      ref.read(promptAssistantServiceProvider).replaceCharacterPrompt(
+      ref
+          .read(promptAssistantServiceProvider)
+          .replaceCharacterPrompt(
             inputPrompt,
             sessionId: 'reverse_prompt_character_replace',
             characterName: character.name,

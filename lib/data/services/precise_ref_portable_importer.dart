@@ -48,6 +48,8 @@ class PreciseRefPortableImporter {
     required int usedCount,
     required DateTime? lastUsedAt,
     required DateTime createdAt,
+    Uint8List? replacementThumbnail,
+    void Function()? ensureCurrent,
   }) async {
     final entry = PreciseRefLibraryEntry(
       id: id,
@@ -96,6 +98,7 @@ class PreciseRefPortableImporter {
       );
       target = p.join(directory, '${entry.id}$extension');
       final portableEntry = entry.copyWith(imagePath: target);
+      ensureCurrent?.call();
       final previousPath = previous?.imagePath;
       if (previousPath != null && await fileSystem.exists(previousPath)) {
         previousBackup =
@@ -109,8 +112,14 @@ class PreciseRefPortableImporter {
       }
       await fileSystem.rename(staged, target);
       finalImageWritten = true;
+      ensureCurrent?.call();
       await entries.put(entry.id, portableEntry);
-      await thumbnails.delete(entry.id);
+      if (replacementThumbnail == null) {
+        await thumbnails.delete(entry.id);
+      } else {
+        await thumbnails.put(entry.id, replacementThumbnail);
+      }
+      ensureCurrent?.call();
       await _deleteIfExists(previousBackup);
       await _deleteIfExists(targetBackup);
       return portableEntry;

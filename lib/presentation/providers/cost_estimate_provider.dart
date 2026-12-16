@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/services/anlas_calculator.dart';
+import '../../core/utils/decoded_image_size.dart';
 import '../../core/utils/focused_inpaint_utils.dart';
 import '../../data/models/image/image_params.dart';
 import 'image_generation_provider.dart';
@@ -93,10 +94,21 @@ int? _estimateCost({
     if (workflow.upscale.backend != UpscaleBackend.novelai) {
       return 0;
     }
+    // 超分上传原图，不使用图生图导入时适配后的 64-grid 请求尺寸。
+    final source = params.sourceImage;
+    final size = source == null ? null : DecodedImageSize.readHeader(source);
     return AnlasCalculator.calculateNovelAiUpscaleCost(
-      inputWidth: workflow.sourceWidth ?? params.width,
-      inputHeight: workflow.sourceHeight ?? params.height,
-      scale: 2,
+      inputWidth:
+          size?.$1 ??
+          workflow.sourceImageWidth ??
+          workflow.sourceWidth ??
+          params.width,
+      inputHeight:
+          size?.$2 ??
+          workflow.sourceImageHeight ??
+          workflow.sourceHeight ??
+          params.height,
+      scale: workflow.upscale.novelAiScale,
       isOpus: billing.isOpus,
     );
   }

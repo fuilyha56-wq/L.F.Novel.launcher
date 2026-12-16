@@ -6,6 +6,7 @@ import '../../core/constants/storage_keys.dart';
 import '../../core/cloud_sync/content_selection.dart';
 import '../../core/shortcuts/shortcut_config.dart';
 import '../../core/storage/local_storage_service.dart';
+import '../models/agent/agent_settings.dart';
 import '../models/gallery/gallery_album.dart';
 import '../models/prompt/random_preset.dart';
 import '../models/prompt/tag_favorite.dart';
@@ -193,8 +194,15 @@ CloudSyncDataAdapterRegistry createAppCloudSyncAdapterRegistry({
   ]);
 }
 
+// Virtual portable keys: the full Agent profile stays out of app backups.
+const _showThinking = 'agent_chat_show_thinking_content';
+const _collapseStatus = 'agent_chat_collapse_status_bar';
+
 /// Explicit portable settings. Absence from this set means local-only.
 const portableSettingKeys = <String>{
+  _showThinking,
+  _collapseStatus,
+  StorageKeys.workflowNovelAiUpscaleScale,
   'dlss_options',
   StorageKeys.themeType,
   StorageKeys.themeMode,
@@ -250,6 +258,7 @@ const portableSettingKeys = <String>{
   StorageKeys.sdSyntaxAutoConvert,
   StorageKeys.separateNumericWeightClosing,
   StorageKeys.resolveAliasOnCopy,
+  StorageKeys.promptInlineTranslation,
   StorageKeys.zhToEnLocalTranslation,
   StorageKeys.protectPromptSegmentsOnTranslate,
   StorageKeys.detectMultiCharacterOnPaste,
@@ -264,6 +273,7 @@ const portableSettingKeys = <String>{
   StorageKeys.queueTaskInterval,
   StorageKeys.queueFailureStrategy,
   StorageKeys.tagLibraryViewMode,
+  StorageKeys.androidEnhancedKeepAlive,
   StorageKeys.notificationSoundEnabled,
   StorageKeys.includePrereleaseUpdates,
   StorageKeys.hfTranslationRefreshInterval,
@@ -408,10 +418,20 @@ class SettingsCloudSyncAdapter extends ValidatingCloudSyncDataAdapter {
     if (includeOnlineGallerySettings) ...portableOnlineGallerySettingKeys,
   };
 
+  AgentSettings? _localAgentSettings() {
+    final raw = _storage.getSetting<String>(StorageKeys.agentSettingsJson);
+    return raw == null ? null : AgentSettings.decode(raw);
+  }
+
   @override
   Stream<PortableSyncRecord> exportRecords() async* {
+    final chat = includeAppSettings ? _localAgentSettings()?.chat : null;
     for (final key in exportedKeys) {
-      final value = _storage.getSetting<Object?>(key);
+      final value = switch (key) {
+        _showThinking => chat?.showThinkingContent,
+        _collapseStatus => chat?.collapseStatusBar,
+        _ => _storage.getSetting<Object?>(key),
+      };
       if (value == null) continue;
       final portable = jsonDecode(jsonEncode(value)) as Object?;
       yield PortableSyncRecord(
@@ -430,15 +450,33 @@ class SettingsCloudSyncAdapter extends ValidatingCloudSyncDataAdapter {
     if (key is! String || key != record.id || !keys.contains(key)) {
       throw const CloudSyncPreflightException('Setting is not portable');
     }
-    jsonEncode(record.data['value']);
+    final value = record.data['value'];
+    if ((key == _showThinking || key == _collapseStatus) && value is! bool) {
+      throw const CloudSyncPreflightException('Invalid Agent display setting');
+    }
+    if (key == StorageKeys.workflowNovelAiUpscaleScale &&
+        (value is! int || (value != 2 && value != 4))) {
+      throw const CloudSyncPreflightException('Invalid NovelAI upscale scale');
+    }
+    jsonEncode(value);
   }
 
   @override
   Future<void> apply(List<PortableSyncRecord> records) async {
+    AgentSettings? agent;
     for (final record in records) {
       // One adapter owns three independently selectable groups. Records from
       // an older remote snapshot must not bypass the current user's choice.
       if (!exportedKeys.contains(record.id)) continue;
+      if (record.id == _showThinking || record.id == _collapseStatus) {
+        final current = agent ?? _localAgentSettings() ?? const AgentSettings();
+        final value = record.deleted ? null : record.data['value'] as bool;
+        final chat = record.id == _showThinking
+            ? current.chat.copyWith(showThinkingContent: value ?? true)
+            : current.chat.copyWith(collapseStatusBar: value ?? false);
+        agent = current.copyWith(chat: chat);
+        continue;
+      }
       if (record.deleted) {
         if (!keys.contains(record.id)) {
           throw const CloudSyncPreflightException('Setting is not portable');
@@ -447,6 +485,9 @@ class SettingsCloudSyncAdapter extends ValidatingCloudSyncDataAdapter {
       } else {
         await _storage.setSetting<Object?>(record.id, record.data['value']);
       }
+    }
+    if (agent != null) {
+      await _storage.setSetting(StorageKeys.agentSettingsJson, agent.encode());
     }
   }
 }

@@ -11,6 +11,7 @@ import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
 import 'package:lfn_launcher/data/datasources/remote/online_gallery/quick_tag_cloud_gallery_source_adapter.dart';
 import 'package:lfn_launcher/data/models/online_gallery/artist_chain.dart';
+import 'package:lfn_launcher/data/models/online_gallery/character_assets_catalog.dart';
 import 'package:lfn_launcher/data/models/online_gallery/danbooru_post.dart';
 import 'package:lfn_launcher/data/models/online_gallery/gelbooru_credentials.dart';
 import 'package:lfn_launcher/data/models/queue/replication_task.dart';
@@ -28,6 +29,7 @@ import 'package:lfn_launcher/presentation/providers/selection_mode_provider.dart
 import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
 import 'package:lfn_launcher/presentation/screens/online_gallery/online_gallery_content.dart';
 import 'package:lfn_launcher/presentation/screens/online_gallery/online_gallery_screen.dart';
+import 'package:lfn_launcher/presentation/screens/online_gallery/widgets/online_gallery_toolbar/online_gallery_toolbar.dart';
 import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
 import 'package:lfn_launcher/presentation/widgets/app_branch_visibility.dart';
 import 'package:lfn_launcher/presentation/widgets/bulk_action_bar.dart';
@@ -39,6 +41,133 @@ void main() {
   setUp(() {
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
   });
+
+  for (final width in [320.0, 600.0, 700.0, 840.0, 1180.0, 1600.0]) {
+    testWidgets('character asset filters are reachable at $width', (
+      tester,
+    ) async {
+      await _setViewSize(tester, width);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            _defaultShortcutConfig,
+            localStorageServiceProvider.overrideWith(
+              (ref) => _MemoryLocalStorageService(),
+            ),
+            onlineGalleryNotifierProvider.overrideWith(_CharacterGallery.new),
+            characterAssetsCatalogProvider.overrideWith(
+              (ref) async => _Games(),
+            ),
+            danbooruAuthProvider.overrideWith(_LoggedOutDanbooruAuth.new),
+            gelbooruAuthProvider.overrideWith(_UnconfiguredGelbooruAuth.new),
+          ],
+          child: _TestApp(
+            locale: const Locale('zh'),
+            textScaler: width == 320
+                ? const TextScaler.linear(3)
+                : TextScaler.noScaling,
+            interactionPolicy: InteractionPolicy.touchFirst,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      Finder control(String name) =>
+          find.byKey(ValueKey('online-gallery-$name'));
+      final source = tester.widget<OnlineGallerySourceDropdown>(
+        find.byType(OnlineGallerySourceDropdown),
+      );
+      expect(source.selected, GallerySourceId.characterAssets);
+      expect(source.sources[GallerySourceId.characterAssets], '角色素材');
+      expect(source.sources[GallerySourceId.lfn], 'Love for nai');
+      expect(control('tag-count'), findsNothing);
+      expect(find.byIcon(Icons.person_off_outlined), findsOneWidget);
+      if (width >= 600) {
+        final y = tester.getCenter(control('toolbar-primary-row')).dy;
+        for (final name in [
+          'source-selector',
+          'mode-search',
+          'mode-popular',
+          'mode-favorites',
+          'primary-search',
+          'blacklist',
+          'output-filter',
+          'random-toggle',
+          'refresh',
+          'multi-select',
+          'account-avatar',
+        ]) {
+          expect(
+            tester.getCenter(control(name)).dy,
+            closeTo(y, 1),
+            reason: name,
+          );
+        }
+        expect(
+          tester.getCenter(find.byIcon(Icons.help_outline)).dy,
+          closeTo(y, 1),
+        );
+        expect(
+          tester.widget<OnlineGalleryModeButton>(control('mode-popular')).onTap,
+          isNull,
+        );
+      }
+      if (width < 1100) {
+        await tester.tap(
+          control(width < 600 ? 'mobile-filter' : 'source-filters'),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+        expect(control('mobile-blacklist-filter'), findsNothing);
+        expect(control('mobile-output-filter'), findsNothing);
+      }
+      final game = find.byKey(const ValueKey('character-assets-game'));
+      final category = find.byKey(const ValueKey('character-assets-category'));
+      for (final field in [game, category, control('filter-reset')]) {
+        await tester.ensureVisible(field);
+        await tester.pump();
+        expect(field.hitTestable(), findsOneWidget);
+        expect(tester.getSize(field).height, greaterThanOrEqualTo(44));
+      }
+      expect(control('filter-loaded'), findsOneWidget);
+      expect(control('filter-category'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      if (width == 1600) {
+        final search = find.descendant(
+          of: control('primary-search'),
+          matching: find.byType(TextField),
+        );
+        await tester.enterText(search, 'A B C D E F G 游戏');
+        await tester.pump();
+        await tester.tap(game);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('游戏乙').last);
+        await tester.pumpAndSettle();
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(OnlineGalleryScreen)),
+        );
+        final state = container.read(onlineGalleryNotifierProvider);
+        expect(
+          state.characterAssetsFilter,
+          const CharacterAssetsFilter(game: 'b'),
+        );
+        expect(state.searchQuery, 'A B C D E F G 游戏');
+        expect(control('filter-category'), findsNothing);
+        await tester.tap(control('filter-reset'));
+        await tester.pump();
+        expect(
+          container
+              .read(onlineGalleryNotifierProvider)
+              .characterAssetsFilter
+              .isActive,
+          isFalse,
+        );
+        expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
 
   testWidgets('mobile prompt category menu updates checks without reopening', (
     tester,
@@ -2328,6 +2457,36 @@ class _RandomUiGalleryNotifier extends OnlineGalleryNotifier {
             )
           : state.randomSession,
     );
+  }
+}
+
+class _Games extends Fake implements CharacterAssetsCatalog {
+  @override
+  List<String> get games => const ['a', 'b'];
+
+  @override
+  String gameLabel(String game, String languageTag) =>
+      game == 'a' ? '游戏甲' : '游戏乙';
+
+  @override
+  List<String> categoriesFor(String game) => switch (game) {
+    'a' => const ['肖像'],
+    'b' => const ['立绘'],
+    _ => const ['肖像', '立绘'],
+  };
+}
+
+class _CharacterGallery extends OnlineGalleryNotifier {
+  @override
+  OnlineGalleryState build() => const OnlineGalleryState(
+    sourceId: GallerySourceId.characterAssets,
+    favoritesSourceId: GallerySourceId.characterAssets,
+    characterAssetsFilter: CharacterAssetsFilter(game: 'a', category: '肖像'),
+  ).updateCurrentCache(const ModeCache(hasMore: false));
+
+  @override
+  Future<void> loadPosts({bool refresh = false}) async {
+    state = state.updateCurrentCache(const ModeCache(hasMore: false));
   }
 }
 

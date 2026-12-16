@@ -380,6 +380,31 @@ class _ReadingPreferencesCard extends ConsumerWidget {
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          SwitchListTile.adaptive(
+            key: const ValueKey('agent-show-thinking-content'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.l10n.agentChat_showThinkingContent),
+            value: chat.showThinkingContent,
+            onChanged: (value) => _reportAgentSettingFailure(
+              context,
+              ref
+                  .read(agentSettingsProvider.notifier)
+                  .setShowThinkingContent(value),
+            ),
+          ),
+          SwitchListTile.adaptive(
+            key: const ValueKey('agent-collapse-status-bar'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.l10n.agentChat_collapseStatusBar),
+            value: chat.collapseStatusBar,
+            onChanged: (value) => _reportAgentSettingFailure(
+              context,
+              ref
+                  .read(agentSettingsProvider.notifier)
+                  .setCollapseStatusBar(value),
+            ),
+          ),
         ],
       ),
     );

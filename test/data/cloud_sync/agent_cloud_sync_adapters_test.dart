@@ -6,11 +6,55 @@ import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
 import 'package:lfn_launcher/core/agent/skill_catalog.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/cloud_sync/app_cloud_sync_adapters.dart';
 import 'package:lfn_launcher/data/cloud_sync/agent_cloud_sync_adapters.dart';
 import 'package:lfn_launcher/data/cloud_sync/cloud_sync_data_adapter.dart';
 import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
 
 void main() {
+  test('portable settings transfer only the Agent display switches', () async {
+    final source = _MemoryStorage();
+    await source.setSetting(
+      StorageKeys.agentSettingsJson,
+      const AgentSettings(
+        chat: AgentChatConfig(
+          customSystemPrompt: 'not part of display settings',
+          showThinkingContent: false,
+          collapseStatusBar: true,
+        ),
+      ).encode(),
+    );
+    final records = await SettingsCloudSyncAdapter(
+      source,
+    ).exportRecords().toList();
+    expect(
+      {for (final record in records) record.id: record.data['value']},
+      {
+        'agent_chat_show_thinking_content': false,
+        'agent_chat_collapse_status_bar': true,
+      },
+    );
+    final target = _MemoryStorage();
+    final local = const AgentSettings(
+      chat: AgentChatConfig(customSystemPrompt: 'keep local'),
+    ).encode();
+    await target.setSetting(StorageKeys.agentSettingsJson, local);
+    await SettingsCloudSyncAdapter(
+      target,
+      includeAppSettings: false,
+    ).apply(records);
+    expect(target.values[StorageKeys.agentSettingsJson], local);
+    final adapter = SettingsCloudSyncAdapter(target);
+    await adapter.preflight(records);
+    await adapter.apply(records);
+    final chat = AgentSettings.decode(
+      target.values[StorageKeys.agentSettingsJson]! as String,
+    ).chat;
+    expect(chat.customSystemPrompt, 'keep local');
+    expect(chat.showThinkingContent, isFalse);
+    expect(chat.collapseStatusBar, isTrue);
+  });
+
   group('Agent system prompt backup', () {
     test(
       'round-trips only the custom prompt and preserves local settings',

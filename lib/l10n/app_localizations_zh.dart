@@ -18,12 +18,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAuthOrigin => 'LFN 站点';
 
   @override
-  String get lfnAuthLoad => '获取登录方式';
-
-  @override
-  String get lfnAuthRefresh => '刷新登录方式';
-
-  @override
   String get lfnAuthPassword => '账号密码';
 
   @override
@@ -153,9 +147,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnPresetsResetDraft => '用默认预设替换当前编辑内容吗？可撤销。';
 
   @override
-  String get lfnPayTitle => '确认生图';
-
-  @override
   String get lfnPayBalance => '余额';
 
   @override
@@ -166,9 +157,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lfnPayPersonalDebit => '个人';
-
-  @override
-  String get lfnPaySteps => '步';
 
   @override
   String get lfnPayPersonal => '个人余额';
@@ -198,7 +186,78 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnPaySaveFailed => '原图保存失败，请另存为。';
 
   @override
-  String get lfnGallerySource => 'LFN 画廊 (Love for NAI)';
+  String get lfnDiscoverySearchHint => '搜索作品名、作者或标签';
+
+  @override
+  String get lfnDiscoveryTags => '多个标签用逗号分隔';
+
+  @override
+  String get lfnDiscoveryCategory => '原数据分类';
+
+  @override
+  String get lfnDiscoverySort => '排序';
+
+  @override
+  String get lfnDiscoveryAllImages => '全部图片';
+
+  @override
+  String get lfnDiscoveryNoData => '无原数据图';
+
+  @override
+  String get lfnDiscoveryRandom => '随机展示';
+
+  @override
+  String get lfnDiscoveryNewest => '最新发布';
+
+  @override
+  String get lfnDiscoveryLikes => '点赞最多';
+
+  @override
+  String get lfnDiscoveryDownloads => '下载最多';
+
+  @override
+  String get lfnDiscoveryUses => '导入使用最多';
+
+  @override
+  String get settings_androidEnhancedKeepAlive => '增强后台保活';
+
+  @override
+  String get settings_androidEnhancedKeepAliveDesc => '批量生成、工具和超分也在后台运行';
+
+  @override
+  String get agentChat_showThinkingContent => '展示思考内容';
+
+  @override
+  String get agentChat_collapseStatusBar => '折叠状态栏';
+
+  @override
+  String onlineGallery_loadedCount(int count) {
+    return '已加载 $count 项';
+  }
+
+  @override
+  String get lfnGallerySource => 'Love for nai';
+
+  @override
+  String get characterAssetsSource => '角色素材';
+
+  @override
+  String get characterAssetsGame => '游戏';
+
+  @override
+  String get characterAssetsCategory => '分类';
+
+  @override
+  String get characterAssetsSearchHint => '搜索角色或游戏';
+
+  @override
+  String get galleryAddToPreciseLibrary => '加入到精确参考库';
+
+  @override
+  String get galleryAddToVibeLibrary => '加入到 Vibe 库';
+
+  @override
+  String get importDataPackage => '导入数据包';
 
   @override
   String get lfnGalleryGuest => 'LFN 访客 · 登录';
@@ -1169,9 +1228,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get auth_loginFailed => '登录失败';
-
-  @override
-  String get auth_loginTip => 'LFN 与 NovelAI 的账号和余额互相独立。\n跳过登录也能使用本地图库。';
 
   @override
   String get auth_emailRequired => '请输入邮箱';
@@ -2918,6 +2974,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get prompt_resolveAliasOnCopySubtitle => '复制或剪切时把 <词库名> 替换为词库内容';
 
   @override
+  String get prompt_inlineTranslation => '行间译文';
+
+  @override
+  String get prompt_inlineTranslationSubtitle => '在英文标签下方显示中文，不修改提示词';
+
+  @override
   String get prompt_zhToEnLocalTranslation => '中译英本地查表优先';
 
   @override
@@ -3447,7 +3509,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get img2img_disabled => '未启用';
 
   @override
-  String get img2img_novelAiCloudUpscale => 'NovelAI 云端超分 (固定 2x 放大)';
+  String get img2img_novelAiCloudUpscale => 'NovelAI 云端超分';
+
+  @override
+  String get img2img_novelAiUpscaleFourHint =>
+      '4× 连续执行两次 2×，分次计费。取消或失败时，已完成的步骤仍可能扣费。';
+
+  @override
+  String get img2img_novelAiUpscaleLimit =>
+      '原图过大。2× 上限 3,145,728 像素，4× 上限 786,432 像素。';
+
+  @override
+  String img2img_novelAiUpscalePass(int current, int total) {
+    return '正在超分（第 $current/$total 次）';
+  }
+
+  @override
+  String get img2img_novelAiUpscaleOfficialOnly => '云端超分仅适用于 NovelAI 官方账号。';
 
   @override
   String get img2img_comfyuiEnableHint => '请先在「设置 > ComfyUI」中启用并连接服务器。';
@@ -16765,12 +16843,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAuthOrigin => 'LFN 站台';
 
   @override
-  String get lfnAuthLoad => '取得登入方式';
-
-  @override
-  String get lfnAuthRefresh => '重新整理登入方式';
-
-  @override
   String get lfnAuthPassword => '帳號密碼';
 
   @override
@@ -16900,9 +16972,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnPresetsResetDraft => '用預設範本取代目前編輯的內容嗎？可以復原。';
 
   @override
-  String get lfnPayTitle => '確認生圖';
-
-  @override
   String get lfnPayBalance => '餘額';
 
   @override
@@ -16913,9 +16982,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lfnPayPersonalDebit => '個人';
-
-  @override
-  String get lfnPaySteps => '步';
 
   @override
   String get lfnPayPersonal => '個人餘額';
@@ -16945,7 +17011,78 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnPaySaveFailed => '原圖儲存失敗，請另存新檔。';
 
   @override
-  String get lfnGallerySource => 'LFN 畫廊 (Love for NAI)';
+  String get lfnDiscoverySearchHint => '搜尋作品名、作者或標籤';
+
+  @override
+  String get lfnDiscoveryTags => '以逗號分隔多個標籤';
+
+  @override
+  String get lfnDiscoveryCategory => '原始資料分類';
+
+  @override
+  String get lfnDiscoverySort => '排序';
+
+  @override
+  String get lfnDiscoveryAllImages => '全部圖片';
+
+  @override
+  String get lfnDiscoveryNoData => '無原始資料圖片';
+
+  @override
+  String get lfnDiscoveryRandom => '隨機顯示';
+
+  @override
+  String get lfnDiscoveryNewest => '最新發佈';
+
+  @override
+  String get lfnDiscoveryLikes => '最多讚';
+
+  @override
+  String get lfnDiscoveryDownloads => '最多下載';
+
+  @override
+  String get lfnDiscoveryUses => '最多匯入使用';
+
+  @override
+  String get settings_androidEnhancedKeepAlive => '增強背景執行';
+
+  @override
+  String get settings_androidEnhancedKeepAliveDesc => '批次生成、工具與超分也在背景執行';
+
+  @override
+  String get agentChat_showThinkingContent => '顯示思考內容';
+
+  @override
+  String get agentChat_collapseStatusBar => '摺疊狀態列';
+
+  @override
+  String onlineGallery_loadedCount(int count) {
+    return '已載入 $count 項';
+  }
+
+  @override
+  String get lfnGallerySource => 'Love for nai';
+
+  @override
+  String get characterAssetsSource => '角色素材';
+
+  @override
+  String get characterAssetsGame => '遊戲';
+
+  @override
+  String get characterAssetsCategory => '分類';
+
+  @override
+  String get characterAssetsSearchHint => '搜尋角色或遊戲';
+
+  @override
+  String get galleryAddToPreciseLibrary => '加入到精確參考庫';
+
+  @override
+  String get galleryAddToVibeLibrary => '加入到 Vibe 庫';
+
+  @override
+  String get importDataPackage => '匯入資料包';
 
   @override
   String get lfnGalleryGuest => 'LFN 訪客 · 登入';
@@ -17918,9 +18055,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get auth_loginFailed => '登入失敗';
-
-  @override
-  String get auth_loginTip => 'LFN 與 NovelAI 的帳號和餘額彼此獨立。\n略過登入也能使用本機圖庫。';
 
   @override
   String get auth_emailRequired => '請輸入郵箱';
@@ -19668,6 +19802,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get prompt_resolveAliasOnCopySubtitle => '複製或剪下時把 <詞庫名> 替換為詞庫內容';
 
   @override
+  String get prompt_inlineTranslation => '行間譯文';
+
+  @override
+  String get prompt_inlineTranslationSubtitle => '在英文標籤下方顯示中文，不修改提示詞';
+
+  @override
   String get prompt_zhToEnLocalTranslation => '中譯英本地查表優先';
 
   @override
@@ -20197,7 +20337,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get img2img_disabled => '未啟用';
 
   @override
-  String get img2img_novelAiCloudUpscale => 'NovelAI 雲端超分 (固定 2x 放大)';
+  String get img2img_novelAiCloudUpscale => 'NovelAI 雲端超分';
+
+  @override
+  String get img2img_novelAiUpscaleFourHint =>
+      '4× 連續執行兩次 2×，分次計費。取消或失敗時，已完成的步驟仍可能扣費。';
+
+  @override
+  String get img2img_novelAiUpscaleLimit =>
+      '原圖過大。2× 上限 3,145,728 像素，4× 上限 786,432 像素。';
+
+  @override
+  String img2img_novelAiUpscalePass(int current, int total) {
+    return '正在超分（第 $current/$total 次）';
+  }
+
+  @override
+  String get img2img_novelAiUpscaleOfficialOnly => '雲端超分僅適用於 NovelAI 官方帳號。';
 
   @override
   String get img2img_comfyuiEnableHint => '請先在「設定 > ComfyUI」中啟用並連線伺服器。';

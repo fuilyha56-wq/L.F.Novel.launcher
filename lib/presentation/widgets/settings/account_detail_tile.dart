@@ -7,6 +7,7 @@ import '../../../data/models/user/user_subscription.dart';
 import '../../../data/services/auth_provider.dart';
 import '../../../data/services/account_manager_provider.dart';
 import '../../providers/subscription_provider.dart';
+import '../anlas/lfn_aff_chip.dart';
 import '../auth/account_avatar.dart';
 
 /// 账号信息设置项
@@ -44,7 +45,6 @@ class AccountDetailTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final accounts = ref.watch(accountManagerNotifierProvider).accounts;
     final account = accounts.where((a) => a.id == accountId).firstOrNull;
-    final subscriptionState = ref.watch(subscriptionNotifierProvider);
 
     if (account == null) {
       return _buildUnauthenticatedContent(context);
@@ -98,18 +98,24 @@ class AccountDetailTile extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         account.isLfn
-                            ? 'LFN · ${account.lfnOrigin ?? ''}'
+                            ? account.email
                             : account.accountType == AccountType.credentials
                             ? account.maskedEmail
                             : context.l10n.settings_tokenAccount,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: account.isLfn ? null : 1,
+                        overflow: account.isLfn ? null : TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 8),
-                      _buildCompactBadges(context, subscriptionState),
+                      if (account.isLfn)
+                        const LfnAffChip(compact: true)
+                      else
+                        _buildCompactBadges(
+                          context,
+                          ref.watch(subscriptionNotifierProvider),
+                        ),
                     ],
                   ),
                 ),

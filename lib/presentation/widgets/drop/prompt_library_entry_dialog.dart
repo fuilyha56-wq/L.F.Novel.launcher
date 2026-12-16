@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../data/models/tag_library/tag_library_category.dart';
 import '../../../data/models/tag_library/tag_library_entry.dart';
 import '../../adaptive/adaptive_presenter.dart';
@@ -123,7 +124,6 @@ class _PromptLibraryEntryDialogState
   late final TextEditingController _nameController;
   late final TextEditingController _contentController;
   late final TextEditingController _tagsController;
-  final _nameFocusNode = FocusNode();
 
   PromptLibraryWriteMode _mode = PromptLibraryWriteMode.create;
   PromptAppendSeparator _separator = PromptAppendSeparator.commaSpace;
@@ -152,9 +152,6 @@ class _PromptLibraryEntryDialogState
         : null;
     _nameController.addListener(_onFormChanged);
     _contentController.addListener(_onFormChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _nameFocusNode.requestFocus();
-    });
   }
 
   @override
@@ -164,7 +161,6 @@ class _PromptLibraryEntryDialogState
     _nameController.dispose();
     _contentController.dispose();
     _tagsController.dispose();
-    _nameFocusNode.dispose();
     super.dispose();
   }
 
@@ -280,7 +276,7 @@ class _PromptLibraryEntryDialogState
                     TextField(
                       key: const ValueKey('prompt-library-name'),
                       controller: _nameController,
-                      focusNode: _nameFocusNode,
+                      autofocus: PlatformCapabilities.current.isDesktop,
                       textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
                         hintText: context.l10n.tagLibrary_entryNameHint,

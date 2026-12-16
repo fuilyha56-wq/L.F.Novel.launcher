@@ -14,6 +14,8 @@ Map<String, dynamic>? agentGalleryContext(OnlineGalleryState state) {
   if (view.isEmpty) return null;
   return {
     ...view,
+    // Keep the legacy output key without leaking a hidden tab's prompt.
+    'prompt_query': view['prompt'] ?? '',
     'visible_count': state.posts.length,
     'total': state.currentCache.total,
     'page': state.page,
@@ -61,7 +63,14 @@ Map<String, dynamic> onlineGalleryViewJson(OnlineGalleryState state) {
       'artist_hunt': state.artistHuntEnabled,
     if (source == GallerySourceId.quickTagCloud)
       'quick_tag_cloud': quickTagCloudFiltersJson(state),
+    ...characterAssetsFiltersJson(state),
   };
+}
+
+Map<String, String> characterAssetsFiltersJson(OnlineGalleryState state) {
+  final filter = state.activeCharacterAssetsFilter;
+  if (filter == null) return const {};
+  return {'game': filter.game, 'category': filter.category};
 }
 
 Map<String, dynamic> quickTagCloudFiltersJson(OnlineGalleryState state) {

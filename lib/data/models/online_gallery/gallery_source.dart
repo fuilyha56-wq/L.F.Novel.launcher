@@ -7,7 +7,8 @@ enum GallerySourceId {
   gelbooru('gelbooru', 'Gelbooru'),
   aiTag('ai_tag', 'AI TAG'),
   quickTagCloud('quick_tag_cloud', 'QuickTagCloud'),
-  lfn('lfn', 'LFN 画廊 (Love for NAI)');
+  lfn('lfn', 'Love for nai'),
+  characterAssets('character_assets', '角色素材');
 
   const GallerySourceId(this.key, this.label);
 
@@ -280,6 +281,24 @@ gallerySourceCapabilities = {
       supportsNegativePushdown: false,
     ),
   ),
+  GallerySourceId.characterAssets: GallerySourceCapabilities(
+    supportsSearch: true,
+    supportsFuzzySearch: false,
+    supportsDateRange: false,
+    supportsRatings: false,
+    supportsGeneralQuery: true,
+    supportsPromptQuery: false,
+    rankingKinds: {},
+    supportsFavorites: true,
+    supportsWritableFavorites: false,
+    supportsDetails: true,
+    supportsMultipleMedia: false,
+    randomFeeds: {GalleryFeedKind.search, GalleryFeedKind.favorites},
+    tagSearch: GalleryTagSearchCapabilities(
+      strategy: GalleryTagSearchStrategy.localPredicate,
+      anonymousLimit: 6,
+    ),
+  ),
   GallerySourceId.quickTagCloud: GallerySourceCapabilities(
     supportsSearch: true,
     supportsFuzzySearch: false,
@@ -311,6 +330,8 @@ extension GallerySourceIdX on GallerySourceId {
     GallerySourceId.aiTag => 'https://aitag.win',
     GallerySourceId.quickTagCloud => 'https://novelai.quicktagcloud.com',
     GallerySourceId.lfn => LfnClient.defaultOrigin,
+    GallerySourceId.characterAssets =>
+      'https://github.com/2786886095/novelai-reference-assets',
   };
 
   String itemPageUrl(Object workId) => switch (this) {
@@ -319,8 +340,8 @@ extension GallerySourceIdX on GallerySourceId {
     GallerySourceId.gelbooru =>
       '$baseUrl/index.php?page=post&s=view&id=$workId',
     GallerySourceId.aiTag => '$baseUrl/i/$workId',
-    // QuickTagCloud does not expose a stable per-entry web route.
-    GallerySourceId.quickTagCloud => baseUrl,
+    // Neither catalog exposes a stable per-entry web route.
+    GallerySourceId.quickTagCloud || GallerySourceId.characterAssets => baseUrl,
     GallerySourceId.lfn =>
       '$baseUrl/gallery/${Uri.encodeComponent(workId.toString())}',
   };

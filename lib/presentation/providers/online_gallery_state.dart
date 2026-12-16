@@ -5,8 +5,10 @@ import '../../core/utils/app_logger.dart';
 import '../../data/datasources/remote/danbooru_api_service.dart';
 import '../../data/datasources/remote/online_gallery/gallery_source_adapter.dart';
 import '../../data/datasources/remote/online_gallery/quick_tag_cloud_gallery_query.dart';
+import '../../data/models/online_gallery/character_assets_catalog.dart';
 import '../../data/models/online_gallery/gallery_item.dart';
 import '../../data/models/online_gallery/gallery_source.dart';
+import '../../data/models/online_gallery/lfn_discovery_filter.dart';
 import '../../data/models/online_gallery/lfn_gallery.dart';
 import '../../data/models/online_gallery/gelbooru_post_parser.dart';
 import '../../data/services/online_gallery/online_gallery_query.dart';
@@ -351,6 +353,7 @@ class OnlineGalleryState {
     this.aiTagTimeRange = 'all',
     this.aiTagPopularPeriod = 'current',
     this.quickTagCloudFilterKey = QuickTagCloudGalleryQuery.defaultStableKey,
+    this.characterAssetsFilter = const CharacterAssetsFilter(),
     this.aiTagConfig,
     this.favoritedPostKeys = const {},
     this.localFavoritedPostKeys = const {},
@@ -365,6 +368,7 @@ class OnlineGalleryState {
     this.danbooruAuthScope = 'anonymous',
     this.gelbooruAuthScope = 'anonymous',
     this.lfnScope = '',
+    this.lfnFilter = const LfnDiscoveryFilter(),
     this.lfnActivity,
     this.lfnActivityChanged = false,
   });
@@ -393,6 +397,7 @@ class OnlineGalleryState {
   final String aiTagTimeRange;
   final String aiTagPopularPeriod;
   final String quickTagCloudFilterKey;
+  final CharacterAssetsFilter characterAssetsFilter;
   final AiTagSourceConfig? aiTagConfig;
   final Set<String> favoritedPostKeys;
   final Set<String> localFavoritedPostKeys;
@@ -407,6 +412,7 @@ class OnlineGalleryState {
   final String danbooruAuthScope;
   final String gelbooruAuthScope;
   final String lfnScope;
+  final LfnDiscoveryFilter lfnFilter;
   final LfnActivity? lfnActivity;
   final bool lfnActivityChanged;
   LfnActivity? get activeLfnActivity =>
@@ -415,8 +421,30 @@ class OnlineGalleryState {
       ? lfnActivity
       : null;
 
+  LfnDiscoveryFilter? get activeLfnFilter =>
+      activeSourceId == GallerySourceId.lfn &&
+          viewMode == GalleryViewMode.search &&
+          activeLfnActivity == null
+      ? lfnFilter
+      : null;
+
+  OnlineGalleryState startLfnDiscovery(
+    LfnDiscoveryFilter filter, {
+    required String query,
+  }) => copyWith(
+    searchQuery: query.trim(),
+    lfnFilter: filter.reseed(),
+    clearLfnActivity: true,
+    clearError: true,
+    clearNotice: true,
+    searchCache: const ModeCache(),
+    caches: {...caches}
+      ..removeWhere((key, _) => key.startsWith('search:lfn:discovery:')),
+  );
+
   OnlineGalleryState resetLfn(String scope) => copyWith(
     lfnScope: scope,
+    lfnFilter: const LfnDiscoveryFilter(),
     clearLfnActivity: true,
     lfnActivityChanged: false,
     searchCache: const ModeCache(),
@@ -450,11 +478,29 @@ class OnlineGalleryState {
       activeSourceId == GallerySourceId.aiTag &&
       viewMode != GalleryViewMode.favorites;
 
+  CharacterAssetsFilter? get activeCharacterAssetsFilter =>
+      activeSourceId == GallerySourceId.characterAssets
+      ? characterAssetsFilter
+      : null;
+
+  String _characterAssetsKey(String query) => jsonEncode([
+    query.trim(),
+    characterAssetsFilter.game,
+    characterAssetsFilter.category,
+    blacklistRevision,
+  ]);
+
   String get currentCacheKey {
     switch (viewMode) {
       case GalleryViewMode.search:
+        if (sourceId == GallerySourceId.characterAssets) {
+          return 'search:${sourceId.key}:${_characterAssetsKey(searchQuery)}';
+        }
         if (activeLfnActivity case final activity?) {
           return 'search:lfn:board:${activity.key}|blacklist:$blacklistRevision|auth:$lfnScope';
+        }
+        if (activeLfnFilter case final filter?) {
+          return 'search:lfn:discovery:${jsonEncode([searchQuery.trim(), filter.cacheKey, blacklistRevision, lfnScope])}';
         }
         return 'search:${sourceId.key}:${searchQuery.trim()}|${promptQuery.trim()}|$fuzzySearchEnabled|${_ratingsKey(selectedRatings)}|${dateRangeStart?.toIso8601String() ?? ''}|${dateRangeEnd?.toIso8601String() ?? ''}|$aiTagTimeRange|artistHunt:${sourceId == GallerySourceId.aiTag && artistHuntEnabled}|codex:${sourceId == GallerySourceId.quickTagCloud ? quickTagCloudFilterKey : ''}|blacklist:$blacklistRevision|auth:${_authScopeFor(sourceId)}';
       case GalleryViewMode.popular:
@@ -527,6 +573,7 @@ class OnlineGalleryState {
     String? aiTagTimeRange,
     String? aiTagPopularPeriod,
     String? quickTagCloudFilterKey,
+    CharacterAssetsFilter? characterAssetsFilter,
     AiTagSourceConfig? aiTagConfig,
     bool clearAiTagConfig = false,
     Set<String>? favoritedPostKeys,
@@ -548,12 +595,14 @@ class OnlineGalleryState {
     String? danbooruAuthScope,
     String? gelbooruAuthScope,
     String? lfnScope,
+    LfnDiscoveryFilter? lfnFilter,
     LfnActivity? lfnActivity,
     bool clearLfnActivity = false,
     bool? lfnActivityChanged,
   }) {
     return OnlineGalleryState(
       lfnScope: lfnScope ?? this.lfnScope,
+      lfnFilter: lfnFilter ?? this.lfnFilter,
       lfnActivity: clearLfnActivity ? null : lfnActivity ?? this.lfnActivity,
       lfnActivityChanged:
           !clearLfnActivity && (lfnActivityChanged ?? this.lfnActivityChanged),
@@ -584,6 +633,8 @@ class OnlineGalleryState {
       aiTagPopularPeriod: aiTagPopularPeriod ?? this.aiTagPopularPeriod,
       quickTagCloudFilterKey:
           quickTagCloudFilterKey ?? this.quickTagCloudFilterKey,
+      characterAssetsFilter:
+          characterAssetsFilter ?? this.characterAssetsFilter,
       aiTagConfig: clearAiTagConfig ? null : (aiTagConfig ?? this.aiTagConfig),
       favoritedPostKeys: Set.unmodifiable(
         favoritedPostKeys ?? this.favoritedPostKeys,
@@ -637,10 +688,14 @@ class OnlineGalleryState {
     return copyWith(caches: updated);
   }
 
-  String _favoritesKey(GallerySourceId sourceId) =>
-      sourceId == GallerySourceId.lfn
-      ? 'favorites:lfn|${jsonEncode([lfnScope, favoriteSearchQuery.trim(), blacklistRevision])}'
-      : 'favorites:${sourceId.key}|${favoriteSearchQuery.trim()}|${_ratingsKey(selectedRatings)}|codex:${sourceId == GallerySourceId.quickTagCloud ? quickTagCloudFilterKey : ''}|blacklist:$blacklistRevision';
+  String _favoritesKey(GallerySourceId sourceId) => switch (sourceId) {
+    GallerySourceId.lfn =>
+      'favorites:lfn|${jsonEncode([lfnScope, favoriteSearchQuery.trim(), blacklistRevision])}',
+    GallerySourceId.characterAssets =>
+      'favorites:${sourceId.key}|${_characterAssetsKey(favoriteSearchQuery)}',
+    _ =>
+      'favorites:${sourceId.key}|${favoriteSearchQuery.trim()}|${_ratingsKey(selectedRatings)}|codex:${sourceId == GallerySourceId.quickTagCloud ? quickTagCloudFilterKey : ''}|blacklist:$blacklistRevision',
+  };
 
   String _authScopeFor(GallerySourceId sourceId) => switch (sourceId) {
     GallerySourceId.lfn => lfnScope,
@@ -676,6 +731,8 @@ String encodeOnlineGalleryBrowsingSession(OnlineGalleryState state) {
     'aiTagTimeRange': state.aiTagTimeRange,
     'aiTagPopularPeriod': state.aiTagPopularPeriod,
     'quickTagCloudFilterKey': state.quickTagCloudFilterKey,
+    'characterAssetsGame': state.characterAssetsFilter.game,
+    'characterAssetsCategory': state.characterAssetsFilter.category,
     'dateRangeStart': state.dateRangeStart?.toIso8601String(),
     'dateRangeEnd': state.dateRangeEnd?.toIso8601String(),
     'randomEnabled': state.randomEnabled,
@@ -747,6 +804,13 @@ OnlineGalleryState decodeOnlineGalleryBrowsingSession(String? encoded) {
       quickTagCloudFilterKey:
           quickTagCloudQuery?.stableKey ??
           QuickTagCloudGalleryQuery.defaultStableKey,
+      characterAssetsFilter: CharacterAssetsFilter(
+        game: _decodeBoundedString(json['characterAssetsGame'], maxLength: 256),
+        category: _decodeBoundedString(
+          json['characterAssetsCategory'],
+          maxLength: 256,
+        ),
+      ),
       dateRangeStart: _decodeDate(json['dateRangeStart']),
       dateRangeEnd: _decodeDate(json['dateRangeEnd']),
       artistHuntEnabled: json['artistHuntEnabled'] == true,

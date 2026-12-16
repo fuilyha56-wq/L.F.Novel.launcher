@@ -1,3 +1,4 @@
+import '../resources/agent_chat_resource_reference.dart';
 import 'agent_permission.dart';
 
 class AgentToolPermissionDescriptor {
@@ -16,6 +17,56 @@ class AgentToolPermissionDescriptor {
 
   /// Permanently removes persisted user data, as opposed to page state.
   final bool deletesStoredData;
+
+  /// A write to one library does not grant access to a different image source.
+  /// The toolbox separately validates the full resource identity and path.
+  bool allowsImageSource(
+    AgentPermissionPolicy policy,
+    Map<String, dynamic> args,
+  ) {
+    if (toolName != 'read_image_metadata' &&
+        toolName != 'replace_precise_reference_image' &&
+        toolName != 'replace_vibe_library_image') {
+      return true;
+    }
+    bool readable(AgentPermissionDomain source) =>
+        policy.decide(source, AgentPermissionOperation.read) ==
+        AgentPermissionDecision.allow;
+    if ((args.containsKey('image_path') || args.containsKey('path')) &&
+        !readable(AgentPermissionDomain.file)) {
+      return false;
+    }
+    if (!args.containsKey('resource_ref')) return true;
+    final ref = args['resource_ref'];
+    if (ref is! Map) return false;
+    final kindMatches = AgentChatResourceKind.values.where(
+      (kind) => kind.name == ref['kind'],
+    );
+    final kind = kindMatches.isEmpty ? null : kindMatches.first;
+    return switch (kind) {
+      AgentChatResourceKind.localGalleryImage => readable(
+        AgentPermissionDomain.localGallery,
+      ),
+      AgentChatResourceKind.onlineGalleryMedia => readable(
+        AgentPermissionDomain.onlineGallery,
+      ),
+      AgentChatResourceKind.generatedImage => readable(
+        AgentPermissionDomain.generation,
+      ),
+      AgentChatResourceKind.inpaintDraft => readable(
+        AgentPermissionDomain.inpaint,
+      ),
+      AgentChatResourceKind.preciseRefLibraryEntry => readable(
+        AgentPermissionDomain.preciseRefLibrary,
+      ),
+      AgentChatResourceKind.vibeLibraryEntry => readable(
+        AgentPermissionDomain.vibeLibrary,
+      ),
+      AgentChatResourceKind.fixedTag || AgentChatResourceKind.tagLibraryEntry =>
+        readable(AgentPermissionDomain.tagAndFixedTags),
+      null => false,
+    };
+  }
 }
 
 /// Complete, immutable permission metadata for a known set of tools.
@@ -176,6 +227,9 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     'memory_search',
     'read',
     'interrogate_image',
+    'read_image_metadata',
+    'read_precise_reference_image',
+    'read_vibe_library_image',
   };
   const charged = {
     'generate_image',
@@ -226,6 +280,7 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
         when toolName.contains('fixed_tag') ||
             toolName.contains('tag_library') =>
       AgentPermissionDomain.tagAndFixedTags,
+    'browse_character_assets' => AgentPermissionDomain.onlineGallery,
     String() when toolName.contains('online_gallery') =>
       AgentPermissionDomain.onlineGallery,
     String() when toolName.contains('local_gallery') =>
@@ -265,7 +320,9 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     'memory_save' ||
     'memory_search' ||
     'memory_delete' => AgentPermissionDomain.memory,
-    'read' || 'interrogate_image' => AgentPermissionDomain.file,
+    'read' ||
+    'interrogate_image' ||
+    'read_image_metadata' => AgentPermissionDomain.file,
     'search_tags' => AgentPermissionDomain.tagAndFixedTags,
     _ => throw StateError('Tool "$toolName" has no permission domain.'),
   };
@@ -285,6 +342,8 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
       toolName.startsWith('clear_') ||
       toolName.startsWith('cancel_');
   final operation = switch (toolName) {
+    'replace_precise_reference_image' ||
+    'replace_vibe_library_image' => AgentPermissionOperation.overwrite,
     'save_generated_image' ||
     'tiled_upscale' => AgentPermissionOperation.create,
     'navigate_application' ||

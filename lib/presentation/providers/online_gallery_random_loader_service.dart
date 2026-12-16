@@ -182,7 +182,7 @@ class OnlineGalleryRandomLoaderService {
         feedKind: state.activeFeedKind,
         serverTagLimit: _serverTagLimit(sourceId),
         fuzzySearchEnabled: state.fuzzySearchEnabled,
-        rawQuery: rawTagQuery,
+        rawQuery: state.activeCharacterAssetsFilter == null ? rawTagQuery : '',
         metadataLoader: _ref.read(onlineGalleryTagMetadataLoaderProvider),
       );
       if (!_isActive(requestHandle) || !state.randomEnabled) {
@@ -319,7 +319,9 @@ class OnlineGalleryRandomLoaderService {
 
       final misses = unique.isEmpty ? session.consecutiveMisses + 1 : 0;
       final sourceExhausted =
-          sourceId == GallerySourceId.quickTagCloud && !page.hasMore;
+          (sourceId == GallerySourceId.quickTagCloud ||
+              sourceId == GallerySourceId.characterAssets) &&
+          !page.hasMore;
       final exhausted = sourceExhausted || _random.isExhausted(seen);
       final nextSession = RandomGallerySession(
         scopeKey: scopeKey,
@@ -403,6 +405,7 @@ class OnlineGalleryRandomLoaderService {
                 ? state.selectedRatings
                 : const {},
             blacklistTags: blacklist,
+            characterAssetsFilter: state.activeCharacterAssetsFilter,
             codexId: quickTagFilter?.codexId,
             categoryPath: quickTagFilter?.categoryPath ?? const [],
             mediaFilter: quickTagFilter?.mediaFilter.name ?? 'all',
@@ -477,6 +480,16 @@ class OnlineGalleryRandomLoaderService {
   ) {
     switch (state.viewMode) {
       case GalleryViewMode.search:
+        if (state.activeCharacterAssetsFilter case final filter?) {
+          return GalleryRandomSearchRequest(
+            pageSize: _pageSize,
+            query: state.searchQuery.trim(),
+            characterAssetsFilter: filter,
+            cursor: session.nextCursor,
+            blacklistTags: blacklist,
+            ratings: const {},
+          );
+        }
         return GalleryRandomSearchRequest(
           pageSize: _pageSize,
           query: tagPlan.serverQuery,

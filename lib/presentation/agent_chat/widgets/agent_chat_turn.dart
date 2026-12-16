@@ -10,6 +10,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../models/agent_chat_prompt_envelope.dart';
 import '../models/agent_chat_turn_timeline.dart';
 import '../providers/agent_chat_notifier.dart';
+import 'agent_chat_reading_preferences.dart';
 import 'agent_chat_tool_widgets.dart';
 
 /// Immutable display projection for Thread -> Turn -> Item.
@@ -289,12 +290,15 @@ class _AgentChatWorkTrailState extends State<AgentChatWorkTrail> {
   String get _storageIdentifier =>
       'agent-work-trail-${widget.turn.timeline?.id ?? widget.turn.ordinal}';
 
+  bool _collapseStatusBar = false;
+
   bool _lifecycleExpanded(AgentChatWorkTrail value) =>
-      value.running ||
-      value.activities.any(
-        (activity) => activity.status == AgentToolActivityStatus.running,
-      ) ||
-      value.turn.workItems.any((item) => item.pending);
+      !_collapseStatusBar &&
+      (value.running ||
+          value.activities.any(
+            (activity) => activity.status == AgentToolActivityStatus.running,
+          ) ||
+          value.turn.workItems.any((item) => item.pending));
 
   @override
   void initState() {
@@ -306,6 +310,10 @@ class _AgentChatWorkTrailState extends State<AgentChatWorkTrail> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncTimer();
+    _collapseStatusBar =
+        AgentChatExpansionPreferences.maybeOf(context)?.collapseStatusBar ??
+        false;
+    if (!_userOverrodeExpansion) _expanded = _lifecycleExpanded(widget);
     if (_restoredExpansion) return;
     _restoredExpansion = true;
     final stored = PageStorage.maybeOf(

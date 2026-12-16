@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/platform/platform_capabilities.dart';
 import '../themes/core/layered_surface_style.dart';
 import '../themes/theme_extension.dart';
+import '../widgets/shortcuts/editable_text_focus.dart';
 import 'content_sized_adaptive_form.dart';
 import 'window_size_class.dart';
 
@@ -20,6 +22,34 @@ class AdaptivePresenter {
   AdaptivePresenter._();
 
   static const double defaultDialogWidth = 560;
+
+  static FocusNode? _beforePresent(bool requestFocus, bool restoreFocus) {
+    final node = FocusManager.instance.primaryFocus;
+    if (!PlatformCapabilities.current.isDesktop && isWritableTextFocused()) {
+      // Android's Back can hide the IME without clearing the editor's focus.
+      // Clear the route's remembered editor before pushing the next focus
+      // scope. A non-focusing overlay should instead leave the editor alone.
+      if (requestFocus) node?.unfocus();
+      return null;
+    }
+    return restoreFocus ? node : null;
+  }
+
+  static void _restoreFocus(BuildContext context, FocusNode? node) {
+    if (node == null || !context.mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted ||
+          node.context == null ||
+          !node.canRequestFocus ||
+          node.hasFocus ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
+      final current = FocusManager.instance.primaryFocus;
+      if (current != null && current is! FocusScopeNode) return;
+      node.requestFocus();
+    });
+  }
 
   // Choosing a surface must not subscribe its caller to keyboard insets.
   static WindowSizeClass _sizeClassOf(BuildContext context) =>
@@ -54,9 +84,7 @@ class AdaptivePresenter {
         titleBuilder ??
         (context) =>
             Text(title!, style: Theme.of(context).textTheme.titleLarge);
-    final previousFocus = restoreFocus
-        ? FocusManager.instance.primaryFocus
-        : null;
+    final previousFocus = _beforePresent(requestFocus, restoreFocus);
     if (!sizeClass.isCompact) {
       final result = await _showCenteredForm<T>(
         context: context,
@@ -69,13 +97,7 @@ class AdaptivePresenter {
         showHeader: showHeader,
         hostHeaderInContent: headerScrollsWithContent,
       );
-      if (restoreFocus && context.mounted && previousFocus?.context != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (previousFocus!.context != null && previousFocus.canRequestFocus) {
-            previousFocus.requestFocus();
-          }
-        });
-      }
+      if (context.mounted) _restoreFocus(context, previousFocus);
       return result;
     }
     final result = await _showBottomForm<T>(
@@ -89,13 +111,7 @@ class AdaptivePresenter {
       showHeader: showHeader,
       hostHeaderInContent: headerScrollsWithContent,
     );
-    if (restoreFocus && context.mounted && previousFocus?.context != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (previousFocus!.context != null && previousFocus.canRequestFocus) {
-          previousFocus.requestFocus();
-        }
-      });
-    }
+    if (context.mounted) _restoreFocus(context, previousFocus);
     return result;
   }
 
@@ -185,9 +201,7 @@ class AdaptivePresenter {
       );
     }
 
-    final previousFocus = restoreFocus
-        ? FocusManager.instance.primaryFocus
-        : null;
+    final previousFocus = _beforePresent(requestFocus, restoreFocus);
     final result = await _showCenteredForm<T>(
       context: context,
       titleBuilder: (_) => const SizedBox.shrink(),
@@ -198,13 +212,7 @@ class AdaptivePresenter {
       requestFocus: requestFocus,
       showHeader: false,
     );
-    if (restoreFocus && context.mounted && previousFocus?.context != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (previousFocus!.context != null && previousFocus.canRequestFocus) {
-          previousFocus.requestFocus();
-        }
-      });
-    }
+    if (context.mounted) _restoreFocus(context, previousFocus);
     return result;
   }
 
@@ -232,9 +240,7 @@ class AdaptivePresenter {
         (context) =>
             Text(title!, style: Theme.of(context).textTheme.titleLarge);
     final sizeClass = _sizeClassOf(context);
-    final previousFocus = restoreFocus
-        ? FocusManager.instance.primaryFocus
-        : null;
+    final previousFocus = _beforePresent(requestFocus, restoreFocus);
     final Future<T?> presentation;
     if (sizeClass.isExpandedOrWider) {
       presentation = _showCenteredForm<T>(
@@ -285,13 +291,7 @@ class AdaptivePresenter {
     }
 
     final result = await presentation;
-    if (restoreFocus && context.mounted && previousFocus?.context != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (previousFocus!.context != null && previousFocus.canRequestFocus) {
-          previousFocus.requestFocus();
-        }
-      });
-    }
+    if (context.mounted) _restoreFocus(context, previousFocus);
     return result;
   }
 

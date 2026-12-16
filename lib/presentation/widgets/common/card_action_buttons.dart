@@ -74,6 +74,9 @@ class CardActionButtons extends StatelessWidget {
   final Set<ImageCardActionId> touchShortcuts;
   final Axis touchDirection;
   final Key? menuKey;
+
+  /// Keep the full context menu accessible even if every shortcut fits.
+  final bool showPointerMenu;
   final double pointerExtent;
   final Map<ImageCardActionGroup, ({IconData icon, String label})> groupMenus;
 
@@ -86,6 +89,7 @@ class CardActionButtons extends StatelessWidget {
     this.touchShortcuts = const {},
     this.touchDirection = Axis.vertical,
     this.menuKey,
+    this.showPointerMenu = false,
     this.pointerExtent = 32,
     this.groupMenus = const {},
   });
@@ -94,12 +98,16 @@ class CardActionButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     if (this.buttons.isEmpty) return const SizedBox.shrink();
 
-    final buttons = this.buttons
-        .where((a) => a.visible && a.showOnHover)
+    final shortcuts = this.buttons
+        .where((a) => a.visible && touchShortcuts.contains(a.id))
         .toList();
     final interactionPolicy = context.interactionPolicy;
-    final loadingLabel =
-        AppLocalizations.of(context)?.common_loading ?? 'Loading…';
+    final buttons = this.buttons.where(
+      (a) =>
+          a.visible &&
+          a.showOnHover &&
+          !(showPointerMenu && touchShortcuts.contains(a.id)),
+    );
 
     if (interactionPolicy.usesTouchActionMenu) {
       final extent = interactionPolicy.minimumControlExtent;
@@ -108,17 +116,15 @@ class CardActionButtons extends StatelessWidget {
         tooltip:
             AppLocalizations.of(context)?.common_moreActions ??
             MaterialLocalizations.of(context).showMenuTooltip,
-        onPressed: () => _showTouchActions(context, loadingLabel),
+        onPressed: () => _showTouchActions(context),
         constraints: BoxConstraints.tightFor(width: extent, height: extent),
         style: ImageOverlayControlStyle.iconButton(context, extent: extent),
         icon: const Icon(Icons.more_vert_rounded),
       );
-      final shortcuts = this.buttons.where(
-        (a) => a.visible && touchShortcuts.contains(a.id),
-      );
       if (shortcuts.isEmpty) return more;
-      return Flex(
+      final row = Flex(
         direction: touchDirection,
+        spacing: touchDirection == Axis.horizontal ? 4 : 0,
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final action in shortcuts)
@@ -126,6 +132,9 @@ class CardActionButtons extends StatelessWidget {
           more,
         ],
       );
+      return touchDirection == Axis.horizontal
+          ? FittedBox(fit: BoxFit.scaleDown, child: row)
+          : row;
     }
 
     // Remove hidden tooltips from the overlay together with their card. Keeping
@@ -139,7 +148,7 @@ class CardActionButtons extends StatelessWidget {
         ? interactionPolicy.minimumControlExtent
         : pointerExtent;
     final size = availableSize;
-    final columns = size == null
+    final columns = size == null || !size.width.isFinite
         ? 2
         : ((size.width + 4) / (extent + 4)).floor().clamp(1, 2).toInt();
     final allWidgets = <Widget>[
@@ -158,17 +167,62 @@ class CardActionButtons extends StatelessWidget {
       for (final button in buttons.where((a) => a.isDanger))
         ImageCardOverlayActionButton(config: button, extent: extent),
     ];
-    final capacity = size == null
-        ? allWidgets.length
-        : columns *
-              math.max(1, ((size.height + 4) / (extent + 4)).floor()).toInt();
-    final actionWidgets =
-        direction == Axis.vertical && allWidgets.length > capacity
-        ? <Widget>[
-            ...allWidgets.take(capacity - 1),
-            _CardOverflowButton(buttons: this.buttons, extent: extent),
-          ]
+    final rowCount = size == null || !size.height.isFinite
+        ? allWidgets.length + 1
+        : math.max(1, ((size.height + 4) / (extent + 4)).floor());
+    final rowCapacity = size == null || !size.width.isFinite
+        ? allWidgets.length + 1
+        : math.max(1, ((size.width + 4) / (extent + 4)).floor());
+    final capacity = direction == Axis.vertical
+        ? columns * rowCount
+        : rowCapacity * rowCount;
+    final menu = _CardOverflowButton(
+      key: menuKey,
+      buttons: this.buttons,
+      extent: extent,
+    );
+    if (showPointerMenu && shortcuts.isNotEmpty) {
+      // Keep shortcuts and More on one row even when a panorama only fits
+      // that row. The full menu owns the same bound actions as the shortcuts.
+      final remaining = allWidgets.take((rowCount - 1) * columns);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                for (final action in shortcuts)
+                  ImageCardOverlayActionButton(config: action, extent: extent),
+                menu,
+              ],
+            ),
+          ),
+          if (remaining.isNotEmpty)
+            SizedBox(
+              width: columns * (extent + 4) - 4,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 4,
+                runSpacing: 4,
+                children: remaining.toList(),
+              ),
+            ),
+        ],
+      );
+    }
+    final widgetsWithMenu = showPointerMenu
+        ? <Widget>[...allWidgets, menu]
         : allWidgets;
+    final actionWidgets =
+        (showPointerMenu || direction == Axis.vertical) &&
+            widgetsWithMenu.length > capacity
+        ? <Widget>[...widgetsWithMenu.take(math.max(0, capacity - 1)), menu]
+        : widgetsWithMenu;
 
     // Keep pointer actions along the edge in at most two balanced columns,
     // instead of extending more columns over the image subject.
@@ -211,7 +265,7 @@ class CardActionButtons extends StatelessWidget {
     );
   }
 
-  Future<void> _showTouchActions(BuildContext context, String loadingLabel) {
+  Future<void> _showTouchActions(BuildContext context) {
     final scope = ImageCardActionPresentationScope.maybeOf(context);
     scope?.onMenuOpened?.call();
     return ImageCardContextMenu.show(
@@ -226,6 +280,7 @@ class CardActionButtons extends StatelessWidget {
 
 class _CardOverflowButton extends StatelessWidget {
   const _CardOverflowButton({
+    super.key,
     required this.buttons,
     required this.extent,
     this.icon,
@@ -255,8 +310,14 @@ class _CardOverflowButton extends StatelessWidget {
     final anchor = context.findRenderObject()! as RenderBox;
     final scope = ImageCardActionPresentationScope.maybeOf(context);
     scope?.onMenuOpened?.call();
+    // The hover button may disappear when the pointer enters the menu.
+    // Keep callbacks anchored to the card's mounted action scope instead.
+    final owner = context
+        .getElementForInheritedWidgetOfExactType<
+          ImageCardActionPresentationScope
+        >();
     await ImageCardContextMenu.show(
-      context: context,
+      context: owner ?? context,
       position: anchor.localToGlobal(Offset.zero),
       actions: scope?.menuActions ?? buttons,
       title: scope?.menuTitle,

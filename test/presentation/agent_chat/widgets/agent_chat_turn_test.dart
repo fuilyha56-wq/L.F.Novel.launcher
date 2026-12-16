@@ -11,6 +11,8 @@ import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_messages
 import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_controller.dart';
 import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_view_data.dart';
 import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_tool_widgets.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_reading_preferences.dart';
 import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_turn.dart';
 import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
 import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
@@ -131,6 +133,62 @@ void main() {
       );
     },
   );
+
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'live expansion preferences respect manual toggles ($desktop)',
+      (tester) async {
+        const config = AgentChatConfig(
+          showThinkingContent: false,
+          collapseStatusBar: true,
+        );
+        final turn = AgentChatTurnModel(ordinal: 0, timeline: null);
+        Future<void> pump(String text, AgentChatConfig preferences) =>
+            tester.pumpWidget(
+              MaterialApp(
+                locale: const Locale('en'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: AgentChatReadingPreferences(
+                    desktop: desktop,
+                    config: preferences,
+                    child: AgentChatWorkTrail(
+                      turn: turn,
+                      running: true,
+                      activities: const [],
+                      streamingReasoning: text,
+                    ),
+                  ),
+                ),
+              ),
+            );
+        final header = find.byKey(const ValueKey('agent-turn-work-header-0'));
+        final toggle = find.byKey(const ValueKey('agent-reasoning-toggle'));
+        final trail = find.byKey(const ValueKey('agent-turn-work-0'));
+        await pump('sample', const AgentChatConfig());
+        expect(find.text('sample'), findsOneWidget);
+        await pump('sample', config);
+        expect(toggle, findsNothing);
+        final collapsedHeight = tester.getSize(trail).height;
+        await pump('sample\nmore lines', config);
+        expect(tester.getSize(trail).height, collapsedHeight);
+        await tester.tap(header);
+        await tester.pump();
+        expect(toggle, findsOneWidget);
+        expect(find.text('sample\nmore lines'), findsNothing);
+        await tester.tap(toggle);
+        await tester.pump();
+        expect(find.text('sample\nmore lines'), findsOneWidget);
+        await pump('updated', config);
+        expect(find.text('updated'), findsOneWidget);
+        await tester.tap(header);
+        await tester.pump();
+        expect(toggle, findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 
   testWidgets('work trail pauses elapsed refresh while the ancestor is muted', (
     tester,

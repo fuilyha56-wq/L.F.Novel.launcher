@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/autocomplete/autocomplete_settings.dart' as autocomplete;
+import '../../../core/services/android_foreground_task_service.dart';
 import '../../agent_settings/providers/agent_settings_provider.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../composition_guide_provider.dart';
@@ -10,6 +11,7 @@ import '../font_provider.dart';
 import '../font_scale_provider.dart';
 import '../gallery_album_provider.dart';
 import '../generation/generation_settings_notifiers.dart';
+import '../generation/image_workflow_controller.dart';
 import '../history_click_behavior_provider.dart';
 import '../image_save_settings_provider.dart';
 import '../../../core/utils/locale_provider.dart';
@@ -20,6 +22,7 @@ import '../online_gallery_output_filter_provider.dart';
 import '../online_gallery_prompt_tag_settings_provider.dart';
 import '../precise_ref_library_provider.dart';
 import '../preview_transparency_provider.dart';
+import '../prompt_inline_translation_settings.dart';
 import '../prompt_regex_rules_provider.dart';
 import '../quality_preset_provider.dart';
 import '../quick_tag_cloud_gallery_provider.dart';
@@ -37,6 +40,11 @@ import '../watermark_settings_provider.dart';
 
 Future<void> refreshCloudSyncRuntime(Ref ref, Set<String> adapterIds) async {
   if (adapterIds.contains('portable-settings')) {
+    if (ref.read(imageWorkflowControllerProvider.exists)) {
+      ref
+          .read(imageWorkflowControllerProvider.notifier)
+          .refreshNovelAiUpscaleScale();
+    }
     if (ref.read(dlssProvider.exists)) {
       ref.read(dlssProvider).refreshPreferences();
     }
@@ -50,6 +58,7 @@ Future<void> refreshCloudSyncRuntime(Ref ref, Set<String> adapterIds) async {
     ref.invalidate(historyClickBehaviorNotifierProvider);
     ref.invalidate(previewTransparencyNotifierProvider);
     ref.invalidate(compositionGuideNotifierProvider);
+    ref.invalidate(androidEnhancedKeepAliveProvider);
     ref.invalidate(notificationSettingsNotifierProvider);
     ref.invalidate(imageSaveSettingsNotifierProvider);
     ref.invalidate(shareImageSettingsProvider);
@@ -62,6 +71,7 @@ Future<void> refreshCloudSyncRuntime(Ref ref, Set<String> adapterIds) async {
     ref.invalidate(sdSyntaxAutoConvertSettingsProvider);
     ref.invalidate(separateNumericWeightClosingSettingsProvider);
     ref.invalidate(resolveAliasOnCopySettingsProvider);
+    ref.invalidate(promptInlineTranslationSettingsProvider);
     ref.invalidate(zhToEnLocalTranslationSettingsProvider);
     ref.invalidate(protectPromptSegmentsOnTranslateSettingsProvider);
     ref.invalidate(detectMultiCharacterOnPasteSettingsProvider);
@@ -95,7 +105,8 @@ Future<void> refreshCloudSyncRuntime(Ref ref, Set<String> adapterIds) async {
   if (adapterIds.contains('prompt-assistant-profile')) {
     ref.invalidate(promptAssistantConfigProvider);
   }
-  if (adapterIds.contains('agent-system-prompt') ||
+  if (adapterIds.contains('portable-settings') ||
+      adapterIds.contains('agent-system-prompt') ||
       adapterIds.contains('agent-skills')) {
     ref.invalidate(agentSettingsProvider);
   }

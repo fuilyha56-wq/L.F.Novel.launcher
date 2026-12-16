@@ -13,6 +13,8 @@ import 'package:lfn_launcher/presentation/providers/cost_estimate_provider.dart'
 import 'package:lfn_launcher/presentation/providers/generation/image_workflow_controller.dart';
 import 'package:lfn_launcher/presentation/providers/generation/generation_params_notifier.dart';
 import 'package:lfn_launcher/presentation/providers/generation/novel_ai_upscale_task_provider.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/img2img_upscale_section.dart';
 import 'package:lfn_launcher/presentation/screens/generation/widgets/img2img_panel.dart';
 import 'package:lfn_launcher/presentation/screens/generation/widgets/img2img_source_preview.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_types.dart';
@@ -358,6 +360,93 @@ void main() {
 
       expect(find.text('4x-UltraSharpV2'), findsOneWidget);
       expect(find.textContaining('普通模型 ·'), findsNothing);
+    });
+
+    testWidgets('官方倍率保留 2× 默认值，窄屏大字可切换并记住 4×', (tester) async {
+      final storage = _MemoryLocalStorageService();
+      final container = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(storage),
+          comfyUISettingsProvider.overrideWith(_EnabledComfyUISettings.new),
+          comfyUISeedvr2ModelsProvider.overrideWith(
+            _FixedComfyUIUpscaleModels.new,
+          ),
+          isFreeGenerationProvider.overrideWith((ref) => false),
+          estimatedCostProvider.overrideWith((ref) => 2),
+          isBalanceInsufficientProvider.overrideWith((ref) => false),
+        ],
+      );
+      addTearDown(container.dispose);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final controller = container.read(
+        imageWorkflowControllerProvider.notifier,
+      );
+      controller.replaceSourceImage(_testImageBytes);
+      controller.updateUpscaleBackend(UpscaleBackend.novelai);
+      controller.enterUpscaleMode();
+      expect(
+        container.read(imageWorkflowControllerProvider).upscale.novelAiScale,
+        2,
+      );
+      for (final width in [320.0, 600.0, 840.0, 1180.0, 1600.0]) {
+        await tester.binding.setSurfaceSize(Size(width, 580));
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              locale: const Locale('zh'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: const TextScaler.linear(3)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: Consumer(
+                    builder: (context, ref, _) => Img2ImgUpscaleSection(
+                      workflow: ref.watch(imageWorkflowControllerProvider),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (width == 320) {
+          await tester.ensureVisible(find.text('4×'));
+          await tester.tap(find.text('4×'));
+          await tester.pumpAndSettle();
+        }
+        expect(
+          tester
+              .widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>))
+              .selected,
+          {4},
+        );
+        expect(find.text('2×'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('upscale_anlas_cost_badge')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull, reason: 'width=$width');
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(storage.getSetting(StorageKeys.workflowNovelAiUpscaleScale), 4);
+      container.invalidate(imageWorkflowControllerProvider);
+      expect(
+        container.read(imageWorkflowControllerProvider).upscale.novelAiScale,
+        4,
+      );
+      await storage.setSetting(StorageKeys.workflowNovelAiUpscaleScale, 3);
+      container.invalidate(imageWorkflowControllerProvider);
+      expect(
+        container.read(imageWorkflowControllerProvider).upscale.novelAiScale,
+        2,
+      );
     });
 
     testWidgets('NovelAI 超分点数显示在开始超分按钮内', (tester) async {

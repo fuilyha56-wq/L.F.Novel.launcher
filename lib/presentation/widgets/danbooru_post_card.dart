@@ -21,7 +21,8 @@ import '../../data/models/queue/replication_task.dart';
 import '../../core/autocomplete/tag_translation_lookup.dart';
 import '../adaptive/interaction_policy.dart';
 import '../providers/replication_queue_provider.dart';
-import '../providers/reverse_prompt_provider.dart';
+import '../screens/online_gallery/gallery_media_actions.dart';
+import '../screens/online_gallery/online_gallery_detail_launcher.dart';
 import '../screens/online_gallery/online_gallery_masonry_layout.dart';
 import '../selection/card_selection_scope.dart';
 import '../services/generation_prompt_transfer_service.dart';
@@ -157,9 +158,10 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
   void didUpdateWidget(covariant DanbooruPostCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.selectionMode) _hoverController.dismiss();
-    final becameUnavailable = _unavailable &&
-        oldWidget.post.rawSourceMetadata['unavailable'] != true;
-    final becameInactive = _privateMedia &&
+    final becameUnavailable =
+        _unavailable && oldWidget.post.rawSourceMetadata['unavailable'] != true;
+    final becameInactive =
+        _privateMedia &&
         !_active &&
         oldWidget.loadMedia &&
         oldWidget.mediaRequestActive;
@@ -182,7 +184,9 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
   }
 
   void _scheduleOverlay() {
-    if (_unavailable || (_privateMedia && !_active)) return;
+    if (!widget.loadMedia || _unavailable || (_privateMedia && !_active)) {
+      return;
+    }
     final renderObject = context.findRenderObject();
     if (renderObject is! RenderBox || !renderObject.hasSize) return;
     final viewport = MediaQuery.sizeOf(context);
@@ -276,13 +280,22 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
     AppToast.info(context, context.l10n.onlineGallery_sentToTextToImage);
   }
 
-  Future<void> _handleDownload() async {
-    final url = widget.post.bestQualityUrl;
+  Future<void> _handleDownload(GalleryItem post) async {
+    if (!mounted || !identical(widget.post, post)) return;
+    _removeOverlay();
+    if (post.sourceId == GallerySourceId.characterAssets) {
+      return GalleryMediaActions.download(
+        context,
+        ref,
+        post,
+        isCurrent: () => mounted && identical(widget.post, post),
+      );
+    }
+    if (post.sourceId == GallerySourceId.lfn) return;
+    final url = post.bestQualityUrl;
     if (url.isEmpty) return;
 
     try {
-      _removeOverlay();
-      if (!mounted) return;
       AppToast.info(context, context.l10n.onlineGallery_downloadStarted);
 
       final file = await OnlineGalleryImageCacheManager.instance.getSingleFile(
@@ -401,12 +414,14 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
     resourceId: widget.post.stableKey,
     actions: _buildActions(),
     onMenuOpened: _removeOverlay,
+    menuOnLongPress: true,
     builder: _buildCard,
   );
 
   List<ImageCardAction> _buildActions() {
-    // The same menu owns detail, selection and favorites for every source.
-    // Public URL, prompt and Agent actions must not capture a private item.
+    final post = widget.post;
+    final launcher = OnlineGalleryDetailLauncher(context: context, ref: ref);
+    bool current() => mounted && identical(widget.post, post);
     return [
       if (!_unavailable)
         ImageCardAction(
@@ -424,7 +439,7 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
           invoke: widget.onLongPress!,
           showOnHover: false,
         ),
-      if (!_privateMedia)
+      if (!_privateMedia && post.sourceId != GallerySourceId.characterAssets)
         ImageCardAction(
           id: ImageCardActionId.sendToGeneration,
           icon: Icons.send,
@@ -449,11 +464,19 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
           isLoading: widget.isFavoriteLoading,
           invoke: widget.onFavoriteToggle!,
         ),
-      if (!_privateMedia) ..._publicActions(),
+      if (_privateMedia && !_unavailable)
+        ...launcher.lfnCardActions(post, isCurrent: current)
+      else if (!_privateMedia) ...[
+        ..._publicActions(launcher, post),
+        ...launcher.libraryActions(post, isCurrent: current),
+      ],
     ];
   }
 
-  List<ImageCardAction> _publicActions() {
+  List<ImageCardAction> _publicActions(
+    OnlineGalleryDetailLauncher launcher,
+    GalleryItem post,
+  ) {
     final onAddToAgent = ImageCardActionScope.maybeOf(context)?.onAddToAgent;
     return [
       if (onAddToAgent != null)
@@ -463,140 +486,111 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
           label: context.l10n.agentChat_addResource,
           invoke: onAddToAgent,
         ),
-      if (widget.post.bestQualityUrl.isNotEmpty)
+      if (post.sourceId == GallerySourceId.characterAssets
+          ? GalleryMediaActions.canUseOriginal(post)
+          : post.bestQualityUrl.isNotEmpty)
         ImageCardAction(
           id: ImageCardActionId.export,
           icon: Icons.download,
           label: context.l10n.onlineGallery_downloadOriginal,
-          invoke: _handleDownload,
+          invoke: () => _handleDownload(post),
         ),
-      ImageCardAction(
-        id: ImageCardActionId.addToQueue,
-        icon: Icons.playlist_add,
-        label: context.l10n.onlineGallery_addToQueue,
-        invoke: () async {
-          final prompt = _promptForGenerationAction();
-          if (prompt == null) return;
-          final negativePrompt = widget.negativePromptOverride ?? '';
-          final task = ReplicationTask.create(
-            prompt: prompt,
-            negativePrompt: negativePrompt,
-            applyNegativePrompt: negativePrompt.trim().isNotEmpty,
-            thumbnailUrl: widget.post.previewUrl,
-            source: ReplicationTaskSource.online,
-            characterPrompts:
-                widget.post.sourceId == GallerySourceId.quickTagCloud ||
-                    widget.characterPrompts.isNotEmpty
-                ? [
-                    for (final character in widget.characterPrompts)
-                      ReplicationCharacterPromptSnapshot(
-                        prompt: character.prompt,
-                        negativePrompt: character.negativePrompt,
-                      ),
-                  ]
-                : null,
-          );
-          final EnqueueResult result;
-          try {
-            result = await ref
-                .read(replicationQueueNotifierProvider.notifier)
-                .add(task);
-          } catch (error, stackTrace) {
-            AppLogger.e(
-              'Failed to add a gallery post to the queue',
-              '${error.runtimeType}',
-              stackTrace,
-              'OnlineGallery',
+      if (post.sourceId != GallerySourceId.characterAssets)
+        ImageCardAction(
+          id: ImageCardActionId.addToQueue,
+          icon: Icons.playlist_add,
+          label: context.l10n.onlineGallery_addToQueue,
+          invoke: () async {
+            final prompt = _promptForGenerationAction();
+            if (prompt == null) return;
+            final negativePrompt = widget.negativePromptOverride ?? '';
+            final task = ReplicationTask.create(
+              prompt: prompt,
+              negativePrompt: negativePrompt,
+              applyNegativePrompt: negativePrompt.trim().isNotEmpty,
+              thumbnailUrl: post.sourceId == GallerySourceId.characterAssets
+                  ? null
+                  : post.previewUrl,
+              source: ReplicationTaskSource.online,
+              characterPrompts:
+                  widget.post.sourceId == GallerySourceId.quickTagCloud ||
+                      widget.characterPrompts.isNotEmpty
+                  ? [
+                      for (final character in widget.characterPrompts)
+                        ReplicationCharacterPromptSnapshot(
+                          prompt: character.prompt,
+                          negativePrompt: character.negativePrompt,
+                        ),
+                    ]
+                  : null,
             );
-            if (mounted) showEnqueueErrorToast(context);
-            return;
-          }
-          if (mounted) {
-            final count = ref.read(
-              replicationQueueNotifierProvider.select((state) => state.count),
-            );
-            showEnqueueResultToast(
-              context,
-              result,
-              successMessage: context.l10n.onlineGallery_addedToQueueWithCount(
-                count,
-              ),
-            );
-          }
-        },
-      ),
-      if (widget.post.mediaCapability.isFlutterImage &&
-          widget.post.mediaCapability.imageDisplayUrl.isNotEmpty)
+            final EnqueueResult result;
+            try {
+              result = await ref
+                  .read(replicationQueueNotifierProvider.notifier)
+                  .add(task);
+            } catch (error, stackTrace) {
+              AppLogger.e(
+                'Failed to add a gallery post to the queue',
+                '${error.runtimeType}',
+                stackTrace,
+                'OnlineGallery',
+              );
+              if (mounted) showEnqueueErrorToast(context);
+              return;
+            }
+            if (mounted) {
+              final count = ref.read(
+                replicationQueueNotifierProvider.select((state) => state.count),
+              );
+              showEnqueueResultToast(
+                context,
+                result,
+                successMessage: context.l10n
+                    .onlineGallery_addedToQueueWithCount(count),
+              );
+            }
+          },
+        ),
+      if (post.mediaCapability.isFlutterImage &&
+          post.mediaCapability.imageDisplayUrl.isNotEmpty)
         ImageCardAction(
           id: ImageCardActionId.reversePrompt,
           icon: Icons.manage_search_rounded,
           label: context.l10n.onlineGallery_sendToReversePrompt,
+          invoke: () => launcher.sendCardToReverse(
+            post,
+            isCurrent: () => mounted && identical(widget.post, post),
+          ),
+        ),
+      if (post.sourceId != GallerySourceId.characterAssets)
+        ImageCardAction(
+          id: ImageCardActionId.copyPrompt,
+          icon: Icons.copy,
+          label:
+              widget.copyTooltip ??
+              (widget.promptOverride != null
+                  ? context.l10n.localGallery_copyPrompt
+                  : context.l10n.onlineGallery_copyTags),
           invoke: () async {
-            final imageUrl = widget.post.mediaCapability.imageDisplayUrl;
-            if (imageUrl.isEmpty) {
-              AppToast.warning(context, context.l10n.onlineGallery_noImageUrl);
+            final prompt = widget.copyTextOverride == null
+                ? _promptForAction()
+                : widget.copyTextOverride!.trim();
+            if (prompt == null) return;
+            if (prompt.isEmpty) {
+              AppToast.info(context, context.l10n.onlineGallery_noTagInfo);
               return;
             }
             try {
-              final file = await OnlineGalleryImageCacheManager.instance
-                  .getSingleFile(
-                    imageUrl,
-                    key: onlineGalleryImageCacheKeyForUrl(imageUrl),
-                    headers: onlineGalleryImageHeadersForUrl(imageUrl),
-                  );
-              final bytes = await file.readAsBytes();
-              await ref
-                  .read(reversePromptProvider.notifier)
-                  .addImage(
-                    bytes,
-                    name:
-                        '${widget.post.sourceId.key}_${widget.post.sourceWorkId}'
-                            .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_'),
-                  );
+              await Clipboard.setData(ClipboardData(text: prompt));
               if (mounted) {
-                context.go('/');
-                AppToast.info(
-                  context,
-                  context.l10n.onlineGallery_sentToReversePrompt,
-                );
+                AppToast.success(context, context.l10n.onlineGallery_copied);
               }
             } catch (e) {
-              if (mounted) {
-                AppToast.error(
-                  context,
-                  context.l10n.onlineGallery_reversePromptSendFailed('$e'),
-                );
-              }
+              rethrow;
             }
           },
         ),
-      ImageCardAction(
-        id: ImageCardActionId.copyPrompt,
-        icon: Icons.copy,
-        label:
-            widget.copyTooltip ??
-            (widget.promptOverride != null
-                ? context.l10n.localGallery_copyPrompt
-                : context.l10n.onlineGallery_copyTags),
-        invoke: () async {
-          final prompt = widget.copyTextOverride == null
-              ? _promptForAction()
-              : widget.copyTextOverride!.trim();
-          if (prompt == null) return;
-          if (prompt.isEmpty) {
-            AppToast.info(context, context.l10n.onlineGallery_noTagInfo);
-            return;
-          }
-          try {
-            await Clipboard.setData(ClipboardData(text: prompt));
-            if (mounted) {
-              AppToast.success(context, context.l10n.onlineGallery_copied);
-            }
-          } catch (e) {
-            rethrow;
-          }
-        },
-      ),
     ];
   }
 
@@ -656,7 +650,8 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
       cacheManager: OnlineGalleryImageCacheManager.instance,
       errorListener: (_) {},
       placeholder: (_, _) => const OnlineGalleryImagePlaceholder(loading: true),
-      errorWidget: (_, _, _) => const OnlineGalleryImagePlaceholder(failed: true),
+      errorWidget: (_, _, _) =>
+          const OnlineGalleryImagePlaceholder(failed: true),
     );
   }
 
@@ -747,7 +742,10 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
                             value: '$views',
                           ),
                         if (likes != null)
-                          _OverlayStatItem(icon: Icons.favorite, value: '$likes'),
+                          _OverlayStatItem(
+                            icon: Icons.favorite,
+                            value: '$likes',
+                          ),
                       ],
                     ),
                   ),
@@ -766,7 +764,9 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
     final theme = Theme.of(context);
     final activation = widget.selectionMode
         ? (_canSelect ? widget.onSelectionToggle : null)
-        : _unavailable ? null : widget.onTap;
+        : _unavailable
+        ? null
+        : widget.onTap;
     final interactionPolicy = context.interactionPolicy;
     final hoverEnabled =
         interactionPolicy.precisePointerAvailable &&
@@ -788,6 +788,9 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
     );
     final isLandscapeCard = aspectRatio > 1.3;
     final usesTouchActionMenu = interactionPolicy.usesTouchActionMenu;
+    final hasDownloadShortcut =
+        widget.post.sourceId == GallerySourceId.characterAssets &&
+        actions.any((action) => action.id == ImageCardActionId.export);
     final showStatusOverlays =
         usesTouchActionMenu || (!_isHovering && !_isFocused);
     final showsCodexBadgeOnLeft =
@@ -829,7 +832,6 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
               }
               activation?.call();
             },
-            onLongPress: _canSelect ? widget.onLongPress : null,
             child: ImageCardHoverMotion(
               hovered: showHover,
               enabled: hoverEnabled,
@@ -916,7 +918,8 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
                                   badgeLabel: showsCodexBadgeOnLeft
                                       ? null
                                       : widget.badgeLabel,
-                                  badgeUsesModelColor: widget.badgeUsesModelColor,
+                                  badgeUsesModelColor:
+                                      widget.badgeUsesModelColor,
                                   mediaCount: widget.post.mediaCount,
                                 ),
                               ),
@@ -932,7 +935,11 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
                               child: _fitOverlay(
                                 Size(
                                   usesTouchActionMenu
-                                      ? max(0.0, actionSize.width - 52)
+                                      ? max(
+                                          0.0,
+                                          actionSize.width -
+                                              (hasDownloadShortcut ? 104 : 52),
+                                        )
                                       : actionSize.width,
                                   actionSize.height,
                                 ),
@@ -942,7 +949,10 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
                                       ? widget.badgeLabel
                                       : null,
                                   ratingLabel: showsRatingBadge
-                                      ? _getRatingLabel(context, widget.post.rating)
+                                      ? _getRatingLabel(
+                                          context,
+                                          widget.post.rating,
+                                        )
                                       : null,
                                   ratingColor: showsRatingBadge
                                       ? _getRatingColor(widget.post.rating)
@@ -976,8 +986,17 @@ class _DanbooruPostCardState extends ConsumerState<DanbooruPostCard> {
                               : null,
                           child: CardActionButtons(
                             availableSize: actionSize,
-                            key: const ValueKey('online-gallery-card-action-buttons'),
+                            key: const ValueKey(
+                              'online-gallery-card-action-buttons',
+                            ),
                             visible: _isHovering || _isFocused,
+                            showPointerMenu: true,
+                            pointerExtent: 40,
+                            menuKey: const ValueKey('online-gallery-card-more'),
+                            touchShortcuts: hasDownloadShortcut
+                                ? const {ImageCardActionId.export}
+                                : const {},
+                            touchDirection: Axis.horizontal,
                             direction: isLandscapeCard
                                 ? Axis.horizontal
                                 : Axis.vertical,

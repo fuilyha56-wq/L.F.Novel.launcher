@@ -12,6 +12,7 @@ import 'package:lfn_launcher/presentation/providers/generation/generation_settin
     show
         protectPromptSegmentsOnTranslateSettingsProvider,
         zhToEnLocalTranslationSettingsProvider;
+import 'package:lfn_launcher/presentation/providers/prompt_inline_translation_settings.dart';
 import 'package:lfn_launcher/presentation/screens/generation/widgets/prompt_input_controller.dart';
 import 'package:lfn_launcher/presentation/screens/generation/widgets/prompt_input_models.dart';
 import 'package:lfn_launcher/presentation/screens/generation/widgets/prompt_input_toolbar.dart';
@@ -107,9 +108,44 @@ void main() {
     expect(storage.getProtectPromptSegmentsOnTranslate(), isFalse);
     expect(container.read(localProvider), isFalse);
     expect(container.read(protectProvider), isFalse);
+    expect(container.read(promptInlineTranslationSettingsProvider), isFalse);
+    expect(settings.containsKey(StorageKeys.promptInlineTranslation), isFalse);
     expect(settings.containsKey(localKey), isFalse);
     expect(settings.containsKey(protectKey), isFalse);
   });
+
+  testWidgets(
+    'inline translations are independent of completion and zh-to-en',
+    (tester) async {
+      const key = StorageKeys.promptInlineTranslation;
+      final provider = promptInlineTranslationSettingsProvider;
+      await settings.put(StorageKeys.autocompleteShowTranslations, false);
+      final l10n = await pumpToolbar(tester);
+
+      await toggleSetting(
+        tester,
+        l10n.prompt_inlineTranslation,
+        checked: false,
+      );
+      expect(container.read(provider), isTrue);
+      expect(settings.get(key), isTrue);
+      expect(
+        container.read(autocompleteSettingsProvider).showTranslations,
+        isFalse,
+      );
+      expect(container.read(localProvider), isFalse);
+
+      final restored = ProviderContainer();
+      addTearDown(restored.dispose);
+      expect(restored.read(provider), isTrue);
+
+      await toggleSetting(tester, l10n.prompt_inlineTranslation, checked: true);
+      expect(container.read(provider), isFalse);
+      expect(settings.get(key), isFalse);
+      expect(settings.get(StorageKeys.autocompleteShowTranslations), isFalse);
+      expect(settings.containsKey(localKey), isFalse);
+    },
+  );
 
   testWidgets('settings menu persists the translation switches independently', (
     tester,

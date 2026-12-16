@@ -13,6 +13,7 @@ class MainActivity : FlutterActivity() {
     private var assetCopyChannel: AndroidAssetCopyChannel? = null
     private var fileExportChannel: AndroidFileExportChannel? = null
     private var generationServiceChannel: MethodChannel? = null
+    private val generationOwner = Any()
     private var imageShareChannel: AndroidImageShareChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -44,8 +45,13 @@ class MainActivity : FlutterActivity() {
                     when (call.method) {
                         "start" -> {
                             serviceIntent.action = GenerationForegroundService.ACTION_START
-                            populateForegroundExtras(serviceIntent, call)
+                            val enhanced = call.argument<Boolean>(GenerationForegroundService.EXTRA_ENHANCED) == true
+                            if (enhanced) {
+                                serviceIntent.putExtra(GenerationForegroundService.EXTRA_ENHANCED, true)
+                                populateForegroundExtras(serviceIntent, call)
+                            }
                             dispatchForegroundService(serviceIntent)
+                            enhancedGenerationOwner = if (enhanced) generationOwner else null
                             result.success(null)
                         }
                         "update" -> {
@@ -61,6 +67,7 @@ class MainActivity : FlutterActivity() {
                         "stop" -> {
                             // stopService goes straight to onDestroy, not onStartCommand.
                             stopService(serviceIntent)
+                            enhancedGenerationOwner = null
                             result.success(null)
                         }
                         else -> result.notImplemented()
@@ -131,9 +138,9 @@ class MainActivity : FlutterActivity() {
         fileExportChannel?.dispose()
         fileExportChannel = null
         generationServiceChannel?.setMethodCallHandler(null)
-        if (generationServiceChannel != null && shouldDestroyEngineWithHost()) {
-            // No Dart owners survive destruction of this engine. A cached
-            // engine, in contrast, can outlive this Activity and its channels.
+        if (enhancedGenerationOwner === generationOwner && shouldDestroyEngineWithHost()) {
+            // The original mode is stopped by its owners, not by this Activity.
+            enhancedGenerationOwner = null
             runCatching {
                 stopService(Intent(this, GenerationForegroundService::class.java))
             }.onFailure { android.util.Log.w("GenerationFgService", "Failed to stop service", it) }
@@ -169,6 +176,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private companion object {
+        // Only keep an identity token, never an Activity reference. A later
+        // start supersedes any previous host's right to stop on destruction.
+        var enhancedGenerationOwner: Any? = null
         const val MEDIA_CHANNEL = "com.lfn.launcher/media_store"
         const val GENERATION_SERVICE_CHANNEL =
             "com.lfn.launcher/generation_service"

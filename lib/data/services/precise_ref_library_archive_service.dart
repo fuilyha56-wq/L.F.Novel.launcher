@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:archive/archive_io.dart';
+import 'package:archive/archive_io.dart' show ZipFileEncoder;
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -11,9 +11,9 @@ import '../../core/enums/precise_ref_type.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/file_system_error_summary.dart';
 import '../../core/utils/isolate_pool.dart';
-import '../../core/utils/zip_archive_entry.dart';
 import '../models/precise_ref/precise_ref_library_entry.dart';
 import '../models/precise_ref/precise_ref_type_codec.dart';
+import 'image_zip_archive.dart';
 import 'precise_ref_library_storage_service.dart';
 
 class PreciseRefLibraryArchiveService {
@@ -23,12 +23,13 @@ class PreciseRefLibraryArchiveService {
   }) : _stagingRootPath = stagingRootPath;
 
   static const extension = 'naipreciseref';
+  static const importExtensions = [extension, 'zip'];
   static const _format = 'nai-precise-reference-library';
   static const _version = 1;
   static const _manifestPath = 'manifest.json';
-  static const _maxEntries = 10000;
+  static const _maxEntries = ImageZipArchive.maxImages;
   static const _maxManifestBytes = 2 * 1024 * 1024;
-  static const _maxImageBytes = 128 * 1024 * 1024;
+  static const _maxImageBytes = ImageZipArchive.maxImageBytes;
 
   final PreciseRefLibraryStorageService _storage;
   final String? _stagingRootPath;
@@ -197,85 +198,48 @@ class PreciseRefLibraryArchiveService {
   // 按路径在后台读取并落盘暂存，只回传清单与路径，整档字节不跨 isolate 复制
   static Future<List<_StagedResource>> _stageVerifiedResources(
     _ArchiveStagingRequest request,
+  ) => ImageZipArchive.read(request.archivePath, (files) async {
+    final directory = files.remove('images/');
+    if (directory != null && directory.size != 0) {
+      throw const FormatException('Invalid precise reference directory');
+    }
+    final records = await _manifestRecords(files.remove(_manifestPath));
+    if (files.length != records.length) {
+      throw const FormatException('Unexpected precise reference resources');
+    }
+    final staged = <_StagedResource>[];
+    for (final record in records) {
+      final file = files.remove(record.resource);
+      if (file == null ||
+          !_isSafeResource(record.resource) ||
+          file.size != record.length) {
+        throw const FormatException('Invalid precise reference resource');
+      }
+      final target = File(
+        p.join(request.stagingPath, '${staged.length}.resource'),
+      );
+      final header = await file.stage(target);
+      PreciseRefLibraryStorageService.detectImageExtension(header);
+      final digest = await sha256.bind(target.openRead()).first;
+      if (digest.toString() != record.sha256) {
+        throw const FormatException('Precise reference checksum mismatch');
+      }
+      staged.add(_StagedResource(record: record, path: target.path));
+    }
+    return staged;
+  });
+
+  static Future<List<_ArchiveRecord>> _manifestRecords(
+    ImageZipEntry? manifestFile,
   ) async {
-    final input = InputFileStream(request.archivePath);
-    try {
-      final archive = ZipDecoder().decodeBuffer(input);
-      final fileCount = _countSafeFiles(archive);
-      final records = _manifestRecords(archive);
-      final resources = <String>{};
-      final byName = {for (final file in archive.files) file.name: file};
-      final staged = <_StagedResource>[];
-      for (final record in records) {
-        if (!resources.add(record.resource) ||
-            !_isSafeResource(record.resource)) {
-          throw FormatException(
-            'Invalid precise reference resource: ${record.resource}',
-          );
-        }
-        final file = byName[record.resource];
-        if (file == null ||
-            file.size != record.length ||
-            file.size <= 0 ||
-            file.size > _maxImageBytes) {
-          throw FormatException(
-            'Invalid precise reference resource length: ${record.resource}',
-          );
-        }
-        final bytes = _bytes(file);
-        PreciseRefLibraryStorageService.detectImageExtension(bytes);
-        if (sha256.convert(bytes).toString() != record.sha256) {
-          throw FormatException(
-            'Precise reference checksum mismatch: ${record.resource}',
-          );
-        }
-        final path = p.join(request.stagingPath, '${staged.length}.resource');
-        await File(path).writeAsBytes(bytes);
-        staged.add(_StagedResource(record: record, path: path));
-        file.clear();
-      }
-      if (fileCount != resources.length + 1) {
-        throw const FormatException(
-          'Unexpected files in precise reference archive',
-        );
-      }
-      return staged;
-    } finally {
-      await input.close();
-    }
-  }
-
-  static int _countSafeFiles(Archive archive) {
-    if (archive.files.isEmpty) {
-      throw const FormatException('Invalid precise reference archive size');
-    }
-    final names = <String>{};
-    for (final file in archive.files) {
-      if (file.isSymbolicLink || !_isSafePath(file.name)) {
-        throw FormatException(
-          'Unsafe precise reference archive path: ${file.name}',
-        );
-      }
-      if (isZipDirectoryEntry(file)) continue;
-      if (!names.add(file.name.toLowerCase())) {
-        throw FormatException(
-          'Duplicate precise reference archive path: ${file.name}',
-        );
-      }
-      // 目录项不占额度，上限只约束清单加资源文件
-      if (names.length > _maxEntries + 1) {
-        throw const FormatException('Invalid precise reference archive size');
-      }
-    }
-    return names.length;
-  }
-
-  static List<_ArchiveRecord> _manifestRecords(Archive archive) {
-    final manifestFile = archive.findFile(_manifestPath);
     if (manifestFile == null || manifestFile.size > _maxManifestBytes) {
       throw const FormatException('Invalid precise reference manifest');
     }
-    final decoded = jsonDecode(utf8.decode(_bytes(manifestFile)));
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in manifestFile.verifiedChunks()) {
+      bytes.add(chunk);
+    }
+    final decoded = jsonDecode(utf8.decode(bytes.takeBytes()));
     if (decoded is! Map<String, dynamic> ||
         decoded['format'] != _format ||
         decoded['version'] != _version ||
@@ -289,35 +253,10 @@ class PreciseRefLibraryArchiveService {
     return rawEntries.map(_ArchiveRecord.parse).toList();
   }
 
-  static Uint8List _bytes(ArchiveFile file) {
-    final content = file.content;
-    if (content is Uint8List) return content;
-    if (content is List<int>) return Uint8List.fromList(content);
-    throw FormatException('Invalid archive content: ${file.name}');
-  }
-
-  static bool _isSafePath(String value) {
-    if (value.isEmpty || value.contains('\u0000') || value.contains('\\')) {
-      return false;
-    }
-    if (value.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(value)) {
-      return false;
-    }
-    final normalized = zipEntryNameMarksDirectory(value)
-        ? value.substring(0, value.length - 1)
-        : value;
-    return normalized.isNotEmpty &&
-        normalized
-            .split('/')
-            .every((part) => part.isNotEmpty && part != '.' && part != '..');
-  }
-
-  static bool _isSafeResource(String value) =>
-      _isSafePath(value) &&
-      RegExp(
-        r'^images/[0-9a-f-]+\.(png|jpe?g|webp|gif|bmp)$',
-        caseSensitive: false,
-      ).hasMatch(value);
+  static bool _isSafeResource(String value) => RegExp(
+    r'^images/[0-9a-f-]+\.(png|jpe?g|webp|gif|bmp)$',
+    caseSensitive: false,
+  ).hasMatch(value);
 }
 
 class _ArchiveStagingRequest {

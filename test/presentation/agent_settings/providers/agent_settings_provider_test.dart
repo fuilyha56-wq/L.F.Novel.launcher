@@ -252,12 +252,16 @@ void main() {
     await _waitUntilInitialized(container);
 
     final notifier = container.read(agentSettingsProvider.notifier);
+    await notifier.setShowThinkingContent(false);
+    await notifier.setCollapseStatusBar(true);
     await notifier.setReadingTextScale(1.3);
     await notifier.setChatDensity(AgentChatDensity.compact);
 
     final persisted = AgentSettings.decode(
       storage.values[StorageKeys.agentSettingsJson]! as String,
     );
+    expect(persisted.chat.showThinkingContent, isFalse);
+    expect(persisted.chat.collapseStatusBar, isTrue);
     expect(persisted.chat.readingTextScale, 1.3);
     expect(persisted.chat.density, AgentChatDensity.compact);
     await expectLater(notifier.setReadingTextScale(1.1), throwsFormatException);

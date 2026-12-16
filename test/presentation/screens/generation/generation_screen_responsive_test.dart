@@ -648,6 +648,11 @@ void main() {
         matching: find.byType(EditableText, skipOffstage: false),
       );
       expect(promptInput, findsOneWidget);
+      expect(
+        tester.widget<EditableText>(promptInput).focusNode.hasFocus,
+        isFalse,
+      );
+      expect(tester.testTextInput.isVisible, isFalse);
       await tester.ensureVisible(promptInput);
       await tester.pump();
       await tester.tap(promptInput);

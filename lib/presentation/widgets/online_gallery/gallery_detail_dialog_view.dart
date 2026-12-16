@@ -3,7 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/online_gallery/gallery_source.dart';
+import '../common/image_card_action_dispatch.dart';
+import '../common/menu_action_label.dart';
 import '../../adaptive/window_size_class.dart';
 import '../shortcuts/fallback_focus_home.dart';
 import 'gallery_detail_action_rail.dart';
@@ -17,12 +20,14 @@ class GalleryDetailDialogView extends StatelessWidget {
   const GalleryDetailDialogView({
     super.key,
     required this.controller,
+    required this.imageMenuKey,
     required this.viewModel,
     required this.actions,
     this.embedded = false,
   });
 
   final GalleryDetailController controller;
+  final GlobalKey<PopupMenuButtonState<Object>> imageMenuKey;
   final GalleryDetailViewModel viewModel;
   final GalleryDetailActions actions;
   final bool embedded;
@@ -86,6 +91,7 @@ class GalleryDetailDialogView extends StatelessWidget {
                             child: Column(
                               children: [
                                 _GalleryDetailHeader(
+                                  imageMenuKey: imageMenuKey,
                                   viewModel: viewModel,
                                   actions: actions,
                                 ),
@@ -96,16 +102,19 @@ class GalleryDetailDialogView extends StatelessWidget {
                                 Expanded(
                                   child: LayoutBuilder(
                                     builder: (context, constraints) {
-                                      final mediaViewer =
-                                          GalleryDetailMediaViewer(
-                                            controller: controller,
+                                      final mediaViewer = GestureDetector(
+                                        onLongPress: _showImageMenu,
+                                        onSecondaryTap: _showImageMenu,
+                                        child: GalleryDetailMediaViewer(
+                                          controller: controller,
+                                          viewModel: viewModel,
+                                          actions: actions,
+                                          actionRail: GalleryDetailActionRail(
                                             viewModel: viewModel,
                                             actions: actions,
-                                            actionRail: GalleryDetailActionRail(
-                                              viewModel: viewModel,
-                                              actions: actions,
-                                            ),
-                                          );
+                                          ),
+                                        ),
+                                      );
                                       final infoPanel = GalleryDetailInfoPanel(
                                         viewModel: viewModel,
                                         actions: actions,
@@ -185,6 +194,8 @@ class GalleryDetailDialogView extends StatelessWidget {
     );
   }
 
+  void _showImageMenu() => imageMenuKey.currentState?.showButtonMenu();
+
   void _handleKeyEvent(BuildContext context, KeyEvent event) {
     if (event is! KeyDownEvent) return;
     if (event.logicalKey == LogicalKeyboardKey.escape) {
@@ -220,7 +231,13 @@ class _GalleryDetailSurface extends StatelessWidget {
 }
 
 class _GalleryDetailHeader extends StatelessWidget {
-  const _GalleryDetailHeader({required this.viewModel, required this.actions});
+  const _GalleryDetailHeader({
+    required this.viewModel,
+    required this.actions,
+    required this.imageMenuKey,
+  });
+
+  final GlobalKey<PopupMenuButtonState<Object>> imageMenuKey;
 
   final GalleryDetailViewModel viewModel;
   final GalleryDetailActions actions;
@@ -268,7 +285,8 @@ class _GalleryDetailHeader extends StatelessWidget {
       ],
     );
     final media = viewModel.currentMedia;
-    final outputs = media != null &&
+    final outputs =
+        media != null &&
             media.mediaType == 'image' &&
             media.downloadUrl.isNotEmpty &&
             galleryMediaHasOriginal(media) &&
@@ -277,7 +295,35 @@ class _GalleryDetailHeader extends StatelessWidget {
         : null;
     final headerActions = [
       _favoriteButton(context),
-      if (outputs != null && !outputs.isEmpty) outputs.button(context),
+      if (outputs?.isEmpty == false || actions.libraryActions.isNotEmpty)
+        KeyedSubtree(
+          key: ValueKey(
+            outputs == null ? 'gallery-detail-image-menu' : 'image-output-menu',
+          ),
+          child: PopupMenuButton<Object>(
+            key: imageMenuKey,
+            tooltip: context.l10n.common_moreActions,
+            icon: const Icon(Icons.more_vert),
+            itemBuilder: (context) => [
+              ...?outputs?.entries<Object>(context),
+              if (outputs?.isEmpty == false &&
+                  actions.libraryActions.isNotEmpty)
+                const PopupMenuDivider(),
+              for (final action in actions.libraryActions)
+                PopupMenuItem<Object>(
+                  key: ValueKey(action.id),
+                  enabled: action.canInvoke,
+                  onTap: prepareImageCardDispatch(context, action),
+                  child: MenuActionLabel(
+                    leading: Icon(action.icon),
+                    label: action.menuLabel,
+                    enabled: action.canInvoke,
+                    iconSize: 24,
+                  ),
+                ),
+            ],
+          ),
+        ),
       IconButton(
         onPressed: viewModel.hasSourceUrl ? actions.openSource : null,
         icon: const Icon(Icons.open_in_new),

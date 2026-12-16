@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/app.dart';
 import 'package:lfn_launcher/core/cache/local_gallery_thumbnail_provider.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/services/android_foreground_task_service.dart';
 import 'package:lfn_launcher/core/storage/replication_queue_blob_store_provider.dart';
 import 'package:lfn_launcher/data/models/queue/failure_handling_strategy.dart';
 import 'package:lfn_launcher/data/models/queue/replication_task.dart';
@@ -78,16 +80,40 @@ final class _IdleSubscription extends SubscriptionNotifier {
 void main() {
   late List<String> calls;
   late ProviderContainer container;
+  var activeQueueListeners = 0;
+
+  setUp(() {
+    final previous = PlatformCapabilities.debugOverride;
+    addTearDown(() => PlatformCapabilities.debugOverride = previous);
+    PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+      TargetPlatform.windows,
+    );
+  });
 
   Future<void> pumpWithQueue(
     WidgetTester tester,
-    QueueExecutionStatus status,
-  ) async {
+    QueueExecutionStatus status, {
+    bool Function()? androidEnhanced,
+  }) async {
+    if (androidEnhanced != null) {
+      PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+        TargetPlatform.android,
+      );
+    }
     calls = [];
+    activeQueueListeners = 0;
     container = await pumpAppBootstrapEffects(
       tester,
-      queue: () => _ScriptedQueue(status, calls),
+      queue: () => _ScriptedQueue(
+        status,
+        calls,
+        onListenerCountChanged: (delta) => activeQueueListeners += delta,
+      ),
       overrides: [
+        if (androidEnhanced != null)
+          androidEnhancedKeepAliveProvider.overrideWithBuild(
+            (_, _) => androidEnhanced(),
+          ),
         subscriptionNotifierProvider.overrideWith(_IdleSubscription.new),
       ],
     );
@@ -110,6 +136,66 @@ void main() {
 
   QueueExecutionStatus queueStatus() =>
       container.read(queueExecutionNotifierProvider).status;
+
+  testWidgets('Android keeps the pause owner when enhanced mode changes', (
+    tester,
+  ) async {
+    var enhanced = false;
+    await pumpWithQueue(
+      tester,
+      QueueExecutionStatus.ready,
+      androidEnhanced: () => enhanced,
+    );
+    await enter(tester, const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ]);
+    expect(calls, ['pause']);
+    expect(activeQueueListeners, 0);
+
+    enhanced = true;
+    container.invalidate(androidEnhancedKeepAliveProvider);
+    await enter(tester, const [
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+    ]);
+    expect(calls, ['pause']);
+    await enter(tester, const [AppLifecycleState.resumed]);
+    expect(calls, ['pause', 'resume']);
+
+    calls.clear();
+    await enter(tester, const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ]);
+    expect(activeQueueListeners, 1);
+    enhanced = false;
+    container.invalidate(androidEnhancedKeepAliveProvider);
+    await enter(tester, const [AppLifecycleState.inactive]);
+    expect(calls, ['pause', 'resume']);
+    expect(activeQueueListeners, 0);
+    await enter(tester, const [AppLifecycleState.resumed]);
+    expect(calls, ['pause', 'resume']);
+  });
+
+  testWidgets('default Android leaves a user-paused queue paused', (
+    tester,
+  ) async {
+    await pumpWithQueue(
+      tester,
+      QueueExecutionStatus.paused,
+      androidEnhanced: () => false,
+    );
+    await enter(tester, const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+    expect(calls, isEmpty);
+    expect(queueStatus(), QueueExecutionStatus.paused);
+  });
 
   testWidgets('a queue paused for the background resumes as soon as the '
       'window is visible again, before it regains focus', (tester) async {

@@ -160,6 +160,11 @@ class VibeLibraryStorageService {
 
   Future<VibeLibraryEntry> saveEntry(VibeLibraryEntry entry) =>
       _writer.save(entry);
+  Future<VibeLibraryEntry?> replaceRawImage(
+    String id,
+    Uint8List bytes, {
+    void Function()? ensureCurrent,
+  }) => _writer.replaceRawImage(id, bytes, ensureCurrent: ensureCurrent);
   Future<VibeLibraryEntry?> saveEntryParams(
     String id, {
     required double strength,

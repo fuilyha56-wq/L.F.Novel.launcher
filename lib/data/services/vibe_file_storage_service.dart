@@ -56,6 +56,22 @@ class VibeFileStorageService {
     defaultModel: defaultModel,
   );
 
+  Future<void> overwriteVibeFileWithRawImage(
+    String filePath,
+    VibeReference vibe, {
+    required String displayName,
+    required DateTime createdAt,
+    required Future<void> Function() commit,
+    void Function()? ensureCurrent,
+  }) => _repository.overwriteVibeFileWithRawImage(
+    filePath,
+    vibe,
+    displayName: displayName,
+    createdAt: createdAt,
+    commit: commit,
+    ensureCurrent: ensureCurrent,
+  );
+
   Future<String> saveBundleToFile(
     List<VibeReference> vibes, {
     String? bundleName,

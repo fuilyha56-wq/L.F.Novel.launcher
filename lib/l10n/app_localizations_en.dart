@@ -18,12 +18,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnAuthOrigin => 'LFN site';
 
   @override
-  String get lfnAuthLoad => 'Get sign-in options';
-
-  @override
-  String get lfnAuthRefresh => 'Refresh sign-in options';
-
-  @override
   String get lfnAuthPassword => 'Account';
 
   @override
@@ -165,9 +159,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Replace your edits with the default preset? You can undo this.';
 
   @override
-  String get lfnPayTitle => 'Confirm generation';
-
-  @override
   String get lfnPayBalance => 'Balance';
 
   @override
@@ -178,9 +169,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lfnPayPersonalDebit => 'Personal';
-
-  @override
-  String get lfnPaySteps => 'steps';
 
   @override
   String get lfnPayPersonal => 'Personal balance';
@@ -210,7 +198,79 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnPaySaveFailed => 'Save failed. Use Save As.';
 
   @override
-  String get lfnGallerySource => 'LFN Gallery (Love for NAI)';
+  String get lfnDiscoverySearchHint => 'Search titles, creators or tags';
+
+  @override
+  String get lfnDiscoveryTags => 'Comma-separated tags';
+
+  @override
+  String get lfnDiscoveryCategory => 'Metadata';
+
+  @override
+  String get lfnDiscoverySort => 'Sort';
+
+  @override
+  String get lfnDiscoveryAllImages => 'All images';
+
+  @override
+  String get lfnDiscoveryNoData => 'No original data';
+
+  @override
+  String get lfnDiscoveryRandom => 'Random';
+
+  @override
+  String get lfnDiscoveryNewest => 'Newest';
+
+  @override
+  String get lfnDiscoveryLikes => 'Most likes';
+
+  @override
+  String get lfnDiscoveryDownloads => 'Most downloads';
+
+  @override
+  String get lfnDiscoveryUses => 'Most imports';
+
+  @override
+  String get settings_androidEnhancedKeepAlive => 'Enhanced background mode';
+
+  @override
+  String get settings_androidEnhancedKeepAliveDesc =>
+      'Keep batches, tools and upscaling active in the background.';
+
+  @override
+  String get agentChat_showThinkingContent => 'Show thinking';
+
+  @override
+  String get agentChat_collapseStatusBar => 'Collapse status bar';
+
+  @override
+  String onlineGallery_loadedCount(int count) {
+    return '$count loaded';
+  }
+
+  @override
+  String get lfnGallerySource => 'Love for nai';
+
+  @override
+  String get characterAssetsSource => 'Character Assets';
+
+  @override
+  String get characterAssetsGame => 'Game';
+
+  @override
+  String get characterAssetsCategory => 'Category';
+
+  @override
+  String get characterAssetsSearchHint => 'Search characters or games';
+
+  @override
+  String get galleryAddToPreciseLibrary => 'Add to Precise Reference Library';
+
+  @override
+  String get galleryAddToVibeLibrary => 'Add to Vibe Library';
+
+  @override
+  String get importDataPackage => 'Import data package';
 
   @override
   String get lfnGalleryGuest => 'LFN guest · Sign in';
@@ -1247,10 +1307,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auth_loginFailed => 'Login failed';
-
-  @override
-  String get auth_loginTip =>
-      'LFN and NovelAI use separate accounts and balances.\nSkip sign-in to use the local gallery.';
 
   @override
   String get auth_emailRequired => 'Please enter email';
@@ -3072,6 +3128,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Replace <library name> with its content when copying or cutting';
 
   @override
+  String get prompt_inlineTranslation => 'Inline translations';
+
+  @override
+  String get prompt_inlineTranslationSubtitle =>
+      'Show Chinese below English tags without changing the prompt';
+
+  @override
   String get prompt_zhToEnLocalTranslation =>
       'Local Chinese-to-English Tag Lookup';
 
@@ -3621,7 +3684,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get img2img_disabled => 'Disabled';
 
   @override
-  String get img2img_novelAiCloudUpscale => 'NovelAI cloud upscale (fixed 2x)';
+  String get img2img_novelAiCloudUpscale => 'NovelAI cloud upscale';
+
+  @override
+  String get img2img_novelAiUpscaleFourHint =>
+      '4× runs two 2× passes, billed separately. Completed passes may still be charged if you cancel or a later pass fails.';
+
+  @override
+  String get img2img_novelAiUpscaleLimit =>
+      'Image too large. Input limit: 3,145,728 pixels for 2× or 786,432 pixels for 4×.';
+
+  @override
+  String img2img_novelAiUpscalePass(int current, int total) {
+    return 'Upscaling (pass $current/$total)';
+  }
+
+  @override
+  String get img2img_novelAiUpscaleOfficialOnly =>
+      'Cloud upscaling requires a NovelAI account.';
 
   @override
   String get img2img_comfyuiEnableHint =>

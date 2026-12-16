@@ -276,6 +276,8 @@ class _LocalGalleryShell extends ConsumerWidget {
       showPageTitle: true,
       searchFocusNode: controller.searchFocusNode,
       onRefresh: controller.refreshGallery,
+      onImportDataPackage: controller.importDataPackage,
+      isImportingPackage: controller.isImportingPackage,
       onEnterSelectionMode: () =>
           ref.read(localGallerySelectionNotifierProvider.notifier).enter(),
       canUndo: bulk.canUndo,
