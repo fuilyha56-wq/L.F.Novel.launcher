@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
-import 'package:nai_launcher/data/services/lfn/models/lfn_models.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/generation_settings_service.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_params_notifier.dart';
-import 'package:nai_launcher/presentation/providers/lfn_models.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/lfn/models/lfn_models.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/generation_settings_service.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_params_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/lfn_models.dart';
 
 import '../tiled/tile_fixtures.dart' show TestSession, code;
 

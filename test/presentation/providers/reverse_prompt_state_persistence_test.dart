@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/local_onnx_tagger_labels.dart';
-import 'package:nai_launcher/presentation/providers/reverse_prompt_provider.dart';
+import 'package:lfn_launcher/data/services/local_onnx_tagger_labels.dart';
+import 'package:lfn_launcher/presentation/providers/reverse_prompt_provider.dart';
 
 void main() {
   group('ReversePromptState tagger categories persistence', () {

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/online_gallery/ai_tag_generation_info.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/online_gallery/ai_tag_generation_info_section.dart';
+import 'package:lfn_launcher/data/models/online_gallery/ai_tag_generation_info.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/ai_tag_generation_info_section.dart';
 
 void main() {
   test('NAI badge includes version without changing the raw model value', () {

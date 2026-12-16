@@ -4,24 +4,24 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/storage/queue_state_storage.dart';
-import 'package:nai_launcher/core/storage/replication_queue_storage.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart'
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/queue_state_storage.dart';
+import 'package:lfn_launcher/core/storage/replication_queue_storage.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart'
     show ImageParams;
-import 'package:nai_launcher/data/models/queue/failure_handling_strategy.dart';
-import 'package:nai_launcher/data/models/queue/replication_task.dart';
-import 'package:nai_launcher/data/models/queue/replication_task_status.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
-import 'package:nai_launcher/presentation/providers/notification_settings_provider.dart';
-import 'package:nai_launcher/presentation/providers/queue_execution_provider.dart';
-import 'package:nai_launcher/presentation/providers/replication_queue_provider.dart';
-import 'package:nai_launcher/presentation/providers/share_image_settings_provider.dart';
+import 'package:lfn_launcher/data/models/queue/failure_handling_strategy.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task_status.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/presentation/providers/character_prompt_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/notification_settings_provider.dart';
+import 'package:lfn_launcher/presentation/providers/queue_execution_provider.dart';
+import 'package:lfn_launcher/presentation/providers/replication_queue_provider.dart';
+import 'package:lfn_launcher/presentation/providers/share_image_settings_provider.dart';
 
 // 队列执行引擎测试共用：受控生成、可插闸门的队列存储与 fakeAsync 驱动
 

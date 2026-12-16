@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/core/utils/drag_export_file_store.dart';
-import 'package:nai_launcher/presentation/widgets/common/card_drag_item.dart';
-import 'package:nai_launcher/presentation/widgets/common/card_drag_resource.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/utils/drag_export_file_store.dart';
+import 'package:lfn_launcher/presentation/widgets/common/card_drag_item.dart';
+import 'package:lfn_launcher/presentation/widgets/common/card_drag_resource.dart';
 import 'package:path/path.dart' as p;
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 import 'package:super_native_extensions/raw_clipboard.dart' as raw;

@@ -6,10 +6,10 @@ import 'package:file/file.dart' as fs;
 import 'package:file/memory.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cache/cancellable_gallery_image_loader.dart';
-import 'package:nai_launcher/core/cache/gallery_image_request.dart';
-import 'package:nai_launcher/core/cache/online_gallery_prefetch_coordinator.dart';
-import 'package:nai_launcher/core/network/critical_network_activity.dart';
+import 'package:lfn_launcher/core/cache/cancellable_gallery_image_loader.dart';
+import 'package:lfn_launcher/core/cache/gallery_image_request.dart';
+import 'package:lfn_launcher/core/cache/online_gallery_prefetch_coordinator.dart';
+import 'package:lfn_launcher/core/network/critical_network_activity.dart';
 
 import '../../helpers/unreachable_loopback.dart';
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 /// 断言两次解析的结果字段一致；parseTime 每次都不同，不参与比较。
 void expectSameParseResult(

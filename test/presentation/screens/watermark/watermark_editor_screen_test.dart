@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -8,19 +9,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/derivatives/derivative_registry.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/watermark/watermark_render_service.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_editor_controls.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_editor_launcher.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_editor_screen.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_registry.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/watermark/watermark_render_service.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/derivatives/derivative_copy_saver.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_editor_controls.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_editor_launcher.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_editor_screen.dart';
 
 import '../../../helpers/adaptive_panel_expectations.dart';
 import '../../../helpers/derivative_copy_save_scenarios.dart';
 import '../../../helpers/labeled_rows_expectations.dart';
+import '../../../helpers/pending_derivative_copy_saver.dart';
+
+class _NewSession extends Fake implements LfnSession {
+  @override
+  bool get isCurrent => true;
+}
 
 void main() {
   late Directory directory;
@@ -603,6 +613,93 @@ void main() {
     });
     tearDownAll(() => preview.dispose());
 
+    testWidgets('marked preview stays local and stale saves never write', (
+      tester,
+    ) async {
+      final kind = DerivativeKind.watermark;
+      final saver = PendingDerivativeCopySaver(kind);
+      addTearDown(saver.releaseAll);
+      final source = UnifiedMetadataParser.embedTextChunkOnly(
+        _pngBytes(48, 32),
+        'LFN-Watermark',
+        'source-mark',
+      );
+      final pending = Completer<WatermarkRenderResult>();
+      WatermarkRenderRequest? request;
+      var sessionReads = 0;
+      var current = _NewSession();
+      await tester.binding.setSurfaceSize(const Size(1180, 760));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localStorageServiceProvider.overrideWithValue(storage),
+            derivativeCopySaverProvider(kind).overrideWithValue(saver.saver),
+            lfnSessionProvider.overrideWith((_) {
+              sessionReads++;
+              return current;
+            }),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: WatermarkEditorScreen(
+                sourceBytes: source,
+                sourceFileName: 'source.png',
+                defaultsOnly: false,
+                decodePreview: (_, {requireStatic = false}) async =>
+                    preview.clone(),
+                renderCopy: (value, {cancellationToken}) {
+                  request = value;
+                  return pending.future;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle(
+        const Duration(milliseconds: 20),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 5),
+      );
+      expect(sessionReads, 0);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WatermarkEditorScreen)),
+        listen: false,
+      );
+      try {
+        await tester.tap(find.text('Save copy'));
+        await tester.pump();
+        expect(request?.stripImage, isNotNull);
+        expect(sessionReads, 1);
+        current = _NewSession();
+        container.invalidate(lfnSessionProvider);
+        await expectLater(
+          Future<Uint8List>.sync(() => request!.stripImage!(source)),
+          throwsA(isA<LfnException>().having(
+            (error) => error.code,
+            'code',
+            'session_changed',
+          )),
+        );
+      } finally {
+        pending.complete(WatermarkRenderResult(
+          bytes: source,
+          fileName: 'source_watermarked.png',
+          width: 48,
+          height: 32,
+          metadataPreserved: false,
+        ));
+        await tester.pump();
+      }
+      expect(saver.writeRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     defineDerivativeCopySaveTests<WatermarkRenderResult>(
       kind: DerivativeKind.watermark,
       editorType: WatermarkEditorScreen,
@@ -613,7 +710,10 @@ void main() {
       galleryIndexFailedLabel: (l10n) => l10n.watermark_galleryRefreshFailed,
       systemGalleryFailedLabel: (l10n) =>
           l10n.watermark_systemGalleryExportFailed,
-      overrides: () => [localStorageServiceProvider.overrideWithValue(storage)],
+      overrides: () => [
+        localStorageServiceProvider.overrideWithValue(storage),
+        lfnSessionProvider.overrideWithValue(null),
+      ],
       renderResult: (bytes, fileName) => WatermarkRenderResult(
         bytes: bytes,
         fileName: fileName,

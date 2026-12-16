@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
 import 'package:flutter/foundation.dart';
-import 'package:nai_launcher/core/services/data_migration_service.dart';
-import 'package:nai_launcher/core/services/warmup/startup_stage.dart';
-import 'package:nai_launcher/presentation/providers/startup_initialization_provider.dart';
-import 'package:nai_launcher/presentation/providers/warmup_provider.dart';
+import 'package:lfn_launcher/core/services/data_migration_service.dart';
+import 'package:lfn_launcher/core/services/warmup/startup_stage.dart';
+import 'package:lfn_launcher/presentation/providers/startup_initialization_provider.dart';
+import 'package:lfn_launcher/presentation/providers/warmup_provider.dart';
 
 const _deadline = Duration(seconds: 30);
 const _timeoutKey = 'warmup_criticalServicesTimeout';

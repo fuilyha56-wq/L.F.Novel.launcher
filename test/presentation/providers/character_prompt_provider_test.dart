@@ -4,12 +4,12 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
-import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
-import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart';
+import 'package:lfn_launcher/data/repositories/character_prompt_repository.dart';
+import 'package:lfn_launcher/presentation/providers/character_prompt_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
 
 void main() {
   late Directory hiveTempDir;

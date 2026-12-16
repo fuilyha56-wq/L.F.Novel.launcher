@@ -238,7 +238,7 @@ class DanbooruTagsRefreshService {
             sendTimeout: const Duration(seconds: 10),
             headers: const {
               'Accept': 'application/json',
-              'User-Agent': 'NAI-Launcher/1.0',
+              'User-Agent': 'LFN-Launcher/1.0',
             },
           ),
         );

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/common/app_state_view.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/common/app_state_view.dart';
 
 void main() {
   testWidgets('empty state remains readable on a narrow scaled viewport', (

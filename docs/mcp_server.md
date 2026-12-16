@@ -15,20 +15,20 @@
 
 1. 打开“设置 → 集成 → MCP”，启用 MCP 服务器，确认状态为监听中。
 2. 在“接入令牌”处复制令牌，或直接复制对应客户端的配置片段。
-3. 按下面的片段配置客户端，重启客户端后确认工具列表出现 `nai-launcher`。
+3. 按下面的片段配置客户端，重启客户端后确认工具列表出现 `lfn-launcher`。
 
 客户端配置区最上方是推荐做法：复制那段提示词发给要接入的智能体，由它调用随包 CLI 取得配置并写入自己的配置文件。提示词不写客户端名（智能体自己知道宿主，名单由 `print-config` 不带参数时给出），也不含令牌——令牌由 CLI 在本机从发现文件读取，不会进入模型上下文。智能体无法执行命令时再用下列手工片段。
 
-下列片段与 CLI `nai_launcher_mcp print-config <client>` 的输出一致：`<token>` 替换为实际令牌，端口按实际配置替换。
+下列片段与 CLI `lfn_launcher_mcp print-config <client>` 的输出一致：`<token>` 替换为实际令牌，端口按实际配置替换。
 
 ```bash
 # Claude Code
-claude mcp add --transport http nai-launcher http://127.0.0.1:20624/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http lfn-launcher http://127.0.0.1:20624/mcp --header "Authorization: Bearer <token>"
 ```
 
 ```bash
 # Codex CLI：命令注册端点，令牌从环境变量读取
-codex mcp add nai-launcher --url http://127.0.0.1:20624/mcp --bearer-token-env-var NAI_LAUNCHER_MCP_TOKEN
+codex mcp add lfn-launcher --url http://127.0.0.1:20624/mcp --bearer-token-env-var NAI_LAUNCHER_MCP_TOKEN
 NAI_LAUNCHER_MCP_TOKEN=<token>
 ```
 
@@ -36,7 +36,7 @@ NAI_LAUNCHER_MCP_TOKEN=<token>
 // Cursor：~/.cursor/mcp.json
 {
   "mcpServers": {
-    "nai-launcher": {
+    "lfn-launcher": {
       "url": "http://127.0.0.1:20624/mcp",
       "headers": {
         "Authorization": "Bearer <token>"
@@ -51,8 +51,8 @@ NAI_LAUNCHER_MCP_TOKEN=<token>
 // timeout 单位为秒，取值大于应用内审批超时，避免用户还没点确认就先判超时
 {
   "mcpServers": {
-    "nai-launcher": {
-      "name": "NAI Launcher",
+    "lfn-launcher": {
+      "name": "LFN Launcher",
       "type": "streamableHttp",
       "baseUrl": "http://127.0.0.1:20624/mcp",
       "headers": {
@@ -70,7 +70,7 @@ NAI_LAUNCHER_MCP_TOKEN=<token>
 // 不要写 protocolVersion：默认 legacy 对应 2026 前修订，与启动器实现的 2025-11-25 一致
 {
   "mcpServers": {
-    "nai-launcher": {
+    "lfn-launcher": {
       "url": "http://127.0.0.1:20624/mcp",
       "auth": "bearer",
       "bearerToken": "<token>",
@@ -86,7 +86,7 @@ NAI_LAUNCHER_MCP_TOKEN=<token>
 // 走 Streamable HTTP（不支持旧 HTTP+SSE 与 httpUrl）；默认单次工具调用超时为 180 秒，这里设为 600 秒以覆盖应用内审批窗口
 {
   "mcpServers": {
-    "nai-launcher": {
+    "lfn-launcher": {
       "serverUrl": "http://127.0.0.1:20624/mcp",
       "headers": {
         "Authorization": "Bearer <token>"
@@ -102,8 +102,8 @@ NAI_LAUNCHER_MCP_TOKEN=<token>
 // command 填代理的绝对路径，设置页的复制按钮会填入本机实际路径
 {
   "mcpServers": {
-    "nai-launcher": {
-      "command": "C:\\Users\\<user>\\AppData\\Local\\Programs\\Aaalice NAI Launcher\\nai_launcher_mcp.exe"
+    "lfn-launcher": {
+      "command": "C:\\Users\\<user>\\AppData\\Local\\Programs\\Love for NAI\\lfn_launcher_mcp.exe"
     }
   }
 }
@@ -148,8 +148,8 @@ MCP 协议端点为 `http://127.0.0.1:<port>/mcp`，默认端口 `20624`（`McpS
 
 | 平台 | 路径 |
 | --- | --- |
-| Windows | `%APPDATA%/nai-launcher/mcp-server.json` |
-| macOS | `~/.nai-launcher/mcp-server.json` |
+| Windows | `%APPDATA%/lfn-launcher/mcp-server.json` |
+| macOS | `~/.lfn-launcher/mcp-server.json` |
 
 字段为 `schema_version`、`transport`、`endpoint`、`port`、`pid`、`started_at`、`token`、`protocol_versions`、`app_version`。`protocol_versions` 列出 `dart_mcp` 当前接受的全部版本（`2024-11-05` 至 `2025-11-25`）。
 
@@ -219,7 +219,7 @@ MCP 协议端点为 `http://127.0.0.1:<port>/mcp`，默认端口 `20624`（`McpS
 - Codex 桌面版的生成结果和 `display_images` 默认附带安全显示缓存文件，`display_markdown` 自动选取 `display_file_markdown`，可用 `include_display_file: false` 关闭。除终端链接客户端外的其它客户端默认只使用 HTTP 展示引用；两个明确格式字段仍可单独使用。客户端所需格式缺失时不把另一种格式冒充为可用的 `display_markdown`，而是保留原生图片与 `resource_ref` 并提示只重取展示引用。响应使用 `display_status: requires_client_rendering` 与 `image_content_count`，不以 `displayed_count` 暗示展示已完成。生成已经完成时，可选展示缓存写入或 URL 发布失败不丢弃已净化的原生图片，也不会重新生成。
 - Claude Desktop 可以直接呈现工具结果中的原生图片；HTTP Markdown 属于另一条展示路径，可能显示需要点击的占位块。仍保留图片 Markdown 与 `display_link_markdown` 作为兼容引用，不能把链接跳转成功当作正文已显示，也不能从客户端名称推断全部展示能力。
 - 终端里的 Claude Code（`claude-code`）画不出图片，其 `display_images` 默认同时准备两种展示引用，显式传入 `include_display_file: false` 或 `include_display_url: false` 仍然生效，`display_markdown` 改为可点击的 `display_link_markdown`，优先指向 HTTP 地址，缺失时指向显示缓存路径。已有 `saved_path` 时改为两条链接：先是不会过期的 `file://` 持久文件，再是临时 HTTP 预览。
-- 显示缓存只写入已准备好的传出图像字节，与 `ImageContent` 完全一致；使用内容哈希中性命名，重复请求复用文件，不暴露图库原路径。缓存位于系统临时目录的 `nai_launcher_mcp_display`，每个服务实例首次写入时清理超过 7 天的自有缓存；不写入项目工作区、不导入图库、不参与云备份。
+- 显示缓存只写入已准备好的传出图像字节，与 `ImageContent` 完全一致；使用内容哈希中性命名，重复请求复用文件，不暴露图库原路径。缓存位于系统临时目录的 `lfn_launcher_mcp_display`，每个服务实例首次写入时清理超过 7 天的自有缓存；不写入项目工作区、不导入图库、不参与云备份。
 - 开启“保护模式”及“复制/拖拽时移除全部元数据”时，外部生成、检查和展示返回净化后的原分辨率图片，移除 PNG 文本块、EXIF 与 NAI 隐写水印；同时省略这些图片响应中的种子与引用展示/来源提示。HTTP 展示和本地显示缓存复用同一净化结果，不修改图库原图，也不对 MCP 图片自动叠加复制/拖拽水印。该开关不影响 `saved_path`：它指向的图库原图保持原样，路径只供本机打开。
 - MCP 的 `save_generated_image` 和 `copy_generated_image_to_clipboard` 同样遵守上述元数据设置，在实际写文件/剪贴板之前完成净化，并在结果中报告 `metadata_stripped`。净化输出为 PNG，另存目标应使用 `.png`；格式不匹配、目标已存在或不在授权范围时仍拒绝，不静默改名或覆盖。净化失败不创建输出，也不回退原始字节。这是外部 MCP 的导出边界，不改变图库自动保存、内置聊天显式保存原图或 Krita 的既有流程；仅为展示图片时仍应优先用 `display_images`。
 - `save_path` 只支持 `operation: generate`，扩展名必须是 `.png`，一次提交产出多张时文件名必须含 `{index}`、`{seed}` 或 `{id}`（图片 ID）。准备阶段即校验作用域与目标不存在，审批卡显示该目标；提交后逐张返回 `saved_path`，写盘失败返回 `save_error`，图片照常返回，既不影响生成结果也不重新生成。Codex 与 Claude Code 桌面版的 `display_markdown` 优先指向该文件；`get_recent_images` 不回显它。
@@ -230,12 +230,12 @@ MCP 协议端点为 `http://127.0.0.1:<port>/mcp`，默认端口 `20624`（`McpS
 
 ## CLI 参考
 
-`nai_launcher_mcp` 随桌面端一起分发，用于把只会 stdio 的客户端接到 Streamable HTTP 端点：
+`lfn_launcher_mcp` 随桌面端一起分发，用于把只会 stdio 的客户端接到 Streamable HTTP 端点：
 
 | 平台 | 位置 |
 | --- | --- |
-| Windows | 与 `nai_launcher.exe` 同目录的 `nai_launcher_mcp.exe` |
-| macOS | `Aaalice NAI Launcher.app/Contents/MacOS/nai_launcher_mcp` |
+| Windows | 与 `lfn_launcher.exe` 同目录的 `lfn_launcher_mcp.exe` |
+| macOS | `Love for NAI.app/Contents/MacOS/lfn_launcher_mcp` |
 
 子命令（不带子命令时等同 `proxy`）：
 
@@ -256,7 +256,7 @@ MCP 协议端点为 `http://127.0.0.1:<port>/mcp`，默认端口 `20624`（`McpS
 | `3` | 发现文件存在但无法解析或 schema 版本不支持 |
 | `64` | 命令行用法错误 |
 
-构建用 `scripts/build_mcp_cli.ps1`。它走 `dart build cli` 再把产物拷到发布目录：应用的依赖图声明了 native build hooks，`dart compile exe` 会直接拒绝这类包。Windows 打包脚本会校验产物中存在 `nai_launcher_mcp.exe`，安装器在覆盖安装前也会结束残留的代理进程。
+构建用 `scripts/build_mcp_cli.ps1`。它走 `dart build cli` 再把产物拷到发布目录：应用的依赖图声明了 native build hooks，`dart compile exe` 会直接拒绝这类包。Windows 打包脚本会校验产物中存在 `lfn_launcher_mcp.exe`，安装器在覆盖安装前也会结束残留的代理进程。
 
 ## 设置页说明
 
@@ -277,9 +277,9 @@ MCP `2026-07-28` 修订移除了 `initialize` 握手和 `Mcp-Session-Id`，改�
 ## 验证方法
 
 1. 在设置中启用服务器，确认状态为监听中，并确认发现文件已生成。
-2. 运行 `nai_launcher_mcp status`，确认 `endpoint`、`pid` 与 `reachable: yes`；该命令只做 TCP 连接探测，不会发送令牌。
-3. 用 `claude mcp add --transport http ...` 注册后，在 Claude Code 中执行 `/mcp`，确认 `nai-launcher` 已连接且工具列表非空。
-4. 把 `initialize`、`notifications/initialized`、`tools/list` 三行 JSON-RPC 依次喂给 `nai_launcher_mcp`（默认即 `proxy`），确认 stdout 逐行返回对应响应。
+2. 运行 `lfn_launcher_mcp status`，确认 `endpoint`、`pid` 与 `reachable: yes`；该命令只做 TCP 连接探测，不会发送令牌。
+3. 用 `claude mcp add --transport http ...` 注册后，在 Claude Code 中执行 `/mcp`，确认 `lfn-launcher` 已连接且工具列表非空。
+4. 把 `initialize`、`notifications/initialized`、`tools/list` 三行 JSON-RPC 依次喂给 `lfn_launcher_mcp`（默认即 `proxy`），确认 stdout 逐行返回对应响应。
 5. 在设置中关闭服务器，确认发现文件消失、已连接客户端断开。
 6. 自动化回归位于 `test/core/mcp/` 与 `test/presentation/mcp/`，覆盖鉴权、Origin/Host 门禁、体积上限、会话生命周期、取消与断连中止、工具面排除项、审批超时与 CLI 退出码。
 
@@ -295,7 +295,7 @@ MCP `2026-07-28` 修订移除了 `initialize` 握手和 `Mcp-Session-Id`，改�
 | 鉴权、Origin 与令牌生成 | `lib/core/mcp/mcp_bearer_authenticator.dart`、`lib/core/mcp/mcp_origin_policy.dart`、`lib/core/mcp/mcp_token_generator.dart` |
 | 发现文件读写 | `lib/core/mcp/mcp_discovery_file.dart`、`lib/core/platform/launcher_discovery_directory.dart` |
 | 工具与结果转换 | `lib/core/mcp/mcp_tool_adapter.dart`、`lib/core/mcp/mcp_tool_executor.dart` |
-| CLI 与 stdio 代理 | `bin/nai_launcher_mcp.dart`、`lib/core/mcp/cli/`、`lib/core/mcp/mcp_cli_path.dart` |
+| CLI 与 stdio 代理 | `bin/lfn_launcher_mcp.dart`、`lib/core/mcp/cli/`、`lib/core/mcp/mcp_cli_path.dart` |
 | 外部工具面与排除项 | `lib/presentation/mcp/services/mcp_external_tool_registry_factory.dart` |
 | 执行链、权限与审计 | `lib/presentation/mcp/services/mcp_tool_call_pipeline.dart`、`lib/presentation/mcp/services/mcp_approval_coordinator.dart` |
 | 授权横幅 | `lib/presentation/mcp/widgets/mcp_approval_banner.dart` |

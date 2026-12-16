@@ -7,7 +7,9 @@ import 'package:archive/archive.dart' show Crc32;
 /// Synchronous writer for the render isolate. All IDAT chunks belong to one
 /// zlib stream. Neither the uncompressed canvas nor the PNG is held in memory.
 final class LocalPngWriter {
-  LocalPngWriter(File file, int width, this._height) {
+  /// [carrier] is a single inspected source payload, not a signature for the
+  /// new canvas. Stream it before IDAT without buffering the finished PNG.
+  LocalPngWriter(File file, int width, this._height, {Uint8List? carrier}) {
     if (width <= 0 ||
         _height <= 0 ||
         width > 0x7fffffff ||
@@ -26,6 +28,7 @@ final class LocalPngWriter {
         ..setUint8(8, 8)
         ..setUint8(9, 6);
       _chunk(const [73, 72, 68, 82], header.buffer.asUint8List());
+      if (carrier != null) _chunk(const [116, 69, 88, 116], carrier); // tEXt
       _stream = ZLibEncoder(level: 3).startChunkedConversion(
         _DataSink((bytes) {
           if (!_discardOutput) _chunk(const [73, 68, 65, 84], bytes);

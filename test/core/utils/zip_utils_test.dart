@@ -1,12 +1,14 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:nai_launcher/core/utils/zip_utils.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/core/utils/zip_utils.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../helpers/shared_compute_gate.dart';
 
@@ -136,6 +138,215 @@ void main() {
     );
   });
 
+  for (final inMemory in [false, true]) {
+    group(inMemory ? 'memory ZIP' : 'file ZIP', () {
+      Future<Archive> export(
+        List<String> paths, {
+        bool stripMetadata = false,
+        Future<Uint8List> Function(Uint8List)? stripImage,
+      }) async {
+        if (inMemory) {
+          final bytes = await ZipUtils.createZipBytesFromImages(
+            paths,
+            stripMetadata: stripMetadata,
+            stripImage: stripImage,
+          );
+          expect(bytes, isNotNull);
+          return ZipDecoder().decodeBytes(bytes!);
+        }
+        final output = File('${tempDirectory.path}/batch.zip');
+        final result = await ZipUtils.createZipFromImagesDetailed(
+          paths,
+          output.path,
+          stripMetadata: stripMetadata,
+          stripImage: stripImage,
+        );
+        expect(result.succeeded, isTrue, reason: result.error);
+        expect(result.exportedCount, paths.length);
+        expect(result.failures, isEmpty);
+        return ZipDecoder().decodeBytes(await output.readAsBytes());
+      }
+
+      test('raw bytes keep their carrier and never call stripImage', () async {
+        final original = _withProof(sourceBytes, 'raw-proof');
+        final file = await File(
+          '${tempDirectory.path}/raw.jpg',
+        ).writeAsBytes(original);
+        var calls = 0;
+        final archive = await export(
+          [file.path, file.path],
+          stripImage: (bytes) async {
+            calls++;
+            return bytes;
+          },
+        );
+        expect(calls, 0);
+        expect(archive.files.map((f) => f.name), ['raw.png', 'raw (2).png']);
+        for (final entry in archive.files) {
+          expect(entry.content, orderedEquals(original));
+        }
+      });
+
+      test('local strip removes metadata but retains the carrier', () async {
+        final original = _withProof(sourceBytes, 'local-proof');
+        await sourceFile.writeAsBytes(original);
+        final archive = await export([sourceFile.path], stripMetadata: true);
+        final content = archive.files.single.content as List<int>;
+        final text = latin1.decode(content);
+        expect(text, contains('LFN-Watermark\x00local-proof'));
+        expect(text, isNot(contains('private prompt')));
+        expect(await sourceFile.readAsBytes(), orderedEquals(original));
+      });
+
+      test('strip runs serially on the caller and names the result', () async {
+        final port = ReceivePort(); // Not sendable to a worker isolate.
+        addTearDown(port.close);
+        final caller = Isolate.current;
+        final jpeg = img.encodeJpg(img.Image(width: 3, height: 2));
+        final second = await File(
+          '${tempDirectory.path}/SOURCE.jpg',
+        ).writeAsBytes(jpeg);
+        final inputs = <Uint8List>[];
+        var busy = false;
+        final archive = await export(
+          [sourceFile.path, second.path],
+          stripMetadata: true,
+          stripImage: (bytes) async {
+            expect(Isolate.current, caller);
+            expect(port.sendPort, isNotNull);
+            expect(busy, isFalse);
+            busy = true;
+            inputs.add(bytes);
+            await Future<void>.delayed(Duration.zero);
+            busy = false;
+            return jpeg;
+          },
+        );
+        expect(inputs, hasLength(2));
+        expect(inputs.first, orderedEquals(sourceBytes));
+        expect(inputs.last, orderedEquals(jpeg));
+        expect(archive.files.map((f) => f.name), [
+          'source.jpg',
+          'SOURCE (2).jpg',
+        ]);
+        for (final entry in archive.files) {
+          expect(entry.content, orderedEquals(jpeg));
+        }
+      });
+
+      test('the replacement carrier is archived without re-encoding', () async {
+        final original = _withProof(sourceBytes, 'old-proof');
+        final replacement = _withProof(
+          img.encodePng(img.Image(width: 2, height: 3)),
+          'new-proof',
+        );
+        await sourceFile.writeAsBytes(original);
+        final archive = await export(
+          [sourceFile.path],
+          stripMetadata: true,
+          stripImage: (bytes) async {
+            expect(bytes, orderedEquals(original));
+            return replacement;
+          },
+        );
+        expect(archive.files.single.content, orderedEquals(replacement));
+        expect(await sourceFile.readAsBytes(), orderedEquals(original));
+      });
+    });
+  }
+
+  test('strip errors count per image and never fall back to originals', () async {
+    final output = File('${tempDirectory.path}/partial-strip.zip');
+    final progress = <ZipCreationProgress>[];
+    final jpeg = img.encodeJpg(img.Image(width: 2, height: 2));
+    var calls = 0;
+    final result = await ZipUtils.createZipFromImagesDetailed(
+      List.filled(3, sourceFile.path),
+      output.path,
+      stripMetadata: true,
+      stripImage: (_) async => switch (++calls) {
+        1 => throw StateError('strip failed'),
+        2 => Uint8List(0),
+        _ => jpeg,
+      },
+      onProgress: progress.add,
+    );
+    expect(calls, 3);
+    expect(result.isPartial, isTrue);
+    expect(result.requestedCount, 3);
+    expect(result.exportedCount, 1);
+    expect(result.failures, hasLength(2));
+    expect(result.failures.first.error, contains('strip failed'));
+    expect(progress.map((item) => item.current), [1, 2, 3]);
+    expect(progress.last.currentFileName, 'source.jpg');
+    expect(await _archiveNames(output), ['source.jpg']);
+    expect(await _firstArchiveFileBytes(output), orderedEquals(jpeg));
+    expect(
+      await ZipUtils.createZipBytesFromImages(
+        [sourceFile.path],
+        stripMetadata: true,
+        stripImage: (_) async => throw StateError('strip failed'),
+      ),
+      isNull,
+    );
+  });
+
+  test('session change stops requests and preserves the destination', () async {
+    final output = await File('${tempDirectory.path}/old.zip').writeAsBytes([7]);
+    final paths = [sourceFile.path, sourceFile.path];
+    var calls = 0;
+    var current = true;
+    Future<Uint8List> expire(Uint8List bytes) async {
+      calls++;
+      current = false;
+      return bytes;
+    }
+
+    final result = await ZipUtils.createZipFromImagesDetailed(
+      paths,
+      output.path,
+      stripMetadata: true,
+      stripImage: expire,
+      isCurrent: () => current,
+    );
+    expect(calls, 1);
+    expect(result.succeeded, isFalse);
+    expect(await output.readAsBytes(), [7]);
+    expect(tempDirectory.listSync().where((f) => f.path.endsWith('.part')), isEmpty);
+    current = true;
+    final bytes = await ZipUtils.createZipBytesFromImages(
+      paths,
+      stripMetadata: true,
+      stripImage: expire,
+      isCurrent: () => current,
+    );
+    expect(bytes, isNull);
+    expect(calls, 2);
+  });
+
+  test('cancelling at final progress preserves the old ZIP and failures', () async {
+    final output = await File(
+      '${tempDirectory.path}/old.zip',
+    ).writeAsBytes([7]);
+    final missing = '${tempDirectory.path}/missing.png';
+    var current = true;
+    final result = await ZipUtils.createZipFromImagesDetailed(
+      [missing, sourceFile.path],
+      output.path,
+      stripMetadata: true,
+      stripImage: (_) async => img.encodePng(img.Image(width: 1, height: 1)),
+      isCurrent: () => current,
+      onProgress: (progress) {
+        if (progress.current == progress.total) current = false;
+      },
+    );
+    expect(current, isFalse);
+    expect(result.succeeded, isFalse);
+    expect(result.exportedCount, 0);
+    expect(result.failures.single.path, missing);
+    expect(await output.readAsBytes(), [7]);
+  });
+
   group('extractAllImagesAsync', () {
     test('matches the sync extraction behind the shared gate', () async {
       final archive = Archive()
@@ -165,6 +376,9 @@ void main() {
     });
   });
 }
+
+Uint8List _withProof(Uint8List png, String proof) =>
+    UnifiedMetadataParser.embedTextChunkOnly(png, 'LFN-Watermark', proof);
 
 Future<List<String>> _archiveNames(File zipFile) async {
   final archive = ZipDecoder().decodeBytes(await zipFile.readAsBytes());

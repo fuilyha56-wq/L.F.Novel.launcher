@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/vibe_generation_state_repository.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/data/services/vibe_generation_state_repository.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

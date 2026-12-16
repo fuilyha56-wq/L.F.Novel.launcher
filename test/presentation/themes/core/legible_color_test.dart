@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/themes/core/legible_color.dart';
+import 'package:lfn_launcher/presentation/themes/core/legible_color.dart';
 
 void main() {
   test('contrastRatio follows the WCAG relative luminance formula', () {

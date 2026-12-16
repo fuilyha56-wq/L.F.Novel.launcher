@@ -10,7 +10,9 @@ import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/locale_provider.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../core/utils/prompt_edit_document.dart';
+import '../../../core/utils/prompt_literal_mask.dart';
 import '../../../core/network/proxy_settings_provider.dart';
+import '../../providers/generation/generation_settings_notifiers.dart';
 import '../models/agent_protocol.dart';
 import '../models/assistant_model_capability.dart';
 import '../../../data/models/prompt_assistant/prompt_assistant_models.dart';
@@ -122,16 +124,32 @@ class PromptAssistantService {
     return _apiClient.fetchModels(provider: provider, apiKey: apiKey);
   }
 
+  bool get _zhToEnLocalEnabled =>
+      _ref.read(zhToEnLocalTranslationSettingsProvider);
+
+  PromptLiteralMask? _maskPrompt(String input) {
+    if (!_ref.read(protectPromptSegmentsOnTranslateSettingsProvider)) {
+      return null;
+    }
+    final mask = PromptLiteralMask.of(input, protectDisabled: true);
+    return mask.hasLiterals ? mask : null;
+  }
+
+  static const _preservePlaceholders =
+      'Keep every placeholder (${PromptLiteralMask.tokenStart}...${PromptLiteralMask.tokenEnd}) verbatim, exactly once and in the original order.';
+
   Stream<StreamingChunk> optimizePrompt(
     String input, {
     required String sessionId,
   }) async* {
+    final masked = _maskPrompt(input);
     yield* _runTask(
       sessionId: sessionId,
       taskType: AssistantTaskType.llm,
-      userContent: input,
+      userContent: masked?.text ?? input,
       userInstruction:
           'Optimize this image-generation prompt. Preserve the original intent, enhance details, and output a single-line result.',
+      mask: masked,
     );
   }
 
@@ -142,18 +160,30 @@ class PromptAssistantService {
   }) async* {
     final operation = _startOperation(sessionId);
     try {
+      final masked = _maskPrompt(input);
+      final effectiveInput = masked?.text ?? input;
       final localFirst = await _localFirstTranslation?.translate(
-        input,
+        effectiveInput,
         targetLanguage: targetLanguage,
+        enableZhToEn: _zhToEnLocalEnabled,
         translateMissing: (tags) async => (await _translateTags(
           tags,
           sessionId: sessionId,
           operation: operation,
         )).translations,
+        translateMissingToEnglish: (labels) async => (await _translateTags(
+          labels,
+          sessionId: sessionId,
+          operation: operation,
+          toEnglish: true,
+        )).translations,
       );
       operation.throwIfCancelled();
       if (localFirst != null) {
-        yield StreamingChunk(delta: localFirst.text);
+        yield StreamingChunk(
+          delta: masked?.restoreStrict(localFirst.text) ?? localFirst.text,
+        );
+        operation.throwIfCancelled();
         yield const StreamingChunk(delta: '', done: true);
         return;
       }
@@ -163,9 +193,10 @@ class PromptAssistantService {
       yield* _runTask(
         sessionId: sessionId,
         taskType: AssistantTaskType.translate,
-        userContent: input,
+        userContent: effectiveInput,
         userInstruction: instruction,
         operation: operation,
+        mask: masked,
       );
     } finally {
       _finishOperation(sessionId, operation);
@@ -182,8 +213,15 @@ class PromptAssistantService {
     final operation = _startOperation(sessionId);
     try {
       final lookup = _ref.read(tagTranslationLookupProvider);
-      final tags = PromptEditDocument.parse(input)
+      final masked = _maskPrompt(input);
+      final tags = PromptEditDocument.parse(masked?.text ?? input)
           .expand((span) => span.leaves)
+          .where(
+            (span) =>
+                !span.disabled &&
+                (masked == null ||
+                    !span.label.contains(PromptLiteralMask.tokenStart)),
+          )
           .map((span) => TagTranslationLookup.normalizeTag(span.label))
           .where((tag) => tag.isNotEmpty)
           .toSet()
@@ -226,13 +264,21 @@ class PromptAssistantService {
     required String sessionId,
     required CancelToken operation,
     bool naturalLanguage = false,
+    bool toEnglish = false,
   }) async {
     operation.throwIfCancelled();
     final tags = canonicalTags
-        .map((tag) => naturalLanguage ? tag : tag.trim().toLowerCase())
+        .map(
+          (tag) => naturalLanguage || toEnglish
+              ? tag.trim()
+              : tag.trim().toLowerCase(),
+        )
         .where(
           (tag) =>
-              naturalLanguage || RegExp(r'^[a-z0-9_():.!+\-]+$').hasMatch(tag),
+              tag.isNotEmpty &&
+              (naturalLanguage ||
+                  toEnglish ||
+                  RegExp(r'^[a-z0-9_():.!+\-]+$').hasMatch(tag)),
         )
         .toSet()
         .toList(growable: false);
@@ -252,6 +298,7 @@ class PromptAssistantService {
           operation: operation,
           execution: execution,
           naturalLanguage: naturalLanguage,
+          toEnglish: toEnglish,
         ).catchError((Object error, StackTrace stack) {
           operation.cancel('tag batch failed');
           Error.throwWithStackTrace(error, stack);
@@ -268,19 +315,28 @@ class PromptAssistantService {
     List<String> tags, {
     required String sessionId,
     bool naturalLanguage = false,
+    bool toEnglish = false,
     required CancelToken operation,
     required _TaskExecution execution,
   }) async {
     operation.throwIfCancelled();
-    final systemPrompt =
-        '''
+    final systemPrompt = toEnglish
+        ? '''
+You translate Chinese image-generation tag descriptions into concise Danbooru/NovelAI English tags (lowercase, spaces or underscores).
+Return exactly one JSON object. Every key must be copied verbatim from the input array and every value must be a non-empty English tag string.
+Do not add keys, Markdown, comments, explanations, or code fences.
+Example JSON: {"蓝眼睛":"blue_eyes"}
+Prompt version: $tagTranslationPromptVersion
+'''
+              .trim()
+        : '''
 ${naturalLanguage ? 'Translate image-generation tags and natural-language descriptions into Simplified Chinese. Underscores may represent spaces. Preserve the complete meaning of each description.' : 'You translate Danbooru image-generation tags into concise Simplified Chinese labels.'}
 Return exactly one JSON object. Every key must be copied verbatim from the input array and every value must be a non-empty Simplified Chinese string.
 Do not add keys, Markdown, comments, explanations, or code fences.
 Example JSON: {"blue_eyes":"蓝眼睛"}
 Prompt version: $tagTranslationPromptVersion
 '''
-            .trim();
+              .trim();
     final output = StringBuffer();
     await for (final chunk in _apiClient.complete(
       request: PromptAssistantRequest(
@@ -297,7 +353,7 @@ Prompt version: $tagTranslationPromptVersion
         apiKey: execution.apiKey,
         responseFormat: PromptAssistantResponseFormat.jsonObject,
         maxOutputTokens: execution.reasoning?.enabled == false
-            ? (naturalLanguage ? 4096 : 512)
+            ? (naturalLanguage || toEnglish ? 4096 : 512)
             : execution.maxOutputTokens,
         reasoningRequest: execution.reasoning,
         modelMaxOutputTokens: execution.maxOutputTokens,
@@ -305,15 +361,26 @@ Prompt version: $tagTranslationPromptVersion
         allowConcurrentInSession: true,
       ),
     )) {
+      operation.throwIfCancelled();
       output.write(chunk.delta);
+      if (chunk.done) break;
     }
 
     operation.throwIfCancelled();
     final translations = validateTagTranslationResponse(
       output.toString(),
       tags,
-      allowLongText: naturalLanguage,
+      allowLongText: naturalLanguage || toEnglish,
     );
+    // 本地管线会缓存整个批次；分段回退允许长描述、空格、括号等，
+    // 但每个值仍须是单个英文片段，不能改变提示词的分段或注入占位符。
+    for (final value in translations.values) {
+      if (value.contains(PromptLiteralMask.tokenStart) ||
+          value.contains(PromptLiteralMask.tokenEnd) ||
+          (toEnglish && value.contains(RegExp(r'[,，|\u3400-\u9fff]')))) {
+        throw const FormatException('Invalid translated prompt segment');
+      }
+    }
     return TagTranslationBatchResult(
       translations: translations,
       routeFingerprint:
@@ -426,14 +493,14 @@ Prompt version: $tagTranslationPromptVersion
     required String userRequest,
     List<PromptAssistantImageInput> images = const [],
   }) async* {
+    final masked = _maskPrompt(currentPrompt.trim());
     final text = [
       'Current prompt:',
-      currentPrompt.trim(),
+      masked?.text ?? currentPrompt.trim(),
       '',
       'User request:',
       userRequest.trim(),
     ].join('\n');
-
     yield* _runTask(
       sessionId: sessionId,
       taskType: AssistantTaskType.custom,
@@ -447,6 +514,7 @@ Prompt version: $tagTranslationPromptVersion
       ],
       userInstruction:
           'Modify the current image-generation prompt according to the user request. Output only the final single-line prompt that can be used directly.',
+      mask: masked,
     );
   }
 
@@ -457,6 +525,7 @@ Prompt version: $tagTranslationPromptVersion
     required String characterPrompt,
   }) async* {
     final sourcePrompt = input.trim();
+    final masked = _maskPrompt(sourcePrompt);
     final targetCharacterPrompt = characterPrompt.trim();
     AppLogger.d(
       'character replace input sourceLen=${sourcePrompt.length} targetLen=${targetCharacterPrompt.length} '
@@ -468,11 +537,12 @@ Prompt version: $tagTranslationPromptVersion
       sessionId: sessionId,
       taskType: AssistantTaskType.characterReplace,
       userContent: buildCharacterReplacementUserContent(
-        sourcePrompt: sourcePrompt,
+        sourcePrompt: masked?.text ?? sourcePrompt,
         characterName: characterName,
         characterPrompt: targetCharacterPrompt,
       ),
       userInstruction: characterReplacementInstruction,
+      mask: masked,
     );
   }
 
@@ -510,6 +580,7 @@ Prompt version: $tagTranslationPromptVersion
     required Object userContent,
     required String userInstruction,
     CancelToken? operation,
+    PromptLiteralMask? mask,
   }) async* {
     final token = operation ?? _startOperation(sessionId);
     try {
@@ -526,9 +597,10 @@ Prompt version: $tagTranslationPromptVersion
       final systemPrompt = [
         ...activeRules.map((e) => e.content.trim()).where((e) => e.isNotEmpty),
         userInstruction,
+        if (mask != null) _preservePlaceholders,
       ].join('\n\n');
 
-      yield* _apiClient.complete(
+      final source = _apiClient.complete(
         request: PromptAssistantRequest(
           sessionId: sessionId,
           responseTimeout: Duration(
@@ -549,6 +621,25 @@ Prompt version: $tagTranslationPromptVersion
               : null,
         ),
       );
+      // 有占位符时整条回复验证通过才发布；无占位符仍按块推送。
+      final pending = mask == null ? null : StringBuffer();
+      await for (final chunk in source) {
+        token.throwIfCancelled();
+        if (chunk.delta.isNotEmpty) {
+          if (pending == null) {
+            yield StreamingChunk(delta: chunk.delta);
+          } else {
+            pending.write(chunk.delta);
+          }
+        }
+        if (chunk.done) break;
+      }
+      token.throwIfCancelled();
+      if (mask != null) {
+        yield StreamingChunk(delta: mask.restoreStrict(pending!.toString()));
+        token.throwIfCancelled();
+      }
+      yield const StreamingChunk(delta: '', done: true);
     } finally {
       if (operation == null) _finishOperation(sessionId, token);
     }

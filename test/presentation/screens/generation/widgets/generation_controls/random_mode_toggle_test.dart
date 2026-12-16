@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/generation_controls/random_mode_toggle.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/generation_controls/random_mode_toggle.dart';
 
 void main() {
   testWidgets('touch policy keeps random-mode control at least 48dp', (

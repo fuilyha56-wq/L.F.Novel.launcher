@@ -10,7 +10,7 @@ class AndroidAssetCopyService {
   AndroidAssetCopyService._();
 
   static const MethodChannel _channel = MethodChannel(
-    'com.aaalice.nai_launcher/asset_copy',
+    'com.lfn.launcher/asset_copy',
   );
 
   static Future<void> copyAssetToFile({

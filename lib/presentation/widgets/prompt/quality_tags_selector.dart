@@ -2,7 +2,7 @@ import '../common/delayed_rich_tooltip.dart';
 import '../common/rich_tooltip_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../core/constants/api_constants.dart';
 import '../../../data/models/prompt/prompt_preset_mode.dart';

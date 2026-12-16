@@ -5,7 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/modules/shape/shape_module.dart';
+import 'package:lfn_launcher/presentation/themes/modules/shape/shape_module.dart';
 
 class WobblyShapes extends BaseShapeModule {
   const WobblyShapes();

@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
-import 'package:nai_launcher/presentation/providers/vibe_library_provider.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_provider.dart';
 
 void main() {
   test('批量修改 encoding model 保持批次级异常传播', () async {

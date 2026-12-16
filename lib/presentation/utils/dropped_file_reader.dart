@@ -526,7 +526,7 @@ class DroppedFileReader {
           .getUrl(normalizedUri)
           .timeout(discordMetadataTimeout);
       request.followRedirects = true;
-      request.headers.set(HttpHeaders.userAgentHeader, 'NAI-Launcher/1.0');
+      request.headers.set(HttpHeaders.userAgentHeader, 'LFN-Launcher/1.0');
       request.headers.set(HttpHeaders.rangeHeader, 'bytes=0-${maxBytes - 1}');
       final response = await request.close().timeout(discordMetadataTimeout);
       if (response.statusCode != HttpStatus.ok &&
@@ -602,7 +602,7 @@ class DroppedFileReader {
     try {
       final request = await client.getUrl(uri).timeout(timeout);
       request.followRedirects = true;
-      request.headers.set(HttpHeaders.userAgentHeader, 'NAI-Launcher/1.0');
+      request.headers.set(HttpHeaders.userAgentHeader, 'LFN-Launcher/1.0');
       final response = await request.close().timeout(timeout);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {

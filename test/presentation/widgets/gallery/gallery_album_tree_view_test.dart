@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
-import 'package:nai_launcher/data/models/gallery/gallery_album.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/desktop_window_frame.dart';
-import 'package:nai_launcher/presentation/widgets/common/surface_ink_well.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_album_tree_view.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_album.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/desktop_window_frame.dart';
+import 'package:lfn_launcher/presentation/widgets/common/surface_ink_well.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_album_tree_view.dart';
 
 import '../../../helpers/ink_expectations.dart';
 

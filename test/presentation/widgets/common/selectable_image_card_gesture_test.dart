@@ -6,9 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/common/selectable_image_card.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/common/selectable_image_card.dart';
 
 void main() {
   testWidgets('linked double click is immediate tap then one double callback', (
@@ -45,6 +45,25 @@ void main() {
     await tester.pump();
     expect(taps, 1);
     expect(doubles, 1);
+  });
+
+  testWidgets('linked clicks outside the double tap window stay separate', (
+    tester,
+  ) async {
+    var taps = 0;
+    var doubles = 0;
+    await tester.pumpWidget(
+      _testApp(_card(onTap: () => taps++, onDoubleTap: () => doubles++)),
+    );
+
+    final card = find.byType(SelectableImageCard);
+    await tester.tap(card);
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 1));
+    await tester.tap(card);
+    await tester.pump();
+
+    expect(taps, 2);
+    expect(doubles, 0);
   });
 
   testWidgets('legacy path retains duplicate click debounce', (tester) async {

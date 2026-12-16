@@ -1,7 +1,7 @@
 /// Motion Module - Base Implementation
 library;
 
-import 'package:nai_launcher/presentation/themes/core/theme_modules.dart';
+import 'package:lfn_launcher/presentation/themes/core/theme_modules.dart';
 
 export 'presets/zen_motion.dart';
 export 'presets/material_motion.dart';

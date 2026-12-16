@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/incoming_image_share_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/services/incoming_image_share_reader.dart';
-import 'package:nai_launcher/presentation/utils/dropped_file_reader.dart';
-import 'package:nai_launcher/presentation/widgets/drop/incoming_image_share_handler.dart';
+import 'package:lfn_launcher/core/services/incoming_image_share_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/services/incoming_image_share_reader.dart';
+import 'package:lfn_launcher/presentation/utils/dropped_file_reader.dart';
+import 'package:lfn_launcher/presentation/widgets/drop/incoming_image_share_handler.dart';
 
 class _Shares extends IncomingImageShareService {
   final events = StreamController<void>.broadcast();

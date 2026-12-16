@@ -74,8 +74,8 @@ void main() {
   test('PowerShell dev scripts do not pass bare if expressions as arguments', () {
     final bareIfArgumentPattern = RegExp(r'(?<!\$)\(\s*if\s*\(');
     for (final path in [
-      '.agents/skills/aaalice-dev-sessions/scripts/windows_runner.ps1',
-      '.agents/skills/aaalice-dev-sessions/scripts/android_runner.ps1',
+      '.agents/skills/lfn-dev-sessions/scripts/windows_runner.ps1',
+      '.agents/skills/lfn-dev-sessions/scripts/android_runner.ps1',
       'scripts/start_dart_mcp.ps1',
     ]) {
       final content = File(path).readAsStringSync();
@@ -163,8 +163,8 @@ $dartBinPath = Resolve-ToolCommand -EnvironmentVariable 'DART_CMD' -CommandName 
 ''';
 
       for (final scriptPath in [
-        '.agents/skills/aaalice-dev-sessions/scripts/windows_runner.ps1',
-        '.agents/skills/aaalice-dev-sessions/scripts/android_runner.ps1',
+        '.agents/skills/lfn-dev-sessions/scripts/windows_runner.ps1',
+        '.agents/skills/lfn-dev-sessions/scripts/android_runner.ps1',
       ]) {
         dartExeFile.writeAsStringSync('stub');
 

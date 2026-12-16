@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/presentation/adaptive/adaptive_presenter.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/presentation/adaptive/adaptive_presenter.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
 import '../../../../widgets/common/app_toast.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input.dart';
 
 /// 预设导入/导出弹窗
 ///

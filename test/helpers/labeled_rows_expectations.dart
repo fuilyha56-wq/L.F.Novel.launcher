@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/labeled_control_rows.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_slider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/labeled_control_rows.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_slider.dart';
 
 import 'text_layout_expectations.dart';
 

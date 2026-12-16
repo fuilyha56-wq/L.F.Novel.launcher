@@ -3,21 +3,21 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/core/autocomplete/autocomplete_providers.dart';
-import 'package:nai_launcher/core/autocomplete/zh_dictionary_service.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/database/datasources/translation_data_source.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_api_client.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_state_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/widgets/prompt_assistant_overlay.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_mode_prompt_field.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/core/autocomplete/autocomplete_providers.dart';
+import 'package:lfn_launcher/core/autocomplete/zh_dictionary_service.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/database/datasources/translation_data_source.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/prompt_assistant_api_client.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_state_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/widgets/prompt_assistant_overlay.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_mode_prompt_field.dart';
 
 import '../../../helpers/memory_local_storage.dart';
 
@@ -183,6 +183,25 @@ void main() {
       expect(api.batches, hasLength(2));
     },
   );
+
+  test('preferences keep caption translation separate from text edits', () async {
+    final storage = container.read(localStorageServiceProvider);
+    await storage.setZhToEnLocalTranslation(true);
+    await storage.setProtectPromptSegmentsOnTranslate(true);
+    final service = container.read(promptAssistantServiceProvider);
+    final chunks = await service
+        .translateTagLabels(
+          'cat, blue eyes, "HELLO", <alias>, /*disabled:hidden*/, text: A, B',
+          sessionId: 'captions',
+        )
+        .toList();
+    expect(api.batches, [
+      ['blue_eyes'],
+    ]);
+    expect(lookup.cachedTranslation('blue eyes'), '译文 blue_eyes');
+    expect(chunks.single.done, isTrue);
+    expect(chunks.single.delta, isEmpty);
+  });
 
   test(
     'invalid assistant response fails instead of publishing a partial mapping',

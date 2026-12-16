@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/presentation/providers/theme_provider.dart';
-import 'package:nai_launcher/presentation/router/mobile_more_panel.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/presentation/providers/theme_provider.dart';
+import 'package:lfn_launcher/presentation/router/mobile_more_panel.dart';
 
 import '../../helpers/memory_local_storage.dart';
 
@@ -92,7 +92,7 @@ void main() {
       expect(settings.hitTestable(), findsOneWidget);
 
       for (final key in const [
-        ValueKey('mobile-more-discord'),
+        ValueKey('mobile-more-website'),
         ValueKey('mobile-more-github'),
       ]) {
         final button = find.byKey(key);

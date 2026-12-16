@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/autocomplete/cooccurrence_data_pack_provider.dart';
 import 'core/cache/gallery_cache_manager.dart';
+import 'core/constants/community_links.dart';
 import 'core/cache/local_gallery_thumbnail_provider.dart';
 import 'core/utils/app_background_return.dart';
 import 'core/utils/app_lifecycle_visibility.dart';
@@ -315,7 +316,7 @@ class _AppTextScale extends ConsumerWidget {
   }
 }
 
-/// Love for nai 启动器主应用
+/// Love for NAI 启动器主应用
 /// 预加载已在 SplashScreen 完成
 class NAILauncherApp extends ConsumerWidget {
   const NAILauncherApp({super.key});
@@ -393,7 +394,7 @@ class NAILauncherApp extends ConsumerWidget {
         child: MaterialApp.router(
           onGenerateTitle: (context) => AppLocalizations.of(context)!.app_title,
           debugShowCheckedModeBanner: false,
-          restorationScopeId: 'nai_launcher',
+          restorationScopeId: 'lfn_launcher',
 
           // 主题 (fontFamily 为空时使用主题原生字体)
           theme: AppTheme.getTheme(
@@ -437,7 +438,9 @@ class NAILauncherApp extends ConsumerWidget {
                       : InteractionPolicy.neutral,
                   child: DesktopWindowFrame(
                     child: LargestDisplayFeatureSubScreen(
-                      child: DiscordShareTaskOverlay(child: child!),
+                      child: CommunityLinks.discordSharingEnabled
+                          ? DiscordShareTaskOverlay(child: child!)
+                          : child!,
                     ),
                   ),
                 ),

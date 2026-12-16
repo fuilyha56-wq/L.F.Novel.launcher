@@ -1,4 +1,4 @@
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 /// 表情工具可选的情绪，顺序与官网下拉列表一致；枚举名即请求里的情绪关键词。
 enum DirectorEmotion {

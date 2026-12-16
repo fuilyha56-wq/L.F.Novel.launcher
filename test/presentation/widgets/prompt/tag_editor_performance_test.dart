@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/nai_syntax_controller.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_editor_capsule.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_editor_weight_label.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/nai_syntax_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_editor_capsule.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_editor_weight_label.dart';
 
 import 'tag_mode_prompt_field_test.dart' show pumpEditor;
 

@@ -17,8 +17,7 @@ import '../../core/storage/local_storage_service.dart';
 import '../../core/storage/secure_storage_service.dart';
 import '../../core/utils/image_share_sanitizer.dart';
 
-const discordShareRelayUrl =
-    'https://aaalice-discord-share.ljk2515448788ljk.workers.dev';
+const discordShareRelayUrl = CommunityLinks.discordRelay;
 const discordCommunityUrl = CommunityLinks.discord;
 const _discordOAuthOrigin = 'http://127.0.0.1';
 
@@ -146,16 +145,24 @@ class DiscordShareService {
     DiscordExternalUrlLauncher? externalUrlLauncher,
   }) : _secureStorage = secureStorage,
        _localStorage = localStorage,
-       _dio = dio ?? Dio(BaseOptions(baseUrl: discordShareRelayUrl)),
+       _injectedDio = dio,
        _externalUrlLauncher =
            externalUrlLauncher ??
            ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
+
+  static Dio _createRelayClient() {
+    if (!CommunityLinks.discordSharingEnabled) {
+      throw StateError('LFN Discord sharing is not configured.');
+    }
+    return Dio(BaseOptions(baseUrl: discordShareRelayUrl));
+  }
 
   final SecureStorageService _secureStorage;
   final LocalStorageService _localStorage;
   // Dio overrides responseType for non-dynamic generic arguments. Keep requests
   // dynamic/plain so malformed error bodies cannot hide HTTP status or headers.
-  final Dio _dio;
+  final Dio? _injectedDio;
+  late final Dio _dio = _injectedDio ?? _createRelayClient();
   final DiscordExternalUrlLauncher _externalUrlLauncher;
   Future<DiscordShareResult>? _shareInFlight;
 
@@ -201,6 +208,9 @@ class DiscordShareService {
     Duration timeout = const Duration(minutes: 5),
     CancelToken? cancelToken,
   }) async {
+    if (_injectedDio == null && !CommunityLinks.discordSharingEnabled) {
+      throw StateError('LFN Discord sharing is not configured.');
+    }
     final verifier = _randomBase64Url(32);
     final challenge = base64Url
         .encode(sha256.convert(utf8.encode(verifier)).bytes)

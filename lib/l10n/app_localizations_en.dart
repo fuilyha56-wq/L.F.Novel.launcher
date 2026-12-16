@@ -312,10 +312,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This action could alter the LFN signature. Use Save As for a verified original.';
 
   @override
-  String get lfnArtifactsNoDerivative =>
-      'No signed derivative is available for this LFN image. No copy was created.';
-
-  @override
   String get lfnArtifactsUnsupported =>
       'Choose a still PNG, JPEG or WebP image up to 8 bits per channel, 32 MiB and 16,777,216 pixels.';
 
@@ -326,13 +322,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lfnArtifactsFailed =>
       'The image operation failed. Check the original file and try again.';
-
-  @override
-  String get lfnArtifactsVerify => 'Verify the original with LFN?';
-
-  @override
-  String get lfnArtifactsSendOriginal =>
-      'This sends the entire original, including embedded prompts and metadata, to the site below for signature verification. Only verified originals can be saved.';
 
   @override
   String get lfnArtifactsUnverified =>
@@ -817,10 +806,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reset the last preset and discard its layers?';
 
   @override
-  String get lfnPresetsProtected =>
-      'This image is protected or its source is uncertain. Watermarks can only be previewed on a separate sample.';
-
-  @override
   String get lfnPresetsLayers => 'Layers · back to front';
 
   @override
@@ -927,7 +912,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Compositing and encoding image…';
 
   @override
-  String get app_title => 'Love for nai Launcher';
+  String get app_title => 'Love for NAI Launcher';
 
   @override
   String get settings_lfnRoadmap =>
@@ -1204,13 +1189,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nav_dictionary => 'Dictionary';
 
   @override
-  String get nav_discordCommunity => 'Discord Community';
+  String get nav_lfnWebsite => 'LFN website';
 
   @override
   String get nav_githubRepo => 'GitHub Repository';
-
-  @override
-  String get nav_joinDiscord => 'Join Discord';
 
   @override
   String get nav_projectRepository => 'Project repository';
@@ -3090,6 +3072,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Replace <library name> with its content when copying or cutting';
 
   @override
+  String get prompt_zhToEnLocalTranslation =>
+      'Local Chinese-to-English Tag Lookup';
+
+  @override
+  String get prompt_zhToEnLocalTranslationSubtitle =>
+      'Look up Chinese tags locally and send only unmatched tags to the translation model';
+
+  @override
+  String get prompt_protectPromptSegmentsOnTranslate =>
+      'Protect Prompt Literals On Translate';
+
+  @override
+  String get prompt_protectPromptSegmentsOnTranslateSubtitle =>
+      'Preserve quoted text, text: segments, <aliases>, and kaomoji verbatim';
+
+  @override
   String get prompt_detectMultiCharacterOnPaste => 'Detect Characters On Paste';
 
   @override
@@ -3802,6 +3800,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editor_brushPresets => 'Brush Presets';
+
+  @override
+  String get editor_brushShape => 'Shape';
+
+  @override
+  String get editor_brushShapeRound => 'Round';
+
+  @override
+  String get editor_brushShapeSquare => 'Square';
 
   @override
   String get editor_size => 'Size';
@@ -5503,6 +5510,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineGallery_copyArtistChain => 'Copy artist chain';
+
+  @override
+  String get onlineGallery_saveArtistChainToLibrary =>
+      'Save artist chain to library';
 
   @override
   String get onlineGallery_copyPrompt => 'Copy prompt';
@@ -8933,6 +8944,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagLibrary_copyContent => 'Copy Content';
 
   @override
+  String get tagLibrary_insertFromLibrary => 'Insert Text from Library';
+
+  @override
   String get tagLibrary_moveToCategoryTitle => 'Move to Category';
 
   @override
@@ -11787,6 +11801,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get image_viewDetail => 'View details';
 
   @override
+  String get socialShare_x => 'Share to X (Twitter)';
+
+  @override
+  String get socialShare_copied =>
+      'Image copied. Paste it in the composer and confirm before sending.';
+
+  @override
+  String get socialShare_openManually =>
+      'Image copied. Open the site manually and paste the image.';
+
+  @override
+  String get socialShare_failed =>
+      'Unable to share this image. Check the image and try again.';
+
+  @override
   String get discordShare_action => 'Share to Discord';
 
   @override
@@ -11794,7 +11823,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discordShare_subtitle =>
-      'Post this image to an Aaalice community channel';
+      'Post this image to an LFN community channel';
 
   @override
   String get discordShare_verifyTitle => 'Verify your Discord membership';
@@ -11814,8 +11843,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Complete authorization in your browser, then return to the app.';
 
   @override
-  String get discordShare_joinRequired =>
-      'Join the Aaalice Discord server first';
+  String get discordShare_joinRequired => 'Join the LFN Discord server first';
 
   @override
   String get discordShare_joinDescription =>
@@ -15924,7 +15952,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSync_deleteRemoteNamespaceDescription =>
-      'Deletes every backup Aaalice saved to this service without deleting data on this device.';
+      'Deletes every backup LFN saved to this service without deleting data on this device.';
 
   @override
   String get cloudSync_deleteRemoteConfirm =>
@@ -16265,6 +16293,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentSettings_skillsTitle => 'Skills';
+
+  @override
+  String get agentSettings_memoryTitle => 'Memory';
+
+  @override
+  String get agentSettings_memoryEnabled => 'Enable cross-session memory';
+
+  @override
+  String get agentSettings_memorySearchHint => 'Search memories';
+
+  @override
+  String get agentSettings_memoryEmpty => 'No memories';
+
+  @override
+  String get agentSettings_memoryAdd => 'Add memory';
+
+  @override
+  String get agentSettings_memoryEdit => 'Edit memory';
+
+  @override
+  String get agentSettings_memoryKey => 'Key';
+
+  @override
+  String get agentSettings_memoryContent => 'Content';
+
+  @override
+  String get agentSettings_memoryPin => 'Pin';
+
+  @override
+  String get agentSettings_memoryKindPreference => 'Preference';
+
+  @override
+  String get agentSettings_memoryKindCharacter => 'Character';
+
+  @override
+  String get agentSettings_memoryKindStyle => 'Style';
+
+  @override
+  String get agentSettings_memoryKindWorkflow => 'Workflow';
+
+  @override
+  String get agentSettings_memoryKindFact => 'Fact';
 
   @override
   String get agentSettings_skillsSourceHint =>

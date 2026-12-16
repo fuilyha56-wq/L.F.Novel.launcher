@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-const String _mcpCliBaseName = 'nai_launcher_mcp';
+const String _mcpCliBaseName = 'lfn_launcher_mcp';
 
 /// Absolute path of the stdio proxy shipped next to the app executable.
 String resolveBundledMcpCliPath({String? executablePath, bool? isWindows}) {

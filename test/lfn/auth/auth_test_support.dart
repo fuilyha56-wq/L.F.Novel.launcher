@@ -1,5 +1,5 @@
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
 
 const testSite = 'https://auth.example.invalid';
 const signedIn = <String, dynamic>{

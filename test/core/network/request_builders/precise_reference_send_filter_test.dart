@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/core/network/request_builders/precise_reference_send_filter.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/core/network/request_builders/precise_reference_send_filter.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
 
 void main() {
   test('models without outfit support discard costume before sending', () {

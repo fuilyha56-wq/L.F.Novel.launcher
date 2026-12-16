@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/l10n/app_localizations_zh.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations_zh.dart';
 
 void main() {
   test('registers a complete Traditional Chinese localization', () {
@@ -12,7 +12,7 @@ void main() {
     );
 
     final l10n = AppLocalizationsZhHant();
-    expect(l10n.app_title, 'Love for nai 啟動器');
+    expect(l10n.app_title, 'Love for NAI 啟動器');
     expect(l10n.settings_languageChinese, '簡體中文');
     expect(l10n.settings_languageTraditionalChinese, '繁體中文');
   });

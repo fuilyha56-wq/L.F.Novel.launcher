@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/data/models/precise_ref/precise_ref_library_entry.dart';
-import 'package:nai_launcher/presentation/services/precise_ref_library_batch_sender.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/data/models/precise_ref/precise_ref_library_entry.dart';
+import 'package:lfn_launcher/presentation/services/precise_ref_library_batch_sender.dart';
 
 void main() {
   test('按当前排序发送配置，允许部分失败且只记录成功项', () async {

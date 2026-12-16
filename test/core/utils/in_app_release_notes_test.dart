@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/in_app_release_notes.dart';
+import 'package:lfn_launcher/core/utils/in_app_release_notes.dart';
 
 void main() {
   group('extractInAppReleaseNotes', () {
     test('extracts only the substantive changelog section', () {
       const releaseBody = '''
-# NAI Launcher v2.0.0
+# LFN Launcher v2.0.0
 
 ## 📥 按系统下载
 
@@ -33,7 +33,7 @@ void main() {
       expect(result, contains('### 🐛 修复'));
       expect(result, isNot(contains('按系统下载')));
       expect(result, isNot(contains('文件校验')));
-      expect(result, isNot(contains('NAI Launcher v2.0.0')));
+      expect(result, isNot(contains('LFN Launcher v2.0.0')));
     });
 
     test('normalizes GitHub alerts that crash the Markdown renderer', () {

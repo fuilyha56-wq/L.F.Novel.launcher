@@ -53,7 +53,6 @@ class ImageCardController extends ChangeNotifier {
   bool _isTapping = false;
   bool _reducedMotion = false;
   bool _motionPreferenceInitialized = false;
-  DateTime? _lastTapTime;
   Offset? _lastTapPosition;
   PointerDeviceKind? _lastTapKind;
   Timer? _legacyTapResetTimer;
@@ -235,10 +234,9 @@ class ImageCardController extends ChangeNotifier {
       _capabilities.onTap?.call();
       return;
     }
-    final now = DateTime.now();
+    // 由同一个计时器管理双击窗口，避免混用系统时钟与手势计时。
     final isDoubleTap =
-        _lastTapTime != null &&
-        now.difference(_lastTapTime!) <= kDoubleTapTimeout &&
+        _doubleTapResetTimer?.isActive == true &&
         _lastTapPosition != null &&
         (details.globalPosition - _lastTapPosition!).distance <=
             kDoubleTapSlop &&
@@ -248,18 +246,16 @@ class ImageCardController extends ChangeNotifier {
       _capabilities.onDoubleTap?.call();
       return;
     }
-    _capabilities.onTap?.call();
-    _lastTapTime = now;
     _lastTapPosition = details.globalPosition;
     _lastTapKind = details.kind;
     _doubleTapResetTimer?.cancel();
     _doubleTapResetTimer = Timer(kDoubleTapTimeout, clearPendingDoubleTap);
+    _capabilities.onTap?.call();
   }
 
   void clearPendingDoubleTap() {
     _doubleTapResetTimer?.cancel();
     _doubleTapResetTimer = null;
-    _lastTapTime = null;
     _lastTapPosition = null;
     _lastTapKind = null;
   }

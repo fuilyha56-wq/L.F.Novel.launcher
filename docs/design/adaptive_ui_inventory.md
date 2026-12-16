@@ -1,6 +1,6 @@
 # 自适应 UI 覆盖清单
 
-本文件用于确定本次改动的入口和验收范围，不是历史通过报告。布局规则见 [自适应策略](adaptive_ui_strategy.md)，视觉规则见 [DESIGN.md](../../DESIGN.md)，真实界面操作见 [运行验收技能](../../.agents/skills/aaalice-runtime-verify/SKILL.md)。
+本文件用于确定本次改动的入口和验收范围，不是历史通过报告。布局规则见 [自适应策略](adaptive_ui_strategy.md)，视觉规则见 [DESIGN.md](../../DESIGN.md)，真实界面操作见 [运行验收技能](../../.agents/skills/lfn-runtime-verify/SKILL.md)。
 
 ## 如何建立本次矩阵
 

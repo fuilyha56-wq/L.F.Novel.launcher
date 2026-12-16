@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/bulk_operation_provider.dart';
-import 'package:nai_launcher/presentation/providers/selection_mode_provider.dart';
-import 'package:nai_launcher/presentation/widgets/bulk_metadata_edit_dialog.dart';
-import 'package:nai_launcher/presentation/widgets/bulk_progress_dialog.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/zip_export_metadata_dialog.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/bulk_operation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/selection_mode_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/bulk_metadata_edit_dialog.dart';
+import 'package:lfn_launcher/presentation/widgets/bulk_progress_dialog.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/zip_export_metadata_dialog.dart';
 
 void main() {
   const widths = [320.0, 600.0, 840.0, 1180.0, 1600.0];

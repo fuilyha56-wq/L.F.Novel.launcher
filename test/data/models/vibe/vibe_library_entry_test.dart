@@ -2,9 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
 
 void main() {
   test('toDisplayEntry strips heavy payload but preserves UI fields', () {

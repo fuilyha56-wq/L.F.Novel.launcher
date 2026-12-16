@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/utils/library_sidebar_sort.dart';
+import 'package:lfn_launcher/presentation/utils/library_sidebar_sort.dart';
 
 typedef _Item = ({String id, String name, int count, int order});
 

@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/llm_types.dart';
-import 'package:nai_launcher/core/agent/harness/harness_messages.dart';
-import 'package:nai_launcher/presentation/agent_chat/models/agent_chat_prompt_envelope.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_attached_image.dart';
+import 'package:lfn_launcher/core/agent/llm_types.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_messages.dart';
+import 'package:lfn_launcher/presentation/agent_chat/models/agent_chat_prompt_envelope.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_attached_image.dart';
 
 UserImageContent image(int value) => UserImageContent(
   ImageContent(

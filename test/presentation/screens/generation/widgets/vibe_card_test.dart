@@ -3,14 +3,14 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_params_notifier.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/vibe_card.dart';
-import 'package:nai_launcher/presentation/widgets/common/editable_double_field.dart';
-import 'package:nai_launcher/presentation/widgets/common/hover_image_preview.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_params_notifier.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/vibe_card.dart';
+import 'package:lfn_launcher/presentation/widgets/common/editable_double_field.dart';
+import 'package:lfn_launcher/presentation/widgets/common/hover_image_preview.dart';
 
 void main() {
   testWidgets('参考强度滑条保持官网范围，但数值输入不设上下限', (tester) async {

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/weight_adjust_toolbar.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/prompt_translation_caption.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/weight_adjust_toolbar.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/prompt_translation_caption.dart';
 
 void main() {
   testWidgets('text toolbar translates only the current whole tag', (

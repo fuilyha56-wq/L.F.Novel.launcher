@@ -44,7 +44,7 @@ jobs:
             /LICENSE
             /licenses/
             /lib/
-            /bin/nai_launcher_mcp.dart
+            /bin/lfn_launcher_mcp.dart
             /fonts/
             /assets/
             /packages/
@@ -104,7 +104,7 @@ jobs:
 
       - name: Build MCP CLI
         shell: pwsh
-        run: ./scripts/build_mcp_cli.ps1 -OutputPath 'build/windows/x64/runner/Release/nai_launcher_mcp.exe'
+        run: ./scripts/build_mcp_cli.ps1 -OutputPath 'build/windows/x64/runner/Release/lfn_launcher_mcp.exe'
 
       - name: Package and verify portable archive
         id: package

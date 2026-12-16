@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/android_foreground_task_service.dart';
+import 'package:lfn_launcher/core/services/android_foreground_task_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -41,6 +41,76 @@ void main() {
       expect(calls, ['start', 'stop']);
     },
   );
+
+  test('close and concurrent late releases share a single stop', () async {
+    final first = await service.tryAcquire();
+    final second = await service.acquire();
+    final closing = service.close();
+    expect(service.close(), same(closing));
+    await Future.wait([closing, first(), second(), first(), service.close()]);
+    final lateRelease = await service.acquire();
+    await lateRelease();
+    expect(calls, ['start', 'stop']);
+  });
+
+  test('closing during permission request does not start a service', () async {
+    final entered = Completer<void>();
+    final permission = Completer<void>();
+    final pending = AndroidForegroundTaskService(
+      supported: true,
+      channel: channel,
+      requestNotificationPermission: () {
+        entered.complete();
+        return permission.future;
+      },
+    );
+    final acquiring = pending.acquire();
+    await entered.future;
+    final closing = pending.close();
+    permission.complete();
+    final release = await acquiring;
+    await Future.wait([closing, release()]);
+    expect(calls, isEmpty);
+  });
+
+  for (final method in ['start', 'update', 'stop']) {
+    test('hung $method does not block cleanup or later owners', () async {
+      final stalled = Completer<void>();
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (call.method == method && calls.indexOf(method) == calls.length - 1) {
+          await stalled.future;
+        }
+        return null;
+      });
+      final bounded = AndroidForegroundTaskService(
+        supported: true,
+        channel: channel,
+        requestNotificationPermission: () async {},
+        channelTimeout: const Duration(milliseconds: 20),
+      );
+      final release = await bounded.tryAcquire();
+      if (method == 'update') unawaited(bounded.updateProgress(progress: 1));
+      await Future.wait([release(), release()]).timeout(const Duration(seconds: 1));
+      final next = await bounded.acquire();
+      stalled.complete();
+      await pumpEventQueue();
+      expect(calls, ['start', if (method == 'update') 'update', 'stop', 'start']);
+      await next();
+      expect(calls.last, 'stop');
+    });
+  }
+
+  test('late update from the previous owner is not sent to a new session', () async {
+    final release = await service.acquire();
+    final stopping = release();
+    final starting = service.acquire();
+    await service.updateProgress(progress: 3, max: 4);
+    await stopping;
+    final next = await starting;
+    await next();
+    expect(calls, ['start', 'stop', 'start', 'stop']);
+  });
 
   test('new owner waits for pending stop before starting again', () async {
     final stop = Completer<void>();
@@ -109,6 +179,107 @@ void main() {
       final release = await service.acquire();
       await release();
       expect(calls, isEmpty);
+    },
+  );
+
+  test(
+    'permission failure or timeout does not block foreground service start',
+    () async {
+      final failingService = AndroidForegroundTaskService(
+        supported: true,
+        channel: channel,
+        requestNotificationPermission: () async =>
+            throw StateError('permission channel unavailable'),
+      );
+      final release1 = await failingService.acquire();
+      await release1();
+
+      final hangingService = AndroidForegroundTaskService(
+        supported: true,
+        channel: channel,
+        permissionTimeout: const Duration(milliseconds: 20),
+        requestNotificationPermission: () => Completer<void>().future,
+      );
+      final release2 = await hangingService.acquire();
+      await release2();
+
+      expect(calls, ['start', 'stop', 'start', 'stop']);
+    },
+  );
+
+  test('tryAcquire degrades to no-op release when start or stop throws', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      throw PlatformException(code: 'fgs_not_allowed');
+    });
+    final release = await service.tryAcquire(context: 'test');
+    await release();
+    expect(calls, ['start']);
+
+    calls.clear();
+    var shouldFailStop = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'stop' && shouldFailStop) {
+        throw PlatformException(code: 'stop_failed');
+      }
+      return null;
+    });
+    shouldFailStop = true;
+    final release2 = await service.tryAcquire(context: 'test-stop');
+    await release2();
+    expect(calls, ['start', 'stop']);
+  });
+
+  test(
+    'updateProgress throttles updates within window and ignores inactive service',
+    () async {
+      final payloads = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (call.method == 'update') {
+          payloads.add(call.arguments);
+        }
+        return null;
+      });
+      var now = DateTime(2026, 1, 1, 12, 0, 0);
+      final throttledService = AndroidForegroundTaskService(
+        supported: true,
+        channel: channel,
+        requestNotificationPermission: () async {},
+        updateThrottle: const Duration(milliseconds: 500),
+        now: () => now,
+      );
+
+      // No active owner: update is ignored.
+      await throttledService.updateProgress(progress: 1, max: 4);
+      expect(calls, isEmpty);
+
+      final release = await throttledService.acquire();
+      await throttledService.updateProgress(
+        title: 'Upscaling',
+        text: '1 / 4',
+        progress: 1,
+        max: 4,
+      );
+      now = now.add(const Duration(milliseconds: 200));
+      await throttledService.updateProgress(progress: 2, max: 4, text: '2 / 4');
+      now = now.add(const Duration(milliseconds: 400));
+      await throttledService.updateProgress(progress: 3, max: 4, text: '3 / 4');
+      await throttledService.updateProgress(
+        progress: 4,
+        max: 4,
+        text: '4 / 4',
+        force: true,
+      );
+      await release();
+
+      expect(calls, ['start', 'update', 'update', 'update', 'stop']);
+      expect(payloads, [
+        {'title': 'Upscaling', 'text': '1 / 4', 'progress': 1, 'max': 4},
+        {'text': '3 / 4', 'progress': 3, 'max': 4},
+        {'text': '4 / 4', 'progress': 4, 'max': 4},
+      ]);
     },
   );
 }

@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: Aaalice NAI Launcher
+name: Love for NAI
 description: Quiet Layered Utility for a local-first, cross-platform NovelAI creative workspace
 colors:
   primary: "#F0EAD6"
@@ -117,7 +117,7 @@ components:
     rounded: "{rounded.xl}"
 ---
 
-# Design System: Aaalice NAI Launcher
+# Design System: Love for NAI
 
 本文件维护产品视觉与交互契约；[PRODUCT.md](PRODUCT.md) 定义用户与产品边界，[自适应策略](docs/design/adaptive_ui_strategy.md) 定义共享 API 与状态保持，[覆盖清单](docs/design/adaptive_ui_inventory.md) 帮助选择本次验收场景。工程操作与授权规则见 [AGENTS.md](AGENTS.md)，不在设计文档复制工具参数或历史通过结论。
 
@@ -125,7 +125,7 @@ components:
 
 **Creative North Star: "Quiet Layered Utility / 静谧层叠工具界面"**
 
-Aaalice NAI Launcher 是高频创作工具，而不是视觉陈列品。Prompt、图像、参数、状态和操作是视觉主体；容器、主题装饰与品牌表达退到背景，只在帮助理解任务时出现。整体气质克制、专业、内容优先，默认状态安静，交互状态清楚而及时。
+Love for NAI 是高频创作工具，而不是视觉陈列品。Prompt、图像、参数、状态和操作是视觉主体；容器、主题装饰与品牌表达退到背景，只在帮助理解任务时出现。整体气质克制、专业、内容优先，默认状态安静，交互状态清楚而及时。
 
 系统以 Flutter Material 3 为行为基础，以 `ColorScheme`、`TextTheme`、`AppThemeExtension`、`PromptSemanticColors` 和公共组件表达稳定语义。主题可以改变颜色、字体、形状与轻量动效，但不能改变信息架构、操作顺序、密度边界、可访问性或桌面与 Android 的能力等价。frontmatter 记录 Grunge Collage 暗色主题的设计锚点，供阅读与设计参考，不是可直接复制的运行时配置；最终数值以 `ThemeComposer`、palette、typography、shape preset 和公共组件为准，变更时同步核对。其他主题沿用同一语义角色，不创建另一套组件规则。
 
@@ -356,7 +356,7 @@ Compact/Medium 下没有持久侧栏时，页面名称保留在主工具栏，�
 
 ## 视觉与交互验收
 
-用户要求自动化验收时，按 [aaalice-runtime-verify](.agents/skills/aaalice-runtime-verify/SKILL.md) 启动或复用热重载并完成真实操作与截图；操作工具、授权边界和日志流程均以该技能为准，本节只定义应观察的设计结果。
+用户要求自动化验收时，按 [lfn-runtime-verify](.agents/skills/lfn-runtime-verify/SKILL.md) 启动或复用热重载并完成真实操作与截图；操作工具、授权边界和日志流程均以该技能为准，本节只定义应观察的设计结果。
 
 - 按本次相关页面、子部件、状态和展开层级建立矩阵，实际打开菜单、弹窗、筛选和编辑态，确认操作结果；不能只访问顶级页面。
 - 当前 Agent 逐张查看截图，检查页面四边、工具栏首尾、标题层级、文字/图标对比、对齐间距、命中区、裁切遮挡与滚动可达性；不以截图文件存在、UI 树或日志正常代替视觉检查。

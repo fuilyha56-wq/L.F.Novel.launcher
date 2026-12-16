@@ -2,9 +2,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/canvas/clone_source_marker_painter.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/clone_stamp_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/canvas/clone_source_marker_painter.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/clone_stamp_tool.dart';
 
 const _viewport = Size(400, 300);
 

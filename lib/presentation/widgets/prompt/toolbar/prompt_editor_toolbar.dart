@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 import '../../../adaptive/interaction_policy.dart';
 import '../../common/menu_action_label.dart';

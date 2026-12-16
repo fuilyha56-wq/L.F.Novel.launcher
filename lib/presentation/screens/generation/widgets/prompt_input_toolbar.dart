@@ -306,6 +306,22 @@ class PromptInputToolbar extends ConsumerWidget {
       _toggleItem(
         context,
         theme,
+        'zh_to_en_local_translation',
+        ref.read(zhToEnLocalTranslationSettingsProvider),
+        l10n.prompt_zhToEnLocalTranslation,
+        l10n.prompt_zhToEnLocalTranslationSubtitle,
+      ),
+      _toggleItem(
+        context,
+        theme,
+        'protect_prompt_segments_on_translate',
+        ref.read(protectPromptSegmentsOnTranslateSettingsProvider),
+        l10n.prompt_protectPromptSegmentsOnTranslate,
+        l10n.prompt_protectPromptSegmentsOnTranslateSubtitle,
+      ),
+      _toggleItem(
+        context,
+        theme,
         'detect_multi_character_on_paste',
         ref.read(detectMultiCharacterOnPasteSettingsProvider),
         l10n.prompt_detectMultiCharacterOnPaste,
@@ -353,6 +369,12 @@ class PromptInputToolbar extends ConsumerWidget {
         RegexRulesDialog.show(context);
       case 'resolve_alias_on_copy':
         ref.read(resolveAliasOnCopySettingsProvider.notifier).toggle();
+      case 'zh_to_en_local_translation':
+        ref.read(zhToEnLocalTranslationSettingsProvider.notifier).toggle();
+      case 'protect_prompt_segments_on_translate':
+        ref
+            .read(protectPromptSegmentsOnTranslateSettingsProvider.notifier)
+            .toggle();
       case 'detect_multi_character_on_paste':
         ref.read(detectMultiCharacterOnPasteSettingsProvider.notifier).toggle();
       case 'cooccurrence':

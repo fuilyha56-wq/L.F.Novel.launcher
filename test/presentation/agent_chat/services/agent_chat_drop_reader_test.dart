@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_drop_reader.dart';
-import 'package:nai_launcher/presentation/utils/dropped_file_reader.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_drop_reader.dart';
+import 'package:lfn_launcher/presentation/utils/dropped_file_reader.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../../../helpers/card_drop_test_utils.dart';

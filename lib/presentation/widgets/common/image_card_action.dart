@@ -17,6 +17,7 @@ enum ImageCardActionId {
   importMetadata,
   addToAgent,
   shareDiscord,
+  shareX,
   createWatermark,
   createMosaic,
   saveToLibrary,

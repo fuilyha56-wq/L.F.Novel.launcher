@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/watermark/watermark_font_catalog.dart';
+import 'package:lfn_launcher/core/watermark/watermark_font_catalog.dart';
 
 void main() {
   test('curated fonts and their redistributable licenses are bundled', () {

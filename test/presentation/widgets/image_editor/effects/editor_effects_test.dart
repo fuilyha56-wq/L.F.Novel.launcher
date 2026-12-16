@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/presentation/widgets/image_editor/effects/editor_effects.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/effects/editor_effects.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

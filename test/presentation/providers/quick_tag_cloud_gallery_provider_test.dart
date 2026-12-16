@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/services/online_gallery/quick_tag_cloud_user_service.dart';
-import 'package:nai_launcher/presentation/providers/quick_tag_cloud_gallery_provider.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/services/online_gallery/quick_tag_cloud_user_service.dart';
+import 'package:lfn_launcher/presentation/providers/quick_tag_cloud_gallery_provider.dart';
 
 void main() {
   test(

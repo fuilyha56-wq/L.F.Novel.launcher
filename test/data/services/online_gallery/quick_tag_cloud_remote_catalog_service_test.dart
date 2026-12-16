@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:nai_launcher/data/services/online_gallery/quick_tag_cloud_remote_catalog_service.dart';
+import 'package:lfn_launcher/data/services/online_gallery/quick_tag_cloud_remote_catalog_service.dart';
 
 void main() {
   late Directory supportDirectory;

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/anlas_calculator.dart';
-import 'package:nai_launcher/core/utils/inpaint_mask/inpaint_mask_geometry.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/inpaint_mask_authoring.dart';
+import 'package:lfn_launcher/core/services/anlas_calculator.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask/inpaint_mask_geometry.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/inpaint_mask_authoring.dart';
 
 Matcher _throwsCode(String code) => throwsA(
   isA<InpaintMaskAuthoringException>().having((e) => e.code, 'code', code),

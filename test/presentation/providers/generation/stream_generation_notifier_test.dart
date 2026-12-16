@@ -4,12 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_models.dart';
-import 'package:nai_launcher/presentation/providers/generation/stream_generation_notifier.dart';
-import 'package:nai_launcher/presentation/providers/generation/stream_preview_decode.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/image/image_stream_chunk.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_models.dart';
+import 'package:lfn_launcher/presentation/providers/generation/stream_generation_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/generation/stream_preview_decode.dart';
 
 import '../../../helpers/controlled_preview_images.dart';
 
@@ -52,6 +52,24 @@ void main() {
       expect(cleared.startTime, isNull);
       expect(cleared.endTime, isNull);
     });
+  });
+
+  test('cancel before foreground startup skips the request and global cancel', () async {
+    final api = _MockApiService();
+    final container = ProviderContainer(
+      overrides: [
+        naiImageGenerationApiServiceProvider.overrideWithValue(api),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(streamGenerationNotifierProvider.notifier);
+    final run = notifier.generate(const ImageParams(prompt: 'cancel before start'));
+    notifier.cancel();
+    await run.timeout(const Duration(seconds: 1));
+
+    expect(notifier.state.status, StreamGenerationStatus.cancelled);
+    verifyNever(() => api.generateImageStream(any()));
+    verifyNever(() => api.cancelGeneration());
   });
 
   group('StreamGenerationNotifier', () {
@@ -147,6 +165,20 @@ void main() {
       expect(cleared.startTime, isNull);
       expect(cleared.endTime, isNull);
       expect(cleared.durationMs, isNull);
+    });
+
+    test('cancel settles even if the transport throws and stays open', () async {
+      when(() => apiService.cancelGeneration(any()))
+          .thenThrow(StateError('transport closed'));
+      final notifier = container.read(streamGenerationNotifierProvider.notifier);
+      final generation = notifier.generate(const ImageParams(prompt: 'test'));
+      await pumpEventQueue();
+      expect(streamController.hasListener, isTrue);
+
+      notifier.cancel();
+      await generation.timeout(const Duration(seconds: 1));
+      expect(notifier.state.status, StreamGenerationStatus.cancelled);
+      verify(() => apiService.cancelGeneration(any())).called(1);
     });
 
     test(

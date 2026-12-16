@@ -3,15 +3,15 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/network/critical_network_activity.dart';
-import 'package:nai_launcher/data/models/user/user_subscription.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/presentation/providers/cost_estimate_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/subscription_billing.dart';
-import 'package:nai_launcher/presentation/providers/subscription_billing_freshness.dart';
-import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/network/critical_network_activity.dart';
+import 'package:lfn_launcher/data/models/user/user_subscription.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/presentation/providers/cost_estimate_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/subscription_billing.dart';
+import 'package:lfn_launcher/presentation/providers/subscription_billing_freshness.dart';
+import 'package:lfn_launcher/presentation/providers/subscription_provider.dart';
 
 import 'subscription_billing_harness.dart';
 

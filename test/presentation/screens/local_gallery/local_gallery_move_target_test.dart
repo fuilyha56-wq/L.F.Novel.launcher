@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_category.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/local_gallery/local_gallery_move_target.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_category.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/local_gallery/local_gallery_move_target.dart';
 
 GalleryCategory _category(
   String id,

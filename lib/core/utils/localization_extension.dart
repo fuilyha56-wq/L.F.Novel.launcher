@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 import 'app_locale.dart';
 

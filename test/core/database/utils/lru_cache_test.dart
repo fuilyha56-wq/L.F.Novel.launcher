@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/database/utils/lru_cache.dart';
+import 'package:lfn_launcher/core/database/utils/lru_cache.dart';
 
 void main() {
   group('without a weigher', () {

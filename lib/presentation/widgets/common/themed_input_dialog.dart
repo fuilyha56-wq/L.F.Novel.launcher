@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input.dart';
 
 import '../../adaptive/adaptive_presenter.dart';
 import '../../adaptive/adaptive_form_footer.dart';

@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/data/services/gallery/scan_config.dart';
-import 'package:nai_launcher/data/services/gallery/scan_state_manager.dart';
+import 'package:lfn_launcher/data/services/gallery/scan_config.dart';
+import 'package:lfn_launcher/data/services/gallery/scan_state_manager.dart';
 
 void main() {
   test('旧版续扫记录按需读取，并发写入首条日志时保留旧日志', () async {

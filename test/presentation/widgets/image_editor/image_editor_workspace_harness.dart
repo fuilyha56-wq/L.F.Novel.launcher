@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_types.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_workspace.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_types.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_workspace.dart';
 
 /// 工具面板响应式回归覆盖的窗口尺寸
 const editorPanelViewSizes = [

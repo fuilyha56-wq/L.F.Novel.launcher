@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/constants/app_version.dart';
-import 'package:nai_launcher/core/services/diagnostic_log_export_service.dart';
-import 'package:nai_launcher/core/services/update_check_service.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/update_provider.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/about_settings_section.dart';
+import 'package:lfn_launcher/core/constants/app_version.dart';
+import 'package:lfn_launcher/core/services/diagnostic_log_export_service.dart';
+import 'package:lfn_launcher/core/services/update_check_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/update_provider.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/about_settings_section.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 void main() {
@@ -21,8 +21,8 @@ void main() {
 
   setUpAll(() async {
     PackageInfo.setMockInitialValues(
-      appName: 'NAI Launcher',
-      packageName: 'com.aaalice.nai_launcher',
+      appName: 'LFN Launcher',
+      packageName: 'com.lfn.launcher',
       version: '1.0.0',
       buildNumber: '1',
       buildSignature: '',
@@ -130,10 +130,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('应用信息'), findsOneWidget);
-    expect(find.text('Love for nai 启动器'), findsOneWidget);
+    expect(find.text('Love for NAI 启动器'), findsOneWidget);
     expect(find.textContaining('NovelAI 第三方客户端'), findsNothing);
-    expect(find.textContaining('LFN 画廊 (Love for NAI)'), findsOneWidget);
-    expect(find.textContaining('分块超分'), findsOneWidget);
+    expect(find.text('LFN 生图、画廊与创作者工作台'), findsOneWidget);
     expect(find.text('LFN 版本更新'), findsOneWidget);
     expect(find.textContaining('1.0.0'), findsOneWidget);
 

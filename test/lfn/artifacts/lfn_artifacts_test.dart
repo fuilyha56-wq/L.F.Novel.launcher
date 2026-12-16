@@ -6,20 +6,21 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/lfn/lfn_image_container.dart';
-import 'package:nai_launcher/core/lfn/lfn_original_store.dart';
-import 'package:nai_launcher/core/save_naming/image_save_naming.dart';
-import 'package:nai_launcher/core/save_naming/save_name_context.dart';
-import 'package:nai_launcher/core/services/image_save_as_service.dart';
-import 'package:nai_launcher/core/services/system_gallery_publisher.dart';
-import 'package:nai_launcher/core/utils/image_save_utils.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_index_admission.dart';
-import 'package:nai_launcher/data/services/lfn/artifacts/lfn_artifacts.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_models.dart';
-import 'package:nai_launcher/presentation/screens/generation/services/generation_result_saver.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/lfn/lfn_original_store.dart';
+import 'package:lfn_launcher/core/save_naming/image_save_naming.dart';
+import 'package:lfn_launcher/core/save_naming/save_name_context.dart';
+import 'package:lfn_launcher/core/services/image_save_as_service.dart';
+import 'package:lfn_launcher/core/services/system_gallery_publisher.dart';
+import 'package:lfn_launcher/core/utils/image_save_utils.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_index_admission.dart';
+import 'package:lfn_launcher/data/services/lfn/artifacts/lfn_artifacts.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_models.dart';
+import 'package:lfn_launcher/presentation/screens/generation/services/generation_result_saver.dart';
 import 'package:path/path.dart' as p;
 
+import '../../helpers/fake_save_file_picker.dart';
 import 'artifact_fixtures.dart';
 
 class _Client extends Fake implements LfnClient {
@@ -30,6 +31,7 @@ class _Client extends Fake implements LfnClient {
   Completer<void>? hold;
   Uint8List? body;
   String? mime;
+  int posts = 0;
 
   @override
   Future<LfnJson> post(
@@ -39,6 +41,7 @@ class _Client extends Fake implements LfnClient {
     Map<String, String>? headers,
     CancelToken? cancelToken,
   }) async {
+    posts++;
     expect(path, '/api/images/verify-watermark');
     expect(query, isNull);
     body = data! as Uint8List;
@@ -159,11 +162,30 @@ void main() {
     },
   );
 
+  test('verified gallery downloads retain a private scoped sidecar', () async {
+    final bytes = await LfnArtifacts.verifyOriginal(session, signedPng('proof'));
+    final lease = await LfnOriginalLease.require(bytes);
+    final path = await lease.saveInGallery(bytes, directory.path);
+    final raw = await File('$path.lfn.json').readAsString();
+    expect(raw, isNot(contains(session.ownerId)));
+    expect(raw, isNot(contains(session.accountId)));
+    expect(raw, isNot(contains(session.origin)));
+    final sidecar = jsonDecode(raw) as Map<String, dynamic>;
+    expect(sidecar['sha256'], sha256.convert(bytes).toString());
+    expect(sidecar['length'], bytes.length);
+    expect(await File(path).readAsBytes(), orderedEquals(bytes));
+    session.isCurrent = false;
+    await expectLater(LfnOriginalLease.require(bytes), invalid);
+    await expectLater(LfnOriginalLease.require(Uint8List.fromList(bytes)), rejected);
+  });
+
   test(
-    'generation save and folder export preserve bytes, digest and extension',
+    'local saves preserve original bytes and digest without a lease or upload',
     () async {
       final original = signedPng('generation');
-      final bytes = await LfnArtifacts.verifyOriginal(session, original);
+      final bytes = Uint8List.fromList(original);
+      session.isCurrent = false;
+      await expectLater(LfnOriginalLease.require(bytes), rejected);
       final generated = GeneratedImage.create(
         bytes,
         width: 2,
@@ -181,13 +203,18 @@ void main() {
       expect(saved.contentHash, sha256.convert(original).toString());
       expect(p.extension(saved.path), '.png');
       expect(await File(saved.path).readAsBytes(), orderedEquals(original));
-      final raw = await File('${saved.path}.lfn.json').readAsString();
-      expect(raw, isNot(contains(session.ownerId)));
-      expect(raw, isNot(contains(session.accountId)));
-      expect(raw, isNot(contains(session.origin)));
-      final sidecar = jsonDecode(raw) as Map<String, dynamic>;
-      expect(sidecar['sha256'], saved.contentHash);
-      expect(sidecar['length'], original.length);
+      expect(await File('${saved.path}.lfn.json').exists(), isFalse);
+      final chosen = p.join(directory.path, 'picked.png');
+      final picker = FakeSaveFilePicker(savePath: chosen);
+      useFakeFilePicker(picker);
+      final single = await ImageSaveAsService.saveOne(
+        ImageSaveAsSource(bytes: generated.bytes),
+        dialogTitle: 'Save as',
+        naming: ImageSaveNaming.standard,
+      );
+      expect(single, chosen);
+      expect(picker.saveRequests, hasLength(1));
+      expect(await File(chosen).readAsBytes(), orderedEquals(original));
       final stale = await File(
         p.join(directory.path, 'other.png'),
       ).writeAsBytes(ordinaryPng());
@@ -208,8 +235,8 @@ void main() {
       );
       expect(await File(exported).readAsBytes(), orderedEquals(original));
       expect(await File('$exported.lfn.json').exists(), isFalse);
-      session.isCurrent = false;
-      await expectLater(LfnOriginalLease.require(bytes), invalid);
+      expect(session.client.posts, 0);
+      await expectLater(LfnOriginalLease.require(bytes), rejected);
       await expectLater(LfnOriginalLease.require(original), rejected);
     },
   );
@@ -258,8 +285,14 @@ void main() {
       expect(paths, [location]);
       expect(indexed, [location]);
       session.isCurrent = false;
-      await expectLater(saver.save(request), invalid);
-      expect(paths, [location]);
+      await expectLater(LfnOriginalLease.require(bytes), invalid);
+      final offline = await saver.save(request);
+      expect(offline, isA<GenerationResultNewlySaved>());
+      expect(offline!.path, isNot(location));
+      expect(await File(offline.path).readAsBytes(), orderedEquals(bytes));
+      expect(paths, [location, offline.path]);
+      expect(indexed, paths);
+      expect(session.client.posts, 1);
       expect(await original.readAsBytes(), orderedEquals(replacement));
     },
   );
@@ -321,6 +354,27 @@ void main() {
       await expectLater(lease.commit(download, '$path.png'), rejected);
     },
   );
+
+  test('expired guest access stops the download before the picker', () async {
+    var active = true;
+    final bytes = await LfnArtifacts.verifyPublicOriginal(
+      session.client,
+      signedPng('expired'),
+      isCurrent: () => active,
+    );
+    final picker = FakeSaveFilePicker(
+      savePath: p.join(directory.path, 'expired.png'),
+    );
+    useFakeFilePicker(picker);
+    active = false;
+    await expectLater(
+      ImageSaveAsService.saveGuestDownload(bytes, dialogTitle: 'Download'),
+      invalid,
+    );
+    expect(picker.saveRequests, isEmpty);
+    expect(await directory.list().toList(), isEmpty);
+    expect(session.client.posts, 1);
+  });
 
   test('a closed guest dialog cancels commit before any write', () async {
     var open = true;

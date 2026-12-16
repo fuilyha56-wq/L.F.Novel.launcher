@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_models.dart';
-import 'package:nai_launcher/presentation/utils/internal_drag_protocol.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_models.dart';
+import 'package:lfn_launcher/presentation/utils/internal_drag_protocol.dart';
 
 void main() {
   test('history producer localData contains only source and imageId', () {

@@ -23,6 +23,7 @@ import '../../screens/mosaic/mosaic_editor_launcher.dart';
 import '../../screens/dlss/dlss_enhancement_panel.dart';
 import '../../screens/dlss/dlss_error_view.dart';
 import '../../screens/watermark/watermark_editor_launcher.dart';
+import '../../services/social_image_share.dart';
 import '../../utils/clipboard_image.dart';
 import 'app_toast.dart';
 import 'image_card_controller.dart';
@@ -32,8 +33,9 @@ import 'image_card_models.dart';
 
 typedef ImageClipboardWriter = Future<void> Function(Uint8List bytes);
 
-final imageClipboardWriterProvider = Provider<ImageClipboardWriter>(
-  (ref) => writeImageBytesToClipboardAsPng,
+/// Overrides only the final PNG write, never the preparation or session guard.
+final imageClipboardWriterProvider = Provider<ImageClipboardWriter?>(
+  (ref) => null,
 );
 
 class ImageCardActionScope extends InheritedWidget {
@@ -193,6 +195,13 @@ class ImageCardActionCatalog {
       capabilities.onShareToDiscord,
       hover: false,
     );
+    add(
+      ImageCardActionId.shareX,
+      Icons.ios_share_rounded,
+      l10n.socialShare_x,
+      capabilities.onShareToX,
+      hover: false,
+    );
     if (coordinator.watermarkEnabled &&
         (data.imageBytes != null ||
             (data.sourceFilePath?.isNotEmpty ?? false))) {
@@ -344,22 +353,21 @@ class ImageCardActionCoordinator {
   ImageCardViewData get _data => controller.data;
   ImageCardCapabilities get _capabilities => controller.capabilities;
 
-  bool _blocksDerivative() {
+  // Use the displayed generation original even if the gallery file changed.
+  Uint8List? get _displayedOriginal {
     final bytes = _data.imageBytes;
-    if (bytes == null || !LfnImageContainer.inspect(bytes).hasMarker) {
-      return false;
-    }
-    AppToast.warning(context, context.l10n.lfnArtifactsProtected);
-    return true;
+    return bytes != null && LfnImageContainer.inspect(bytes).hasMarker
+        ? bytes
+        : null;
   }
 
   Future<void> openDlss() async {
-    if (_blocksDerivative()) return;
     try {
       final path = _data.sourceFilePath;
-      final bytes = path == null || path.isEmpty
-          ? _data.imageBytes
-          : await File(path).readAsBytes();
+      final bytes = _displayedOriginal ??
+          (path == null || path.isEmpty
+              ? _data.imageBytes
+              : await File(path).readAsBytes());
       if (bytes != null && context.mounted) {
         await showDlssEnhancement(context, bytes);
       }
@@ -385,9 +393,8 @@ class ImageCardActionCoordinator {
   }
 
   Future<void> openWatermarkEditor() async {
-    if (_blocksDerivative()) return;
     final bytes = _data.imageBytes;
-    final sourcePath = _data.sourceFilePath;
+    final sourcePath = _displayedOriginal == null ? _data.sourceFilePath : null;
     if (sourcePath != null && sourcePath.isNotEmpty) {
       await WatermarkEditorLauncher.openForLocalPath(
         context: context,
@@ -413,9 +420,8 @@ class ImageCardActionCoordinator {
   }
 
   Future<void> openMosaicEditor() async {
-    if (_blocksDerivative()) return;
     final bytes = _data.imageBytes;
-    final sourcePath = _data.sourceFilePath;
+    final sourcePath = _displayedOriginal == null ? _data.sourceFilePath : null;
     if (sourcePath != null && sourcePath.isNotEmpty) {
       await MosaicEditorLauncher.openForLocalPath(
         context: context,
@@ -433,6 +439,9 @@ class ImageCardActionCoordinator {
   }
 
   void warmShareTransferCache() {
+    // Marked originals export from memory; warming the path could process a
+    // replacement that neither copy nor drag will use.
+    if (_displayedOriginal != null) return;
     final stripMetadata = ref
         .read(shareImageSettingsProvider)
         .effectiveStripMetadataForCopyAndDrag;
@@ -445,43 +454,54 @@ class ImageCardActionCoordinator {
   ImageCardCallback createCopyImageAction() {
     final l10n = context.l10n;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    final stripMetadata = ref
-        .read(shareImageSettingsProvider)
-        .effectiveStripMetadataForCopyAndDrag;
-    final clipboardWriter = ref.read(imageClipboardWriterProvider);
-    final transform = ref.read(copyDragWatermarkProvider);
     final cache = controller.shareTransferCache;
-    return () => _copyPreparedImage(
-      cache: cache,
-      stripMetadata: stripMetadata,
-      transform: transform,
-      clipboardWriter: clipboardWriter,
-      overlay: overlay,
-      l10n: l10n,
-    );
-  }
-
-  static Future<void> _copyPreparedImage({
-    required ShareImageTransferCache? cache,
-    required bool stripMetadata,
-    required ShareImageTransform? transform,
-    required ImageClipboardWriter clipboardWriter,
-    required OverlayState? overlay,
-    required AppLocalizations l10n,
-  }) async {
-    try {
-      if (cache == null) throw StateError(l10n.toast_imageDataUnavailable);
-      final shareImage = await cache.prepareImage(
-        stripMetadata: stripMetadata,
-        transform: transform,
+    final identity = _data.imageIdentity;
+    return () async {
+      if (!context.mounted) return;
+      final operation = ImageShareOperation.capture(
+        ProviderScope.containerOf(context, listen: false),
+        isCurrent: () =>
+            context.mounted &&
+            _capabilities.enableCopyAction &&
+            _data.imageIdentity == identity &&
+            identical(controller.shareTransferCache, cache),
       );
-      await clipboardWriter(shareImage.bytes);
-      AppToast.successOnOverlay(overlay, l10n.image_copiedToClipboard);
-    } on LfnProtectedImageException {
-      AppToast.warningOnOverlay(overlay, l10n.lfnArtifactsProtected);
-    } on Object {
-      AppToast.errorOnOverlay(overlay, l10n.lfnArtifactsFailed);
-    }
+      if (!operation.isCurrent()) return;
+      try {
+        if (cache == null) throw StateError(l10n.toast_imageDataUnavailable);
+        final strip = ref
+            .read(shareImageSettingsProvider)
+            .effectiveStripMetadataForCopyAndDrag;
+        final transform = ref.read(copyDragWatermarkProvider);
+        final writer = ref.read(imageClipboardWriterProvider);
+        // Do not take a preheated strip variant from a different operation.
+        final path = _displayedOriginal == null ? cache.sourceFilePath : null;
+        final file = path == null || path.isEmpty ? null : File(path);
+        final original = file != null && await file.exists()
+            ? await file.readAsBytes()
+            : cache.imageBytes;
+        if (!operation.isCurrent()) return;
+        final image = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+          original,
+          fileName: cache.fileName,
+          stripMetadata: strip,
+          transform: transform,
+          stripImage: strip ? operation.stripImage : null,
+        );
+        await writeImageBytesToClipboardAsPng(
+          image.bytes,
+          isCurrent: operation.isCurrent,
+          writePng: writer,
+        );
+        if (operation.isCurrent()) {
+          AppToast.successOnOverlay(overlay, l10n.image_copiedToClipboard);
+        }
+      } on Object {
+        if (operation.isCurrent()) {
+          AppToast.errorOnOverlay(overlay, l10n.lfnArtifactsFailed);
+        }
+      }
+    };
   }
 
   void saveToLibrary() {

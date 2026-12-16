@@ -7,7 +7,7 @@ abstract final class McpServerDefaults {
   static const int maxPort = 65535;
   static const String endpointPath = '/mcp';
   static const String loopbackHost = '127.0.0.1';
-  static const String serverName = 'nai-launcher';
+  static const String serverName = 'lfn-launcher';
   static const String transport = 'streamable-http';
   static const String discoveryFileName = 'mcp-server.json';
   static const int maxBodyBytes = 8 << 20;
@@ -17,5 +17,5 @@ abstract final class McpServerDefaults {
   static const Duration keepAliveInterval = Duration(seconds: 15);
   static const String sessionIdHeader = 'Mcp-Session-Id';
   static const String protocolVersionHeader = 'MCP-Protocol-Version';
-  static const String callIdMetaKey = 'nai_launcher/call_id';
+  static const String callIdMetaKey = 'lfn_launcher/call_id';
 }

@@ -47,27 +47,87 @@ class FastTagService implements CompletionSource, TranslationResolver {
         .where((tag) => tag.isNotEmpty)
         .toSet()
         .toList(growable: false);
-    if (normalized.isEmpty) return const {};
-
-    final overrides = await _catalog.resolveTranslations(
+    return _resolveLocal(
       normalized,
-      mode: BundledTranslationMode.override,
+      _catalog.resolveTranslations,
+      (tags) => _dictionary.resolve(tags, locale: locale),
     );
-    final dictionaryTags = normalized
-        .where((tag) => !overrides.containsKey(tag))
+  }
+
+  /// Resolves Chinese tag labels to English tags with the same precedence
+  /// as [resolve] (reviewed overrides -> ffdkj -> bundled fallbacks).
+  Future<Map<String, String>> resolveChineseToEnglish(
+    List<String> zhLabels,
+  ) async {
+    final cleaned = zhLabels
+        .map((label) => label.trim())
+        .where((label) => label.isNotEmpty)
+        .toSet()
         .toList(growable: false);
-    final dictionary = await _resolveOptionalDictionary(
-      dictionaryTags,
-      locale: locale,
+    if (cleaned.isEmpty) return const {};
+
+    final simplifiedBySource = <String, String>{};
+    for (final source in cleaned) {
+      try {
+        simplifiedBySource[source] = await _dictionary.toSimplifiedChinese(
+          source,
+        );
+      } catch (_) {
+        simplifiedBySource[source] = source;
+      }
+    }
+    final simplifiedTerms = simplifiedBySource.values.toSet().toList(
+      growable: false,
     );
-    final missingTags = dictionaryTags
-        .where((tag) => !dictionary.containsKey(tag))
-        .toList(growable: false);
-    final fallbacks = await _catalog.resolveTranslations(
-      missingTags,
-      mode: BundledTranslationMode.missing,
+
+    final resolvedBySimplified = await _resolveLocal(
+      simplifiedTerms,
+      _catalog.resolveChineseToEnglish,
+      _dictionary.resolveChineseToEnglish,
     );
-    return {...overrides, ...dictionary, ...fallbacks};
+    return {
+      for (final entry in simplifiedBySource.entries)
+        if (resolvedBySimplified[entry.value] case final en?) entry.key: en,
+    };
+  }
+
+  // Both directions use the same priority. Empty or unrequested entries must
+  // neither suppress a later match nor overwrite a reviewed correction.
+  static Future<Map<String, String>> _resolveLocal(
+    List<String> terms,
+    Future<Map<String, String>> Function(
+      Iterable<String> terms, {
+      required BundledTranslationMode mode,
+    }) bundled,
+    Future<Map<String, String>> Function(List<String> terms) optional,
+  ) async {
+    if (terms.isEmpty) return const {};
+    final result = <String, String>{};
+    var missing = terms;
+    void accept(Map<String, String> matches) {
+      final next = <String>[];
+      for (final term in missing) {
+        final value = matches[term]?.trim();
+        if (value == null || value.isEmpty) {
+          next.add(term);
+        } else {
+          result[term] = value;
+        }
+      }
+      missing = next;
+    }
+
+    accept(await bundled(missing, mode: BundledTranslationMode.override));
+    if (missing.isEmpty) return result;
+    try {
+      accept(await optional(missing));
+    } catch (_) {
+      // The bundled fallback is independently usable without ffdkj.
+    }
+    if (missing.isNotEmpty) {
+      accept(await bundled(missing, mode: BundledTranslationMode.missing));
+    }
+    return result;
   }
 
   Future<Map<String, String>> resolveFuzzy(List<String> canonicalTags) async {
@@ -87,18 +147,6 @@ class FastTagService implements CompletionSource, TranslationResolver {
       // ffdkj is user-installed optional data; bundled completion must remain
       // available when that database is absent, outdated, or damaged.
       return const [];
-    }
-  }
-
-  Future<Map<String, String>> _resolveOptionalDictionary(
-    List<String> canonicalTags, {
-    required String locale,
-  }) async {
-    try {
-      return await _dictionary.resolve(canonicalTags, locale: locale);
-    } catch (_) {
-      // The bundled fallback is independently usable without ffdkj.
-      return const {};
     }
   }
 }

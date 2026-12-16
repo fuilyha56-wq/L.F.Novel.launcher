@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/dib_bitmap_codec.dart';
+import 'package:lfn_launcher/core/utils/dib_bitmap_codec.dart';
 
 const int _biRgb = 0;
 const int _biRle8 = 1;

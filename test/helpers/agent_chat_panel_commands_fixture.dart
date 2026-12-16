@@ -1,7 +1,7 @@
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel_view_data.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_view_data.dart';
 
 /// Panel commands that do nothing, for widgets that only need them wired.
 AgentChatPanelCommands inertAgentChatPanelCommands({

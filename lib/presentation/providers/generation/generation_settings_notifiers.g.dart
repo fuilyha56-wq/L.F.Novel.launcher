@@ -367,6 +367,129 @@ abstract class _$ResolveAliasOnCopySettings extends $Notifier<bool> {
   }
 }
 
+/// 中译英本地优先查表设置 Notifier
+
+@ProviderFor(ZhToEnLocalTranslationSettings)
+final zhToEnLocalTranslationSettingsProvider =
+    ZhToEnLocalTranslationSettingsProvider._();
+
+/// 中译英本地优先查表设置 Notifier
+final class ZhToEnLocalTranslationSettingsProvider
+    extends $NotifierProvider<ZhToEnLocalTranslationSettings, bool> {
+  /// 中译英本地优先查表设置 Notifier
+  ZhToEnLocalTranslationSettingsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'zhToEnLocalTranslationSettingsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$zhToEnLocalTranslationSettingsHash();
+
+  @$internal
+  @override
+  ZhToEnLocalTranslationSettings create() => ZhToEnLocalTranslationSettings();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$zhToEnLocalTranslationSettingsHash() =>
+    r'a42e9c7d10b84f199c62f51d7e23ab8c45e1092a';
+
+/// 中译英本地优先查表设置 Notifier
+
+abstract class _$ZhToEnLocalTranslationSettings extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// 翻译时保护提示词片段设置 Notifier
+
+@ProviderFor(ProtectPromptSegmentsOnTranslateSettings)
+final protectPromptSegmentsOnTranslateSettingsProvider =
+    ProtectPromptSegmentsOnTranslateSettingsProvider._();
+
+/// 翻译时保护提示词片段设置 Notifier
+final class ProtectPromptSegmentsOnTranslateSettingsProvider
+    extends $NotifierProvider<ProtectPromptSegmentsOnTranslateSettings, bool> {
+  /// 翻译时保护提示词片段设置 Notifier
+  ProtectPromptSegmentsOnTranslateSettingsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'protectPromptSegmentsOnTranslateSettingsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() =>
+      _$protectPromptSegmentsOnTranslateSettingsHash();
+
+  @$internal
+  @override
+  ProtectPromptSegmentsOnTranslateSettings create() =>
+      ProtectPromptSegmentsOnTranslateSettings();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$protectPromptSegmentsOnTranslateSettingsHash() =>
+    r'c14a6f2e91f8459e1e7b931a5f42b7c32a908d4b';
+
+/// 翻译时保护提示词片段设置 Notifier
+
+abstract class _$ProtectPromptSegmentsOnTranslateSettings
+    extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// 粘贴时识别多角色提示词设置 Notifier
 
 @ProviderFor(DetectMultiCharacterOnPasteSettings)

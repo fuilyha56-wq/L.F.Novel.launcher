@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/category/vibe_category_item.dart';
-import 'package:nai_launcher/presentation/widgets/common/surface_ink_well.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/category/vibe_category_item.dart';
+import 'package:lfn_launcher/presentation/widgets/common/surface_ink_well.dart';
 
 import '../../../../../helpers/ink_expectations.dart';
 

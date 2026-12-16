@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../../../data/models/vibe/vibe_library_entry.dart';
 import 'vibe_export_option_card.dart';

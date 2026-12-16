@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../core/constants/community_links.dart';
 import '../../providers/layout_state_provider.dart';
@@ -11,6 +11,7 @@ import '../../providers/theme_provider.dart';
 import '../../providers/update_provider.dart';
 import '../../router/app_branch.dart';
 import '../../themes/theme_extension.dart';
+import '../common/lfn_mark.dart';
 import 'nav_rail_account_button.dart';
 import 'nav_rail_expansion.dart';
 import 'nav_rail_items.dart';
@@ -232,12 +233,12 @@ class MainNavRail extends ConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      // Discord 社群
+                      // LFN 官网
                       NavRailExternalLinkIcon(
-                        icon: Icons.discord,
-                        label: context.l10n.nav_discordCommunity,
-                        color: const Color(0xFF5865F2), // Discord 紫色
-                        url: CommunityLinks.discord,
+                        icon: const LfnMark(size: 24),
+                        label: context.l10n.nav_lfnWebsite,
+                        color: Theme.of(context).colorScheme.onSurface,
+                        url: CommunityLinks.website,
                       ),
 
                       // GitHub 仓库

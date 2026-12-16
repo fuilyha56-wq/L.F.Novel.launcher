@@ -12,7 +12,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 DESKTOP_MANIFEST_TEXT = (
     "ServiceTypes=Krita/PythonPlugin\n"
     "X-KDE-Library=nai_launcher_bridge\n"
-    "Name=NAI Launcher Bridge\n"
+    "Name=LFN Launcher Bridge\n"
 )
 
 

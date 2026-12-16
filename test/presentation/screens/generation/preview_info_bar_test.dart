@@ -7,15 +7,15 @@ import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/preview_transparency_provider.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/preview_info_bar.dart';
-import 'package:nai_launcher/presentation/widgets/common/transparency_background.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/preview_transparency_provider.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/preview_info_bar.dart';
+import 'package:lfn_launcher/presentation/widgets/common/transparency_background.dart';
 
 GeneratedImage _image({int? seed}) {
   return GeneratedImage(

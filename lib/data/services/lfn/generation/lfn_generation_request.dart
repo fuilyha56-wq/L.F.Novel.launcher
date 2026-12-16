@@ -16,7 +16,7 @@ import '../../../models/image/image_params.dart';
 import '../lfn_client.dart';
 import 'lfn_vibe_encoding.dart';
 
-/// Translate a completed Aaalice request to the signed website's flat API.
+/// Translate a completed LFN request to the signed website's flat API.
 /// All model-dependent choices and image preparation belong to the builder.
 final class LfnGenerationRequest {
   LfnGenerationRequest._(this._fields);

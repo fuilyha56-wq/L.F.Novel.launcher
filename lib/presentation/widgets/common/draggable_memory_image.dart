@@ -87,7 +87,7 @@ class _DraggableMemoryImageState extends ConsumerState<DraggableMemoryImage> {
     final stripMatches =
         widget.preparedDragStripMetadata == null ||
         widget.preparedDragStripMetadata == stripMetadata;
-    if (widget.requirePreparedDragFile) {
+    if (widget.requirePreparedDragFile && !stripMetadata) {
       if (prepared == null) {
         throw StateError('Prepared drag file is not ready');
       }
@@ -105,9 +105,10 @@ class _DraggableMemoryImageState extends ConsumerState<DraggableMemoryImage> {
       fileName: widget.fileName,
       bytes: widget.imageBytes,
       filePath: widget.sourceFilePath,
-      preparedFile:
-          (transformMatches && stripMatches ? prepared : null) ??
-          _historyPreparedFile(widget.imageId, stripMetadata, transform),
+      preparedFile: stripMetadata
+          ? null
+          : (transformMatches && stripMatches ? prepared : null) ??
+                _historyPreparedFile(widget.imageId, transform),
       stripMetadata: stripMetadata,
       transform: transform,
       reference: _agentResourceReference,
@@ -198,7 +199,7 @@ class _DraggableMemoryImageState extends ConsumerState<DraggableMemoryImage> {
       fileName: 'history_$id.png',
       bytes: image.bytes,
       filePath: image.filePath,
-      preparedFile: _historyPreparedFile(id, strip, transform),
+      preparedFile: strip ? null : _historyPreparedFile(id, transform),
       stripMetadata: strip,
       transform: transform,
       reference: AgentChatResourceReference(
@@ -210,17 +211,15 @@ class _DraggableMemoryImageState extends ConsumerState<DraggableMemoryImage> {
     );
   }
 
-  /// The history panel prepares share files in the background; the preview and
-  /// multi-selected history images reuse them instead of exporting again.
+  /// Only the non-stripping variant is reusable across gestures.
   static File? _historyPreparedFile(
     String? imageId,
-    bool stripMetadata,
     ShareImageTransform? transform,
   ) => imageId == null
       ? null
       : ShareImagePreparationService.instance.readyFileFor(
           imageId,
-          stripMetadata: stripMetadata,
+          stripMetadata: false,
           transform: transform,
         );
 

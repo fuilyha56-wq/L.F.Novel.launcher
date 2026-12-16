@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/data/services/metadata/l2_cache_cleaner.dart';
-import 'package:nai_launcher/data/services/metadata/metadata_cache_evictor.dart';
+import 'package:lfn_launcher/data/services/metadata/l2_cache_cleaner.dart';
+import 'package:lfn_launcher/data/services/metadata/metadata_cache_evictor.dart';
 
 const _cacheBoxName = 'local_metadata_cache';
 

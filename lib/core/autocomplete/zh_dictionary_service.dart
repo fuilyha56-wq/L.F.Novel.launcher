@@ -309,6 +309,38 @@ class ZhDictionaryService extends ChangeNotifier
     return _translations.queryBatch(canonicalTags);
   }
 
+  /// Resolves Simplified or Traditional Chinese tag labels to English tags.
+  Future<Map<String, String>> resolveChineseToEnglish(
+    List<String> zhLabels,
+  ) async {
+    if (zhLabels.isEmpty) return const {};
+    await initialize();
+    if (!_state.isInstalled) return const {};
+    final simplifiedBySource = <String, String>{};
+    for (final source in zhLabels) {
+      final trimmed = source.trim();
+      if (trimmed.isEmpty || simplifiedBySource.containsKey(trimmed)) continue;
+      simplifiedBySource[trimmed] = await toSimplifiedChinese(trimmed);
+    }
+    if (simplifiedBySource.isEmpty) return const {};
+    final resolved = await _translations.queryChineseToEnglishBatch(
+      simplifiedBySource.values.toSet().toList(growable: false),
+    );
+    return {
+      for (final entry in simplifiedBySource.entries)
+        if (resolved[entry.value] case final en?) entry.key: en,
+    };
+  }
+
+  Future<String> toSimplifiedChinese(String input) async {
+    try {
+      return await _traditionalChineseConverter.toSimplified(input);
+    } catch (_) {
+      // A missing conversion asset must not disable exact Simplified lookups.
+      return input;
+    }
+  }
+
   /// Resolves a narrowly scoped missing-character fallback for plain words.
   ///
   /// Structured tags, artist names, identifiers and multi-word tags are

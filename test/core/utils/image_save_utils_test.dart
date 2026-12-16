@@ -5,30 +5,31 @@ import 'dart:typed_data';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as img;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/enums/image_model_mode.dart';
-import 'package:nai_launcher/core/network/request_builders/nai_image_request_builder.dart';
-import 'package:nai_launcher/core/save_naming/image_save_naming.dart';
-import 'package:nai_launcher/core/save_naming/save_name_context.dart';
-import 'package:nai_launcher/core/utils/comfyui_prompt_parser.dart';
-import 'package:nai_launcher/core/utils/image_save_utils.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
-import 'package:nai_launcher/data/services/metadata/hash_calculator.dart';
-import 'package:nai_launcher/data/services/metadata/image_metadata_container_codec.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/enums/image_model_mode.dart';
+import 'package:lfn_launcher/core/network/request_builders/nai_image_request_builder.dart';
+import 'package:lfn_launcher/core/save_naming/image_save_naming.dart';
+import 'package:lfn_launcher/core/save_naming/save_name_context.dart';
+import 'package:lfn_launcher/core/utils/comfyui_prompt_parser.dart';
+import 'package:lfn_launcher/core/utils/image_save_utils.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
+import 'package:lfn_launcher/data/services/metadata/hash_calculator.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/content_hash.dart';
 import '../../helpers/stealth_png_fixture.dart';
 import '../../helpers/webp_metadata_fixture.dart';
+import '../../lfn/artifacts/artifact_fixtures.dart' as originals;
 
 void main() {
   group('ComfyuiPromptParser pipe syntax', () {
@@ -461,7 +462,7 @@ void main() {
               )
               as Map<String, dynamic>;
 
-      expect(commentJson, isNot(contains('aaalice_fixed_tags')));
+      expect(commentJson, isNot(contains('lfn_fixed_tags')));
       expect(commentJson, isNot(contains('fixed_prefix')));
       expect(commentJson, isNot(contains('fixed_suffix')));
       expect(commentJson, isNot(contains('fixed_negative_prefix')));
@@ -603,6 +604,50 @@ void main() {
       );
       expect(p.basenameWithoutExtension(saved.path), endsWith('-2468'));
       expect(await File(saved.path).readAsBytes(), orderedEquals(saved.bytes));
+    });
+
+    test('local marked originals keep their bytes, hash and extension', () async {
+      for (final (bytes, extension) in [
+        (originals.signedPng(), '.png'),
+        (originals.jpeg(), '.jpg'),
+        (originals.webp(), '.webp'),
+        (originals.signedPng(''), '.png'),
+      ]) {
+        final original = Uint8List.fromList(bytes);
+        final rebuilt = await ImageSaveUtils.rebuildImageBytesWithMetadata(
+          imageBytes: bytes,
+          params: const ImageParams(prompt: 'do not embed'),
+        );
+        final saved = await ImageSaveUtils.saveResultImage(
+          rootPath: root.path,
+          imageBytes: rebuilt,
+          preserveOriginalBytes: false,
+          naming: ImageSaveNaming.standard,
+          context: SaveNameContext(createdAt: DateTime(2026)),
+          metadata: const NaiImageMetadata(prompt: 'do not embed', seed: 5),
+        );
+
+        expect(saved.bytes, orderedEquals(original));
+        expect(saved.contentHash, contentHashOf(original));
+        expect(p.isWithin(root.path, saved.path), isTrue);
+        expect(p.extension(saved.path), extension);
+        expect(await File(saved.path).readAsBytes(), orderedEquals(original));
+        expect(await File('${saved.path}.lfn.json').exists(), isFalse);
+      }
+    });
+
+    test('local marked originals require an absolute gallery root', () async {
+      for (final path in ['', 'relative']) {
+        await expectLater(
+          ImageSaveUtils.saveBytesToGallery(
+            rootPath: path,
+            bytes: originals.signedPng(),
+            naming: ImageSaveNaming.standard,
+            context: SaveNameContext(createdAt: DateTime(2026)),
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+      }
     });
 
     test('saves bytes untouched when the image has no metadata at all', () async {

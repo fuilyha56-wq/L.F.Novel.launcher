@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/presentation/themes/theme_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/presentation/themes/theme_extension.dart';
 
 /// Polar activity chart for 24-hour distribution
 /// Enhanced with animations and improved visual effects

@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/fast_tag_service_provider.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/core/autocomplete/zh_dictionary_service.dart';
-import 'package:nai_launcher/core/database/datasources/translation_data_source.dart';
+import 'package:lfn_launcher/core/autocomplete/fast_tag_service_provider.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/core/autocomplete/zh_dictionary_service.dart';
+import 'package:lfn_launcher/core/database/datasources/translation_data_source.dart';
 
 class _Dictionary extends ZhDictionaryService {
   _Dictionary() : super(translations: TranslationDataSource());

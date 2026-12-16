@@ -1,13 +1,12 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../../data/models/prompt_assistant/prompt_assistant_models.dart';
 import '../../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../../prompt_assistant/providers/prompt_assistant_history_provider.dart';
+import '../../../prompt_assistant/providers/prompt_assistant_state_provider.dart';
 import '../../../providers/generation/generation_settings_notifiers.dart';
 import '../../../providers/prompt_editor_preferences_provider.dart';
 import '../../common/app_toast.dart';
@@ -136,7 +135,11 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
   // and viewport instead of recreating the text/tag mode container.
   final GlobalKey _inputStackKey = GlobalKey();
 
-  StreamSubscription<StreamingChunk>? _assistantStreamSub;
+  VoidCallback? _cancelAssistant;
+  late TextEditingValue _observedValue;
+  int _sourceRevision = 0;
+  int _selectionRevision = 0;
+  bool _switchingController = false;
   late String _sessionId;
   late final PromptSearchSession _searchSession;
 
@@ -203,25 +206,17 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
       return false;
     }
 
-    if (!widget.enableAssistant) {
+    if (!widget.enableAssistant || !_canWrite || !isCtrl || !isShift) {
       return false;
     }
-
-    final assistantConfig = ref.read(promptAssistantConfigProvider);
-    if (!assistantConfig.enabled || !assistantConfig.desktopOverlayEnabled) {
-      return false;
-    }
-
-    if (isCtrl && isShift && logicalKey == LogicalKeyboardKey.keyE) {
-      unawaited(_runAssistantAction(AssistantTaskType.llm));
-      return true;
-    }
-    if (isCtrl && isShift && logicalKey == LogicalKeyboardKey.keyT) {
-      unawaited(_runAssistantAction(AssistantTaskType.translate));
-      return true;
-    }
-
-    return false;
+    final task = switch (logicalKey) {
+      LogicalKeyboardKey.keyE => AssistantTaskType.llm,
+      LogicalKeyboardKey.keyT => AssistantTaskType.translate,
+      _ => null,
+    };
+    if (task == null || !_assistantEnabled) return false;
+    _runAssistantAction(task);
+    return true;
   }
 
   /// 获取有效的文本控制器
@@ -260,7 +255,8 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
     if (widget.controller != null) {
       _syntaxController!.value = widget.controller!.value;
     }
-    _hostKnownText = _syntaxController!.text;
+    _observedValue = _syntaxController!.value;
+    _hostKnownText = _observedValue.text;
     _syntaxController!.addListener(_onSyntaxValueChanged);
 
     // 初始化焦点节点（如果需要）
@@ -308,18 +304,30 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
     super.didUpdateWidget(oldWidget);
 
     final oldEffectiveFocusNode = oldWidget.focusNode ?? _internalFocusNode!;
-    final newEffectiveFocusNode = widget.focusNode ?? _internalFocusNode!;
+    if (widget.focusNode == null) _internalFocusNode ??= FocusNode();
+    final newEffectiveFocusNode = _effectiveFocusNode;
     if (oldEffectiveFocusNode != newEffectiveFocusNode) {
       oldEffectiveFocusNode.removeListener(_onFocusChanged);
       newEffectiveFocusNode.addListener(_onFocusChanged);
     }
 
+    final controllerChanged = !identical(widget.controller, oldWidget.controller);
+    if (controllerChanged ||
+        widget.sessionId != oldWidget.sessionId ||
+        widget.config.readOnly != oldWidget.config.readOnly ||
+        widget.config.enableTagMode != oldWidget.config.enableTagMode ||
+        oldEffectiveFocusNode != newEffectiveFocusNode) {
+      _invalidateSource();
+    } else if (!widget.enableAssistant && oldWidget.enableAssistant) {
+      _stopAssistant();
+    }
     if (widget.sessionId != oldWidget.sessionId) {
       _sessionId = _resolveSessionId(widget.sessionId);
     }
 
     // 外部控制器变化
-    if (widget.controller != oldWidget.controller) {
+    if (controllerChanged) {
+      _switchingController = true;
       oldWidget.controller?.removeListener(_syncFromExternalController);
       widget.controller?.addListener(_syncFromExternalController);
 
@@ -327,6 +335,7 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && identical(widget.controller, updatedController)) {
           _syncFromExternalController();
+          setState(() => _switchingController = false);
         }
       });
     }
@@ -340,7 +349,7 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
 
   @override
   void dispose() {
-    _assistantStreamSub?.cancel();
+    _invalidateSource();
     _searchSession.detachBeforeSyntaxDispose();
     HardwareKeyboard.instance.removeHandler(_handleHardwareKeyEvent);
     _effectiveFocusNode.removeListener(_onFocusChanged);
@@ -353,23 +362,73 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
     super.dispose();
   }
 
-  Future<void> _runAssistantAction(AssistantTaskType taskType) async {
-    _assistantStreamSub = await runUnifiedPromptAssistantAction(
+  bool get _canWrite =>
+      mounted &&
+      !widget.config.readOnly &&
+      !_switchingController &&
+      !_syncingControllerValue &&
+      !promptHasComposingText(_effectiveController.value) &&
+      (widget.controller == null ||
+          widget.controller!.value == _effectiveController.value);
+
+  // 修订号还覆盖改回原文、切走再切回，以及开始后又结束的 IME 组合。
+  bool Function() _captureWriteGuard({bool atSelection = false}) {
+    final source = _effectiveController;
+    final external = widget.controller;
+    final sessionId = _sessionId;
+    final revision = _sourceRevision;
+    final selectionRevision = _selectionRevision;
+    final tagMode = _tagMode;
+    return () =>
+        _canWrite &&
+        _sourceRevision == revision &&
+        _sessionId == sessionId &&
+        identical(_effectiveController, source) &&
+        identical(widget.controller, external) &&
+        _tagMode == tagMode &&
+        (!atSelection || (!tagMode && _selectionRevision == selectionRevision));
+  }
+
+  void _invalidateSource() {
+    _sourceRevision++;
+    _stopAssistant();
+  }
+
+  void _stopAssistant() {
+    final cancel = _cancelAssistant;
+    _cancelAssistant = null;
+    cancel?.call();
+  }
+
+  bool get _assistantEnabled {
+    final config = ref.read(promptAssistantConfigProvider);
+    return widget.enableAssistant && config.enabled && config.desktopOverlayEnabled;
+  }
+
+  void _runAssistantAction(AssistantTaskType taskType) {
+    // 同一会话的浮层和快捷键共用处理状态，不抢占浮层的请求。
+    if (ref.read(promptAssistantStateProvider)[_sessionId]?.processing == true &&
+        _cancelAssistant == null) {
+      return;
+    }
+    _stopAssistant();
+    final current = _captureWriteGuard();
+    _cancelAssistant = runUnifiedPromptAssistantAction(
       context: context,
       ref: ref,
-      isMounted: () => mounted,
+      isCurrentOperation: () => current() && _assistantEnabled,
+      onFinished: () => _cancelAssistant = null,
       effectiveController: _effectiveController,
       sessionId: _sessionId,
       tagMode: _tagMode,
       taskType: taskType,
-      previousSubscription: _assistantStreamSub,
     );
   }
 
   /// 焦点变化回调
   void _onFocusChanged() {
     if (!_effectiveFocusNode.hasFocus) {
-      if (_tagMode) return;
+      if (!_canWrite || _tagMode) return;
       formatUnifiedPromptOnBlur(
         context: context,
         ref: ref,
@@ -399,7 +458,8 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
     // 争夺编辑状态，表现为输入框卡死（iOS 中文输入法上可稳定复现）。组合期间
     // 跳过同步，组合结束后由后续输入自然同步回来。
     final composing = syntaxController.value.composing;
-    if (composing.isValid &&
+    if (!_switchingController &&
+        composing.isValid &&
         !composing.isCollapsed &&
         externalValue.text != syntaxController.text) {
       return;
@@ -451,8 +511,14 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
 
   // 权重工具栏、替换等程序化改写不经过 TextField.onChanged，统一在此回调宿主
   void _onSyntaxValueChanged() {
-    if (_syncingControllerValue) {
-      _hostKnownText = _syntaxController!.text;
+    final previous = _observedValue;
+    final value = _observedValue = _effectiveController.value;
+    if (value.selection != previous.selection) _selectionRevision++;
+    if (value.text != previous.text || promptHasComposingText(value)) {
+      _invalidateSource();
+    }
+    if (_syncingControllerValue || _switchingController) {
+      _hostKnownText = value.text;
       return;
     }
     _syncToExternalController();
@@ -505,13 +571,39 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
       editableTextState,
       ref: ref,
       effectiveController: _effectiveController,
+      sessionId: _sessionId,
+      isCurrentSelection: _captureWriteGuard(atSelection: true),
       handleExpandedClipboardAction: _handleExpandedClipboardAction,
+      readOnly: widget.config.readOnly,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.config.enableTagMode) ref.watch(promptTagModeProvider(_modeId));
+    if (widget.config.enableTagMode) {
+      ref.listen(promptTagModeProvider(_modeId), (previous, next) {
+        if (previous != next) _invalidateSource();
+      });
+      ref.watch(promptTagModeProvider(_modeId));
+    }
+    if (widget.enableAssistant) {
+      ref.listen(
+        promptAssistantStateProvider.select(
+          (states) => states[_sessionId]?.processing ?? false,
+        ),
+        (_, processing) {
+          if (!processing) _stopAssistant();
+        },
+      );
+      ref.listen(
+        promptAssistantConfigProvider.select(
+          (config) => config.enabled && config.desktopOverlayEnabled,
+        ),
+        (_, enabled) {
+          if (!enabled) _stopAssistant();
+        },
+      );
+    }
     final enableWheelAdjustment = ref.watch(promptWeightScrollSettingsProvider);
 
     final textField = buildUnifiedPromptTextField(
@@ -545,7 +637,11 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
       config: widget.config,
       fitContent: widget.fitContent,
       expands: widget.expands,
-      showAssistantEntry: widget.enableAssistant && widget.showAssistantEntry,
+      showAssistantEntry:
+          widget.enableAssistant &&
+          widget.showAssistantEntry &&
+          !widget.config.readOnly &&
+          !_switchingController,
       showTagModeSwitch: widget.showTagModeSwitch,
       modeId: _modeId,
       sessionId: _sessionId,

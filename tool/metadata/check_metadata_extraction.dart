@@ -22,8 +22,8 @@ import 'package:hive_ce/hive_ce.dart';
 
 // 导入项目中的元数据解析器
 // 注意：此脚本需要在项目根目录下运行，以正确解析导入
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 /// 测试统计结果
 class TestResult {

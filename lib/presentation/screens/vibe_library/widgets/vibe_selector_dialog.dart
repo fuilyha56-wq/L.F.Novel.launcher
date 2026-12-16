@@ -1,7 +1,7 @@
-import 'package:nai_launcher/presentation/widgets/common/horizontal_action_strip.dart';
+import 'package:lfn_launcher/presentation/widgets/common/horizontal_action_strip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/presentation/themes/core/input_surface_style.dart';
+import 'package:lfn_launcher/presentation/themes/core/input_surface_style.dart';
 
 import '../../../../core/utils/localization_extension.dart';
 import '../../../../core/utils/vibe_performance_diagnostics.dart';
@@ -292,106 +292,78 @@ class _VibeSelectorDialogState extends ConsumerState<VibeSelectorDialog> {
     ]..sort((a, b) => b.lastUsedAt!.compareTo(a.lastUsedAt!));
     final topTags = computeInitialTopTags(entries);
 
-    setState(() {
+    _updateFilteredEntries(() {
       _allEntries = entries;
       _recentEntries = recentEntries.take(10).toList();
-      _filteredEntries = _sortEntries(entries);
       _topTags = topTags;
     });
   }
 
-  // 统一的筛选方法 (Step 1)
-  void _applyFilters() {
+  // 缓存回填与交互共用同一路径，按回填时的最新条件同步更新列表。
+  void _updateFilteredEntries(VoidCallback update) {
     setState(() {
-      var result = _allEntries;
-
-      // 1. 文本搜索
-      if (_searchQuery.isNotEmpty) {
-        result = result.search(_searchQuery);
-      }
-
-      // 2. 收藏过滤
-      if (_favoritesOnly) {
-        result = result.favorites;
-      }
-
-      // 3. 来源类型过滤
-      if (_selectedSourceType != null) {
-        result = result
-            .where((e) => e.sourceType == _selectedSourceType)
-            .toList();
-      }
-
-      // 4. 标签过滤 (AND 逻辑)
-      if (_selectedTags.isNotEmpty) {
-        result = result.where((e) {
-          return _selectedTags.every((tag) => e.tags.contains(tag));
-        }).toList();
-      }
-
-      // 5. 排序
-      result = _sortEntries(result);
-
-      _filteredEntries = result;
+      update();
+      _filteredEntries = _filterAndSortEntries();
     });
   }
 
-  List<VibeLibraryEntry> _sortEntries(List<VibeLibraryEntry> entries) {
-    List<VibeLibraryEntry> sorted;
-    switch (_sortOrder) {
-      case VibeLibrarySortOrder.createdAt:
-        sorted = entries.sortedByCreatedAt();
-        break;
-      case VibeLibrarySortOrder.lastUsed:
-        sorted = entries.sortedByLastUsed();
-        break;
-      case VibeLibrarySortOrder.usedCount:
-        sorted = entries.sortedByUsedCount();
-        break;
-      case VibeLibrarySortOrder.name:
-        sorted = entries.sortedByName();
-        break;
+  List<VibeLibraryEntry> _filterAndSortEntries() {
+    var result = _allEntries.search(_searchQuery);
+    final sourceType = _selectedSourceType;
+    if (_favoritesOnly || sourceType != null || _selectedTags.isNotEmpty) {
+      result = result.where((entry) {
+        if (_favoritesOnly && !entry.isFavorite) return false;
+        if (sourceType != null && entry.sourceType != sourceType) return false;
+        return _selectedTags.every((tag) => entry.tags.contains(tag));
+      }).toList();
     }
+
+    final sorted = switch (_sortOrder) {
+      VibeLibrarySortOrder.createdAt => result.sortedByCreatedAt(),
+      VibeLibrarySortOrder.lastUsed => result.sortedByLastUsed(),
+      VibeLibrarySortOrder.usedCount => result.sortedByUsedCount(),
+      VibeLibrarySortOrder.name => result.sortedByName(),
+    };
     return _sortDescending ? sorted : sorted.reversed.toList();
   }
 
   void _onSearchChanged(String query) {
-    _searchQuery = query.trim().toLowerCase();
-    _applyFilters();
+    final normalized = query.trim().toLowerCase();
+    if (normalized == _searchQuery) return;
+    _updateFilteredEntries(() => _searchQuery = normalized);
   }
 
-  void _clearSearch() {
+  void _clearSearch({bool clearFilters = false}) {
     _searchController.clear();
-    _searchQuery = '';
-    _applyFilters();
+    _updateFilteredEntries(() {
+      _searchQuery = '';
+      if (clearFilters) {
+        _favoritesOnly = false;
+        _selectedSourceType = null;
+        _selectedTags.clear();
+      }
+    });
     _searchFocusNode.unfocus();
   }
 
   void _toggleFavoriteFilter() {
-    setState(() {
-      _favoritesOnly = !_favoritesOnly;
-    });
-    _applyFilters();
+    _updateFilteredEntries(() => _favoritesOnly = !_favoritesOnly);
   }
 
   void _setSourceType(VibeSourceType? type) {
-    setState(() {
-      _selectedSourceType = type;
-    });
-    _applyFilters();
+    _updateFilteredEntries(() => _selectedSourceType = type);
   }
 
   void _toggleTag(String tag) {
-    setState(() {
+    _updateFilteredEntries(() {
       _selectedTags.contains(tag)
           ? _selectedTags.remove(tag)
           : _selectedTags.add(tag);
     });
-    _applyFilters();
   }
 
   void _setSortOrder(VibeLibrarySortOrder order) {
-    setState(() {
+    _updateFilteredEntries(() {
       if (_sortOrder == order) {
         // 点击同一项切换升降序
         _sortDescending = !_sortDescending;
@@ -400,7 +372,6 @@ class _VibeSelectorDialogState extends ConsumerState<VibeSelectorDialog> {
         _sortDescending = true;
       }
     });
-    _applyFilters();
   }
 
   void _toggleSelection(String id) {
@@ -1063,15 +1034,7 @@ class _VibeSelectorDialogState extends ConsumerState<VibeSelectorDialog> {
           ),
           const SizedBox(height: 8),
           TextButton(
-            onPressed: () {
-              _clearSearch();
-              setState(() {
-                _favoritesOnly = false;
-                _selectedSourceType = null;
-                _selectedTags.clear();
-              });
-              _applyFilters();
-            },
+            onPressed: () => _clearSearch(clearFilters: true),
             child: Text(context.l10n.clearFilters),
           ),
         ],

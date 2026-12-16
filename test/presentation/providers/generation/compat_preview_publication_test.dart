@@ -5,14 +5,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_generation_transport.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
-import 'package:nai_launcher/presentation/providers/generation/batch_generation_notifier.dart';
-import 'package:nai_launcher/presentation/providers/generation/stream_generation_notifier.dart';
-import 'package:nai_launcher/presentation/providers/generation/stream_preview_decode.dart';
-import 'package:nai_launcher/presentation/providers/generation/stream_preview_publication.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_generation_transport.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/image/image_stream_chunk.dart';
+import 'package:lfn_launcher/presentation/providers/generation/batch_generation_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/generation/stream_generation_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/generation/stream_preview_decode.dart';
+import 'package:lfn_launcher/presentation/providers/generation/stream_preview_publication.dart';
 
 import '../../../helpers/controlled_preview_images.dart';
 

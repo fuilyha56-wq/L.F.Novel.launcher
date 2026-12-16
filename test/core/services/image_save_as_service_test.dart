@@ -2,18 +2,23 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/save_naming/image_save_naming.dart';
-import 'package:nai_launcher/core/save_naming/save_name_context.dart';
-import 'package:nai_launcher/core/services/image_save_as_service.dart';
-import 'package:nai_launcher/core/utils/image_save_utils.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/lfn/lfn_original_store.dart';
+import 'package:lfn_launcher/core/lfn/signed_artifact.dart';
+import 'package:lfn_launcher/core/save_naming/image_save_naming.dart';
+import 'package:lfn_launcher/core/save_naming/save_name_context.dart';
+import 'package:lfn_launcher/core/services/image_save_as_service.dart';
+import 'package:lfn_launcher/core/utils/image_save_utils.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/fake_save_file_picker.dart';
+import '../../lfn/artifacts/artifact_fixtures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,6 +60,50 @@ void main() {
           as Map<String, dynamic>;
 
   group('writeToDirectory', () {
+    test('local originals keep their format and ignore stale paths', () async {
+      final stale = await File(
+        p.join(galleryDirectory.path, 'stale.png'),
+      ).writeAsBytes(plainPng);
+      for (final (bytes, extension) in [
+        (signedPng(), '.png'),
+        (jpeg(), '.jpg'),
+        (webp(), '.webp'),
+        (jpeg(markers: 2), '.jpg'),
+      ]) {
+        final expected = Uint8List.fromList(bytes);
+        final output = await ImageSaveAsService.writeToDirectory(
+          ImageSaveAsSource(
+            bytes: bytes,
+            filePath: stale.path,
+            metadata: seededMetadata,
+          ),
+          directory: exportDirectory.path,
+          naming: ImageSaveNaming.standard,
+        );
+        expect(p.extension(output), extension);
+        expect(await File(output).readAsBytes(), orderedEquals(expected));
+      }
+      expect(await stale.readAsBytes(), orderedEquals(plainPng));
+    });
+
+    test('corrects a renamed original without loading its preview', () async {
+      final bytes = webp();
+      final source = await File(
+        p.join(galleryDirectory.path, 'source.png'),
+      ).writeAsBytes(bytes);
+      final existing = await File(
+        p.join(exportDirectory.path, 'source.webp'),
+      ).writeAsBytes([1]);
+      final saved = await ImageSaveAsService.writeToDirectory(
+        ImageSaveAsSource.deferred(loadBytes: failingLoad, filePath: source.path),
+        directory: exportDirectory.path,
+        naming: ImageSaveNaming.standard,
+      );
+      expect(p.basename(saved), 'source (1).webp');
+      expect(await File(saved).readAsBytes(), orderedEquals(bytes));
+      expect(await existing.readAsBytes(), [1]);
+    });
+
     test('copies a saved gallery file without loading bytes', () async {
       final galleryFile = await File(
         p.join(galleryDirectory.path, '07-00-00-7.png'),
@@ -209,7 +258,66 @@ void main() {
     });
   });
 
+  group('saveGuestDownload', () {
+    test('only the admitted guest buffer can be committed once', () async {
+      final bytes = signedPng('guest').asUnmodifiableView();
+      const scope = (origin: 'https://example.invalid', owner: 'guest', epoch: 1);
+      final proof = await SignedArtifact.admit(
+        scope: scope,
+        current: () => scope,
+        purpose: ArtifactPurpose.original,
+        readStaged: () => Stream<List<int>>.value(bytes),
+        verify: () async => (
+          scope: scope,
+          purpose: ArtifactPurpose.original,
+          sha256Hex: sha256.convert(bytes).toString(),
+          length: bytes.length,
+          valid: true,
+          shaMatch: true,
+        ),
+      );
+      LfnOriginalLease(proof: proof, current: () => scope, guest: true)
+          .remember(bytes);
+      final target = p.join(exportDirectory.path, 'download.png');
+      final picker = FakeSaveFilePicker(savePath: target);
+      useFakeFilePicker(picker);
+      Future<String?> download(Uint8List value) =>
+          ImageSaveAsService.saveGuestDownload(value, dialogTitle: 'Download');
+      final rejected = throwsA(isA<LfnProtectedImageException>());
+
+      await expectLater(download(Uint8List.fromList(bytes)), rejected);
+      expect(picker.saveRequests, isEmpty);
+      expect(await download(bytes), target);
+      await expectLater(download(bytes), rejected);
+      expect(picker.saveRequests, hasLength(1));
+      expect(await File(target).readAsBytes(), orderedEquals(bytes));
+    });
+  });
+
   group('saveOne', () {
+    test('local JPEG uses only the picker and honors cancellation', () async {
+      final bytes = jpeg();
+      final picker = FakeSaveFilePicker();
+      useFakeFilePicker(picker);
+      Future<String?> save() => ImageSaveAsService.saveOne(
+        ImageSaveAsSource(bytes: bytes, metadata: seededMetadata),
+        dialogTitle: 'Save image as',
+        naming: ImageSaveNaming.standard,
+        preventOverwrite: true,
+      );
+
+      expect(await save(), isNull);
+      expect(exportDirectory.listSync(), isEmpty);
+      expect(picker.saveRequests.single.allowedExtensions, ['jpg']);
+      expect(picker.saveRequests.single.fileName, endsWith('.jpg'));
+      final target = p.join(exportDirectory.path, 'photo');
+      await File('$target.jpg').writeAsBytes([1]);
+      picker.savePath = target;
+      expect(await save(), '$target (1).jpg');
+      expect(await File('$target.jpg').readAsBytes(), [1]);
+      expect(await File('$target (1).jpg').readAsBytes(), orderedEquals(bytes));
+    });
+
     test('suggests the gallery name and restricts the dialog to PNG', () async {
       final target = p.join(exportDirectory.path, 'picked.png');
       final picker = FakeSaveFilePicker(savePath: target);

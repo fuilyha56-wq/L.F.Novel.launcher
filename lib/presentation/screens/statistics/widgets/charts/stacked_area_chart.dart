@@ -1,6 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../utils/chart_colors.dart';
 

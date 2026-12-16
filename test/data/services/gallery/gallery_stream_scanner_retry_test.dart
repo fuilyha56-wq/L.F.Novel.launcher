@@ -6,18 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/data/services/gallery/gallery_stream_scanner.dart'
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/data/services/gallery/gallery_stream_scanner.dart'
     show
         ExistingFileCacheEntry,
         GalleryStreamScanner,
         StreamScanStats,
         buildRetryPriorityPaths;
-import 'package:nai_launcher/data/services/gallery/local_gallery_repository.dart';
-import 'package:nai_launcher/data/services/image_metadata_service.dart';
-import 'package:nai_launcher/data/services/metadata/isolate_metadata_service.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/data/services/gallery/local_gallery_repository.dart';
+import 'package:lfn_launcher/data/services/image_metadata_service.dart';
+import 'package:lfn_launcher/data/services/metadata/isolate_metadata_service.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../../helpers/gallery_database_sandbox.dart';
 import '../../../helpers/webp_metadata_fixture.dart';

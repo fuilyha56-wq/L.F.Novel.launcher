@@ -5,14 +5,14 @@ import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_api_client.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/prompt_assistant_api_client.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
 
 import '../../../helpers/memory_local_storage.dart';
 

@@ -430,7 +430,9 @@ class NaiImageMetadataRawDecoder {
   static Map<String, dynamic>? _extractFixedTagUsageData(
     Map<String, dynamic> commentData,
   ) {
-    final value = commentData['aaalice_fixed_tags'];
+    // Also read original upstream image metadata.
+    final value =
+        commentData['lfn_fixed_tags'] ?? commentData['aaalice_fixed_tags'];
     if (value is Map<String, dynamic>) return Map<String, dynamic>.from(value);
     if (value is Map) return Map<String, dynamic>.from(value);
     return null;

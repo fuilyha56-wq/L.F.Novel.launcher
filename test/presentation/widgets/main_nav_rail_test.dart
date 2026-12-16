@@ -3,17 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/constants/app_version.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/auth/saved_account.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/presentation/providers/queue_execution_provider.dart';
-import 'package:nai_launcher/presentation/providers/replication_queue_provider.dart';
-import 'package:nai_launcher/presentation/providers/theme_provider.dart';
-import 'package:nai_launcher/presentation/widgets/navigation/main_nav_rail.dart';
-import 'package:nai_launcher/presentation/widgets/settings/account_profile_sheet.dart';
+import 'package:lfn_launcher/core/constants/app_version.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/auth/saved_account.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/presentation/providers/queue_execution_provider.dart';
+import 'package:lfn_launcher/presentation/providers/replication_queue_provider.dart';
+import 'package:lfn_launcher/presentation/providers/theme_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/navigation/main_nav_rail.dart';
+import 'package:lfn_launcher/presentation/widgets/settings/account_profile_sheet.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../helpers/adaptive_panel_expectations.dart';
@@ -132,7 +132,7 @@ void main() {
 
   setUpAll(() async {
     PackageInfo.setMockInitialValues(
-      appName: 'NAI Launcher',
+      appName: 'LFN Launcher',
       packageName: 'nai_launcher',
       version: '1.0.0',
       buildNumber: '1',
@@ -227,7 +227,7 @@ void main() {
     expect(find.text('本地图库'), findsOneWidget);
     expect(find.text('在线画廊'), findsOneWidget);
     expect(find.text('统计'), findsOneWidget);
-    expect(find.text('Discord 社群'), findsOneWidget);
+    expect(find.text('LFN 官网'), findsOneWidget);
     expect(find.text('GitHub 仓库'), findsOneWidget);
     expect(find.text('智能体'), findsOneWidget);
     expect(find.text('队列管理'), findsOneWidget);

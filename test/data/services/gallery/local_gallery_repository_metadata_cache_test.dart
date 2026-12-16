@@ -3,16 +3,16 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
-import 'package:nai_launcher/core/utils/app_logger.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
-import 'package:nai_launcher/data/services/gallery/local_gallery_repository.dart';
-import 'package:nai_launcher/data/services/image_metadata_service.dart';
-import 'package:nai_launcher/data/services/metadata/cache_manager.dart';
-import 'package:nai_launcher/data/services/metadata/metadata_cache_entry_codec.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
+import 'package:lfn_launcher/data/services/gallery/local_gallery_repository.dart';
+import 'package:lfn_launcher/data/services/image_metadata_service.dart';
+import 'package:lfn_launcher/data/services/metadata/cache_manager.dart';
+import 'package:lfn_launcher/data/services/metadata/metadata_cache_entry_codec.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../../helpers/content_hash.dart';
 import '../../../helpers/fixed_tag_usage_fixture.dart';

@@ -3,14 +3,14 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/common/drag_claim_notification.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_frame.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_comparison_toolbar.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_comparison_view.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/common/drag_claim_notification.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_frame.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_comparison_toolbar.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_comparison_view.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -535,6 +535,108 @@ void main() {
     }
   });
 
+  testWidgets('same source keeps the divider and transform across new results', (
+    tester,
+  ) async {
+    final saved = ImageComparisonViewport();
+    Future<void> show(Size result, {int sourceRed = 30}) => _pumpComparison(
+      tester,
+      width: 400,
+      height: 356,
+      pixelControls: true,
+      generatedSize: result,
+      sourceRed: sourceRed,
+      savedViewport: saved,
+    );
+    TransformationController controller() => tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!;
+    final line = find.byKey(const ValueKey('generation-comparison-divider-line'));
+    final handle = find.byKey(const ValueKey('generation-comparison-divider-handle'));
+    const firstSize = Size(80, 60);
+    const nextSize = Size(160, 120);
+    await show(firstSize);
+    final center = tester.getCenter(line).dx;
+    await tester.drag(handle, const Offset(50, 0));
+    await tester.pumpAndSettle();
+    final initial = controller();
+    final matrix = Matrix4.identity()
+      ..translateByDouble(-190, -90, 0, 1)
+      ..scaleByDouble(2, 2, 2, 1);
+    initial.value = matrix.clone();
+    await tester.pump();
+    final moved = tester.getCenter(line).dx;
+    expect(moved, greaterThan(center + 50));
+
+    // The helper encodes a fresh byte list even when the source is unchanged.
+    await show(nextSize);
+    expect(controller(), same(initial));
+    expect(controller().value, matrix);
+    expect(tester.getCenter(line).dx, closeTo(moved, 0.01));
+    final toolbar = tester.widget<ImageComparisonToolbar>(
+      find.byType(ImageComparisonToolbar),
+    );
+    final result = find.byKey(const ValueKey('generation-comparison-generated'));
+    expect(
+      toolbar.actualPixelScale,
+      closeTo(nextSize.width / (tester.getSize(result).width * tester.view.devicePixelRatio), 1e-6),
+    );
+
+    // A progress card temporarily replaces the comparison during generation.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await show(firstSize);
+    expect(controller().value, matrix);
+    expect(tester.getCenter(line).dx, closeTo(moved, 0.01));
+
+    await show(nextSize, sourceRed: 31);
+    expect(controller().value, Matrix4.identity());
+    expect(tester.getCenter(line).dx, closeTo(center, 0.01));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cover crops one aligned result box before and after zoom', (
+    tester,
+  ) async {
+    const backdropKey = ValueKey('comparison-test-backdrop');
+    await _pumpComparison(
+      tester,
+      width: 320,
+      height: 356,
+      generatedSize: const Size(200, 100),
+      sourceSize: const Size(98, 50),
+      imageBackdrop: const ColoredBox(key: backdropKey, color: Colors.green),
+    );
+    final viewport = tester.getRect(find.byType(InteractiveViewer));
+    final expected = Rect.fromCenter(
+      center: viewport.center,
+      width: viewport.height * 2,
+      height: viewport.height,
+    );
+    final layers = [
+      find.byKey(const ValueKey('generation-comparison-source')),
+      find.byKey(const ValueKey('generation-comparison-generated')),
+      find.byKey(backdropKey),
+    ];
+    expect(expected.width, greaterThan(viewport.width));
+    for (final layer in layers) {
+      expect(tester.getRect(layer), _rectCloseTo(expected));
+    }
+    final transform = tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!;
+    transform.value = Matrix4.identity()
+      ..translateByDouble(-50, -70, 0, 1)
+      ..scaleByDouble(2, 2, 2, 1);
+    await tester.pump();
+    for (final layer in layers) {
+      final painted = tester.getTopLeft(layer) & _paintedSize(tester, layer);
+      final topLeft = viewport.topLeft +
+          (expected.topLeft - viewport.topLeft) * 2 -
+          const Offset(50, 70);
+      expect(painted, _rectCloseTo(topLeft & (expected.size * 2)));
+    }
+  });
+
   testWidgets('only drags that move the content claim the gesture', (
     tester,
   ) async {
@@ -609,6 +711,8 @@ Future<void> _pumpComparison(
   double textScale = 1,
   Size generatedSize = const Size(4, 3),
   Size sourceSize = const Size(4, 3),
+  int sourceRed = 30,
+  ImageComparisonViewport? savedViewport,
   Locale locale = const Locale('zh'),
   bool useDefaultFit = false,
   Widget? imageBackdrop,
@@ -616,13 +720,15 @@ Future<void> _pumpComparison(
 }) async {
   final view = useDefaultFit
       ? ImageComparisonView(
-          sourceImageBytes: _imageBytes(red: 30, size: sourceSize),
+          viewport: savedViewport,
+          sourceImageBytes: _imageBytes(red: sourceRed, size: sourceSize),
           generatedImageBytes: _imageBytes(red: 220, size: generatedSize),
           showPixelScaleControls: pixelControls,
           imageBackdrop: imageBackdrop,
         )
       : ImageComparisonView(
-          sourceImageBytes: _imageBytes(red: 30, size: sourceSize),
+          viewport: savedViewport,
+          sourceImageBytes: _imageBytes(red: sourceRed, size: sourceSize),
           generatedImageBytes: _imageBytes(red: 220, size: generatedSize),
           fit: pixelControls ? BoxFit.contain : BoxFit.cover,
           showPixelScaleControls: pixelControls,

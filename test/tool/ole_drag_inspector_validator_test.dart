@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../tool/ole_drag_inspector/validate_ole_dump.dart';
 

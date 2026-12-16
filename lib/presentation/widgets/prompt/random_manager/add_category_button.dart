@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 import '../../../../data/models/prompt/random_category.dart';
 import '../../../providers/random_preset_provider.dart';

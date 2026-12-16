@@ -1,16 +1,18 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:nai_launcher/core/utils/png_share_source.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/core/utils/png_share_source.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../helpers/exif_orientation_fixture.dart';
 import '../../helpers/image_pixel_matchers.dart';
+import '../../helpers/riff_webp_builder.dart';
 import '../../helpers/shared_compute_gate.dart';
 
 void main() {
@@ -39,8 +41,8 @@ void main() {
       'prepareForCopyOrDrag should normalize unsupported formats to png for clipboard',
       () async {
         final result = await ImageShareSanitizer.prepareForCopyOrDrag(
-          _buildJpegBytes(),
-          fileName: 'sample.heic',
+          img.encodeTiff(img.Image(width: 2, height: 2)),
+          fileName: 'sample.tiff',
           stripMetadata: false,
         );
 
@@ -49,6 +51,261 @@ void main() {
         expect(result.bytes.take(8).toList(), equals(_pngSignature));
       },
     );
+
+    final preparations = [
+      ImageShareSanitizer.prepareForCopyOrDrag,
+      ImageShareSanitizer.prepareForCopyOrDragInBackground,
+    ];
+    test('raw mode preserves marked bytes and ignores the callback', () async {
+      final png = _buildPngWithTextChunks({'LFN-Watermark': 'opaque'});
+      for (final prepare in preparations) {
+        for (final (bytes, suffix, mime) in [
+          (png, 'png', 'image/png'),
+          (_buildJpegBytes(), 'jpg', 'image/jpeg'),
+          (plainWebp, 'webp', 'image/webp'),
+        ]) {
+          final raw = await prepare(
+            bytes,
+            fileName: 'dir/photo.bin',
+            stripMetadata: false,
+            stripImage: (_) => fail('unexpected strip'),
+          );
+          expect(raw.bytes, same(bytes));
+          expect(raw.mimeType, mime);
+          expect(raw.fileName, 'photo.$suffix');
+        }
+      }
+    });
+
+    test('only the final transformed image is stripped once', () async {
+      final original = _buildPngWithTextChunks({'LFN-Watermark': 'old'});
+      final rendered = _buildPngWithTextChunks({'Comment': 'transformed'});
+      final port = ReceivePort(); // An isolate cannot receive this closure.
+      addTearDown(port.close);
+      final caller = Isolate.current;
+      for (final prepare in preparations) {
+        final calls = <String>[];
+        final result = await prepare(
+          original,
+          fileName: 'source.png',
+          stripMetadata: true,
+          transform: ShareImageTransform(
+            cacheKey: 'example',
+            apply: (input, {required stripMetadata}) async {
+              calls.add('transform');
+              expect(input.bytes, same(original));
+              expect(stripMetadata, isTrue);
+              return SanitizedShareImage(
+                bytes: rendered,
+                fileName: 'result.png',
+                mimeType: 'image/png',
+              );
+            },
+          ),
+          stripImage: (bytes) async {
+            calls.add('strip');
+            expect(Isolate.current, caller);
+            expect(port.sendPort, isNotNull);
+            expect(bytes, same(rendered));
+            return plainWebp;
+          },
+        );
+        expect(calls, ['transform', 'strip']);
+        expect(result.bytes, same(plainWebp));
+        expect(result.fileName, 'result.webp');
+        expect(result.mimeType, 'image/webp');
+      }
+    });
+
+    test('strip keeps returned bytes and derives the output format', () async {
+      final source = _buildPngWithTextChunks({'LFN-Watermark': 'old'});
+      final replacement = _buildPngWithTextChunks({'LFN-Watermark': 'new'});
+      for (final (output, extension, mime) in [
+        (replacement, 'png', 'image/png'),
+        (_buildJpegBytes(), 'jpg', 'image/jpeg'),
+        (plainWebp, 'webp', 'image/webp'),
+      ]) {
+        var calls = 0;
+        final result = await ImageShareSanitizer.sanitizeForShare(
+          source,
+          fileName: 'folder/example.bin',
+          stripImage: (bytes) async {
+            calls++;
+            expect(bytes, same(source));
+            return output;
+          },
+        );
+        expect(calls, 1);
+        expect(result.bytes, same(output));
+        expect(result.fileName, 'example.$extension');
+        expect(result.mimeType, mime);
+      }
+    });
+
+    test('only explicit strip sources may have ambiguous carriers', () async {
+      final clean = _buildPngBytes(width: 2, height: 2);
+      for (final source in _ambiguousStripSources()) {
+        var calls = 0;
+        Future<Uint8List> strip(Uint8List bytes) async {
+          calls++;
+          expect(bytes, same(source));
+          return clean;
+        }
+
+        final stripped = await ImageShareSanitizer.sanitizeForShare(
+          source,
+          fileName: 'source.bin',
+          stripImage: strip,
+        );
+        expect(calls, 1);
+        expect(stripped.bytes, same(clean));
+        expect(stripped.fileName, 'source.png');
+        for (final prepare in preparations) {
+          calls = 0;
+          final result = await prepare(
+            source,
+            fileName: 'source.bin',
+            stripMetadata: true,
+            stripImage: strip,
+          );
+          expect(calls, 1);
+          expect(result.bytes, same(clean));
+        }
+
+        calls = 0;
+        await expectLater(
+          ImageShareSanitizer.sanitizeForShare(
+            clean,
+            fileName: 'clean.png',
+            stripImage: (_) async {
+              calls++;
+              return source;
+            },
+          ),
+          throwsA(isA<ImageSanitizeException>()),
+        );
+        expect(calls, 1, reason: 'invalid responses must not be retried');
+
+        calls = 0;
+        await expectLater(
+          ImageShareSanitizer.sanitizeForShare(
+            source.sublist(0, source.length - 1),
+            fileName: 'truncated.png',
+            stripImage: (_) async {
+              calls++;
+              return clean;
+            },
+          ),
+          throwsA(isA<ImageSanitizeException>()),
+        );
+        expect(calls, 0, reason: 'truncated containers are not strip sources');
+      }
+    });
+
+    test('transformed bytes must pass strict checks before strip', () async {
+      final source = _ambiguousStripSources().first;
+      final clean = _buildPngBytes(width: 2, height: 2);
+      for (final prepare in preparations) {
+        for (final rendered in [clean, source]) {
+          final calls = <String>[];
+          final pending = prepare(
+            source,
+            fileName: 'source.png',
+            stripMetadata: true,
+            transform: ShareImageTransform(
+              cacheKey: 'render',
+              apply: (input, {required stripMetadata}) async {
+                calls.add('render');
+                expect(input.bytes, same(source));
+                return SanitizedShareImage(
+                  bytes: rendered,
+                  fileName: 'final.png',
+                  mimeType: 'image/png',
+                );
+              },
+            ),
+            stripImage: (bytes) async {
+              calls.add('strip');
+              expect(bytes, same(clean));
+              return plainWebp;
+            },
+          );
+          if (identical(rendered, clean)) {
+            expect((await pending).bytes, same(plainWebp));
+            expect(calls, ['render', 'strip']);
+          } else {
+            await expectLater(pending, throwsA(isA<ImageSanitizeException>()));
+            expect(calls, ['render']);
+          }
+        }
+      }
+    });
+
+    test('explicit strip errors never return a fallback or retry', () async {
+      final png = _buildPngWithTextChunks({'Comment': 'private'});
+      for (final prepare in preparations) {
+        var calls = 0;
+        await expectLater(
+          prepare(
+            png,
+            fileName: 'secret.png',
+            stripMetadata: true,
+            stripImage: (bytes) async {
+              calls++;
+              expect(bytes, same(png));
+              throw StateError('strip failed');
+            },
+          ),
+          throwsStateError,
+        );
+        await expectLater(
+          prepare(
+            png,
+            fileName: 'secret.png',
+            stripMetadata: true,
+            transform: ShareImageTransform(
+              cacheKey: 'fail',
+              apply: (_, {required stripMetadata}) async =>
+                  throw StateError('render failed'),
+            ),
+            stripImage: (_) async {
+              calls++;
+              return png;
+            },
+          ),
+          throwsStateError,
+        );
+        await expectLater(
+          prepare(
+            Uint8List.fromList(_pngSignature),
+            fileName: 'invalid.png',
+            stripMetadata: true,
+            stripImage: (_) async {
+              calls++;
+              return png;
+            },
+          ),
+          throwsA(isA<ImageSanitizeException>()),
+        );
+        expect(calls, 1);
+      }
+      for (final invalid in [
+        Uint8List(0),
+        Uint8List.fromList(_pngSignature),
+        plainWebp.sublist(0, 12),
+        _buildJpegBytes().sublist(0, 8),
+        img.encodeGif(img.Image(width: 2, height: 2)),
+      ]) {
+        await expectLater(
+          ImageShareSanitizer.sanitizeForShare(
+            png,
+            fileName: 'secret.png',
+            stripImage: (_) async => invalid,
+          ),
+          throwsA(isA<ImageSanitizeException>()),
+        );
+      }
+    });
 
     test(
       'sanitizeForShare should remove all png metadata and stealth watermark',
@@ -730,6 +987,28 @@ void main() {
       );
     });
   });
+}
+
+Iterable<Uint8List> _ambiguousStripSources() sync* {
+  // Empty PNG proof, duplicate JPEG APP15 proofs, malformed WebP LFNW body.
+  yield _buildPngWithTextChunks({'LFN-Watermark': ''});
+  final jpeg = _buildJpegBytes();
+  final payload = ascii.encode('LFN-Watermark\x00proof');
+  yield Uint8List.fromList([
+    ...jpeg.take(2),
+    for (var i = 0; i < 2; i++) ...[
+      0xff,
+      0xef,
+      0,
+      payload.length + 2,
+      ...payload,
+    ],
+    ...jpeg.skip(2),
+  ]);
+  yield riffWebp([
+    ...plainWebp.skip(12),
+    ...riffChunk('LFNW', ascii.encode('broken')),
+  ]);
 }
 
 Uint8List _buildPngWithTextChunks(Map<String, String> textChunks) {

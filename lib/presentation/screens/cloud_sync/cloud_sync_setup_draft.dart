@@ -29,7 +29,7 @@ class CloudSyncSetupDraft extends ChangeNotifier {
   }
 
   static const _defaultBranch = 'main';
-  static const _defaultPath = 'aaalice-sync';
+  static const _defaultPath = 'lfn-sync';
 
   final CloudSyncUiPort _port;
   final url = TextEditingController();

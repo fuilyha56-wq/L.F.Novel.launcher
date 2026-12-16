@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
-import 'package:nai_launcher/presentation/providers/generation/stream_snapshot_composition.dart';
+import 'package:lfn_launcher/data/models/image/image_stream_chunk.dart';
+import 'package:lfn_launcher/presentation/providers/generation/stream_snapshot_composition.dart';
 
 import '../../../helpers/grayscale_png_fixture.dart';
 import '../../../helpers/image_pixel_matchers.dart';

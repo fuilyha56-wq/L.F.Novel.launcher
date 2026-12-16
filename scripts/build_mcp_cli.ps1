@@ -6,13 +6,13 @@ $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $isMac = $IsMacOS -eq $true
-$binaryName = if ($isMac) { 'nai_launcher_mcp' } else { 'nai_launcher_mcp.exe' }
+$binaryName = if ($isMac) { 'lfn_launcher_mcp' } else { 'lfn_launcher_mcp.exe' }
 
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
   $OutputPath = if ($isMac) {
-    'build/macos/Build/Products/Release/Aaalice NAI Launcher.app/Contents/MacOS/nai_launcher_mcp'
+    'build/macos/Build/Products/Release/Love for NAI.app/Contents/MacOS/lfn_launcher_mcp'
   } else {
-    'build/windows/x64/runner/Release/nai_launcher_mcp.exe'
+    'build/windows/x64/runner/Release/lfn_launcher_mcp.exe'
   }
 }
 if (-not [IO.Path]::IsPathRooted($OutputPath)) {
@@ -286,7 +286,7 @@ try {
   if ($isWindowsHost) {
     $realVswhere = Find-RealVswhere
     if ($realVswhere -and (Test-VswhereJsonContainsNonAscii -VswherePath $realVswhere)) {
-      $candidateShimDir = Join-Path ([IO.Path]::GetTempPath()) "aaalice_mcp_cli_vswhere_$PID"
+      $candidateShimDir = Join-Path ([IO.Path]::GetTempPath()) "lfn_mcp_cli_vswhere_$PID"
       $shimExe = New-AsciiVswhereShim -ShimDirectory $candidateShimDir -RealVswhere $realVswhere
       if ($shimExe) {
         $shimDir = $candidateShimDir
@@ -298,7 +298,7 @@ try {
   # dart compile exe refuses packages whose dependency graph declares build
   # hooks, so the proxy is produced with the bundle builder and lifted out.
   $global:LASTEXITCODE = 0
-  dart build cli --target bin/nai_launcher_mcp.dart --output $stagingPath
+  dart build cli --target bin/lfn_launcher_mcp.dart --output $stagingPath
   if ($LASTEXITCODE -ne 0) {
     throw "dart build cli failed with exit code $LASTEXITCODE"
   }

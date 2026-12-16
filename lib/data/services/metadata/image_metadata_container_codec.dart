@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+import '../../../core/lfn/lfn_image_carrier.dart';
 import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/utils/exif_container.dart';
 import '../../../core/utils/portable_logger.dart';
@@ -13,6 +14,18 @@ import 'exif_orientation_metadata.dart';
 class ImageMetadataContainerCodec {
   static const String _tag = 'UnifiedMetadataParser';
   static const String _magic = 'stealth_pngcomp';
+  static const _carrierKeyword = 'LFN-Watermark';
+
+  // Normal metadata edits may retain a carrier, never replace or delete it.
+  // A new text chunk on an ordinary PNG remains possible for fixture builders.
+  static void _checkMetadataEdit(Uint8List bytes, {bool editsCarrier = false}) {
+    final container = LfnImageContainer.inspect(bytes);
+    if (container == LfnImageContainer.suspect ||
+        (editsCarrier && container == LfnImageContainer.carrier)) {
+      throw const LfnProtectedImageException();
+    }
+  }
+
   static const int _maxStealthDecodePixels = 0x1000000;
   static const List<int> _pngSignature = [
     0x89,
@@ -116,7 +129,6 @@ class ImageMetadataContainerCodec {
     String metadataJson, {
     bool useStealth = false,
   }) async {
-    LfnImageContainer.guardLegacyOutput(imageBytes);
     if (!useStealth) {
       // 快速路径：仅添加/更新 tEXt chunk（不重新编码PNG）
       return embedTextChunkOnly(imageBytes, 'Comment', metadataJson);
@@ -125,10 +137,12 @@ class ImageMetadataContainerCodec {
     // Re-encoding can discard bad ancillary CRCs or trailing bytes, so validate
     // the original container before the decoder can normalize it.
     _scanValidatedPngChunks(imageBytes);
+    _checkMetadataEdit(imageBytes);
 
     // 完整路径：stealth + tEXt（保持最大兼容性）
     final stealthBytes = await _embedStealthData(imageBytes, metadataJson);
-    return _updateTextChunk(stealthBytes, metadataJson);
+    final output = embedTextChunkOnly(stealthBytes, 'Comment', metadataJson);
+    return LfnImageCarrier.preserve(imageBytes, output);
   }
 
   /// 将原始 PNG 中可安全迁移的描述性元数据写回重新编码后的 PNG。
@@ -142,21 +156,25 @@ class ImageMetadataContainerCodec {
     required Uint8List source,
     required Uint8List targetPng,
   }) {
-    LfnImageContainer.guardLegacyOutput(source);
-    LfnImageContainer.guardLegacyOutput(targetPng);
     if (!isPngHeader(targetPng)) {
       throw const FormatException('Metadata target must be PNG');
     }
+    _checkMetadataEdit(targetPng);
+    // 载体不是可覆盖的描述字段。先保留目标自有载体，缺失时才从源图补入。
+    final target = LfnImageCarrier.preserve(source, targetPng);
     final sourceChunks = _supportedMetadataChunks(source);
-    if (sourceChunks.isEmpty) return targetPng;
+    if (sourceChunks.isEmpty) return target;
     final orientationBaked =
         ExifContainer.isJpeg(source) || ExifContainer.isWebp(source);
     const supportedTypes = {'tEXt', 'iTXt', 'zTXt', 'eXIf'};
-    final targetChunks = _parsePngChunks(targetPng);
-    final output = BytesBuilder()..add(targetPng.sublist(0, 8));
+    final targetChunks = _parsePngChunks(target);
+    final output = BytesBuilder()..add(target.sublist(0, 8));
     var inserted = false;
     for (final chunk in targetChunks) {
-      if (supportedTypes.contains(chunk.type)) continue;
+      if (supportedTypes.contains(chunk.type) &&
+          _textChunkKeyword(chunk) != _carrierKeyword) {
+        continue;
+      }
       if (!inserted && chunk.type == 'IDAT') {
         for (final metadataChunk in sourceChunks) {
           _writeChunk(
@@ -183,7 +201,11 @@ class ImageMetadataContainerCodec {
     const supportedTypes = {'tEXt', 'iTXt', 'zTXt', 'eXIf'};
     if (isPngHeader(source)) {
       final chunks = _parsePngChunks(source)
-          .where((chunk) => supportedTypes.contains(chunk.type))
+          .where(
+            (chunk) =>
+                supportedTypes.contains(chunk.type) &&
+                _textChunkKeyword(chunk) != _carrierKeyword,
+          )
           .toList(growable: false);
       for (final chunk in chunks.where((chunk) => chunk.type == 'eXIf')) {
         _validateTiffMetadata(chunk.data);
@@ -252,7 +274,7 @@ class ImageMetadataContainerCodec {
     String keyword,
     String text,
   ) {
-    LfnImageContainer.guardLegacyOutput(originalPng);
+    _checkMetadataEdit(originalPng, editsCarrier: keyword == _carrierKeyword);
     try {
       final chunks = _parsePngChunks(originalPng);
       final output = BytesBuilder();
@@ -323,7 +345,10 @@ class ImageMetadataContainerCodec {
       throw const FormatException('Metadata target must be PNG');
     }
     if (replacements.isEmpty) return originalPng;
-    LfnImageContainer.guardLegacyOutput(originalPng);
+    _checkMetadataEdit(
+      originalPng,
+      editsCarrier: replacements.containsKey(_carrierKeyword),
+    );
     for (final keyword in replacements.keys) {
       if (keyword.isEmpty ||
           keyword.length > 79 ||
@@ -583,14 +608,6 @@ class ImageMetadataContainerCodec {
     final crc = _crc32(crcInput);
     final crcBytes = ByteData(4)..setUint32(0, crc);
     builder.add(crcBytes.buffer.asUint8List());
-  }
-
-  /// 更新 PNG 的 Comment 文本字段。
-  static Future<Uint8List> _updateTextChunk(
-    Uint8List bytes,
-    String metadataJson,
-  ) async {
-    return embedTextChunkOnly(bytes, 'Comment', metadataJson);
   }
 
   /// CRC32 计算（PNG 标准）
@@ -868,6 +885,8 @@ class ImageMetadataContainerCodec {
   ) async {
     final image = img.decodePng(imageBytes);
     if (image == null) throw Exception('Failed to decode PNG image');
+    // Restore the exact opaque payload after encoding, not a decoded string.
+    image.textData?.remove(_carrierKeyword);
 
     final encodedData = GZipCodec().encode(utf8.encode(metadataJson));
     final bitLengthBytes = ByteData(4)..setInt32(0, encodedData.length * 8);

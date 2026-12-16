@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/harness/harness_types.dart';
-import 'package:nai_launcher/core/agent/skill_catalog.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/cloud_sync/agent_cloud_sync_adapters.dart';
-import 'package:nai_launcher/data/cloud_sync/cloud_sync_data_adapter.dart';
-import 'package:nai_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
+import 'package:lfn_launcher/core/agent/skill_catalog.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/cloud_sync/agent_cloud_sync_adapters.dart';
+import 'package:lfn_launcher/data/cloud_sync/cloud_sync_data_adapter.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
 
 void main() {
   group('Agent system prompt backup', () {

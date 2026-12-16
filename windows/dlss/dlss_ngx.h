@@ -3,7 +3,7 @@
 #include "dlss_gpu.h"
 #include "nvsdk_ngx.h"
 
-namespace aaalice::dlss {
+namespace lfn::dlss {
 struct NrOptions {
   unsigned style = 0;
   float intensity = 1;
@@ -38,4 +38,4 @@ class Ngx {
   void* release_ = nullptr;
   bool initialized_ = false;
 };
-}  // namespace aaalice::dlss
+}  // namespace lfn::dlss

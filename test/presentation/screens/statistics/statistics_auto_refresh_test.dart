@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/cache/gallery_cache_manager.dart';
-import 'package:nai_launcher/core/database/database_manager.dart';
-import 'package:nai_launcher/core/database/database_providers.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_dashboard_snapshot.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_statistics.dart';
-import 'package:nai_launcher/data/services/statistics_cache_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/statistics/statistics_screen.dart';
-import 'package:nai_launcher/presentation/screens/statistics/statistics_state.dart';
-import 'package:nai_launcher/presentation/widgets/app_branch_visibility.dart';
+import 'package:lfn_launcher/core/cache/gallery_cache_manager.dart';
+import 'package:lfn_launcher/core/database/database_manager.dart';
+import 'package:lfn_launcher/core/database/database_providers.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_dashboard_snapshot.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_statistics.dart';
+import 'package:lfn_launcher/data/services/statistics_cache_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/statistics/statistics_screen.dart';
+import 'package:lfn_launcher/presentation/screens/statistics/statistics_state.dart';
+import 'package:lfn_launcher/presentation/widgets/app_branch_visibility.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockDatabaseManager extends Mock implements DatabaseManager {}

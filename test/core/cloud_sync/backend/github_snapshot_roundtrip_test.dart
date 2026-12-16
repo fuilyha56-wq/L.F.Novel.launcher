@@ -3,14 +3,14 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/github_cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/data_source.dart';
-import 'package:nai_launcher/core/cloud_sync/journal.dart';
-import 'package:nai_launcher/core/cloud_sync/models.dart';
-import 'package:nai_launcher/core/cloud_sync/operation.dart';
-import 'package:nai_launcher/core/cloud_sync/snapshot_transfer.dart';
-import 'package:nai_launcher/core/cloud_sync/snapshot_uploader.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/github_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/data_source.dart';
+import 'package:lfn_launcher/core/cloud_sync/journal.dart';
+import 'package:lfn_launcher/core/cloud_sync/models.dart';
+import 'package:lfn_launcher/core/cloud_sync/operation.dart';
+import 'package:lfn_launcher/core/cloud_sync/snapshot_transfer.dart';
+import 'package:lfn_launcher/core/cloud_sync/snapshot_uploader.dart';
 
 import 'github_fake_api.dart';
 import '../packed_snapshot_contract.dart';
@@ -229,7 +229,7 @@ GitHubCloudSyncBackend _backend(FakeGitHubApi api) => GitHubCloudSyncBackend(
   repository: 'private',
   branch: 'sync',
   token: 'test-token',
-  namespace: 'aaalice-sync-v3',
+  namespace: 'lfn-sync-v3',
   apiBaseUri: Uri.parse('https://api.github.test/'),
   dio: Dio()..httpClientAdapter = api,
 );

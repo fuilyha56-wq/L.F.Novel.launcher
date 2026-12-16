@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nai_launcher/data/models/agent/agent_settings.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_prompt_draft_provider.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_prompt_draft_provider.dart';
 
 void main() {
   test('未保存草稿不会被延迟到达的持久化状态覆盖', () {

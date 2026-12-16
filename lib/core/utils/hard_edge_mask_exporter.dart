@@ -7,6 +7,17 @@ import 'package:image/image.dart' as img;
 import 'inpaint_mask_utils.dart';
 import 'isolate_pool.dart';
 
+/// 编辑器与离线光栅器共用的笔头形状。旧设置未保存形状时仍使用圆笔。
+enum BrushShape {
+  round,
+  square;
+
+  static BrushShape fromName(Object? value) {
+    if (value is BrushShape) return value;
+    return value == square.name ? square : round;
+  }
+}
+
 class HardEdgeMaskExportInput {
   const HardEdgeMaskExportInput({
     required this.width,
@@ -42,11 +53,120 @@ class HardEdgeMaskStroke {
     required this.points,
     required this.size,
     required this.isEraser,
+    this.shape = BrushShape.round,
   });
 
   final List<Offset> points;
   final double size;
   final bool isEraser;
+  final BrushShape shape;
+
+  /// 依次扫过平滑中心线，二次曲线按弦与曲线的最大偏差细分。
+  /// 直线不按长度采样，长直线和快速移动不会产生离散印章之间的空隙。
+  static void visitSegments(
+    List<Offset> points,
+    void Function(Offset start, Offset end) visit,
+  ) {
+    if (points.isEmpty) return;
+    var start = points.first;
+    for (var i = 1; i < points.length - 1; i++) {
+      final control = points[i];
+      final end = (control + points[i + 1]) / 2;
+      // 二次曲线最大偏差在中点；每段按不超过 1/8 文档像素细分。
+      final toControl = control - start;
+      final toEnd = end - start;
+      final bend = toEnd - toControl * 2;
+      final steps = math.max(1, math.sqrt(2 * bend.distance).ceil());
+      var previous = start;
+      for (var step = 1; step < steps; step++) {
+        final t = step / steps;
+        // 只插值位移，水平/垂直笔画的常量坐标不会在半像素边界两侧抖动。
+        final point = start + toControl * (2 * (1 - t) * t) + toEnd * (t * t);
+        visit(previous, point);
+        previous = point;
+      }
+      visit(previous, end);
+      start = end;
+    }
+    visit(start, points.last);
+  }
+
+  /// CPU 与画布硬边路径共用半开整数区间 [left, right)，按像素中心取样。
+  /// 每行只暂存最近一段；折返时已输出的区间仍按同一笔的并集绘制。
+  void visitSpans(
+    void Function(int y, int left, int right) emit, {
+    Rect? clip,
+  }) {
+    if (points.isEmpty || size <= 0) return;
+    final rows = <int, _StrokeSpan>{};
+    final radius = size / 2;
+    final radiusSquared = radius * radius;
+    // 1px 笔头在整坐标处正好夹在四个像素中心之间，按单像素方笔取舍。
+    final square = shape == BrushShape.square || size <= 1;
+    final minY = clip?.top.floor();
+    final maxY = clip?.bottom.ceil();
+    final minX = clip?.left.floor();
+    final maxX = clip?.right.ceil();
+
+    int edge(double value) => (value + 0.5).floor();
+    double reach(double dy) => math.sqrt(math.max(0.0, radiusSquared - dy * dy));
+
+    visitSegments(points, (start, end) {
+      final a = start.dy <= end.dy ? start : end;
+      final b = start.dy <= end.dy ? end : start;
+      final dx = b.dx - a.dx;
+      final dy = b.dy - a.dy;
+      final slope = dy == 0 ? 0.0 : dx / dy;
+      // 方笔取扫过方块的两端；圆笔取胶囊两侧切点，超出线段时退回端点圆。
+      final tangent = square || dy == 0 ? 0.0 : radius * dx / (b - a).distance;
+      var top = edge(a.dy - radius);
+      var bottom = edge(b.dy + radius);
+      if (minY != null) top = math.max(top, minY);
+      if (maxY != null) bottom = math.min(bottom, maxY);
+      for (var y = top; y < bottom; y++) {
+        final cy = y + 0.5;
+        int left;
+        int right;
+        if (dy == 0) {
+          final half = square ? radius : reach(cy - a.dy);
+          left = edge(math.min(a.dx, b.dx) - half);
+          right = edge(math.max(a.dx, b.dx) + half);
+        } else if (square) {
+          final x0 = a.dx + slope * math.max(0.0, cy - radius - a.dy);
+          final x1 = a.dx + slope * math.min(dy, cy + radius - a.dy);
+          left = edge(math.min(x0, x1) - radius);
+          right = edge(math.max(x0, x1) + radius);
+        } else {
+          final yl = (cy - tangent).clamp(a.dy, b.dy);
+          final yr = (cy + tangent).clamp(a.dy, b.dy);
+          left = edge(a.dx + slope * (yl - a.dy) - reach(cy - yl));
+          right = edge(a.dx + slope * (yr - a.dy) + reach(cy - yr));
+        }
+        if (minX != null) left = math.max(left, minX);
+        if (maxX != null) right = math.min(right, maxX);
+        if (left >= right) continue;
+        final row = rows[y];
+        if (row == null) {
+          rows[y] = _StrokeSpan(left, right);
+        } else if (right < row.left || left > row.right) {
+          emit(y, row.left, row.right);
+          row.left = left;
+          row.right = right;
+        } else {
+          row.left = math.min(row.left, left);
+          row.right = math.max(row.right, right);
+        }
+      }
+    });
+    rows.forEach((y, row) => emit(y, row.left, row.right));
+  }
+}
+
+class _StrokeSpan {
+  _StrokeSpan(this.left, this.right);
+
+  int left;
+  int right;
 }
 
 class HardEdgeMaskBaseImage {
@@ -249,151 +369,12 @@ class HardEdgeMaskExporter {
   }
 
   static void _drawStroke(img.Image mask, HardEdgeMaskStroke stroke) {
-    if (stroke.points.isEmpty || stroke.size <= 0) {
-      return;
-    }
-
-    if (stroke.points.length == 1) {
-      _drawDisc(
-        mask,
-        stroke.points.first,
-        stroke.size,
-        masked: !stroke.isEraser,
-      );
-      return;
-    }
-
-    final masked = !stroke.isEraser;
-    if (stroke.points.length == 2) {
-      _drawSegment(
-        mask,
-        stroke.points.first,
-        stroke.points.last,
-        stroke.size,
-        masked: masked,
-      );
-      return;
-    }
-
-    _drawSmoothPath(mask, stroke.points, stroke.size, masked: masked);
-  }
-
-  static void _drawSmoothPath(
-    img.Image mask,
-    List<Offset> points,
-    double size, {
-    required bool masked,
-  }) {
-    var current = points.first;
-
-    for (var i = 1; i < points.length - 1; i++) {
-      final control = points[i];
-      final next = points[i + 1];
-      final end = Offset(
-        (control.dx + next.dx) / 2,
-        (control.dy + next.dy) / 2,
-      );
-
-      _drawQuadraticSegment(mask, current, control, end, size, masked: masked);
-      current = end;
-    }
-
-    _drawSegment(mask, current, points.last, size, masked: masked);
-  }
-
-  static void _drawSegment(
-    img.Image mask,
-    Offset start,
-    Offset end,
-    double size, {
-    required bool masked,
-  }) {
-    final dx = end.dx - start.dx;
-    final dy = end.dy - start.dy;
-    final steps = math.max(dx.abs(), dy.abs()).ceil();
-    if (steps == 0) {
-      _drawDisc(mask, start, size, masked: masked);
-      return;
-    }
-
-    for (var step = 0; step <= steps; step++) {
-      final t = step / steps;
-      _drawDisc(
-        mask,
-        Offset(start.dx + dx * t, start.dy + dy * t),
-        size,
-        masked: masked,
-      );
-    }
-  }
-
-  static void _drawQuadraticSegment(
-    img.Image mask,
-    Offset start,
-    Offset control,
-    Offset end,
-    double size, {
-    required bool masked,
-  }) {
-    final estimatedLength =
-        (control - start).distance + (end - control).distance;
-    final steps = math.max(estimatedLength.ceil(), 1);
-
-    for (var step = 0; step <= steps; step++) {
-      final t = step / steps;
-      _drawDisc(
-        mask,
-        _quadraticPoint(start, control, end, t),
-        size,
-        masked: masked,
-      );
-    }
-  }
-
-  static Offset _quadraticPoint(
-    Offset start,
-    Offset control,
-    Offset end,
-    double t,
-  ) {
-    final inverseT = 1 - t;
-    return Offset(
-      inverseT * inverseT * start.dx +
-          2 * inverseT * t * control.dx +
-          t * t * end.dx,
-      inverseT * inverseT * start.dy +
-          2 * inverseT * t * control.dy +
-          t * t * end.dy,
-    );
-  }
-
-  static void _drawDisc(
-    img.Image mask,
-    Offset center,
-    double size, {
-    required bool masked,
-  }) {
-    final radius = size / 2;
-    final radiusSquared = radius * radius;
-    final left = (center.dx - radius).floor().clamp(0, mask.width - 1).toInt();
-    final top = (center.dy - radius).floor().clamp(0, mask.height - 1).toInt();
-    final right = (center.dx + radius).ceil().clamp(0, mask.width - 1).toInt();
-    final bottom = (center.dy + radius)
-        .ceil()
-        .clamp(0, mask.height - 1)
-        .toInt();
-
-    for (var y = top; y <= bottom; y++) {
-      for (var x = left; x <= right; x++) {
-        final pixelCenterX = x + 0.5;
-        final pixelCenterY = y + 0.5;
-        final distanceX = pixelCenterX - center.dx;
-        final distanceY = pixelCenterY - center.dy;
-        if (distanceX * distanceX + distanceY * distanceY <= radiusSquared) {
-          _setMaskPixel(mask, x, y, masked: masked);
-        }
+    final value = stroke.isEraser ? 0 : 255;
+    stroke.visitSpans((y, left, right) {
+      for (var x = left; x < right; x++) {
+        mask.setPixelRgba(x, y, value, value, value, 255);
       }
-    }
+    }, clip: Rect.fromLTWH(0, 0, mask.width.toDouble(), mask.height.toDouble()));
   }
 
   static void _setMaskPixel(

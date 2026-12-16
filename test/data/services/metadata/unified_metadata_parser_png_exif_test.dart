@@ -5,8 +5,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/services/metadata/metadata_file_repository.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/data/services/metadata/metadata_file_repository.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../../helpers/exif_orientation_fixture.dart' show withPngExif;
 import '../../../helpers/metadata_parse_result_expectations.dart';

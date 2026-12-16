@@ -182,7 +182,7 @@ class BridgeClientFallbackTests(unittest.TestCase):
         socket.on_disconnected()
 
         self.assertIn("认证失败", statuses[-1])
-        self.assertNotEqual(statuses[-1], "已断开与 NAI Launcher 的连接")
+        self.assertNotEqual(statuses[-1], "已断开与 LFN Launcher 的连接")
 
     def test_start_retries_every_five_seconds_when_launcher_is_missing(self):
         bridge_client = _load_bridge_client()

@@ -6,7 +6,7 @@ class StorageKeys {
   static const String accessToken = 'nai_access_token';
   static const String tokenExpiry = 'nai_token_expiry';
   static const String userEmail = 'nai_user_email';
-  static const String discordShareSession = 'discord_share_session_v1';
+  static const String discordShareSession = 'lfn_discord_share_session_v1';
   static const String cloudSyncCredentials = 'cloud_sync_credentials_v1';
   static const String cloudSyncPendingFfdkjInstall =
       'cloud_sync_pending_ffdkj_install_v1';
@@ -194,6 +194,9 @@ class StorageKeys {
   static const String separateNumericWeightClosing =
       'separate_numeric_weight_closing';
   static const String resolveAliasOnCopy = 'resolve_alias_on_copy';
+  static const String zhToEnLocalTranslation = 'zh_to_en_local_translation';
+  static const String protectPromptSegmentsOnTranslate =
+      'protect_prompt_segments_on_translate';
   static const String detectMultiCharacterOnPaste =
       'detect_multi_character_on_paste';
   // Last confirmed character import mode of the paste dialog stays on this

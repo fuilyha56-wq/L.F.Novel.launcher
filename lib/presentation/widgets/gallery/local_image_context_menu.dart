@@ -19,6 +19,7 @@ enum LocalImageContextAction {
   upscale,
   dlssEnhance,
   shareToDiscord,
+  shareToX,
   createWatermark,
   createMosaic,
   importMetadata,
@@ -55,6 +56,7 @@ class LocalImageContextMenu {
     LocalImageContextAction.upscale => ImageCardActionId.upscale,
     LocalImageContextAction.dlssEnhance => ImageCardActionId.dlssEnhance,
     LocalImageContextAction.shareToDiscord => ImageCardActionId.shareDiscord,
+    LocalImageContextAction.shareToX => ImageCardActionId.shareX,
     LocalImageContextAction.createWatermark =>
       ImageCardActionId.createWatermark,
     LocalImageContextAction.createMosaic => ImageCardActionId.createMosaic,
@@ -260,6 +262,11 @@ class LocalImageContextMenu {
         value: LocalImageContextAction.shareToDiscord,
         icon: Icons.send_rounded,
         label: context.l10n.discordShare_action,
+      ),
+      action(
+        value: LocalImageContextAction.shareToX,
+        icon: Icons.ios_share_rounded,
+        label: context.l10n.socialShare_x,
       ),
       if (watermarkEnabled)
         action(

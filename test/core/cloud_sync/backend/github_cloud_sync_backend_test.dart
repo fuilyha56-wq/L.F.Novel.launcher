@@ -5,12 +5,12 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/backend_http.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/github_api_client.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/github_backend_support.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/github_cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/telemetry.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/backend_http.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/github_api_client.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/github_backend_support.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/github_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/telemetry.dart';
 
 import 'backend_test_support.dart';
 import 'cloud_sync_backend_contract.dart';
@@ -45,13 +45,13 @@ void main() {
 
     await _uploadSnapshot(backend, 'isolated', expectedRevision: null);
 
-    expect(api.files.keys, contains('aaalice-sync-v3/HEAD.json'));
+    expect(api.files.keys, contains('lfn-sync-v3/HEAD.json'));
     expect(
       api.files.keys.any(
         (path) =>
-            path == 'aaalice-sync/HEAD.json' ||
-            path.startsWith('aaalice-sync/objects/') ||
-            path.startsWith('aaalice-sync/snapshots/'),
+            path == 'lfn-sync/HEAD.json' ||
+            path.startsWith('lfn-sync/objects/') ||
+            path.startsWith('lfn-sync/snapshots/'),
       ),
       isFalse,
     );

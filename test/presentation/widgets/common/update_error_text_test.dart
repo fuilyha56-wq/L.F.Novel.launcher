@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/update_check_service.dart';
-import 'package:nai_launcher/core/services/update_installer_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/update_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/update_error_text.dart';
+import 'package:lfn_launcher/core/services/update_check_service.dart';
+import 'package:lfn_launcher/core/services/update_installer_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/update_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/update_error_text.dart';
 
 void main() {
   Future<BuildContext> pumpLocale(WidgetTester tester, Locale locale) async {

@@ -1,9 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/prompt_input_controller.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/prompt_type_switch.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/prompt_input_controller.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/prompt_type_switch.dart';
 
 void main() {
   test('counts prompt segments without splitting a nested weighted group', () {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -18,22 +19,22 @@ class VibeLibraryEntryWriter {
   final VibeLibraryRepositoryProtocol _repository;
   final VibeFileStorageService _files;
   final VibeDisplayCacheRepository _displayCache;
+  final _writes = VibeEntryWriteQueue();
 
-  Future<VibeLibraryEntry> save(VibeLibraryEntry entry) async {
-    var saved = entry.normalizedForLibraryStorage();
-    if (saved.filePath?.isNotEmpty != true) saved = await _saveFile(saved);
-    await _persist(saved);
-    return saved;
-  }
+  Future<VibeLibraryEntry> save(VibeLibraryEntry entry) =>
+      _writes.run(entry.id, () async {
+        var saved = entry.normalizedForLibraryStorage();
+        if (saved.filePath?.isNotEmpty != true) saved = await _saveFile(saved);
+        await _persist(saved);
+        return saved;
+      });
 
   Future<VibeLibraryEntry?> saveParams(
     String id, {
     required double strength,
     required double infoExtracted,
     VibeReference? persistedVibeData,
-  }) async {
-    final entry = await _repository.readEntry(id);
-    if (entry == null) return null;
+  }) => _update(id, (entry) async {
     final updated = persistedVibeData == null
         ? entry.updateStrength(strength).updateInfoExtracted(infoExtracted)
         : entry.updateVibeData(persistedVibeData);
@@ -45,9 +46,8 @@ class VibeLibraryEntryWriter {
         displayName: updated.displayName,
       );
     }
-    await _persist(updated);
     return updated;
-  }
+  });
 
   Future<VibeLibraryEntry?> saveBundleChildParams(
     String id, {
@@ -55,10 +55,9 @@ class VibeLibraryEntryWriter {
     required double strength,
     required double infoExtracted,
     VibeReference? persistedVibeData,
-  }) async {
-    final entry = await _repository.readEntry(id);
-    final path = entry?.filePath;
-    if (entry == null || !entry.isBundle || path?.isNotEmpty != true) {
+  }) => _update(id, (entry) async {
+    final path = entry.filePath;
+    if (!entry.isBundle || path?.isNotEmpty != true) {
       return null;
     }
     var children = await _readBundleChildrenForWrite(path!, entry);
@@ -75,10 +74,8 @@ class VibeLibraryEntryWriter {
         )
         .normalizedForLibraryStorage();
     await _files.overwriteBundleFile(path, children);
-    final updated = _withBundleData(entry, children);
-    await _persist(updated);
-    return updated;
-  }
+    return _withBundleData(entry, children);
+  });
 
   Future<VibeLibraryEntry> saveBundle(
     List<VibeReference> vibes, {
@@ -86,7 +83,7 @@ class VibeLibraryEntryWriter {
     String? categoryId,
     List<String>? tags,
     VibeLibraryEntry? replaceEntry,
-  }) async {
+  }) => _writes.run(replaceEntry?.id ?? Object(), () async {
     if (vibes.isEmpty) throw ArgumentError('vibes cannot be empty');
     final existingPath = replaceEntry?.filePath;
     final overwritePath = existingPath != null && existingPath.isNotEmpty
@@ -128,9 +125,9 @@ class VibeLibraryEntryWriter {
     );
     await _persist(entry);
     return entry;
-  }
+  });
 
-  Future<bool> delete(String id) async {
+  Future<bool> delete(String id) => _writes.run(id, () async {
     final entry = await _repository.readEntry(id);
     if (entry == null) return false;
     final path = entry.filePath;
@@ -138,7 +135,7 @@ class VibeLibraryEntryWriter {
     await _repository.deleteEntry(id);
     await _displayCache.entryDeleted(id);
     return true;
-  }
+  });
 
   Future<int> deleteMany(Iterable<String> ids) async {
     var count = 0;
@@ -149,17 +146,24 @@ class VibeLibraryEntryWriter {
   }
 
   Future<VibeLibraryEntry?> recordUsage(String id) =>
-      _update(id, (entry) => entry.recordUsage());
+      _update(id, (entry) => entry.recordUsage(), metadataOnly: true);
   Future<VibeLibraryEntry?> toggleFavorite(String id) =>
-      _update(id, (entry) => entry.toggleFavorite());
+      _update(id, (entry) => entry.toggleFavorite(), metadataOnly: true);
   Future<VibeLibraryEntry?> updateCategory(String id, String? categoryId) =>
-      _update(id, (entry) => entry.copyWith(categoryId: categoryId));
+      _update(
+        id,
+        (entry) => entry.copyWith(categoryId: categoryId),
+        metadataOnly: true,
+      );
   Future<VibeLibraryEntry?> updateTags(String id, List<String> tags) =>
-      _update(id, (entry) => entry.copyWith(tags: tags));
+      _update(id, (entry) => entry.copyWith(tags: tags), metadataOnly: true);
   Future<VibeLibraryEntry?> updateThumbnail(String id, Uint8List? bytes) =>
       _update(id, (entry) => entry.copyWith(thumbnail: bytes));
 
-  Future<VibeLibraryEntry?> updateEncodingModel(String id, String model) async {
+  Future<VibeLibraryEntry?> updateEncodingModel(
+    String id,
+    String model,
+  ) => _writes.run(id, () async {
     final normalized = NovelAiVibeCodec.normalizeModelOrNull(model);
     if (normalized == null) return null;
     final entry = await _repository.readEntry(id);
@@ -215,18 +219,16 @@ class VibeLibraryEntryWriter {
     );
     await _persist(updated);
     return updated;
-  }
+  });
 
-  Future<VibeLibraryEntry?> updateFileName(String id, String name) async {
-    final entry = await _repository.readEntry(id);
-    final path = entry?.filePath;
-    if (entry == null || path?.isNotEmpty != true) return null;
-    final renamed = await _files.renameVibeFile(path!, name);
-    if (renamed == null) return null;
-    final updated = entry.copyWith(name: name.trim(), filePath: renamed);
-    await _persist(updated);
-    return updated;
-  }
+  Future<VibeLibraryEntry?> updateFileName(String id, String name) =>
+      _update(id, (entry) async {
+        final path = entry.filePath;
+        if (path?.isNotEmpty != true) return null;
+        final renamed = await _files.renameVibeFile(path!, name);
+        if (renamed == null) return null;
+        return entry.copyWith(name: name.trim(), filePath: renamed);
+      });
 
   Future<VibeEntryRenameResult> rename(String id, String name) async {
     final trimmed = name.trim();
@@ -267,41 +269,45 @@ class VibeLibraryEntryWriter {
   Future<VibeLibraryEntry?> updatePreviews(
     String id, {
     int maxCount = 4,
-  }) async {
-    final entry = await _repository.readEntry(id);
-    final path = entry?.filePath;
-    if (entry == null || !entry.isBundle || path?.isNotEmpty != true) {
-      return entry;
-    }
+  }) => _update(id, (entry) async {
+    final path = entry.filePath;
+    if (!entry.isBundle || path?.isNotEmpty != true) return entry;
     final previews = await _files.extractPreviewsFromBundle(
       path!,
       maxCount: maxCount,
     );
-    return _update(
-      id,
-      (value) => value.copyWith(bundledVibePreviews: previews),
-    );
-  }
+    return entry.copyWith(bundledVibePreviews: previews);
+  });
 
-  Future<void> clear() async {
+  Future<void> clear() => _writes.run(null, () async {
     await _repository.clearEntries();
     await _displayCache.clear();
-  }
+  });
 
   Future<VibeLibraryEntry?> _update(
     String id,
-    VibeLibraryEntry Function(VibeLibraryEntry entry) transform,
-  ) async {
+    FutureOr<VibeLibraryEntry?> Function(VibeLibraryEntry entry) transform, {
+    bool metadataOnly = false,
+  }) => _writes.run(id, () async {
     final entry = await _repository.readEntry(id);
     if (entry == null) return null;
-    final updated = transform(entry);
-    await _persist(updated);
+    final updated = await transform(entry);
+    if (updated == null || identical(entry, updated)) return updated;
+    await _persist(updated, metadataSource: metadataOnly ? entry : null);
     return updated;
-  }
+  });
 
-  Future<void> _persist(VibeLibraryEntry entry) async {
+  Future<void> _persist(
+    VibeLibraryEntry entry, {
+    VibeLibraryEntry? metadataSource,
+  }) async {
     await _repository.putEntry(entry);
-    await _displayCache.entryChanged(entry);
+    if (metadataSource != null &&
+        VibeDisplayCacheRepository.hasSameThumbnailSource(metadataSource, entry)) {
+      await _displayCache.mirrorEntry(entry);
+    } else {
+      await _displayCache.entryChanged(entry);
+    }
   }
 
   Future<List<VibeReference>> _readBundleChildrenForWrite(

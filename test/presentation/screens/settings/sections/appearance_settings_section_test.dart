@@ -5,16 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/font_provider.dart';
-import 'package:nai_launcher/presentation/providers/font_scale_provider.dart';
-import 'package:nai_launcher/presentation/providers/generation_layout_mode_provider.dart';
-import 'package:nai_launcher/presentation/providers/history_click_behavior_provider.dart';
-import 'package:nai_launcher/presentation/providers/theme_provider.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/appearance_settings_section.dart';
-import 'package:nai_launcher/presentation/themes/app_theme.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/font_provider.dart';
+import 'package:lfn_launcher/presentation/providers/font_scale_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation_layout_mode_provider.dart';
+import 'package:lfn_launcher/presentation/providers/history_click_behavior_provider.dart';
+import 'package:lfn_launcher/presentation/providers/theme_provider.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/appearance_settings_section.dart';
+import 'package:lfn_launcher/presentation/themes/app_theme.dart';
 
 void main() {
   late Directory hiveDir;

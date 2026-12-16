@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import '../../agent_chat/services/queue_toolbox.dart';
 import '../../../data/models/prompt_assistant/prompt_assistant_models.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../router/app_router_config.dart';
+import '../../services/social_image_share.dart' show ImageShareOperation;
 import 'mcp_compact_tool_response.dart';
 import 'mcp_image_response_service.dart';
 import 'mcp_image_tool_descriptions.dart';
@@ -37,8 +39,19 @@ abstract final class McpExternalToolSurface {
     'web_read',
   };
 
+  // The registry lives longer than the account. Capture at tool execution,
+  // before resolving the resource, not at registry construction or after I/O.
+  static final _exportKey = Object();
+  static const _explicitExports = {
+    'save_generated_image',
+    'copy_generated_image_to_clipboard',
+  };
+
   /// 保留注册顺序，让 `tools/list` 在同一权限模式下逐次一致。
-  static AgentToolRegistry filter(AgentToolRegistry registry) {
+  static AgentToolRegistry filter(
+    AgentToolRegistry registry, {
+    ImageShareOperation? Function(AbortSignal?)? captureExport,
+  }) {
     final tools = [
       for (final tool in registry.tools)
         if (!excludedToolNames.contains(tool.name))
@@ -49,7 +62,16 @@ abstract final class McpExternalToolSurface {
               description: description,
               parameters: _parametersFor(tool.name, tool.parameters),
               executionModeOverride: tool.executionMode,
-              executeWithControl: tool.execute,
+              executeWithControl: (id, args, signal, update) {
+                if (captureExport == null ||
+                    !_explicitExports.contains(tool.name)) {
+                  return tool.execute(id, args, signal, update);
+                }
+                return runZoned(
+                  () => tool.execute(id, args, signal, update),
+                  zoneValues: {_exportKey: captureExport(signal)},
+                );
+              },
             )
           else
             tool,
@@ -137,16 +159,28 @@ class McpExternalToolRegistryFactory {
       ref,
       loadInpaintDraftImage: manualInpaintToolbox.loadDraftImage,
     );
+    bool shouldStripMetadata() {
+      if (!_isHostAlive()) throw StateError('MCP host is unavailable');
+      return ref
+          .read(shareImageSettingsProvider)
+          .effectiveStripMetadataForCopyAndDrag;
+    }
+
+    _captureExport = (signal) {
+      final strip = shouldStripMetadata();
+      return ImageShareOperation.capture(
+        ref.container,
+        isCurrent: () =>
+            _isHostAlive() &&
+            signal?.aborted != true &&
+            shouldStripMetadata() == strip,
+      );
+    };
     imageResponses = McpImageResponseService(
       resolve: resolver.resolve,
       validate: resolver.validateImageResource,
       publishDisplayImage: publishDisplayImage,
-      shouldStripMetadata: () {
-        if (!_isHostAlive()) throw StateError('MCP host is unavailable');
-        return ref
-            .read(shareImageSettingsProvider)
-            .effectiveStripMetadataForCopyAndDrag;
-      },
+      shouldStripMetadata: shouldStripMetadata,
     );
     _builder = AgentToolRegistryBuilder(
       ref: ref,
@@ -163,7 +197,17 @@ class McpExternalToolRegistryFactory {
       isMounted: _isHostAlive,
       messages: () => const [],
       questionController: AgentUserQuestionController(onChanged: (_) {}),
-      prepareImageExport: imageResponses.prepareExportImage,
+      // Other consumers (e.g. automatically produced display copies) share
+      // the preparer but never receive the interactive strip callback.
+      prepareImageExport: (source) {
+        final operation = Zone.current[McpExternalToolSurface._exportKey]
+            as ImageShareOperation?;
+        return imageResponses.prepareExportImage(
+          source,
+          stripImage: operation?.stripImage,
+          isCurrent: operation?.isCurrent,
+        );
+      },
       // 内置聊天有自己的预览，只有外部客户端需要一个不过期的文件引用。
       referencesGalleryOriginal: true,
       observationGuidance:
@@ -185,11 +229,13 @@ class McpExternalToolRegistryFactory {
   final ManualInpaintToolbox manualInpaintToolbox;
   final ImageUpscaleToolbox imageUpscaleToolbox;
   late final AgentToolRegistryBuilder _builder;
+  late final ImageShareOperation Function(AbortSignal?) _captureExport;
   late final McpImageResponseService imageResponses;
 
   AgentToolRegistry build(AgentPermissionMode mode) {
     return McpExternalToolSurface.filter(
       _builder.build(fullAccess: mode.grantsFullAccess, permissionMode: mode),
+      captureExport: _captureExport,
     );
   }
 }

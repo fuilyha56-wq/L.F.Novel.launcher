@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_hover_preview.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_hover_preview.dart';
 
 void main() {
   group('resolveImageHoverPreviewMediaLayout', () {

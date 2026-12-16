@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/decoded_image_size.dart';
-import 'package:nai_launcher/core/utils/exif_orientation.dart';
-import 'package:nai_launcher/core/utils/isolate_pool.dart';
+import 'package:lfn_launcher/core/utils/decoded_image_size.dart';
+import 'package:lfn_launcher/core/utils/exif_orientation.dart';
+import 'package:lfn_launcher/core/utils/isolate_pool.dart';
 
 import '../../helpers/exif_orientation_fixture.dart';
 import '../../helpers/shared_compute_gate.dart';

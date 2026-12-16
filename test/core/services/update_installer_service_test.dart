@@ -4,10 +4,10 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/app_installation_service.dart';
-import 'package:nai_launcher/core/services/update_installer_service.dart';
-import 'package:nai_launcher/data/models/version/release_asset_info.dart';
-import 'package:nai_launcher/data/models/version/version_info.dart';
+import 'package:lfn_launcher/core/services/app_installation_service.dart';
+import 'package:lfn_launcher/core/services/update_installer_service.dart';
+import 'package:lfn_launcher/data/models/version/release_asset_info.dart';
+import 'package:lfn_launcher/data/models/version/version_info.dart';
 import 'package:path/path.dart' as p;
 
 class _SupportedInstallationService extends AppInstallationService {
@@ -850,7 +850,7 @@ Move-Item -LiteralPath '$escapedTempReport' -Destination '$escapedReport' -Force
     test('exposes the update directory diagnostics export looks in', () async {
       final directory = await UpdateInstallerService.resolveUpdateDirectory();
 
-      expect(p.basename(directory.path), 'nai_launcher_updates');
+      expect(p.basename(directory.path), 'lfn_launcher_updates');
       expect(
         p.equals(p.dirname(directory.path), Directory.systemTemp.path),
         isTrue,

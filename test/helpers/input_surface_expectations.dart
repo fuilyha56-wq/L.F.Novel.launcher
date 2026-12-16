@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/input_surface_container.dart';
+import 'package:lfn_launcher/presentation/widgets/common/input_surface_container.dart';
 
 /// 放输入框的可滚动页面，可放大文字
 Widget inputTestApp(Widget child, {double textScale = 1}) {

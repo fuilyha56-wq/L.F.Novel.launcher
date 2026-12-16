@@ -24,10 +24,10 @@ done
 app=$(cd -- "$1" && pwd -P)
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 entitlements="$root/macos/Runner/Release.entitlements"
-cli="$app/Contents/MacOS/nai_launcher_mcp"
+cli="$app/Contents/MacOS/lfn_launcher_mcp"
 [[ $app == *.app && -f $entitlements && -f $cli && -x $cli && ! -L $cli ]] || die 'Incomplete release bundle.'
 main=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
-[[ -n $main && $main != */* && $main != nai_launcher_mcp ]] || die 'Invalid launcher executable name.'
+[[ -n $main && $main != */* && $main != lfn_launcher_mcp ]] || die 'Invalid launcher executable name.'
 launcher="$app/Contents/MacOS/$main"
 [[ -f $launcher && -x $launcher && ! -L $launcher ]] || die 'Missing launcher executable.'
 for binary in "$launcher" "$cli"; do

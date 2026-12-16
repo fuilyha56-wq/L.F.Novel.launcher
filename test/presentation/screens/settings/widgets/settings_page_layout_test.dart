@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/settings_card.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/settings_page_layout.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/settings_card.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/settings_page_layout.dart';
 
 void main() {
   testWidgets('settings cards do not inherit the foreground color cast', (

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/statistics/widgets/dashboard/hourly_distribution_card.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/statistics/widgets/dashboard/hourly_distribution_card.dart';
 
 void main() {
   const hourlyData = <int, int>{0: 2, 6: 5, 12: 12, 18: 8, 23: 3};

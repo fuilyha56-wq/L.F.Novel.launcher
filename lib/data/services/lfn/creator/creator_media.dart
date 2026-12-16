@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:nai_launcher/core/utils/decoded_image_size.dart';
+import 'package:lfn_launcher/core/utils/decoded_image_size.dart';
 
 import 'creator_models.dart';
 

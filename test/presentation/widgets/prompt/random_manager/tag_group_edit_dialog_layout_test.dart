@@ -1,11 +1,11 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_tag_group.dart';
-import 'package:nai_launcher/data/models/prompt/weighted_tag.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/random_manager/tag_group_card.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_tag_group.dart';
+import 'package:lfn_launcher/data/models/prompt/weighted_tag.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/random_manager/tag_group_card.dart';
 
 import '../../../../helpers/random_preset_test_harness.dart';
 import '../../../../helpers/reachability_expectations.dart';

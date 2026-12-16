@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
-import 'package:nai_launcher/presentation/utils/local_gallery_metadata_resolver.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/presentation/utils/local_gallery_metadata_resolver.dart';
 
 void main() {
   test('reads embedded metadata when the gallery record has none', () async {

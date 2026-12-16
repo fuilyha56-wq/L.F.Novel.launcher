@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:nai_launcher/core/cloud_sync/oauth/cloud_drive_oauth_config.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/cloud_drive_oauth_models.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/cloud_drive_oauth_config.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/cloud_drive_oauth_models.dart';
 
 void main(List<String> arguments) {
   final platformName = _option(arguments, '--platform') ?? _hostPlatform();

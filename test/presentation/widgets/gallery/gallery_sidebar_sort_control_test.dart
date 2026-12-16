@@ -7,12 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/library_sidebar_sort_provider.dart';
-import 'package:nai_launcher/presentation/utils/library_sidebar_sort.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_sidebar.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_sidebar_sort_control.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/library_sidebar_sort_provider.dart';
+import 'package:lfn_launcher/presentation/utils/library_sidebar_sort.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_sidebar.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_sidebar_sort_control.dart';
 
 void main() {
   testWidgets(

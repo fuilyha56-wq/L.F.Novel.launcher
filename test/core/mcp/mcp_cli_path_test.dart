@@ -1,16 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/mcp/mcp_cli_path.dart';
+import 'package:lfn_launcher/core/mcp/mcp_cli_path.dart';
 
 void main() {
   test('Windows resolves the proxy beside the executable with .exe', () {
     expect(
       resolveBundledMcpCliPath(
-        executablePath: r'C:\Program Files\Aaalice\nai_launcher.exe',
+        executablePath: r'C:\Program Files\LFN\lfn_launcher.exe',
         isWindows: true,
       ),
-      r'C:\Program Files\Aaalice\nai_launcher_mcp.exe',
+      r'C:\Program Files\LFN\lfn_launcher_mcp.exe',
     );
   });
 
@@ -18,23 +18,23 @@ void main() {
     expect(
       resolveBundledMcpCliPath(
         executablePath:
-            '/Applications/Aaalice NAI Launcher.app/Contents/MacOS/'
-            'Aaalice NAI Launcher',
+            '/Applications/Love for NAI.app/Contents/MacOS/'
+            'Love for NAI',
         isWindows: false,
       ),
-      '/Applications/Aaalice NAI Launcher.app/Contents/MacOS/nai_launcher_mcp',
+      '/Applications/Love for NAI.app/Contents/MacOS/lfn_launcher_mcp',
     );
   });
 
   test('the host platform decides the suffix when none is given', () {
     final resolved = resolveBundledMcpCliPath(
       executablePath: Platform.isWindows
-          ? r'C:\app\nai_launcher.exe'
+          ? r'C:\app\lfn_launcher.exe'
           : '/app/nai_launcher',
     );
 
     expect(
-      resolved.endsWith(Platform.isWindows ? '.exe' : 'nai_launcher_mcp'),
+      resolved.endsWith(Platform.isWindows ? '.exe' : 'lfn_launcher_mcp'),
       isTrue,
       reason: resolved,
     );

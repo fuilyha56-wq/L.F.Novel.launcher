@@ -1,4 +1,4 @@
-import 'package:nai_launcher/core/online_gallery/gallery_tag_query.dart';
+import 'package:lfn_launcher/core/online_gallery/gallery_tag_query.dart';
 import '../../services/lfn/lfn_client.dart' show LfnClient;
 
 enum GallerySourceId {

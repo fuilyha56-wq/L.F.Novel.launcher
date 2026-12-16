@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/android_foreground_task_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/datasources/remote/nai_image_enhancement_api_service.dart';
 import '../../../data/services/auth_provider.dart';
@@ -79,29 +80,35 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
     );
 
     AppLogger.i('Upscale begin: sourceBytes=${sourceImage.length}', _tag);
-
     try {
-      final apiService = ref.read(naiImageEnhancementApiServiceProvider);
-      final result = await apiService.upscaleImage(sourceImage, scale: 2);
-      AppLogger.i('Upscale API returned: bytes=${result.length}', _tag);
+      await ref.read(androidForegroundTaskServiceProvider).run(() async {
+        if (!ref.mounted) throw StateError('Upscale task disposed');
+        final apiService = ref.read(naiImageEnhancementApiServiceProvider);
+        final result = await apiService.upscaleImage(sourceImage, scale: 2);
+        AppLogger.i('Upscale API returned: bytes=${result.length}', _tag);
+        if (!ref.mounted) throw StateError('Upscale task disposed');
+        await adopt(result);
+      }, context: 'NovelAIUpscale');
 
-      await adopt(result);
-
-      state = const NovelAiUpscaleTaskState(
-        status: NovelAiUpscaleTaskStatus.completed,
-      );
+      if (ref.mounted) {
+        state = const NovelAiUpscaleTaskState(
+          status: NovelAiUpscaleTaskStatus.completed,
+        );
+      }
       AppLogger.i('Upscale result registered', _tag);
       return const NovelAiUpscaleCompleted();
     } catch (error, stackTrace) {
       final message = error.toString();
-      state = NovelAiUpscaleTaskState(
-        status: NovelAiUpscaleTaskStatus.failed,
-        errorMessage: message,
-      );
+      if (ref.mounted) {
+        state = NovelAiUpscaleTaskState(
+          status: NovelAiUpscaleTaskStatus.failed,
+          errorMessage: message,
+        );
+      }
       AppLogger.e('Upscale failed', error, stackTrace, _tag);
       return NovelAiUpscaleFailed(message);
     } finally {
-      subscriptionNotifier.schedulePostBillingRefresh();
+      if (ref.mounted) subscriptionNotifier.schedulePostBillingRefresh();
       AppLogger.d('Upscale end', _tag);
     }
   }

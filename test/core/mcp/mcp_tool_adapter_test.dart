@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:dart_mcp/server.dart' as mcp;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/mcp/mcp_tool_adapter.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/mcp/mcp_tool_adapter.dart';
 
 import 'fake_mcp_tool_executor.dart';
 

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_album.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/gallery_album_provider.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/album_select_dialog.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_album.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/gallery_album_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/album_select_dialog.dart';
 
 void main() {
   const widths = [320.0, 600.0, 840.0, 1180.0, 1600.0];

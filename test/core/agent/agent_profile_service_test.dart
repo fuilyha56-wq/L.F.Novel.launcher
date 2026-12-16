@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_profile_service.dart';
-import 'package:nai_launcher/data/models/agent/agent_settings.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/core/agent/agent_profile_service.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
 
 void main() {
   const service = AgentProfileService();
@@ -19,6 +19,18 @@ void main() {
     skillEnabledOverrides: {'demo': false, 'global-demo': true},
   );
 
+  test('LFN exports use the new ID and can still import upstream profiles', () {
+    final profile = service.exportProfile(settings);
+    expect(jsonDecode(profile)['format'], 'lfn-agent-profile');
+    expect(
+      () => service.previewImport(
+        raw: profile.replaceFirst('lfn-agent-profile', 'aaalice-agent-profile'),
+        current: settings,
+      ),
+      returnsNormally,
+    );
+  });
+
   test('profile export contains portable preferences', () {
     final text = service.exportProfile(settings);
 
@@ -29,6 +41,47 @@ void main() {
     expect(text, contains('"systemPromptMode": "override"'));
     expect(text, isNot(contains('apiKey')));
     expect(text, isNot(contains('chatHistory')));
+  });
+
+  test('profiles round-trip only the memory preference and report it once', () {
+    for (final enabled in [true, false]) {
+      final source = settings.copyWith(
+        chat: settings.chat.copyWith(memoryEnabled: enabled),
+      );
+      final raw = service.exportProfile(source);
+      final exported = jsonDecode(raw)['settings']['chat'] as Map;
+      expect(exported['memoryEnabled'], enabled);
+      expect(exported, isNot(contains('memories')));
+      final preview = service.previewImport(
+        raw: raw,
+        current: settings.copyWith(
+          chat: settings.chat.copyWith(memoryEnabled: !enabled),
+        ),
+      );
+      expect(preview.settings.chat.memoryEnabled, enabled);
+      expect(preview.changes, ['memory']);
+      expect(service.previewImport(raw: raw, current: source).changes, isEmpty);
+    }
+  });
+
+  test('old profiles and profiles without memory never opt in', () {
+    final enabled = settings.copyWith(
+      chat: settings.chat.copyWith(memoryEnabled: true),
+    );
+    for (final version in [6, AgentSettings.currentSchemaVersion]) {
+      final payload = settings.toJson()..['schemaVersion'] = version;
+      (payload['chat'] as Map<String, dynamic>).remove('memoryEnabled');
+      final preview = service.previewImport(
+        raw: jsonEncode({
+          'format': 'aaalice-agent-profile',
+          'schemaVersion': AgentProfileService.schemaVersion,
+          'settings': payload,
+        }),
+        current: enabled,
+      );
+      expect(preview.settings.chat.memoryEnabled, isFalse);
+      expect(preview.changes, ['memory']);
+    }
   });
 
   test('autopilot never travels inside a profile', () {
@@ -43,7 +96,7 @@ void main() {
     expect(exported, isNot(contains('autopilot')));
 
     final handEdited = jsonEncode({
-      'format': 'aaalice-agent-profile',
+      'format': 'lfn-agent-profile',
       'schemaVersion': AgentProfileService.schemaVersion,
       'settings': autopilot.toJson(),
     });
@@ -106,7 +159,7 @@ void main() {
 
   test('refuses to import private data embedded in a profile', () {
     final payload = {
-      'format': 'aaalice-agent-profile',
+      'format': 'lfn-agent-profile',
       'schemaVersion': 1,
       'settings': settings
           .copyWith(
@@ -168,13 +221,13 @@ void main() {
   test('rejects unknown profile fields and unsupported schema', () {
     for (final payload in [
       {
-        'format': 'aaalice-agent-profile',
+        'format': 'lfn-agent-profile',
         'schemaVersion': 1,
         'settings': <String, Object?>{},
         'extra': true,
       },
       {
-        'format': 'aaalice-agent-profile',
+        'format': 'lfn-agent-profile',
         'schemaVersion': 99,
         'settings': <String, Object?>{},
       },

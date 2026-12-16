@@ -6,13 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_user_info_api_service.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/presentation/providers/cost_estimate_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_user_info_api_service.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/presentation/providers/cost_estimate_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/subscription_provider.dart';
 
 class _MockUserInfoApi extends Mock implements NAIUserInfoApiService {}
 

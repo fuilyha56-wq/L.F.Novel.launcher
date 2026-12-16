@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/screens/prompt_config/prompt_config_screen.dart';
+import 'package:lfn_launcher/presentation/screens/prompt_config/prompt_config_screen.dart';
 
 void main() {
   test('prompt config keeps inspector only when width and text fit', () {

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/platform/launcher_discovery_directory.dart';
+import 'package:lfn_launcher/core/platform/launcher_discovery_directory.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

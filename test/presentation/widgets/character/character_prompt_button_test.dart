@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
-import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/character/character_prompt_button.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart';
+import 'package:lfn_launcher/data/repositories/character_prompt_repository.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/character/character_prompt_button.dart';
 
 import '../../../helpers/ink_expectations.dart';
 

@@ -5,10 +5,10 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/models/tag_library/tag_library_entry.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/thumbnail_display.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/fixed_tags_dialog.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/thumbnail_display.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/fixed_tags_dialog.dart';
 
 void main() {
   late Directory temporaryDirectory;

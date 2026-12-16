@@ -4,8 +4,8 @@ import 'dart:math';
 // ignore_for_file: prefer_const_constructors
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/gallery_random_sampler.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/gallery_random_sampler.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
 
 void main() {
   group('GalleryRandomCache', () {

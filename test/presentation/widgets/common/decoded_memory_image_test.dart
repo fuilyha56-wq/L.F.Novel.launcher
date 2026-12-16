@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/cache/box_fit_resize_image.dart';
-import 'package:nai_launcher/presentation/widgets/common/decoded_memory_image.dart';
+import 'package:lfn_launcher/core/cache/box_fit_resize_image.dart';
+import 'package:lfn_launcher/presentation/widgets/common/decoded_memory_image.dart';
 
 void main() {
   test('DecodedMemoryImage 根据逻辑尺寸计算并向上分档解码缓存尺寸', () {

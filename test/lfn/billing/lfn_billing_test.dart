@@ -3,25 +3,25 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken, Dio;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/network/dio_client.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_enhancement_api_service.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart'
+import 'package:lfn_launcher/core/network/dio_client.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_enhancement_api_service.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart'
     show lfnSessionProvider;
-import 'package:nai_launcher/presentation/providers/lfn_generation_billing.dart';
-import 'package:nai_launcher/presentation/providers/lfn_vibe_transport.dart';
+import 'package:lfn_launcher/presentation/providers/lfn_generation_billing.dart';
+import 'package:lfn_launcher/presentation/providers/lfn_vibe_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/core/utils/decoded_image_size.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/core/lfn/lfn_model_migration.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_billing.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_client.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/core/utils/decoded_image_size.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/core/lfn/lfn_model_migration.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_billing.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
 
-import 'package:nai_launcher/data/services/lfn/tiled/lfn_tile_quote.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_new_api_pricing.dart';
+import 'package:lfn_launcher/data/services/lfn/tiled/lfn_tile_quote.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_new_api_pricing.dart';
 
 import '../artifacts/artifact_fixtures.dart';
 import '../tiled/tile_fixtures.dart' show balance, code, pricing;

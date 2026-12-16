@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:super_clipboard/super_clipboard.dart';
 
-import '../../core/lfn/lfn_image_container.dart';
+import '../../core/lfn/lfn_image_carrier.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/dib_bitmap_codec.dart';
 import '../../core/utils/exif_orientation.dart';
@@ -97,21 +97,28 @@ const String _clipboardBitmapFileName = 'clipboard_image.png';
 ///
 /// 无法解码时抛出 [FormatException]，由调用方走「复制失败」提示，而不是把
 /// 损坏字节塞进剪贴板。当前平台无系统剪贴板时抛出 [UnsupportedError]。
-Future<void> writeImageBytesToClipboardAsPng(Uint8List bytes) async {
-  LfnImageContainer.guardLegacyOutput(bytes);
+Future<void> writeImageBytesToClipboardAsPng(
+  Uint8List bytes, {
+  bool Function()? isCurrent,
+  Future<void> Function(Uint8List png)? writePng,
+}) async {
+  if (isCurrent?.call() == false) return;
+  final png = await imageBytesAsPng(bytes);
+  if (isCurrent?.call() == false) return;
+  if (writePng != null) return writePng(png);
   final clipboard = SystemClipboard.instance;
   if (clipboard == null) {
     throw UnsupportedError('当前平台不支持系统剪贴板');
   }
-  final png = await _ensurePngBytes(bytes);
   final item = DataWriterItem();
   item.add(Formats.png(png));
+  if (isCurrent?.call() == false) return;
   await clipboard.write([item]);
 }
 
 /// 已是 PNG 则原样返回；否则在后台 isolate 解码后重新编码成 PNG，避免大图
 /// 解码阻塞 UI 线程。
-Future<Uint8List> _ensurePngBytes(Uint8List bytes) async {
+Future<Uint8List> imageBytesAsPng(Uint8List bytes) async {
   if (_looksLikePng(bytes)) {
     return bytes;
   }
@@ -120,7 +127,7 @@ Future<Uint8List> _ensurePngBytes(Uint8List bytes) async {
     if (decoded == null) {
       throw const FormatException('无法解码图片用于复制到剪贴板');
     }
-    return img.encodePng(decoded);
+    return LfnImageCarrier.preserve(bytes, img.encodePng(decoded));
   });
 }
 

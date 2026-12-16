@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/library_export/library_export_controls.dart';
+import 'package:lfn_launcher/presentation/widgets/library_export/library_export_controls.dart';
 
 void main() {
   testWidgets('进度视图呈现进度值与阶段文案', (tester) async {

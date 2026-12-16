@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/critical_network_activity.dart';
+import 'package:lfn_launcher/core/network/critical_network_activity.dart';
 
 void main() {
   test('nested leases notify only on inactive-active boundaries', () {

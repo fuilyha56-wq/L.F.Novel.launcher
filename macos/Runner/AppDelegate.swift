@@ -5,13 +5,13 @@ import FlutterMacOS
 @main
 class AppDelegate: FlutterAppDelegate {
   private static let wakePrimaryNotification =
-    Notification.Name("com.aaalice.nai-launcher.wake-primary")
+    Notification.Name("com.lfn.launcher.wake-primary")
   private static var primaryInstanceLock: Int32 = -2
 
   static func acquirePrimaryInstanceLock() -> Bool {
     if primaryInstanceLock >= 0 { return true }
     if primaryInstanceLock == -1 { return false }
-    let identifier = Bundle.main.bundleIdentifier ?? "com.aaalice.nai-launcher"
+    let identifier = Bundle.main.bundleIdentifier ?? "com.lfn.launcher"
     let lockPath = (NSTemporaryDirectory() as NSString)
       .appendingPathComponent("\(identifier)-\(getuid()).lock")
     let descriptor = open(lockPath, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)

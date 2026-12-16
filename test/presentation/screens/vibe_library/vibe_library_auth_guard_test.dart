@@ -5,19 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_params_notifier.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/providers/vibe_library_category_provider.dart';
-import 'package:nai_launcher/presentation/providers/vibe_library_provider.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/vibe_library_screen.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_image_encode_dialog.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_params_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_category_provider.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_provider.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/vibe_library_screen.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_image_encode_dialog.dart';
 
 void main() {
   for (final status in [AuthStatus.unauthenticated, AuthStatus.loading]) {

@@ -16,7 +16,7 @@ MANIFEST_NAME = "install_manifest.json"
 REQUIRED_DESKTOP_LINES = (
     "ServiceTypes=Krita/PythonPlugin",
     "X-KDE-Library=nai_launcher_bridge",
-    "Name=NAI Launcher Bridge",
+    "Name=LFN Launcher Bridge",
 )
 REQUIRED_PLUGIN_FILES = (
     ("plugin_init", "__init__.py"),
@@ -505,7 +505,7 @@ def _windows_path_to_wsl_path(path: str) -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Install and enable the NAI Launcher Bridge Krita plugin.",
+        description="Install and enable the LFN Launcher Bridge Krita plugin.",
     )
     parser.add_argument(
         "--check",

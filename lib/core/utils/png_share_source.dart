@@ -1,13 +1,87 @@
 import 'dart:typed_data';
 
-/// Keeps PNG rendering/animation chunks without decoding compressed pixels.
-/// Pixel-level hidden data is handled separately by the PNG sanitizer.
+import 'package:image/image.dart' as img;
+
+/// Keeps PNG rendering/animation chunks and handles the pixel-level NAI
+/// carriers shared by PNG, JPEG and WebP once the frame has been decoded.
 class PngShareSource {
   const PngShareSource(this.bytes, {this.animationLoopCount});
 
   final Uint8List bytes;
   final int? animationLoopCount;
   bool get isAnimated => animationLoopCount != null;
+
+  // All four stealth headers are 15 ASCII bytes: 120 bits / 3 RGB channels.
+  static const _headerPixels = 40;
+  static const _headers = {
+    'stealth_rgbcomp',
+    'stealth_rgbinfo',
+    'stealth_pngcomp',
+    'stealth_pnginfo',
+  };
+
+  bool get canCarryRgbStealth {
+    final header = ByteData.sublistView(bytes);
+    final colorType = bytes[25];
+    return const {2, 3, 6}.contains(colorType) &&
+        header.getUint32(16) * header.getUint32(20) >= _headerPixels;
+  }
+
+  static bool hasRgbStealth(img.Image frame) {
+    if (frame.width * frame.height < _headerPixels) return false;
+    // NAI uses column-major order; some encoders traverse rows. Baking EXIF
+    // orientation can move the original first pixel to any of the four corners.
+    for (final columns in [true, false]) {
+      for (var corner = 0; corner < 4; corner++) {
+        final header = Uint8List(15);
+        var bit = 0;
+        for (var i = 0; i < _headerPixels; i++) {
+          final x = columns ? i ~/ frame.height : i % frame.width;
+          final y = columns ? i % frame.height : i ~/ frame.width;
+          final pixel = frame.getPixel(
+            corner.isOdd ? frame.width - 1 - x : x,
+            corner >= 2 ? frame.height - 1 - y : y,
+          );
+          for (final value in [pixel.r, pixel.g, pixel.b]) {
+            header[bit ~/ 8] |= (value.toInt() & 1) << (7 - bit % 8);
+            bit++;
+          }
+          if (i == 2 && header.first != 0x73 /* s */) break;
+        }
+        if (bit == 120 && _headers.contains(String.fromCharCodes(header))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Scrub the full carrier, not only the header or declared payload length.
+  /// As before, erase the alpha bit plane unconditionally on alpha images.
+  /// Preserve RGB samples exactly on frames without an RGB stealth header.
+  static img.Image scrubPixels(img.Image image, {bool clearRgb = false}) {
+    final raster = image.hasPalette
+        ? image.convert(format: img.Format.uint8, numChannels: 4)
+        : image;
+    for (final frame in raster.frames) {
+      frame.textData = null;
+      frame.iccProfile = null;
+      final rgb = clearRgb || hasRgbStealth(frame);
+      final alpha = frame.numChannels == 2 || frame.numChannels == 4;
+      if (!rgb && !alpha) continue;
+      final mask = frame.bitsPerChannel == 16 ? 0xfffe : 0xfe;
+      for (final pixel in frame) {
+        if (rgb) {
+          pixel
+            ..r = pixel.r.toInt() & mask
+            ..g = pixel.g.toInt() & mask
+            ..b = pixel.b.toInt() & mask;
+        }
+        if (alpha) pixel.a = pixel.a.toInt() & mask;
+      }
+    }
+    return raster;
+  }
 
   static PngShareSource parse(Uint8List bytes) {
     const signature = [137, 80, 78, 71, 13, 10, 26, 10];

@@ -5,12 +5,12 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/web_access/exa_search_client.dart';
-import 'package:nai_launcher/core/network/web_access/safe_web_reader.dart';
-import 'package:nai_launcher/core/network/web_access/searxng_search_client.dart';
-import 'package:nai_launcher/core/network/web_access/web_access_http_transport.dart';
-import 'package:nai_launcher/core/network/web_access/web_access_models.dart';
-import 'package:nai_launcher/core/network/web_access/web_access_service.dart';
+import 'package:lfn_launcher/core/network/web_access/exa_search_client.dart';
+import 'package:lfn_launcher/core/network/web_access/safe_web_reader.dart';
+import 'package:lfn_launcher/core/network/web_access/searxng_search_client.dart';
+import 'package:lfn_launcher/core/network/web_access/web_access_http_transport.dart';
+import 'package:lfn_launcher/core/network/web_access/web_access_models.dart';
+import 'package:lfn_launcher/core/network/web_access/web_access_service.dart';
 
 void main() {
   group('SearxngSearchClient', () {

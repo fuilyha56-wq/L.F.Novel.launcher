@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/auth/lfn_auth_form.dart';
-import 'package:nai_launcher/presentation/widgets/auth/login_form_container.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/auth/lfn_auth_form.dart';
+import 'package:lfn_launcher/presentation/widgets/auth/login_form_container.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test_support.dart';

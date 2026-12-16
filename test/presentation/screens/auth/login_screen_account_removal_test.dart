@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nai_launcher/data/models/auth/saved_account.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/data/services/saved_account_removal_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/auth/login_screen.dart';
+import 'package:lfn_launcher/data/models/auth/saved_account.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/data/services/saved_account_removal_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/auth/login_screen.dart';
 
 final _alice = SavedAccount(
   id: 'account-1',

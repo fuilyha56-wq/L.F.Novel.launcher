@@ -4,13 +4,13 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
-import 'package:nai_launcher/presentation/providers/generation/derivative_image_adopter.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
+import 'package:lfn_launcher/presentation/providers/generation/derivative_image_adopter.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
 
 import '../../../helpers/content_hash.dart';
 

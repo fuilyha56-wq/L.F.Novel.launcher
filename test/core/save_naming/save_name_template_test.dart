@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/save_naming/save_name_template.dart';
+import 'package:lfn_launcher/core/save_naming/save_name_template.dart';
 
 class _Values implements SaveNameValues {
   _Values(this.values, {this.characters = const []});

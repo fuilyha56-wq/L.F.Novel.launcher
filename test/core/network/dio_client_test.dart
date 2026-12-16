@@ -7,11 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logger/logger.dart' show Level;
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/network/dio_client.dart';
-import 'package:nai_launcher/core/network/proxy_settings_provider.dart';
-import 'package:nai_launcher/core/network/system_proxy_http_overrides.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/core/network/dio_client.dart';
+import 'package:lfn_launcher/core/network/proxy_settings_provider.dart';
+import 'package:lfn_launcher/core/network/system_proxy_http_overrides.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
 
 import '../../helpers/log_capture.dart';
 import '../../helpers/memory_local_storage.dart';

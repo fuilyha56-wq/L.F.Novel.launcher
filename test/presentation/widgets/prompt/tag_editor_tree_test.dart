@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/autocomplete/autocomplete_overlay_handle.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_editor_session.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_editor_capsule.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_editor_tree.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/autocomplete/autocomplete_overlay_handle.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_editor_session.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_editor_capsule.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_editor_tree.dart';
 
 import '../../../helpers/ink_expectations.dart';
 

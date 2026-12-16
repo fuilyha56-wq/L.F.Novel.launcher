@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/data/models/prompt/random_tag_group.dart';
-import 'package:nai_launcher/data/models/prompt/character_count_config.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/random_preset_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/save_as_preset_dialog.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/data/models/prompt/random_tag_group.dart';
+import 'package:lfn_launcher/data/models/prompt/character_count_config.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/random_preset_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/save_as_preset_dialog.dart';
 
 import '../../../helpers/adaptive_panel_expectations.dart';
 import '../../../helpers/viewport_scenarios.dart';

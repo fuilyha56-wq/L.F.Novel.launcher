@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants/community_links.dart';
 import '../../core/services/android_media_store_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/localization_extension.dart';
@@ -29,6 +30,7 @@ import '../widgets/discord_share/discord_share_dialog.dart';
 import '../widgets/gallery/local_image_context_menu.dart';
 import 'image_metadata_import_workflow.dart';
 import 'image_workflow_launcher.dart';
+import 'social_image_share.dart';
 
 /// Dispatches the reusable "send image to..." actions shared by image menus.
 class ImageSendActionDispatcher {
@@ -96,7 +98,18 @@ class ImageSendActionDispatcher {
         case LocalImageContextAction.dlssEnhance:
           await showDlssEnhancement(context, bytes);
         case LocalImageContextAction.shareToDiscord:
-          await _shareToDiscord(context, ref, bytes, fileName);
+        case LocalImageContextAction.shareToX:
+          final discord = action == LocalImageContextAction.shareToDiscord;
+          if (discord && CommunityLinks.discordSharingEnabled) {
+            await _shareToDiscord(context, ref, bytes, fileName);
+          } else {
+            await SocialImageShare.share(
+              context,
+              target: discord ? SocialShareTarget.discord : SocialShareTarget.x,
+              bytes: bytes,
+              fileName: fileName,
+            );
+          }
         case LocalImageContextAction.createWatermark:
           await WatermarkEditorLauncher.open(
             context: context,

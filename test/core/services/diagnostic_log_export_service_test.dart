@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/diagnostic_log_export_service.dart';
+import 'package:lfn_launcher/core/services/diagnostic_log_export_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
@@ -66,7 +66,7 @@ void main() {
       loadUpdaterFiles: () async => const [],
       flushLogs: () async => flushed = true,
       exportArchive: (sourcePath, fileName, dialogTitle) async {
-        expect(fileName, 'nai-launcher-diagnostics-20260221-123456.zip');
+        expect(fileName, 'lfn-launcher-diagnostics-20260221-123456.zip');
         expect(dialogTitle, 'Export logs');
         exportedBytes = await File(sourcePath).readAsBytes();
         return true;
@@ -574,7 +574,7 @@ void main() {
 
   test('includes updater evidence and leaves update packages out', () async {
     final updateDirectory = Directory(
-      p.join(tempDirectory.path, 'nai_launcher_updates'),
+      p.join(tempDirectory.path, 'lfn_launcher_updates'),
     )..createSync();
     await File(
       p.join(updateDirectory.path, 'update_4.2.1.log'),

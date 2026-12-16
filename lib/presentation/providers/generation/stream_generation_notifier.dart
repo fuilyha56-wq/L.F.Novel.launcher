@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/services/android_foreground_task_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/datasources/remote/nai_image_generation_api_service.dart';
 import '../../../data/models/image/image_params.dart';
@@ -100,6 +102,7 @@ class StreamGenerationState {
 @Riverpod(keepAlive: true)
 class StreamGenerationNotifier extends _$StreamGenerationNotifier {
   ImageGenerationService? _service;
+  Completer<ImageGenerationResult>? _interrupted;
   late StreamPreviewPublication _previewPublication;
 
   @override
@@ -113,10 +116,27 @@ class StreamGenerationNotifier extends _$StreamGenerationNotifier {
     return const StreamGenerationState();
   }
 
-  void _cleanup() {
+  void _cleanup({bool keepPostprocessing = false}) {
     _previewPublication.clear();
-    _service?.cancel();
-    _service = null;
+    final service = _service;
+    final interrupted = _interrupted;
+    final keepImage = keepPostprocessing && service?.isPostprocessing == true;
+    if (!keepImage) {
+      _service = null;
+      _interrupted = null;
+    }
+    // No request lease exists while waiting for foreground startup. Calling
+    // cancel() then would cancel an unrelated request on the shared API.
+    if (service == null || interrupted == null) return;
+    try {
+      if (!service.isCancelled) service.cancel();
+    } catch (error, stackTrace) {
+      AppLogger.e('Stream cancellation failed', error, stackTrace, 'StreamGeneration');
+    } finally {
+      if (!keepImage && !interrupted.isCompleted) {
+        interrupted.complete(ImageGenerationResult.cancelled());
+      }
+    }
   }
 
   Future<void> generate(ImageParams params) async {
@@ -135,40 +155,62 @@ class StreamGenerationNotifier extends _$StreamGenerationNotifier {
       streamPreviewEnabled: ref.read(generationStreamPreviewSettingsProvider),
     );
     _service = service;
+    _interrupted = null;
     state = StreamGenerationState(
       status: StreamGenerationStatus.connecting,
       startTime: DateTime.now(),
     );
     ({Uint8List bytes, double progress})? pendingProgress;
-    final result = await service.generateSingle(
-      params,
-      onProgress: (_, _, progress, {previewImage}) {
-        if (previewImage == null) {
-          _publishProgress(service, progress, null, null, null);
-        } else {
-          pendingProgress = (bytes: previewImage, progress: progress);
-        }
-      },
-      onStepProgress: (current, total) {
-        final preview = pendingProgress!;
-        pendingProgress = null;
-        _publishProgress(
-          service,
-          preview.progress,
-          preview.bytes,
-          current,
-          total,
-        );
-      },
-      onCompleting: () {
-        if (!identical(_service, service) || service.isCancelled) return;
-        _previewPublication.closeSlot(0);
-        state = state.copyWith(
-          status: StreamGenerationStatus.completing,
-          progress: 1,
-        );
-      },
-    );
+    final releaseForeground = await ref
+        .read(androidForegroundTaskServiceProvider)
+        .tryAcquire(context: 'StreamGeneration');
+    final ImageGenerationResult result;
+    try {
+      if (!identical(_service, service)) return;
+      final interrupted = Completer<ImageGenerationResult>();
+      _interrupted = interrupted;
+      final generation = service.generateSingle(
+        params,
+        onProgress: (_, _, progress, {previewImage}) {
+          if (previewImage == null) {
+            _publishProgress(service, progress, null, null, null);
+          } else {
+            pendingProgress = (bytes: previewImage, progress: progress);
+          }
+        },
+        onStepProgress: (current, total) {
+          final preview = pendingProgress!;
+          pendingProgress = null;
+          _publishProgress(
+            service,
+            preview.progress,
+            preview.bytes,
+            current,
+            total,
+          );
+        },
+        onCompleting: () {
+          if (!identical(_service, service) || service.isCancelled) return;
+          _previewPublication.closeSlot(0);
+          state = state.copyWith(
+            status: StreamGenerationStatus.completing,
+            progress: 1,
+          );
+        },
+      );
+      result = await Future.any([generation, interrupted.future]);
+    } catch (error) {
+      if (identical(_service, service)) {
+        _service = null;
+        _interrupted = null;
+        _previewPublication.clear();
+        _complete(ImageGenerationResult.error(error.toString()));
+      }
+      return;
+    } finally {
+      if (identical(_service, service)) _interrupted = null;
+      await releaseForeground();
+    }
     if (!identical(_service, service)) return;
     _previewPublication.clear();
     _service = null;
@@ -222,10 +264,7 @@ class StreamGenerationNotifier extends _$StreamGenerationNotifier {
 
   void cancel() {
     if (!isGenerating) return;
-    _previewPublication.clear();
-    final service = _service;
-    if (service?.isPostprocessing != true) _service = null;
-    service?.cancel();
+    _cleanup(keepPostprocessing: true);
     state = state.copyWith(
       status: StreamGenerationStatus.cancelled,
       endTime: DateTime.now(),

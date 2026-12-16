@@ -5,11 +5,11 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/core/theme_composer.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
-import 'package:nai_launcher/presentation/themes/modules/typography/presets/grunge_typography.dart';
-import 'package:nai_launcher/presentation/themes/modules/shape/presets/standard_shapes.dart';
-import 'package:nai_launcher/presentation/themes/modules/motion/presets/jitter_motion.dart';
+import 'package:lfn_launcher/presentation/themes/core/theme_composer.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
+import 'package:lfn_launcher/presentation/themes/modules/typography/presets/grunge_typography.dart';
+import 'package:lfn_launcher/presentation/themes/modules/shape/presets/standard_shapes.dart';
+import 'package:lfn_launcher/presentation/themes/modules/motion/presets/jitter_motion.dart';
 
 /// Grunge Collage theme configuration.
 ///

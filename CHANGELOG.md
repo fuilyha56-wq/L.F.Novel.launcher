@@ -1048,7 +1048,7 @@
 
 ### Changed
 
-- macOS bundle id 调整为 `com.aaalice.naiLauncher`，避免后续正式签名或公证时继续使用 `com.example` 和下划线标识。
+- 上游 macOS 版本调整了 bundle id，避免后续正式签名或公证时继续使用 `com.example` 和下划线标识。
 - README 已按当前功能、平台状态、构建步骤和发布流程整体刷新。
 
 ### Fixed

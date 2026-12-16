@@ -30,7 +30,7 @@ import 'widgets/generation_workspace_row.dart';
 import 'widgets/main_workspace.dart';
 import 'widgets/prompt_input_controller.dart';
 import 'widgets/right_panel.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 /// 桌面端三栏布局
 class DesktopGenerationLayout extends ConsumerStatefulWidget {

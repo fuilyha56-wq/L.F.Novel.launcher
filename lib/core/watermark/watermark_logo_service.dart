@@ -6,8 +6,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../../data/services/lfn/artifacts/lfn_artifacts.dart';
-
 class WatermarkLogoException implements Exception {
   const WatermarkLogoException(this.message, [this.cause]);
 
@@ -108,10 +106,10 @@ class WatermarkLogoService {
   }
 
   Future<void> validate(Uint8List bytes, {String? expectedExtension}) async {
-    if (bytes.isEmpty ||
-        bytes.length > _maxFileBytes ||
-        await LfnArtifacts.isProtected(bytes)) {
-      throw const WatermarkLogoException('Invalid or protected logo.');
+    if (bytes.isEmpty || bytes.length > _maxFileBytes) {
+      throw const WatermarkLogoException(
+        'The logo must be a non-empty image smaller than 32 MiB.',
+      );
     }
     final detectedExtension = _detectExtension(bytes);
     final normalizedExpected = expectedExtension == 'jpeg'

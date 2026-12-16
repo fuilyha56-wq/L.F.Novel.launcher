@@ -54,7 +54,7 @@ class DlssDeviceProbe {
           executable ??
           p.join(
             p.dirname(Platform.resolvedExecutable),
-            'aaalice_dlss_probe.exe',
+            'lfn_dlss_probe.exe',
           );
   final String executable;
 

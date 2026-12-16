@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/comfyui/comfyui_api_service.dart';
-import 'package:nai_launcher/core/comfyui/object_info_parser.dart';
+import 'package:lfn_launcher/core/comfyui/comfyui_api_service.dart';
+import 'package:lfn_launcher/core/comfyui/object_info_parser.dart';
 
 void main() {
   group('extractChoiceListFromObjectInfoField', () {

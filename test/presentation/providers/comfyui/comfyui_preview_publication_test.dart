@@ -6,10 +6,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/comfyui/comfyui.dart';
-import 'package:nai_launcher/presentation/providers/comfyui/comfyui_provider.dart';
-import 'package:nai_launcher/presentation/providers/generation/stream_preview_decode.dart';
-import 'package:nai_launcher/presentation/providers/generation/stream_preview_publication.dart';
+import 'package:lfn_launcher/core/comfyui/comfyui.dart';
+import 'package:lfn_launcher/presentation/providers/comfyui/comfyui_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/stream_preview_decode.dart';
+import 'package:lfn_launcher/presentation/providers/generation/stream_preview_publication.dart';
 
 import '../../../helpers/controlled_preview_images.dart';
 
@@ -154,6 +154,39 @@ void main() {
 
   for (final wsOutput in [false, true]) {
     final mode = wsOutput ? 'WS' : 'HTTP';
+    test('$mode cancel closes both streams even if interrupt fails', () async {
+      final harness = _Harness(wsOutput);
+      addTearDown(harness.dispose);
+      when(harness.api.interrupt).thenAnswer((_) async {
+        throw StateError('connection closed');
+      });
+      final execution = harness.start();
+      await pumpEventQueue();
+      expect(harness.progress.hasListener, isTrue);
+      expect(harness.frames.hasListener, isTrue);
+
+      harness.notifier.cancel();
+      harness.notifier.cancel();
+      expect(await execution.timeout(const Duration(seconds: 1)), isNull);
+      expect(harness.state.status, ComfyUITaskStatus.cancelled);
+      expect(harness.progress.hasListener, isFalse);
+      expect(harness.frames.hasListener, isFalse);
+      verify(harness.api.interrupt).called(1);
+    });
+
+    test('$mode closed progress stream ends the task without a timeout', () async {
+      final harness = _Harness(wsOutput);
+      addTearDown(harness.dispose);
+      final execution = harness.start();
+      await pumpEventQueue();
+      expect(harness.state.status, ComfyUITaskStatus.running);
+      await harness.progress.close();
+      expect(await execution.timeout(const Duration(seconds: 1)), isNull);
+      expect(harness.state.status, ComfyUITaskStatus.failed);
+      expect(harness.state.errorCode, ComfyUITaskErrorCode.connectionUnavailable);
+      expect(harness.frames.hasListener, isFalse);
+    });
+
     test('$mode publishes a synchronously cached preview', () async {
       final harness = _Harness(wsOutput);
       addTearDown(harness.dispose);

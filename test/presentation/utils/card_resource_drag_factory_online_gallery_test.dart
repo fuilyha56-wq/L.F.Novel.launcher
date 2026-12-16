@@ -1,16 +1,16 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
-import 'package:nai_launcher/data/models/online_gallery/quick_tag_cloud_codex.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/online_gallery_resource_identity.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/online_gallery_toolbox.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_provider.dart';
-import 'package:nai_launcher/presentation/utils/card_resource_drag_factory.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/data/models/online_gallery/quick_tag_cloud_codex.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/online_gallery_resource_identity.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/online_gallery_toolbox.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/utils/card_resource_drag_factory.dart';
 
 import '../../helpers/empty_gallery_source_adapter.dart';
 import '../../helpers/memory_local_storage.dart';

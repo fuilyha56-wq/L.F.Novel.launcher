@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/themes/theme_extension.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/prompt_control_button.dart';
+import 'package:lfn_launcher/presentation/themes/theme_extension.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/prompt_control_button.dart';
 
 void main() {
   testWidgets('inactive prompt controls only fill during interaction', (

@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_context_menu.dart';
-import 'package:nai_launcher/presentation/widgets/common/pro_context_menu.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_context_menu.dart';
+import 'package:lfn_launcher/presentation/widgets/common/pro_context_menu.dart';
 
 void main() {
   for (final brightness in Brightness.values) {

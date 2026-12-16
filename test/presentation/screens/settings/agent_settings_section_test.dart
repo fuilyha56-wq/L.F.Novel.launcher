@@ -7,23 +7,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nai_launcher/core/agent/skill_archive_service.dart';
-import 'package:nai_launcher/core/agent/skill_catalog.dart';
-import 'package:nai_launcher/core/agent/agent_profile_service.dart';
-import 'package:nai_launcher/core/agent/harness/harness_types.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/models/agent/agent_settings.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/agent/agent_chat_placement_card.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/agent/agent_profile_actions.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/agent/skill_management_panel.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/agent_settings_section.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/settings_card.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/settings_page_layout.dart';
+import 'package:lfn_launcher/core/agent/skill_archive_service.dart';
+import 'package:lfn_launcher/core/agent/skill_catalog.dart';
+import 'package:lfn_launcher/core/agent/agent_profile_service.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/agent/agent_chat_placement_card.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/agent/agent_profile_actions.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/agent/skill_management_panel.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/agent_settings_section.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/settings_card.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/settings_page_layout.dart';
 
 import '../../../helpers/fake_save_file_picker.dart';
 
@@ -358,11 +358,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         promptField.controller!.text,
-        startsWith('You are the AI agent inside Aaalice'),
+        startsWith('You are the AI agent inside LFN'),
       );
       expect(
         promptField.controller!.text,
-        isNot(contains('<aaalice_runtime_context>')),
+        isNot(contains('<lfn_runtime_context>')),
       );
       expect(find.textContaining('用下方内容替换内置正文'), findsOneWidget);
 
@@ -382,8 +382,8 @@ void main() {
           .data!;
       expect(preview, startsWith(custom));
       expect(preview, contains(root.path));
-      expect(preview, contains('<aaalice_runtime_context>'));
-      expect(preview, isNot(contains('You are the AI agent inside Aaalice')));
+      expect(preview, contains('<lfn_runtime_context>'));
+      expect(preview, isNot(contains('You are the AI agent inside LFN')));
       await tester.ensureVisible(find.text('编辑'));
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
@@ -416,11 +416,11 @@ void main() {
       final restoredChat = container.read(agentSettingsProvider).settings.chat;
       expect(
         restoredChat.customSystemPrompt,
-        startsWith('You are the AI agent inside Aaalice'),
+        startsWith('You are the AI agent inside LFN'),
       );
       expect(
         restoredChat.customSystemPrompt,
-        isNot(contains('<aaalice_runtime_context>')),
+        isNot(contains('<lfn_runtime_context>')),
       );
       expect(restoredChat.systemPromptMode, AgentSystemPromptMode.override);
       await Scrollable.ensureVisible(
@@ -487,6 +487,98 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
       debugDefaultTargetPlatformOverride = null;
+      await tester.binding.setSurfaceSize(null);
+      root.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('记忆开关默认关闭，窄屏开启和宽屏关闭均保存到智能体设置', (tester) async {
+    final root = Directory.systemTemp.createTempSync('lfn-agent-memory-');
+    final storage = _MemoryLocalStorage();
+    final container = ProviderContainer(
+      overrides: [
+        localStorageServiceProvider.overrideWithValue(storage),
+        secureStorageServiceProvider.overrideWithValue(_MemorySecureStorage()),
+        agentSettingsProvider.overrideWith(
+          () => AgentSettingsNotifier(
+            supportDirectory: root,
+            workspaceDirectory: root,
+            environment: const {},
+            skillCatalogService: const _EmptySkillCatalogService(),
+          ),
+        ),
+      ],
+    );
+    try {
+      await tester.binding.setSurfaceSize(const Size(390, 820));
+      await tester.runAsync(() async {
+        container.read(agentSettingsProvider);
+        for (var attempt = 0; attempt < 100; attempt++) {
+          if (container.read(agentSettingsProvider).initialized) return;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        fail('Agent settings did not initialize.');
+      });
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SingleChildScrollView(child: AgentSettingsSection()),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final selector = find.byKey(
+        const ValueKey('agent-settings-panel-selector'),
+      );
+      final l10n = AppLocalizations.of(tester.element(selector))!;
+      final memoryTab = find.descendant(
+        of: selector,
+        matching: find.text(l10n.agentSettings_memoryTitle),
+      );
+      await tester.ensureVisible(memoryTab);
+      await tester.tap(memoryTab);
+      await tester.pump();
+
+      final toggle = find.byKey(const ValueKey('agent-memory-enabled-switch'));
+      expect(
+        find.widgetWithText(SwitchListTile, l10n.agentSettings_memoryEnabled),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+
+      Future<void> toggleAndCheck(bool enabled) async {
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
+        // 只等待设置队列，记忆列表的磁盘读取可能仍在进行。
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(tester.widget<SwitchListTile>(toggle).value, enabled);
+        expect(
+          container.read(agentSettingsProvider).settings.chat.memoryEnabled,
+          enabled,
+        );
+        final saved = AgentSettings.decode(
+          storage.getSetting<String>(StorageKeys.agentSettingsJson)!,
+        );
+        expect(saved.chat.memoryEnabled, enabled);
+        expect(tester.takeException(), isNull);
+      }
+
+      await toggleAndCheck(true);
+      await tester.binding.setSurfaceSize(const Size(1180, 800));
+      await tester.pump();
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      await toggleAndCheck(false);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
       await tester.binding.setSurfaceSize(null);
       root.deleteSync(recursive: true);
     }
@@ -1012,7 +1104,7 @@ void main() {
 
   testWidgets('配置导入审阅器在极端尺寸保留滚动内容和应用取消操作', (tester) async {
     final profile = const AgentProfileService().exportProfile(
-      const AgentSettings(),
+      const AgentSettings(chat: AgentChatConfig(memoryEnabled: true)),
     );
     useFakeFilePicker(
       _FakeFilePicker(
@@ -1028,9 +1120,14 @@ void main() {
 
     final root = Directory('tool/.tmp/agent-profile-dialog-test')
       ..createSync(recursive: true);
+    final storage = _MemoryLocalStorage();
+    await storage.setSetting(
+      StorageKeys.agentSettingsJson,
+      const AgentSettings().encode(),
+    );
     final container = ProviderContainer(
       overrides: [
-        localStorageServiceProvider.overrideWithValue(_MemoryLocalStorage()),
+        localStorageServiceProvider.overrideWithValue(storage),
         secureStorageServiceProvider.overrideWithValue(_MemorySecureStorage()),
         agentSettingsProvider.overrideWith(
           () => AgentSettingsNotifier(
@@ -1110,10 +1207,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(ValueKey(scenario.surface)), findsOneWidget);
-        expect(
-          find.byKey(const Key('agent-profile-import-review-list')),
-          findsOneWidget,
+        final reviewList = find.byKey(
+          const Key('agent-profile-import-review-list'),
         );
+        expect(reviewList, findsOneWidget);
         expect(
           find.byKey(const Key('agent-profile-import-actions-scroll')),
           findsOneWidget,
@@ -1123,6 +1220,13 @@ void main() {
         expect(tester.takeException(), isNull);
 
         if (scenario.size.width == 1600) {
+          final l10n = AppLocalizations.of(tester.element(reviewList))!;
+          expect(
+            find.text(
+              l10n.agentSettings_profileChanges(l10n.agentSettings_memoryEnabled),
+            ),
+            findsOneWidget,
+          );
           await tester.tap(find.widgetWithText(FilledButton, '应用'));
         } else {
           await tester.tap(find.widgetWithText(TextButton, '取消'));

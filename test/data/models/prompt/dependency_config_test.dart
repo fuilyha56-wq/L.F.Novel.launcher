@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/dependency_config.dart';
+import 'package:lfn_launcher/data/models/prompt/dependency_config.dart';
 
 DependencyConfig _config(DependencyType type) => DependencyConfig(
   type: type,

@@ -438,7 +438,7 @@ Future<_DesktopWindowConfiguration?> _prepareDesktopWindow() async {
         windowButtonVisibility: !Platform.isWindows,
         // Windows 原生单实例唤醒按此标题查找窗口；可见标题由 Flutter 绘制。
         title: Platform.isWindows
-            ? 'Love for nai 启动器'
+            ? 'Love for NAI 启动器'
             : _getLocalizedStrings().app_title,
       ),
       restorePlan: restorePlan,

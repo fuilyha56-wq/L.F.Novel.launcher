@@ -56,7 +56,7 @@ class McpImageDisplayCache {
   }
 
   static Future<Directory> _defaultDirectory() async => Directory(
-    p.join((await getTemporaryDirectory()).path, 'nai_launcher_mcp_display'),
+    p.join((await getTemporaryDirectory()).path, 'lfn_launcher_mcp_display'),
   );
 
   static Future<void> _pruneExpired(Directory directory) async {

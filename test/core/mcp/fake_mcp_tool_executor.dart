@@ -1,7 +1,7 @@
 import 'package:dart_mcp/server.dart' as mcp;
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/mcp/mcp_tool_adapter.dart';
-import 'package:nai_launcher/core/mcp/mcp_tool_executor.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/mcp/mcp_tool_adapter.dart';
+import 'package:lfn_launcher/core/mcp/mcp_tool_executor.dart';
 
 typedef FakeAgentToolHandler =
     Future<AgentToolResult> Function(

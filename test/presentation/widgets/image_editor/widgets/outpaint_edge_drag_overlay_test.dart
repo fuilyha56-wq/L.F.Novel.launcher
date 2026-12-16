@@ -6,9 +6,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/inpaint_outpaint_utils.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/canvas_controller.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/outpaint_edge_drag_overlay.dart';
+import 'package:lfn_launcher/core/utils/inpaint_outpaint_utils.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/canvas_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/outpaint_edge_drag_overlay.dart';
 
 Widget _wrapOverlay({
   required CanvasController controller,

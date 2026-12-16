@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/agent_protocol.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/anthropic_messages_adapter.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/models/agent_protocol.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/anthropic_messages_adapter.dart';
 
 void main() {
   test('agent payload includes every user image attachment', () {

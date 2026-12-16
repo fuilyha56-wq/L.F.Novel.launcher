@@ -44,7 +44,7 @@ final danbooruCompletionSourceProvider = Provider<DanbooruCompletionSource>((
       sendTimeout: const Duration(seconds: 3),
       headers: const {
         'Accept': 'application/json',
-        'User-Agent': 'Aaalice-NAI-Launcher/Autocomplete',
+        'User-Agent': 'LFN-Launcher/Autocomplete',
       },
     ),
   );

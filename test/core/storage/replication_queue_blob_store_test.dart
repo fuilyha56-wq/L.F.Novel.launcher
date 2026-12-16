@@ -7,8 +7,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart'
     show MissingPluginException, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/replication_queue_blob_store.dart';
-import 'package:nai_launcher/core/storage/storage_file_system.dart';
+import 'package:lfn_launcher/core/storage/replication_queue_blob_store.dart';
+import 'package:lfn_launcher/core/storage/storage_file_system.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart'
     show MissingPlatformDirectoryException;

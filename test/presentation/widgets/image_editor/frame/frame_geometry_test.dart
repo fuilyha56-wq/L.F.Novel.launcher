@@ -1,8 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/inpaint_outpaint_utils.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/frame/frame_geometry.dart';
+import 'package:lfn_launcher/core/utils/inpaint_outpaint_utils.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/frame/frame_geometry.dart';
 
 void main() {
   const source = Rect.fromLTWH(0, 0, 1024, 768);

@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/vertex_target.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_credential.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/vertex_target.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_credential.dart';
 
 import '../services/provider_adapters/vertex/vertex_test_support.dart';
 

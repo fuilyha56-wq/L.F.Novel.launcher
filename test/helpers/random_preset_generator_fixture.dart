@@ -1,20 +1,20 @@
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/datasources/local/pool_cache_service.dart';
-import 'package:nai_launcher/data/datasources/local/tag_group_cache_service.dart';
-import 'package:nai_launcher/data/models/prompt/algorithm_config.dart';
-import 'package:nai_launcher/data/models/prompt/character_count_config.dart';
-import 'package:nai_launcher/data/models/prompt/dependency_config.dart';
-import 'package:nai_launcher/data/models/prompt/post_process_rule.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/data/models/prompt/random_tag_group.dart';
-import 'package:nai_launcher/data/models/prompt/tag_scope.dart';
-import 'package:nai_launcher/data/models/prompt/time_condition.dart';
-import 'package:nai_launcher/data/models/prompt/visibility_rule.dart';
-import 'package:nai_launcher/data/models/prompt/weighted_tag.dart';
-import 'package:nai_launcher/data/services/random_prompt_generator.dart';
-import 'package:nai_launcher/data/services/sequential_state_service.dart';
-import 'package:nai_launcher/data/services/tag_library_service.dart';
+import 'package:lfn_launcher/data/datasources/local/pool_cache_service.dart';
+import 'package:lfn_launcher/data/datasources/local/tag_group_cache_service.dart';
+import 'package:lfn_launcher/data/models/prompt/algorithm_config.dart';
+import 'package:lfn_launcher/data/models/prompt/character_count_config.dart';
+import 'package:lfn_launcher/data/models/prompt/dependency_config.dart';
+import 'package:lfn_launcher/data/models/prompt/post_process_rule.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/data/models/prompt/random_tag_group.dart';
+import 'package:lfn_launcher/data/models/prompt/tag_scope.dart';
+import 'package:lfn_launcher/data/models/prompt/time_condition.dart';
+import 'package:lfn_launcher/data/models/prompt/visibility_rule.dart';
+import 'package:lfn_launcher/data/models/prompt/weighted_tag.dart';
+import 'package:lfn_launcher/data/services/random_prompt_generator.dart';
+import 'package:lfn_launcher/data/services/sequential_state_service.dart';
+import 'package:lfn_launcher/data/services/tag_library_service.dart';
 
 class MockTagLibraryService extends Mock implements TagLibraryService {}
 

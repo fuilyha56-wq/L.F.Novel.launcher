@@ -4,13 +4,13 @@ import 'dart:ui';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/core/storage/replication_queue_blob_store.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/queue/replication_task.dart';
-import 'package:nai_launcher/data/models/queue/replication_task_generation_snapshot.dart';
-import 'package:nai_launcher/data/models/queue/replication_task_snapshot_blobs.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/core/storage/replication_queue_blob_store.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task_generation_snapshot.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task_snapshot_blobs.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
 
 import '../../../helpers/memory_queue_blob_store.dart';
 

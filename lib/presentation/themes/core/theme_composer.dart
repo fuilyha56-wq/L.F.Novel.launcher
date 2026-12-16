@@ -2,10 +2,10 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/core/input_surface_style.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
-import 'package:nai_launcher/presentation/themes/core/theme_modules.dart';
-import 'package:nai_launcher/presentation/themes/theme_extension.dart';
+import 'package:lfn_launcher/presentation/themes/core/input_surface_style.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/presentation/themes/core/theme_modules.dart';
+import 'package:lfn_launcher/presentation/themes/theme_extension.dart';
 import '../prompt_semantic_colors.dart';
 
 /// Composes the effective theme modules into a complete [ThemeData].

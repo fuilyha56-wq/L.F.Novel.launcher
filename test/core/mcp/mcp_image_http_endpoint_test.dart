@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/mcp/mcp_image_http_endpoint.dart';
+import 'package:lfn_launcher/core/mcp/mcp_image_http_endpoint.dart';
 
 void main() {
   late HttpServer server;

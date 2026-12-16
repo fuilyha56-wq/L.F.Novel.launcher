@@ -3,14 +3,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/auth_error_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_unavailable_exception.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_auth_api_service.dart';
-import 'package:nai_launcher/data/models/auth/saved_account.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/core/services/auth_error_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_unavailable_exception.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_auth_api_service.dart';
+import 'package:lfn_launcher/data/models/auth/saved_account.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _unavailable = SecureStorageUnavailableException(

@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/completion_models.dart';
-import 'package:nai_launcher/core/autocomplete/tag_catalog_repository.dart';
+import 'package:lfn_launcher/core/autocomplete/completion_models.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_catalog_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqlite3/sqlite3.dart' as native;
@@ -45,6 +45,14 @@ void main() {
       INSERT INTO tag_search VALUES ('painter_blue', 'painter blue', 8, 0);
       INSERT INTO zh_translations VALUES ('extra', '额外', 1);
       INSERT INTO zh_translations VALUES ('worst_quality', '最差质量', 0);
+      INSERT INTO zh_translations VALUES ('blue_eyes', '蓝色', 0);
+      INSERT INTO zh_translations VALUES ('blue_hair', '蓝色', 0);
+      INSERT INTO zh_translations VALUES ('corrected_blue', '蓝色', 1);
+      INSERT INTO zh_translations VALUES ('z_unlisted', '补充标签', 0);
+      INSERT INTO zh_translations VALUES ('a_unlisted', '补充标签', 0);
+      INSERT INTO zh_translations VALUES ('blank', '  ', 1);
+      INSERT INTO zh_translations VALUES ('empty', NULL, 1);
+      INSERT INTO zh_translations VALUES (NULL, '无英文标签', 1);
       WITH RECURSIVE seq(i) AS (
         SELECT 1 UNION ALL SELECT i + 1 FROM seq WHERE i < 450
       )
@@ -156,10 +164,30 @@ void main() {
     expect(results.last.canonicalTag, 'blue_archive_450');
   });
 
+  test('中文反查区分修正与补缺，重名取热度最高、同热度按名称排序', () async {
+    const labels = [' 蓝色 ', '蓝色', '蓝', '蓝%', '补充标签', '无英文标签', '未命中', ''];
+    expect(
+      await repository.resolveChineseToEnglish(
+        labels,
+        mode: BundledTranslationMode.override,
+      ),
+      {'蓝色': 'corrected_blue'},
+    );
+    expect(
+      await repository.resolveChineseToEnglish(
+        labels,
+        mode: BundledTranslationMode.missing,
+      ),
+      {'蓝色': 'blue_hair', '补充标签': 'a_unlisted'},
+    );
+  });
+
   test('按覆盖与补充模式分别查询内置翻译', () async {
     final overrides = await repository.resolveTranslations([
       'extra',
       'worst quality',
+      'blank',
+      'empty',
     ], mode: BundledTranslationMode.override);
     final missing = await repository.resolveTranslations([
       'extra',

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../../data/models/tag_library/tag_library_category.dart';
 import '../../../adaptive/adaptive_presenter.dart';

@@ -11,16 +11,19 @@ class GalleryPromptCopyDialog extends StatefulWidget {
     required this.projection,
     required this.initialSelection,
     required this.scrollController,
+    this.onSaveArtistChain,
   });
 
   final GalleryPromptCopyProjection projection;
   final GalleryPromptCopySelection initialSelection;
   final ScrollController scrollController;
+  final VoidCallback? onSaveArtistChain;
 
   static Future<GalleryPromptCopySelection?> show(
     BuildContext context, {
     required GalleryPromptCopyProjection projection,
     required GalleryPromptCopySelection initialSelection,
+    VoidCallback? onSaveArtistChain,
   }) => AdaptivePresenter.showForm<GalleryPromptCopySelection>(
     context: context,
     titleBuilder: (panelContext) => Text(
@@ -33,6 +36,7 @@ class GalleryPromptCopyDialog extends StatefulWidget {
       projection: projection,
       initialSelection: initialSelection,
       scrollController: scrollController,
+      onSaveArtistChain: onSaveArtistChain,
     ),
   );
 
@@ -101,6 +105,16 @@ class _GalleryPromptCopyDialogState extends State<GalleryPromptCopyDialog> {
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(context.l10n.common_cancel),
               ),
+              if (widget.onSaveArtistChain case final onSave?)
+                TextButton.icon(
+                  key: const ValueKey('gallery-save-artist-chain'),
+                  onPressed: () {
+                    onSave();
+                    Navigator.of(context).pop();
+                  },
+                  icon: const Icon(Icons.library_add_outlined, size: 17),
+                  label: Text(context.l10n.onlineGallery_saveArtistChainToLibrary),
+                ),
               FilledButton.icon(
                 onPressed: _canCopy
                     ? () => Navigator.of(context).pop(_selection)

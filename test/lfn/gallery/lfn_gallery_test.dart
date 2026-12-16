@@ -2,24 +2,36 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/lfn_activity_api.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/lfn_gallery_source_adapter.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
-import 'package:nai_launcher/data/models/online_gallery/lfn_gallery.dart';
-import 'package:nai_launcher/data/models/online_gallery/online_gallery_favorite_record.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_client.dart';
-import 'package:nai_launcher/data/services/online_gallery/lfn_gallery_access.dart';
-import 'package:nai_launcher/data/services/online_gallery/online_gallery_search_service.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_lfn_activity_service.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_output_filter_provider.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_prompt_tag_settings_provider.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_state.dart';
-import 'package:nai_launcher/presentation/services/gallery_prompt_projection_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/lfn_activity_api.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/lfn_gallery_source_adapter.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/data/models/online_gallery/lfn_gallery.dart';
+import 'package:lfn_launcher/data/models/online_gallery/online_gallery_favorite_record.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
+import 'package:lfn_launcher/data/services/online_gallery/lfn_gallery_access.dart';
+import 'package:lfn_launcher/data/services/online_gallery/online_gallery_search_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_dependencies.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_lfn_activity_service.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_output_filter_provider.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_prompt_tag_settings_provider.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_provider.dart'
+    show OnlineGalleryNotifier, onlineGalleryNotifierProvider;
+import 'package:lfn_launcher/presentation/providers/online_gallery_state.dart';
+import 'package:lfn_launcher/presentation/services/gallery_prompt_projection_service.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action_region.dart';
+import 'package:lfn_launcher/presentation/widgets/danbooru_post_card.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/lfn_gallery_image.dart';
 
 import '../artifacts/artifact_fixtures.dart';
 
@@ -45,6 +57,24 @@ const _work = <String, dynamic>{
   'parameters': {'seed': 12, 'extra': 'private'},
   'imageUrl': 'https://ignored.test/image',
 };
+
+void _expectDimensions(GalleryItem item, int width, int height) {
+  expect((item.imageWidth, item.imageHeight), (width, height));
+  expect((item.width, item.height), (width, height));
+  expect((item.cover.width, item.cover.height), (width, height));
+  expect(item.cover.hasKnownDimensions, width > 0 && height > 0);
+}
+
+class _CardGallery extends OnlineGalleryNotifier {
+  _CardGallery(this.scope);
+  final String scope;
+
+  @override
+  OnlineGalleryState build() => OnlineGalleryState(
+    sourceId: GallerySourceId.lfn,
+    lfnScope: scope,
+  );
+}
 
 class _Session extends Fake implements LfnSession {
   _Session(this.client, this.ownerId, this.epoch);
@@ -197,10 +227,22 @@ LfnJson _event({num score = 1.25, bool legacy = false}) => {
           'unavailable': true,
           'score': 10,
           'title': 'omit',
+          'authorName': 'omit',
+          'width': 900,
+          'height': 600,
         },
-        {'id': 'restricted', 'rank': 2, 'rating': 'r18', 'title': 'omit'},
+        {
+          'id': 'restricted',
+          'rank': 2,
+          'rating': 'r18',
+          'title': 'omit',
+          'imageWidth': 600,
+          'imageHeight': 900,
+        },
         {
           ..._work,
+          'mediaWidth': 800,
+          'mediaHeight': 1200,
           'rank': 3,
           'rewardRank': 1,
           'score': score,
@@ -302,6 +344,76 @@ void main() {
     },
   );
 
+  test('list and detail use their own public size, not generation settings', () async {
+    final data = client.responses['/api/gallery']! as LfnJson;
+    final row = {
+      ..._work,
+      'title': '  Blue bells  ',
+      'authorName': '  Artist  ',
+      'parametersLocked': true,
+      'parameters': {'width': 512, 'height': 512},
+    };
+    data['items'] = [
+      {...row, 'imageWidth': 960, 'imageHeight': 1440, 'score': 12},
+      {...row, 'id': 'gone', 'width': 960, 'height': 1440, 'status': 'withdrawn'},
+    ];
+    final item = (await adapter.search(_first)).items.single;
+    _expectDimensions(item, 960, 1440);
+    expect(item.title, 'Blue bells');
+    expect(item.author, 'Artist');
+    expect(item.favoriteCount, 5);
+    expect(item.score, 12);
+    expect(item.rank, isNull);
+    expect(item.cover.metadata, isNot(contains('parameters')));
+    expect(client.requests, hasLength(1));
+
+    client.responses[_detailPath] = <String, dynamic>{
+      'item': {...row, 'width': 1800.0, 'height': 1200, 'likes': 0},
+    };
+    final detail = await adapter.detail(item);
+    _expectDimensions(detail.item, 1800, 1200);
+    final media = detail.media.single;
+    expect((media.width, media.height), (1800, 1200));
+    expect(detail.item.favoriteCount, 0);
+    expect(detail.item.score, isNull);
+    expect(media.generationParametersFor(GallerySourceId.lfn), isEmpty);
+    expect(detail.prompt, isNull);
+  });
+
+  test('invalid or unmatched public axes leave both dimensions unknown', () async {
+    final invalid = <LfnJson>[
+      {},
+      {'width': 900},
+      {'imageHeight': 700},
+      {'imageWidth': 900, 'height': 700},
+      {'mediaWidth': 900, 'imageHeight': 700},
+      {'imageWidth': 900, 'imageHeight': 0},
+      {'width': -1, 'height': 700},
+      {'width': 900.5, 'height': 700},
+      {'width': 900, 'height': double.infinity},
+      {'width': double.nan, 'height': 700},
+      {'width': true, 'height': 700},
+      {'width': 900, 'height': 'bad'},
+    ];
+    final data = client.responses['/api/gallery']! as LfnJson;
+    data['items'] = [
+      for (final (i, fields) in invalid.indexed)
+        {
+          ..._work,
+          'id': 'work-$i',
+          ...fields,
+          'parametersLocked': true,
+          'parameters': {'width': 640, 'height': 832},
+        },
+    ];
+    data['total'] = invalid.length;
+    final page = await adapter.search(_first);
+    expect(page.items, hasLength(invalid.length));
+    for (final item in page.items) {
+      _expectDimensions(item, 0, 0);
+    }
+  });
+
   test(
     'title-only positive q stays server-side, tag negatives require no details',
     () async {
@@ -361,6 +473,8 @@ void main() {
             'promptMode': mode,
             'parametersLocked': locked,
             'parameters': {
+              'width': 832,
+              'height': 1216,
               'characterPrompts': [
                 {'prompt': 'private'},
               ],
@@ -368,6 +482,8 @@ void main() {
           },
         };
         final detail = await adapter.detail(item);
+        _expectDimensions(detail.item, 0, 0);
+        expect(detail.media.single.hasKnownDimensions, isFalse);
         expect(detail.characterPrompts, isEmpty);
         expect(
           detail.media.single.generationParametersFor(GallerySourceId.lfn),
@@ -1057,7 +1173,9 @@ void main() {
       final page = adapter.boardPage(access, first.board, 1);
       expect(page.nextCursor, '2');
       for (final item in page.items.take(2)) {
+        _expectDimensions(item, 0, 0);
         expect(item.title, isNull);
+        expect(item.author, isNull);
         expect(item.hasValidPreview, isFalse);
         expect(item.sourceWorkId, startsWith('slot:'));
         await expectLater(
@@ -1066,9 +1184,34 @@ void main() {
         );
       }
       expect(client.requests, hasLength(2));
-      expect(page.items.last.rank, 3);
-      expect(page.items.last.rawSourceMetadata['rewardRank'], 1);
-      expect(page.items.last.rawSourceMetadata['score'], 1.25);
+      final ranked = page.items.last;
+      _expectDimensions(ranked, 800, 1200);
+      expect(ranked.rank, 3);
+      expect(ranked.favoriteCount, 5);
+      expect(ranked.score, isNull);
+      expect(ranked.rawSourceMetadata['rewardRank'], 1);
+      expect(ranked.rawSourceMetadata['score'], 1.25);
+      client.responses[_detailPath] = <String, dynamic>{
+        'item': {
+          ..._work,
+          'likes': 8,
+          'score': 99,
+          'parametersLocked': false,
+          'parameters': {'width': 512, 'height': 768},
+        },
+      };
+      final detail = await adapter.detail(ranked);
+      _expectDimensions(detail.item, 0, 0);
+      expect(detail.media.single.hasKnownDimensions, isFalse);
+      expect(detail.media.single.generationParametersFor(GallerySourceId.lfn), {
+        'width': 512,
+        'height': 768,
+      });
+      expect(detail.item.rank, 3);
+      expect(detail.item.score, isNull);
+      expect(detail.item.favoriteCount, 8);
+      expect(detail.rawSourceMetadata['score'], 1.25);
+      expect(detail.rawSourceMetadata['likes'], 8);
       final second = await api.fetch(
         campaigns,
         current,
@@ -1118,6 +1261,107 @@ void main() {
       );
       expect(keys, [page.items[1].stableKey]);
       expect(client.requests, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'shared cards size private previews and keep unavailable slots inert',
+    (tester) async {
+      final board = (_event()['boards'] as List).first as LfnJson;
+      final items = adapter.boardPage(access, board, 1).items;
+      final visible = items.last;
+      final hidden = items.first;
+      final removed = lfnFavoriteReference(access.favoriteScope, 'removed');
+      final opened = <GalleryItem>[];
+      final toggled = <GalleryItem>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            lfnGalleryAccessProvider.overrideWith((ref) => access),
+            onlineGalleryNotifierProvider.overrideWith(
+              () => _CardGallery(access.scope),
+            ),
+          ],
+          child: InteractionPolicyScope(
+            initialPolicy: InteractionPolicy.touchFirst,
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Row(
+                  children: [
+                    for (final item in [visible, hidden, removed])
+                      SizedBox(
+                        width: 200,
+                        child: DanbooruPostCard(
+                          key: ValueKey(item.stableKey),
+                          post: item,
+                          itemWidth: 200,
+                          isFavorited: item == removed,
+                          onTap: () => opened.add(item),
+                          onTagTap: (_) {},
+                          onFavoriteToggle: () => toggled.add(item),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final image = find.byType(LfnGalleryImage);
+      expect(tester.widget<LfnGalleryImage>(image).item, same(visible));
+      expect(tester.getSize(image), const Size(200, 300));
+      expect(find.byType(CachedNetworkImage), findsNothing);
+      expect(find.text('Blue bells'), findsOneWidget);
+      expect(find.text('Owner'), findsOneWidget);
+      expect(find.text('#3'), findsOneWidget);
+      expect(find.text('1.25'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.textContaining('omit'), findsNothing);
+      expect(find.byIcon(Icons.visibility_off_outlined), findsNWidgets(2));
+
+      List<ImageCardAction> actions(GalleryItem item) => tester
+          .widget<ImageCardActionRegion>(
+            find.descendant(
+              of: find.byKey(ValueKey(item.stableKey)),
+              matching: find.byType(ImageCardActionRegion),
+            ),
+          )
+          .actions;
+      expect(
+        actions(visible).map((a) => a.id),
+        unorderedEquals([ImageCardActionId.viewDetail, ImageCardActionId.favorite]),
+      );
+      expect(actions(hidden), isEmpty);
+      final remove = actions(removed).single;
+      expect(remove.id, ImageCardActionId.favorite);
+      for (final item in [visible, hidden, removed]) {
+        await tester.tap(find.byKey(ValueKey(item.stableKey)));
+      }
+      expect(opened, [visible]);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(ValueKey(removed.stableKey)),
+          matching: find.byIcon(Icons.more_vert_rounded),
+        ),
+      );
+      // The pending thumbnail keeps animating while the menu is open.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text(remove.menuLabel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      expect(toggled, [removed]);
+      expect(client.requests.single.$1, '$_detailPath/image');
+      expect(client.requests.single.$2, {'variant': 'thumbnail', 'v': '3'});
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(client.transfers.single.$1.isCancelled, isTrue);
+      expect(tester.takeException(), isNull);
     },
   );
 

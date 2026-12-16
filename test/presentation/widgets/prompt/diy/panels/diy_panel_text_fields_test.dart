@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/conditional_branch.dart';
-import 'package:nai_launcher/data/models/prompt/dependency_config.dart';
-import 'package:nai_launcher/data/models/prompt/post_process_rule.dart';
-import 'package:nai_launcher/data/models/prompt/time_condition.dart';
-import 'package:nai_launcher/data/models/prompt/visibility_rule.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_form_input.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/diy_category_field.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/panels/conditional_branch_panel.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/panels/dependency_config_panel.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/panels/post_process_rule_panel.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/panels/time_condition_panel.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/panels/visibility_rule_panel.dart';
+import 'package:lfn_launcher/data/models/prompt/conditional_branch.dart';
+import 'package:lfn_launcher/data/models/prompt/dependency_config.dart';
+import 'package:lfn_launcher/data/models/prompt/post_process_rule.dart';
+import 'package:lfn_launcher/data/models/prompt/time_condition.dart';
+import 'package:lfn_launcher/data/models/prompt/visibility_rule.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_form_input.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/diy_category_field.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/panels/conditional_branch_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/panels/dependency_config_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/panels/post_process_rule_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/panels/time_condition_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/panels/visibility_rule_panel.dart';
 
 void main() {
   testWidgets('条件分支的分支名称带标签并回显当前名称，切换分支后跟随', (tester) async {

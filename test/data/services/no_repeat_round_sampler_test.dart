@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/no_repeat_round_sampler.dart';
+import 'package:lfn_launcher/data/services/no_repeat_round_sampler.dart';
 
 void main() {
   const sampler = NoRepeatRoundSampler();

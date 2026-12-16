@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/algorithm_config.dart';
-import 'package:nai_launcher/data/models/prompt/character_count_config.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/random_preset_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_form_input.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/global_settings_dialog.dart';
+import 'package:lfn_launcher/data/models/prompt/algorithm_config.dart';
+import 'package:lfn_launcher/data/models/prompt/character_count_config.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/random_preset_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_form_input.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/global_settings_dialog.dart';
 
 void main() {
   testWidgets('权重输入框回显已保存的权重，删除自定义选项后编辑中的输入框不串到下一项', (tester) async {

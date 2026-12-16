@@ -5,12 +5,12 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_auth_api_service.dart';
-import 'package:nai_launcher/data/models/auth/saved_account.dart';
-import 'package:nai_launcher/data/services/token_refresh_service.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_auth_api_service.dart';
+import 'package:lfn_launcher/data/models/auth/saved_account.dart';
+import 'package:lfn_launcher/data/services/token_refresh_service.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
 
 void main() {
   test('concurrent refresh callers share one login and its result', () async {

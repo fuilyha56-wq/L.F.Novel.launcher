@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_models.dart';
-import 'package:nai_launcher/presentation/providers/generation/pending_failed_snapshots.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_models.dart';
+import 'package:lfn_launcher/presentation/providers/generation/pending_failed_snapshots.dart';
 
 void main() {
   test('lands above the capture-time head while later results stay on top', () {

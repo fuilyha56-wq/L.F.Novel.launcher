@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:nai_launcher/core/mcp/mcp_server_constants.dart';
+import 'package:lfn_launcher/core/mcp/mcp_server_constants.dart';
 
 class McpHttpResponse {
   McpHttpResponse({

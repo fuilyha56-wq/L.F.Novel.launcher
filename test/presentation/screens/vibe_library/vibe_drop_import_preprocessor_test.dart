@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/vibe_drop_import_preprocessor.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/vibe_drop_import_preprocessor.dart';
 
 void main() {
   test('skips oversized images before reading bytes', () async {

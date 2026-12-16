@@ -3,9 +3,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/watermark/watermark_analysis_raster.dart';
-import 'package:nai_launcher/core/watermark/watermark_tone.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/core/watermark/watermark_analysis_raster.dart';
+import 'package:lfn_launcher/core/watermark/watermark_tone.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

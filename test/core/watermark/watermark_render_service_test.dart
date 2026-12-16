@@ -5,11 +5,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/derivatives/derivative_render.dart';
-import 'package:nai_launcher/core/watermark/watermark_render_service.dart';
-import 'package:nai_launcher/core/watermark/watermark_scene.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_render.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/watermark/watermark_render_service.dart';
+import 'package:lfn_launcher/core/watermark/watermark_scene.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../helpers/exif_orientation_fixture.dart';
 import '../../helpers/novelai_exif_fixture.dart';
@@ -26,7 +27,7 @@ void main() {
       final logo = await _logoPng();
       final sourceSnapshot = Uint8List.fromList(source);
       final settings = const WatermarkSettings().copyWith(
-        textStyle: const WatermarkTextStyle(text: 'Aaalice', enabled: true),
+        textStyle: const WatermarkTextStyle(text: 'LFN', enabled: true),
         logoStyle: const WatermarkLogoStyle(enabled: true, opacity: 0.7),
       );
 
@@ -59,6 +60,94 @@ void main() {
       expect(differentPixels, greaterThan(20));
     },
   );
+
+  test('marked sources and logos render locally without mixing carriers', () async {
+    final plain = await _solidPng(160, 100, const Color(0xFF203040));
+    final marked = UnifiedMetadataParser.embedTextChunkOnly(
+      UnifiedMetadataParser.embedTextChunkOnly(
+        plain,
+        'Comment',
+        '{"prompt":"private prompt","seed":42}',
+      ),
+      'LFN-Watermark',
+      'source-only',
+    );
+    final logo = UnifiedMetadataParser.embedTextChunkOnly(
+      await _logoPng(),
+      'LFN-Watermark',
+      'logo-only',
+    );
+    final snapshot = Uint8List.fromList(marked);
+    final preview = await WatermarkRenderService.decodePreview(
+      marked,
+      requireStatic: true,
+    );
+    addTearDown(preview.dispose);
+    expect((preview.width, preview.height), (160, 100));
+
+    for (final source in [plain, marked]) {
+      for (final preserve in [false, true]) {
+        final copy = await WatermarkRenderService.render(
+          WatermarkRenderRequest(
+            sourceBytes: source,
+            logoBytes: logo,
+            settings: const WatermarkSettings(
+              textStyle: WatermarkTextStyle(enabled: false),
+              logoStyle: WatermarkLogoStyle(enabled: true),
+            ),
+            preserveMetadata: preserve,
+          ),
+        );
+        final text = UnifiedMetadataParser.extractPngTextData(copy.bytes);
+        expect(LfnImageContainer.inspect(copy.bytes), LfnImageContainer.inspect(source));
+        expect(text['LFN-Watermark'], source == marked ? 'source-only' : null);
+        expect(text.containsKey('Comment'), source == marked && preserve);
+        expect(img.decodePng(copy.bytes)!.any((p) => p.r > 40), isTrue);
+      }
+    }
+    expect(marked, orderedEquals(snapshot));
+  });
+
+  test('explicit cleanup sees watermarked pixels once and keeps the new carrier', () async {
+    final plain = await _solidPng(160, 100, const Color(0xFF203040));
+    final source = UnifiedMetadataParser.embedTextChunkOnly(
+      UnifiedMetadataParser.embedTextChunkOnly(
+        plain,
+        'Comment',
+        '{"prompt":"private prompt","seed":42}',
+      ),
+      'LFN-Watermark',
+      'original',
+    );
+    final response = UnifiedMetadataParser.embedTextChunkOnly(
+      plain,
+      'LFN-Watermark',
+      'issued',
+    );
+    var calls = 0;
+    final result = await WatermarkRenderService.render(
+      WatermarkRenderRequest(
+        sourceBytes: source,
+        settings: const WatermarkSettings(
+          textStyle: WatermarkTextStyle(text: 'MY ART'),
+        ),
+        preserveMetadata: true,
+        stripImage: (bytes) async {
+          calls++;
+          expect(UnifiedMetadataParser.extractPngTextData(bytes), {
+            'LFN-Watermark': 'original',
+          });
+          expect(img.decodePng(bytes)!.any((p) => p.r != 32), isTrue);
+          return response;
+        },
+      ),
+    );
+    expect(calls, 1);
+    expect(LfnImageContainer.inspect(result.bytes), LfnImageContainer.carrier);
+    final text = UnifiedMetadataParser.extractPngTextData(result.bytes);
+    expect(text['LFN-Watermark'], 'issued');
+    expect(text['Comment'], contains('private prompt'));
+  });
 
   test(
     'metadata is stripped by default and explicitly copied when enabled',
@@ -267,7 +356,7 @@ void main() {
     expect((output.width, output.height), (40, 60));
     final ifd = readImageIfd(pngExifPayload(result.bytes)!);
     expect(ifd.orientation, 1);
-    expect(ifd.make, 'Aaalice Camera');
+    expect(ifd.make, 'LFN Camera');
   });
 }
 

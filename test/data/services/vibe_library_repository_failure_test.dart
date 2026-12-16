@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/services/vibe_file_storage_service.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_protocol.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/data/services/vibe_file_storage_service.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_protocol.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
 
 class _FailingRepository extends Mock
     implements VibeLibraryRepositoryProtocol {}

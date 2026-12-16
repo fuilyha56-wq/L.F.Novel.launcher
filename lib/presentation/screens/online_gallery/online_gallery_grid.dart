@@ -7,6 +7,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../widgets/common/image_viewport_surface.dart';
 import '../../../core/cache/online_gallery_preload_policy.dart';
+import '../../../data/models/online_gallery/danbooru_post.dart';
 import '../../providers/online_gallery_provider.dart';
 import 'online_gallery_masonry_layout.dart';
 import 'widgets/online_gallery_toolbar/lfn_gallery_controls.dart';
@@ -33,9 +34,11 @@ void _revealImmediately(VoidCallback reveal) => reveal();
 typedef OnlineGalleryGridFooterBuilder =
     Widget Function(BuildContext context, double itemWidth, int columnCount);
 
-/// Responsive masonry grid. Item interaction is supplied as commands so this
-/// leaf never reaches into the screen State.
-class OnlineGalleryGrid extends StatelessWidget {
+typedef _MediaKey = (String, String);
+
+/// Responsive masonry grid. Only geometry, never decoded images, survives the
+/// lifetime of a visible tile.
+class OnlineGalleryGrid extends StatefulWidget {
   const OnlineGalleryGrid({
     super.key,
     required this.state,
@@ -48,6 +51,186 @@ class OnlineGalleryGrid extends StatelessWidget {
   final OnlineGalleryScreenController controller;
   final OnlineGalleryGridItemBuilder itemBuilder;
   final OnlineGalleryGridFooterBuilder? footerBuilder;
+
+  @override
+  OnlineGalleryGridState createState() => OnlineGalleryGridState();
+}
+
+class OnlineGalleryGridState extends State<OnlineGalleryGrid> {
+  OnlineGalleryState get state => widget.state;
+  OnlineGalleryScreenController get controller => widget.controller;
+  OnlineGalleryMasonryLayoutSnapshot? _layout;
+  List<GalleryItem> _layoutPosts = const [];
+  final _decoded = <_MediaKey, double>{};
+  final _pending = <_MediaKey, double>{};
+  Object _lifetime = Object();
+
+  static String _scope(OnlineGalleryState state) => state.randomEnabled
+      ? 'random:${state.randomSession.scopeKey}'
+      : state.currentCacheKey;
+
+  @override
+  void initState() {
+    super.initState();
+    controller.scrolling.addListener(_onScrollChanged);
+  }
+
+  @override
+  void didUpdateWidget(OnlineGalleryGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != controller) {
+      oldWidget.controller.scrolling.removeListener(_onScrollChanged);
+      controller.scrolling.addListener(_onScrollChanged);
+    }
+    if (oldWidget.controller != controller ||
+        _scope(oldWidget.state) != _scope(state) ||
+        oldWidget.state.lfnScope != state.lfnScope) {
+      _lifetime = Object();
+      _decoded.clear();
+      _pending.clear();
+      _layout = null;
+      _layoutPosts = const [];
+    } else if (!identical(oldWidget.state.posts, state.posts) &&
+        (_decoded.isNotEmpty || _pending.isNotEmpty)) {
+      final live = {
+        for (final post in state.posts)
+          if (_mediaKey(post) case final key?) key,
+      };
+      _decoded.removeWhere((key, _) => !live.contains(key));
+      _pending.removeWhere((key, _) => !live.contains(key));
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.scrolling.removeListener(_onScrollChanged);
+    super.dispose();
+  }
+
+  void _onScrollChanged() {
+    if (!controller.isScrolling &&
+        controller.viewportAvailable &&
+        _pending.isNotEmpty) {
+      setState(() {});
+    }
+  }
+
+  _MediaKey? _mediaKey(GalleryItem post) {
+    if (post.sourceId != GallerySourceId.lfn ||
+        post.cover.hasKnownDimensions ||
+        post.rawSourceMetadata['unavailable'] == true ||
+        post.rawSourceMetadata['accessScope'] != state.lfnScope) {
+      return null;
+    }
+    // detailStableKey includes the account, access scope and publication version.
+    return (post.detailStableKey, post.cover.id);
+  }
+
+  double aspectRatioFor(GalleryItem post) =>
+      OnlineGalleryMasonryLayoutSnapshot.aspectRatioFor(
+        post,
+        decodedAspectRatio: _decoded[_mediaKey(post)],
+      );
+
+  ValueChanged<Size>? sizeReporterFor(int index) {
+    final key = _mediaKey(state.posts[index]);
+    if (key == null || _decoded.containsKey(key)) return null;
+    final lifetime = _lifetime;
+    final generation = controller.viewportGeneration;
+    return (size) {
+      if (!mounted ||
+          lifetime != _lifetime ||
+          generation != controller.viewportGeneration ||
+          !size.isFinite ||
+          size.isEmpty ||
+          index >= state.posts.length ||
+          _mediaKey(state.posts[index]) != key ||
+          _decoded.containsKey(key) ||
+          _pending.containsKey(key)) {
+        return;
+      }
+      final ratio = size.aspectRatio;
+      if (!ratio.isFinite || ratio <= 0) return;
+      if (ratio == 1) {
+        _decoded[key] = ratio;
+        return;
+      }
+      final schedule = _pending.isEmpty && !controller.isScrolling;
+      _pending[key] = ratio;
+      if (schedule) setState(() {});
+    };
+  }
+
+  /// A jump can precede the frame that inserts a new page. Reuse the current
+  /// column geometry and measured ratios, but place the *new* list of posts.
+  OnlineGalleryMasonryLayoutSnapshot? layoutForJump(OnlineGalleryState next) {
+    final layout = _layout;
+    if (layout == null ||
+        _scope(next) != _scope(state) ||
+        next.lfnScope != state.lfnScope) {
+      return null;
+    }
+    if (identical(_layoutPosts, next.posts) &&
+        layout.loadedCount == next.posts.length) {
+      return layout;
+    }
+    return OnlineGalleryMasonryLayoutSnapshot(
+      aspectRatios: [for (final post in next.posts) aspectRatioFor(post)],
+      placeholderCount: 0,
+      columnCount: layout.columnCount,
+      itemWidth: layout.itemWidth,
+      mainAxisSpacing: layout.mainAxisSpacing,
+      crossAxisSpacing: layout.crossAxisSpacing,
+    );
+  }
+
+  // Corrections are consumed by OwnedScrollController during layout, before
+  // paint. VisibilityDetector need not fire when a fully visible tile moves.
+  void _preserveAnchor(OnlineGalleryMasonryLayoutSnapshot next) {
+    final previous = _layout;
+    final scroll = controller.scrollController;
+    if (previous == null ||
+        previous.loadedCount == 0 ||
+        previous.itemWidth != next.itemWidth ||
+        !controller.viewportAvailable ||
+        !scroll.hasClients ||
+        !scroll.position.hasContentDimensions) {
+      return;
+    }
+    final tracker = controller.viewportTracker;
+    final origin = controller.activityHeaderHeight + 12;
+    final pixels = scroll.position.pixels;
+    if (pixels > origin) {
+      final anchor = tracker.resolveLeadingAnchor(
+        posts: _layoutPosts,
+        metrics: scroll.position,
+      );
+      final oldIndex = anchor?.index ??
+          previous.maxIndexForScrollOffset(pixels - origin);
+      if (oldIndex < previous.loadedCount) {
+        final index = tracker.indexOfStableKey(
+          state.posts,
+          _layoutPosts[oldIndex].stableKey,
+        );
+        if (index != null) {
+          final delta = next.placementFor(index).scrollOffset -
+              previous.placementFor(oldIndex).scrollOffset;
+          if (delta.abs() >= 0.5) scroll.restoreDuringLayout(pixels + delta);
+        }
+      }
+    }
+    for (final entry in tracker.resolveVisibleItems(state.posts)) {
+      tracker.recordVisibleItem(
+        index: entry.index,
+        item: entry.item,
+        itemWidth: next.itemWidth,
+        leadingScrollOffset: origin + next.placementFor(entry.index).scrollOffset,
+        viewportGeneration: controller.viewportGeneration,
+        tokenSequence: entry.tokenSequence,
+        thumbnailRequest: entry.thumbnailRequest,
+      );
+    }
+  }
 
   int _placeholderCount({
     required double viewportHeight,
@@ -73,7 +256,7 @@ class OnlineGalleryGrid extends StatelessWidget {
     double itemWidth,
     int columnCount,
   ) {
-    final buildFooter = footerBuilder!;
+    final buildFooter = widget.footerBuilder!;
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
       sliver: SliverList(
@@ -95,9 +278,7 @@ class OnlineGalleryGrid extends StatelessWidget {
           0.0,
           double.infinity,
         );
-        final viewportScope = state.randomEnabled
-            ? 'random:${state.randomSession.scopeKey}'
-            : state.currentCacheKey;
+        final viewportScope = _scope(state);
         final activeCache = state.randomEnabled
             ? state.randomSession.cache
             : state.currentCache;
@@ -140,13 +321,13 @@ class OnlineGalleryGrid extends StatelessWidget {
           cacheKey: state.currentCacheKey,
         );
         final layoutStopwatch = kDebugMode ? (Stopwatch()..start()) : null;
+        final applySizes = _pending.isNotEmpty && !controller.isScrolling;
+        if (applySizes) {
+          _decoded.addAll(_pending);
+          _pending.clear();
+        }
         final masonryLayout = OnlineGalleryMasonryLayoutSnapshot(
-          aspectRatios: [
-            for (final post in state.posts)
-              post.width > 0 && post.height > 0
-                  ? post.width / post.height
-                  : 1.0,
-          ],
+          aspectRatios: [for (final post in activeCache.posts) aspectRatioFor(post)],
           placeholderCount: placeholderCount,
           columnCount: columnCount,
           itemWidth: itemWidth,
@@ -162,6 +343,9 @@ class OnlineGalleryGrid extends StatelessWidget {
         final headerHeight = state.activeLfnActivity == null
             ? 0.0
             : LfnActivityHeader.height(context);
+        if (applySizes) _preserveAnchor(masonryLayout);
+        _layout = masonryLayout;
+        _layoutPosts = activeCache.posts;
         controller.prepareGridViewport(
           headerHeight: headerHeight,
           scope: viewportScope,
@@ -192,7 +376,7 @@ class OnlineGalleryGrid extends StatelessWidget {
           if (!pending) {
             return KeyedSubtree(
               key: slotKey,
-              child: itemBuilder(context, index, itemWidth, columnCount),
+              child: widget.itemBuilder(context, index, itemWidth, columnCount),
             );
           }
           return OnlineGalleryPendingCard(key: slotKey, itemWidth: itemWidth);
@@ -226,7 +410,7 @@ class OnlineGalleryGrid extends StatelessWidget {
                 ),
               ),
             ),
-            if (footerBuilder != null)
+            if (widget.footerBuilder != null)
               _buildFooterSliver(context, itemWidth, columnCount),
           ],
         );

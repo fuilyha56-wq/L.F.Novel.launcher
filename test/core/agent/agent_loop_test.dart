@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent.dart';
-import 'package:nai_launcher/core/agent/agent_loop.dart';
+import 'package:lfn_launcher/core/agent/agent.dart';
+import 'package:lfn_launcher/core/agent/agent_loop.dart';
 
 /// 脚本化 StreamFn：按调用次序返回预置响应，记录收到的上下文。
 class ScriptedStreamFn {

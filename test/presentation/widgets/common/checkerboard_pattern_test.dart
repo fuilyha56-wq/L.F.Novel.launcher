@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/checkerboard_pattern.dart';
+import 'package:lfn_launcher/presentation/widgets/common/checkerboard_pattern.dart';
 
 const _even = Color(0xFFE0E0E0);
 const _odd = Color(0xFF606060);

@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:nai_launcher/core/network/online_gallery_retry_interceptor.dart';
+import 'package:lfn_launcher/core/network/online_gallery_retry_interceptor.dart';
 
 class MockDio extends Mock implements Dio {}
 

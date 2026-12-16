@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/user/user_subscription.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/generation_anlas_estimator.dart';
-import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/user/user_subscription.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/generation_anlas_estimator.dart';
+import 'package:lfn_launcher/presentation/providers/subscription_provider.dart';
 
 class _SubscriptionStub extends SubscriptionNotifier {
   _SubscriptionStub(this._state);

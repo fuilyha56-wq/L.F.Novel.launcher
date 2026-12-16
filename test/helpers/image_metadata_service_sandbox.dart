@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/services/image_metadata_service.dart';
-import 'package:nai_launcher/data/services/metadata/metadata_parse_executor.dart';
+import 'package:lfn_launcher/data/services/image_metadata_service.dart';
+import 'package:lfn_launcher/data/services/metadata/metadata_parse_executor.dart';
 
 class MockMetadataParseExecutor extends Mock implements MetadataParseExecutor {}
 

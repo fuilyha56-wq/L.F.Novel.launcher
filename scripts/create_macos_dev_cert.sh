@@ -6,10 +6,10 @@
 #       都弹出授权框。仅用于本地开发，不用于分发。
 #
 # 用法：scripts/create_macos_dev_cert.sh
-# 证书名默认 "NAI Launcher Local Dev"，可用环境变量 SIGN_IDENTITY 覆盖。
+# 证书名默认 "LFN Launcher Local Dev"，可用环境变量 SIGN_IDENTITY 覆盖。
 set -euo pipefail
 
-IDENTITY="${SIGN_IDENTITY:-NAI Launcher Local Dev}"
+IDENTITY="${SIGN_IDENTITY:-LFN Launcher Local Dev}"
 KC="$HOME/Library/Keychains/nai-codesign.keychain-db"
 KC_PASS="naidev"
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/encoded_image_dimensions.dart';
 import '../../core/services/anlas_calculator.dart';
+import '../../core/services/android_foreground_task_service.dart';
 import '../../core/services/pixel_snap/pixel_snap_options.dart';
 import '../../core/services/pixel_snap/pixel_snap_progress.dart';
 import '../../core/services/pixel_snap/pixel_snap_service.dart';
@@ -192,7 +193,10 @@ final directorToolsNotifierProvider =
 
 class DirectorToolsNotifier extends Notifier<DirectorToolsState> {
   @override
-  DirectorToolsState build() => const DirectorToolsState();
+  DirectorToolsState build() {
+    ref.onDispose(cancelRun);
+    return const DirectorToolsState();
+  }
 
   /// 每次打开都从默认参数开始，与官网关掉再打开工具弹窗一致。
   Future<void> init(Uint8List sourceImage) async {
@@ -263,6 +267,10 @@ class DirectorToolsNotifier extends Notifier<DirectorToolsState> {
       return;
     }
 
+    final cancellation = request.selectedTool == DirectorToolType.pixelSnap
+        ? PixelSnapCancellation()
+        : null;
+    _pixelSnapCancellation = cancellation;
     state = request.copyWith(
       isRunning: true,
       clearError: true,
@@ -270,12 +278,27 @@ class DirectorToolsNotifier extends Notifier<DirectorToolsState> {
       clearProgress: true,
     );
 
-    if (request.selectedTool == DirectorToolType.pixelSnap) {
-      await _runPixelSnap(source, request.pixelSnap);
+    final releaseForeground = await ref
+        .read(androidForegroundTaskServiceProvider)
+        .tryAcquire(context: 'DirectorTools');
+
+    if (cancellation != null) {
+      try {
+        if (!ref.mounted || !identical(_pixelSnapCancellation, cancellation)) {
+          return;
+        }
+        await _runPixelSnap(source, request.pixelSnap, cancellation);
+      } finally {
+        if (identical(_pixelSnapCancellation, cancellation)) {
+          _pixelSnapCancellation = null;
+        }
+        await releaseForeground();
+      }
       return;
     }
 
     try {
+      if (!ref.mounted) return;
       final service = ref.read(naiImageEnhancementApiServiceProvider);
 
       final DirectorToolOutput output;
@@ -307,34 +330,45 @@ class DirectorToolsNotifier extends Notifier<DirectorToolsState> {
           return;
       }
 
+      if (!ref.mounted) return;
       state = state.copyWith(
         results: output.images,
         selectedResultIndex: 0,
         isRunning: false,
       );
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(error: e.toString(), isRunning: false);
     } finally {
-      ref
-          .read(subscriptionNotifierProvider.notifier)
-          .schedulePostBillingRefresh();
+      await releaseForeground();
+      if (ref.mounted) {
+        ref
+            .read(subscriptionNotifierProvider.notifier)
+            .schedulePostBillingRefresh();
+      }
     }
   }
 
   /// Pixel Snap 走本机计算，不碰订阅也不触发计费刷新。
-  Future<void> _runPixelSnap(Uint8List source, PixelSnapOptions options) async {
-    final cancellation = PixelSnapCancellation();
-    _pixelSnapCancellation = cancellation;
+  Future<void> _runPixelSnap(
+    Uint8List source,
+    PixelSnapOptions options,
+    PixelSnapCancellation cancellation,
+  ) async {
+    bool isCurrent() => ref.mounted && identical(_pixelSnapCancellation, cancellation);
     try {
+      if (cancellation.isCancelled) throw const PixelSnapCancelledException();
       final output = await const PixelSnapService().run(
         source,
         options,
         cancellation: cancellation,
         onProgress: (progress) {
-          if (!state.isRunning) return;
+          if (!isCurrent() || !state.isRunning || cancellation.isCancelled) return;
           state = state.copyWith(progress: progress);
         },
       );
+      if (!isCurrent()) return;
+      if (cancellation.isCancelled) throw const PixelSnapCancelledException();
       state = state.copyWith(
         results: DirectorToolOutput.single(output.pngBytes).images,
         selectedResultIndex: 0,
@@ -343,16 +377,16 @@ class DirectorToolsNotifier extends Notifier<DirectorToolsState> {
         clearProgress: true,
       );
     } on PixelSnapCancelledException {
+      if (!isCurrent()) return;
       state = state.copyWith(isRunning: false, clearProgress: true);
     } catch (e) {
+      if (!isCurrent()) return;
       state = state.copyWith(
         error: e.toString(),
         errorCause: e,
         isRunning: false,
         clearProgress: true,
       );
-    } finally {
-      _pixelSnapCancellation = null;
     }
   }
 

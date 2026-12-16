@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/data/models/prompt/random_tag_group.dart';
-import 'package:nai_launcher/data/models/prompt/tag_library.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/providers/random_preset_provider.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_provider.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/data/models/prompt/random_tag_group.dart';
+import 'package:lfn_launcher/data/models/prompt/tag_library.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/providers/random_preset_provider.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_provider.dart';
 
 import 'viewport_scenarios.dart';
 

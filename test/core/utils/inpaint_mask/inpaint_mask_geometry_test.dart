@@ -3,8 +3,8 @@ import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/inpaint_mask/inpaint_mask_geometry.dart';
-import 'package:nai_launcher/core/utils/inpaint_mask/inpaint_mask_operations.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask/inpaint_mask_geometry.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask/inpaint_mask_operations.dart';
 
 import '../../../helpers/shared_compute_gate.dart';
 

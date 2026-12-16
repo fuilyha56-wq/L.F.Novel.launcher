@@ -73,7 +73,7 @@ bool checkEditorImageBytes(BuildContext context, Uint8List bytes) {
     AppToast.error(context, l10n.editor_fileTooLarge(sizeMB));
     return false;
   }
-  if (LfnImageContainer.inspect(bytes).hasMarker) {
+  if (LfnImageContainer.inspect(bytes) == LfnImageContainer.suspect) {
     AppToast.warning(context, l10n.lfnArtifactsProtected);
     return false;
   }

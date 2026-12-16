@@ -122,7 +122,7 @@ foreach ($step in $winSign) {
   Assert ($step.env.WINDOWS_CERTIFICATE_BASE64 -and $step.env.WINDOWS_CERTIFICATE_PASSWORD -and
     $step.run -match 'sign_windows_binary\.ps1' -and $step.run -notmatch 'exit 0|skipping|\.pfx') 'Windows must require the certificate for both steps'
 }
-$signedRuntime = @('nai_launcher.exe', 'nai_launcher_mcp.exe', 'aaalice_dlss_probe.exe', 'aaalice_dlss_worker.exe', 'aaalice_nvngx.dll', 'nai_png_codec.dll')
+$signedRuntime = @('lfn_launcher.exe', 'lfn_launcher_mcp.exe', 'lfn_dlss_probe.exe', 'lfn_dlss_worker.exe', 'lfn_nvngx.dll', 'nai_png_codec.dll')
 foreach ($file in $signedRuntime) {
   Assert ($winSign[0].run.Contains("'$file'")) "Windows runtime not covered by signing: $file"
 }
@@ -137,7 +137,7 @@ Assert (($android.steps.run -join "`n") -match 'zipalign' -and ($android.steps.r
   ($android.steps.env.ANDROID_SIGNER_SHA256 -ccontains '${{ vars.ANDROID_SIGNER_SHA256 }}')) 'Require a pinned, aligned, v2-signed Android build'
 Assert (($publish.steps | Where-Object uses -like 'actions/download-artifact@*').with.pattern -ceq '*-release') 'Never publish the intermediate Intel slice'
 $uploads = $publish.steps[-1].with.files.Trim().Replace('${{ needs.prepare.outputs.version }}',$version) -split '\r?\n' -replace '^release-assets/',''
-Assert ($names.Count -eq 6 -and $uploads.Count -eq 7 -and $uploads[6] -ceq 'release_manifest.json' -and !(Compare-Object $names $uploads[0..5] -CaseSensitive)) 'Only the runtime matrix and updater manifest may be attached'
+Assert ($names.Count -eq 6 -and $uploads.Count -eq 8 -and $uploads[6] -ceq 'release_manifest.json' -and $uploads[7] -ceq 'checksums.txt' -and !(Compare-Object $names $uploads[0..5] -CaseSensitive)) 'Only the LFN runtime matrix, updater manifest and checksums may be attached'
 Assert ($publish.steps[-1].with.body_path -like 'release-assets/release_notes_*.md') 'Use the notes for the release body only'
 foreach ($id in 'build-windows','build-macos','build-android') {
   $steps = $jobs[$id].steps
@@ -169,10 +169,10 @@ try {
     'assets/database/prebuilt_tags.db.gz','assets/icons/ios/AppIcon.png','assets/icons/android/playstore-icon.png',
     'packages/s/examples/example.dart','lib/benchmarks/main.dart','packages/s/fixtures/cat.png','android/src/androidTest/ui.kt')
   $windows = @('windows/CMakeLists.txt','windows/runner/CMakeLists.txt','windows/dlss/CMakeLists.txt',
-    'licenses/dlss/dlss-com.txt','bin/nai_launcher_mcp.dart','scripts/stage_windows_runtime.ps1',
+    'licenses/dlss/dlss-com.txt','bin/lfn_launcher_mcp.dart','scripts/stage_windows_runtime.ps1',
     'scripts/verify_windows_portable_package.ps1','scripts/package_windows_release.ps1','scripts/build_mcp_cli.ps1')
   $android = @('android/gradle/wrapper/gradle-wrapper.properties','android/app/build.gradle','android/app/src/main/AndroidManifest.xml')
-  $installer = 'installer/windows/nai_launcher.nsi'
+  $installer = 'installer/windows/lfn_launcher.nsi'
   # Git archive stops at an export-ignored directory. Check that directory,
   # not just a leaf below it (attributes do not propagate to descendants).
   $omit = @('test','integration_test','test_driver','docs','macos/RunnerTests','packages/nai_png_codec/test',
@@ -201,7 +201,7 @@ try {
   $driver = Get-Content -LiteralPath "$root/test_driver/launcher.dart" -Raw -Encoding UTF8
   Assert ($driver.Contains('kDebugMode') -and $driver.Contains('enableFlutterDriverExtension') -and $driver.Contains('beforeBinding:')) 'Missing debug-only launcher binding'
   foreach ($target in 'windows','android') {
-    $runner = Get-Content -LiteralPath "$root/.agents/skills/aaalice-dev-sessions/scripts/${target}_runner.ps1" -Raw -Encoding UTF8
+    $runner = Get-Content -LiteralPath "$root/.agents/skills/lfn-dev-sessions/scripts/${target}_runner.ps1" -Raw -Encoding UTF8
     $null = [scriptblock]::Create($runner)
     Assert ($runner.Contains('--target=test_driver/launcher.dart') -and $runner.Contains('--dart-define=ENABLE_FLUTTER_DRIVER=true')) "Missing development entry: $target"
   }
@@ -251,7 +251,7 @@ try {
       }
       if ($file -eq 'release' -and $key -eq 'build-macos-intel-mcp') {
         Assert (!$job.environment -and $job['runs-on'] -ceq 'macos-26-intel' -and $upload.Count -eq 1 -and
-          $upload[0].with.path -ceq '${{ runner.temp }}/nai_launcher_mcp' -and $upload[0].with['retention-days'] -eq 1 -and
+          $upload[0].with.path -ceq '${{ runner.temp }}/lfn_launcher_mcp' -and $upload[0].with['retention-days'] -eq 1 -and
           ($job.steps[-2].run -match 'MCP_EXPECTED_ARCH=x86_64' -and $job.steps[-2].run -notmatch '-release') -and
           ($jobs['build-macos'].needs -contains $key) -and (($job | ConvertTo-Json -Depth 100) -notmatch 'secrets\.')) 'Transfer only one unsigned Intel slice'
         continue

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/mcp/cli/mcp_stdio_proxy.dart';
+import 'package:lfn_launcher/core/mcp/cli/mcp_stdio_proxy.dart';
 
 import '../../../helpers/unreachable_loopback.dart';
 
@@ -206,7 +206,7 @@ void main() {
       expect(error['code'], -32000);
       expect(
         error['message'],
-        'NAI Launcher MCP endpoint returned HTTP 401: invalid token',
+        'LFN Launcher MCP endpoint returned HTTP 401: invalid token',
       );
       expect(await diagnostics.text(), contains('HTTP 401'));
     });
@@ -569,7 +569,7 @@ class _FakeMcpServer {
           'result': {
             'protocolVersion': '2025-11-25',
             'capabilities': <String, Object?>{},
-            'serverInfo': {'name': 'nai-launcher', 'version': '0.0.0'},
+            'serverInfo': {'name': 'lfn-launcher', 'version': '0.0.0'},
           },
         };
         if (initializeUsingSse) {

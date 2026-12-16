@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/lfn/tile_layout_v2.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
-import 'package:nai_launcher/data/services/lfn/tiled/lfn_tile_quote.dart';
+import 'package:lfn_launcher/core/lfn/tile_layout_v2.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/lfn/tiled/lfn_tile_quote.dart';
 
 import 'tile_fixtures.dart';
 

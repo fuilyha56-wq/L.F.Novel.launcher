@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logger/logger.dart' show Level, LogEvent, OutputEvent;
-import 'package:nai_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
 
 import '../../helpers/isolated_app_log_directory.dart';
 

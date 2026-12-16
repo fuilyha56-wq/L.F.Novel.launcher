@@ -5,9 +5,9 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/autocomplete_cache_database.dart';
-import 'package:nai_launcher/core/autocomplete/completion_models.dart';
-import 'package:nai_launcher/core/autocomplete/danbooru_completion_source.dart';
+import 'package:lfn_launcher/core/autocomplete/autocomplete_cache_database.dart';
+import 'package:lfn_launcher/core/autocomplete/completion_models.dart';
+import 'package:lfn_launcher/core/autocomplete/danbooru_completion_source.dart';
 
 import '../../helpers/database_error_probe.dart';
 import '../../helpers/log_capture.dart';

@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/auth_error_service.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/data/services/saved_account_removal_service.dart';
+import 'package:lfn_launcher/core/services/auth_error_service.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/data/services/saved_account_removal_service.dart';
 
 void main() {
   late List<String> calls;

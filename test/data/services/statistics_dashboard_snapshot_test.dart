@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_dashboard_snapshot.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_parameter.dart';
-import 'package:nai_launcher/data/services/statistics_service.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_dashboard_snapshot.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_parameter.dart';
+import 'package:lfn_launcher/data/services/statistics_service.dart';
 
 void main() {
   test('converts aggregate dashboard counts into display statistics', () {

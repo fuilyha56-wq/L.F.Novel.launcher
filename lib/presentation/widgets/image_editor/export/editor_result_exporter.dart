@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui';
 
+import '../../../../core/lfn/lfn_image_carrier.dart';
 import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/editor_compression_utils.dart';
@@ -74,13 +75,14 @@ class EditorResultExporter {
     if (original == null) return null;
     final container = LfnImageContainer.inspect(original);
     if (!container.hasMarker) return null;
-    if (container != LfnImageContainer.carrier ||
-        !_isInpaintMode ||
-        focusOutpaint ||
-        session.sourceWasNormalized ||
-        imageSource.hasChanges ||
-        frameController.hasOutpaintChanges ||
-        compressionController.compressionApplied) {
+    if (container != LfnImageContainer.carrier || focusOutpaint) {
+      throw const LfnProtectedImageException();
+    }
+    if (_isInpaintMode &&
+        (session.sourceWasNormalized ||
+            imageSource.hasChanges ||
+            frameController.hasOutpaintChanges ||
+            compressionController.compressionApplied)) {
       throw const LfnProtectedImageException();
     }
     return original.asUnmodifiableView();
@@ -90,10 +92,16 @@ class EditorResultExporter {
     final original = _protectedOriginal(focusOutpaint: false);
     final target = compressionController.activeTarget;
     final compressionApplied = compressionController.compressionApplied;
+    // 载入底图后已有空白绘制层；本地载体原图用图层基线和画框识别改动。
+    final hasLocalCarrierSource =
+        !_isInpaintMode && original != null && session.sourceLayerId != null;
     final hasCanvasImageChanges =
         editorState.historyManager.canUndo ||
         editorState.layerManager.layers.any((l) => l.strokes.isNotEmpty) ||
-        editorState.layerManager.layerCount > 1;
+        (hasLocalCarrierSource
+            ? imageSource.hasChanges ||
+                  editorState.frame != frameController.sourceRect
+            : editorState.layerManager.layerCount > 1);
     final hasImageChanges =
         hasCanvasImageChanges || (!_isInpaintMode && compressionApplied);
 
@@ -125,7 +133,13 @@ class EditorResultExporter {
 
     Uint8List? modifiedImage;
     if (!_isInpaintMode && hasImageChanges) {
-      modifiedImage = await _exportMergedImageAtCompressionTarget();
+      final png = await _exportMergedImageAtCompressionTarget();
+      // 本地返回只保留来源载体，合成图不是重绘用的签名原件。
+      modifiedImage = original == null
+          ? png
+          : LfnImageCarrier.preserve(original, png);
+    } else if (hasLocalCarrierSource) {
+      modifiedImage = original;
     }
     final hasSourceImageChanges = _isInpaintMode && imageSource.hasChanges;
 

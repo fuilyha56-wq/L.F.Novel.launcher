@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/comfyui/comfyui.dart';
-import 'package:nai_launcher/presentation/providers/comfyui/comfyui_provider.dart';
+import 'package:lfn_launcher/core/comfyui/comfyui.dart';
+import 'package:lfn_launcher/presentation/providers/comfyui/comfyui_provider.dart';
 
 void main() {
   test('发起界面关闭后，执行中的任务仍跑完并写回状态', () async {

@@ -13,12 +13,12 @@
 | 图像卡片 | [组件组合与交互](design/image_card_composition.md) | 共享动作、页面选择、资源拖放与接收边界 |
 | 智能体工作流 | [调查、提问与确认](agent_workflows.md) | 角色证据流程、可复用问题表单、权限与零费用提交 |
 | 测试 | [test/README.md](../test/README.md) | 受控测试入口、证据范围和运行验收的区别 |
-| 开发会话 | [aaalice-dev-sessions](../.agents/skills/aaalice-dev-sessions/SKILL.md) | Windows/Android 热重载窗口的启动、复用与关闭 |
-| 刷新应用 | [aaalice-hot-reload](../.agents/skills/aaalice-hot-reload/SKILL.md) | Reload、Restart、完整重建的选择与日志验证 |
+| 开发会话 | [lfn-dev-sessions](../.agents/skills/lfn-dev-sessions/SKILL.md) | Windows/Android 热重载窗口的启动、复用与关闭 |
+| 刷新应用 | [lfn-hot-reload](../.agents/skills/lfn-hot-reload/SKILL.md) | Reload、Restart、完整重建的选择与日志验证 |
 | MCP 调试 | [MCP 调试](mcp_debugging.md) | 多 Agent（Codex / Antigravity / Claude Code）Dart MCP 配置、SDK 解析、运行中应用的连接与工具边界 |
-| 自动化验收 | [aaalice-runtime-verify](../.agents/skills/aaalice-runtime-verify/SKILL.md) | 自动启动会话，通过 MCP 操作应用并检查截图与运行错误 |
+| 自动化验收 | [lfn-runtime-verify](../.agents/skills/lfn-runtime-verify/SKILL.md) | 自动启动会话，通过 MCP 操作应用并检查截图与运行错误 |
 | 云备份 | [协议与验证](cloud_sync.md)、[OAuth 配置](cloud_drive_oauth.md) | 持久化、传输、恢复、后端能力和平台注册 |
-| 应用发布 | [aaalice-launcher-release](../.agents/skills/aaalice-launcher-release/SKILL.md) | 版本号、更新日志、发布检查与 tag |
+| 应用发布 | [lfn-launcher-release](../.agents/skills/lfn-launcher-release/SKILL.md) | 版本号、更新日志、发布检查与 tag |
 | 标签数据 | [标签目录](../tool/tag_catalog/README.md)、[随机词库](../tool/random_tag_library/README.md) | 锁定来源、构建与校验 |
 | Krita | [插件说明](../krita_plugin/README.md) | 安装、连接、隔离预检与真实联动验收 |
 | MCP 服务 | [外部智能体接入](mcp_server.md) | 本地 MCP 端点、令牌与权限、stdio 代理 CLI、客户端配置 |

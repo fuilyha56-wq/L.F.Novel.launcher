@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 const _inner = {'prompt': '1girl, envelope', 'uc': '', 'seed': 9, 'steps': 28};
 const _source = 'NovelAI Diffusion V4.5 4BDE2A90';

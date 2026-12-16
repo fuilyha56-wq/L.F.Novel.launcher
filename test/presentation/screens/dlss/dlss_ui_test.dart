@@ -8,27 +8,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_device_probe.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_environment_service.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_options.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_release.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_runtime_manager.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_worker.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/dlss_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_comparison_view.dart';
-import 'package:nai_launcher/presentation/screens/dlss/dlss_enhancement_panel.dart';
-import 'package:nai_launcher/presentation/screens/dlss/dlss_settings_section.dart';
-import 'package:nai_launcher/presentation/screens/dlss/dlss_options_editor.dart';
-import 'package:nai_launcher/presentation/screens/dlss/dlss_preset_editor.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/generation_settings_section.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/integrations_settings_section.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/settings_card.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/local_image_context_menu.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_device_probe.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_environment_service.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_options.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_release.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_runtime_manager.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_worker.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/dlss_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_comparison_view.dart';
+import 'package:lfn_launcher/presentation/screens/dlss/dlss_enhancement_panel.dart';
+import 'package:lfn_launcher/presentation/screens/dlss/dlss_settings_section.dart';
+import 'package:lfn_launcher/presentation/screens/dlss/dlss_options_editor.dart';
+import 'package:lfn_launcher/presentation/screens/dlss/dlss_preset_editor.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/generation_settings_section.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/integrations_settings_section.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/settings_card.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/local_image_context_menu.dart';
 
 void main() {
   testWidgets(
@@ -622,6 +623,57 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('manual DLSS accepts a single carrier without auto-running', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 850));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final controller = _Controller();
+    final source = ImageMetadataContainerCodec.embedTextChunkOnly(
+      Uint8List.fromList(img.encodePng(img.Image(width: 16, height: 16))),
+      'LFN-Watermark',
+      'opaque-proof',
+    );
+    await tester.pumpWidget(_app(controller, const Scaffold()));
+    final context = tester.element(find.byType(Scaffold));
+    final closed = showDlssEnhancement(context, source);
+    await tester.pumpAndSettle();
+    expect(find.byType(DlssEnhancementPanel), findsOneWidget);
+    expect(controller.inputs, isEmpty);
+    final save = find.byKey(const Key('dlss-save-copy'));
+    expect(tester.widget<TextButton>(save).onPressed, isNull);
+
+    final run = find.byKey(const Key('dlss-run'));
+    await tester.ensureVisible(run);
+    await tester.tap(run);
+    await tester.pumpAndSettle();
+    expect(controller.inputs.single, same(source));
+    expect(tester.widget<TextButton>(save).onPressed, isNotNull);
+    Navigator.of(tester.element(find.byType(DlssEnhancementPanel))).pop();
+    await tester.pumpAndSettle();
+    await closed;
+  });
+
+  testWidgets('manual DLSS still blocks a suspicious trailing marker', (
+    tester,
+  ) async {
+    final controller = _Controller();
+    final source = Uint8List.fromList([
+      ...img.encodePng(img.Image(width: 16, height: 16)),
+      ...'LFN-Watermark'.codeUnits,
+    ]);
+    await tester.pumpWidget(_app(controller, const Scaffold()));
+    final context = tester.element(find.byType(Scaffold));
+    final warning = AppLocalizations.of(context)!.lfnArtifactsProtected;
+    unawaited(showDlssEnhancement(context, source));
+    await tester.pumpAndSettle();
+    expect(find.text(warning), findsOneWidget);
+    expect(find.byType(DlssEnhancementPanel), findsNothing);
+    expect(controller.inputs, isEmpty);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('repeated manual previews always use the original input', (
     tester,

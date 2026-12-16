@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/modules/motion/motion_module.dart';
+import 'package:lfn_launcher/presentation/themes/modules/motion/motion_module.dart';
 
 /// Custom curve matching design spec: cubic-bezier(0.2, 0.8, 0.2, 1)
 const _zenCurve = Cubic(0.2, 0.8, 0.2, 1.0);

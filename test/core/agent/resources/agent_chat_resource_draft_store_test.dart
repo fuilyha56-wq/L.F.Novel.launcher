@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_draft_store.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_draft_store.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
 
 void main() {
   late Directory root;

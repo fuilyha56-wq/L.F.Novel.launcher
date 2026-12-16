@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/presentation/adaptive/adaptive_presenter.dart';
-import 'package:nai_launcher/presentation/providers/vibe_library_provider.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/presentation/adaptive/adaptive_presenter.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_provider.dart';
 import '../../adaptive/content_sized_adaptive_form.dart';
 import 'app_toast.dart';
 import 'translated_tag_text.dart';

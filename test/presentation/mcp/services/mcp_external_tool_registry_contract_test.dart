@@ -2,18 +2,24 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/permissions/permissions.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_image_observation_ledger.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
-import 'package:nai_launcher/presentation/mcp/services/mcp_external_tool_registry_factory.dart';
-import 'package:nai_launcher/presentation/mcp/services/mcp_image_tool_descriptions.dart';
-import 'package:nai_launcher/presentation/mcp/services/mcp_tool_session_scope.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/permissions/permissions.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_image_observation_ledger.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
+import 'package:lfn_launcher/presentation/mcp/services/mcp_external_tool_registry_factory.dart';
+import 'package:lfn_launcher/presentation/mcp/services/mcp_image_tool_descriptions.dart';
+import 'package:lfn_launcher/presentation/mcp/services/mcp_tool_session_scope.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/share_image_settings_provider.dart';
+
+import '../../../lfn/artifacts/artifact_fixtures.dart' as fixtures;
 
 final _refProvider = Provider<Ref>((ref) => ref);
 
@@ -378,6 +384,123 @@ void main() {
     expect(await maskAs('session-a'), 'image_not_observed');
   });
 
+  group('explicit MCP image export', () {
+    const reference = {
+      'resource_ref': {
+        'version': 1,
+        'kind': 'generatedImage',
+        'source': 'generation_history',
+        'resourceId': 'marked',
+      },
+    };
+    late _Session active;
+    late _History history;
+    late ProviderContainer scope;
+    late McpExternalToolRegistryFactory scoped;
+    late AgentTool save;
+    late bool strip;
+
+    setUp(() {
+      strip = true;
+      active = _Session();
+      history = _History();
+      scope = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(_MemoryLocalStorage()),
+          agentSettingsProvider.overrideWith(
+            () => AgentSettingsNotifier(
+              supportDirectory: root,
+              workspaceDirectory: root,
+              environment: const {},
+            ),
+          ),
+          imageGenerationNotifierProvider.overrideWith(() => history),
+          shareImageSettingsProvider.overrideWith(() => _ShareSettings(strip)),
+          lfnSessionProvider.overrideWith((_) => active),
+        ],
+      );
+      addTearDown(scope.dispose);
+      scope.read(lfnSessionProvider);
+      scoped = McpExternalToolRegistryFactory(
+        ref: scope.read(_refProvider),
+        supportDir: root,
+        workspaceDir: root.path,
+        isHostAlive: () => true,
+      );
+      save = scoped
+          .build(AgentPermissionMode.askBeforeSensitiveActions)
+          .tools
+          .singleWhere((tool) => tool.name == 'save_generated_image');
+    });
+
+    Future<AgentToolResult> export(String path) => save.execute('export', {
+      ...reference,
+      'destination_path': path,
+    });
+
+    void switchAccount() {
+      active = _Session();
+      scope.invalidate(lfnSessionProvider);
+      scope.read(lfnSessionProvider);
+    }
+
+    test('only the approved final save uses the session strip', () async {
+      for (final name in ['display_images', 'inspect_images']) {
+        final result = await scoped.imageResponses.prepare(
+          name,
+          AgentToolResult(
+            content: const [],
+            details: <String, dynamic>{'images': [reference]},
+          ),
+        );
+        expect(result.isError, isFalse);
+        expect(result.details['metadata_stripped'], isTrue);
+        expect(active.client.sent, isEmpty);
+      }
+      final blocked = await export('../outside.png');
+      expect(blocked.details['code'], 'unsafe_destination');
+      expect(active.client.sent, isEmpty);
+      final saved = await export('copy.png');
+      expect(saved.details['ok'], isTrue);
+      expect(active.client.sent.single, orderedEquals(history.original));
+      expect(
+        await File('${root.path}/copy.png').readAsBytes(),
+        orderedEquals(fixtures.signedPng('new-proof')),
+      );
+      expect(history.original, orderedEquals(fixtures.signedPng('source')));
+      expect((await export('copy.png')).details['code'], 'destination_exists');
+      expect(active.client.sent, hasLength(1));
+    });
+
+    test('disabled stripping saves the original without a request', () async {
+      strip = false;
+      scope.invalidate(shareImageSettingsProvider);
+      final saved = await export('original.png');
+      expect(saved.details['metadata_stripped'], isFalse);
+      expect(active.client.sent, isEmpty);
+      expect(
+        await File('${root.path}/original.png').readAsBytes(),
+        orderedEquals(history.original),
+      );
+    });
+
+    for (final duringStrip in [false, true]) {
+      test('account switch aborts export (duringStrip=$duringStrip)', () async {
+        final initial = active;
+        if (duringStrip) {
+          initial.client.onPost = switchAccount;
+        } else {
+          history.onRestore = switchAccount;
+        }
+        final result = await export('stale.png');
+        expect(result.details['code'], 'image_export_preparation_failed');
+        expect(initial.client.sent, hasLength(duringStrip ? 1 : 0));
+        expect(active.client.sent, isEmpty);
+        expect(await File('${root.path}/stale.png').exists(), isFalse);
+      });
+    }
+  });
+
   test('full access exposes write operations', () {
     final registry = factory.build(AgentPermissionMode.fullAccess);
     final operations = registry.tools
@@ -438,6 +561,72 @@ List<String> _defaultKeywordPaths(Object? node, String path) {
     }
   }
   return hits;
+}
+
+class _History extends ImageGenerationNotifier {
+  final original = fixtures.signedPng('source');
+  void Function()? onRestore;
+
+  @override
+  ImageGenerationState build() => ImageGenerationState(
+    history: [
+      GeneratedImage(id: 'marked', bytes: original, width: 2, height: 1),
+    ],
+  );
+
+  @override
+  Future<void> ensureGenerationHistoryRestored() async {
+    onRestore?.call();
+    onRestore = null;
+  }
+}
+
+class _ShareSettings extends ShareImageSettingsNotifier {
+  _ShareSettings(this.strip);
+  final bool strip;
+
+  @override
+  ShareImageSettings build() => ShareImageSettings(
+    protectionMode: true,
+    stripMetadataForCopyAndDrag: strip,
+  );
+}
+
+class _Session extends Fake implements LfnSession {
+  @override
+  final _Client client = _Client();
+  @override
+  String get origin => client.origin;
+  @override
+  String get accountId => 'fixture';
+  @override
+  String get ownerId => '7';
+  @override
+  int get epoch => 1;
+  @override
+  bool get isCurrent => true;
+  @override
+  void checkCurrent() {}
+}
+
+class _Client extends Fake implements LfnClient {
+  @override
+  final origin = 'https://images.invalid';
+  final sent = <Uint8List>[];
+  void Function()? onPost;
+
+  @override
+  Future<({Uint8List bytes, String mimeType})> postImage(
+    String path, {
+    required Uint8List data,
+    required String mimeType,
+    int maxBytes = 0,
+    CancelToken? cancelToken,
+  }) async {
+    sent.add(data);
+    onPost?.call();
+    return (bytes: fixtures.signedPng('new-proof'), mimeType: 'image/png');
+  }
 }
 
 class _MemoryLocalStorage extends LocalStorageService {

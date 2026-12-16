@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
 
 void main() {
   final lookup = TagTranslationLookup.fromResolver((tags) async {
@@ -43,6 +43,76 @@ void main() {
     expect(result.text, source);
     expect(result.translatedTagCount, 0);
     expect(result.hasTranslations, isFalse);
+  });
+
+  test('反查计划按原始键渲染，跳过别名、禁用片段和已有英文', () async {
+    const source = ' 1.20:: { Q版 , 猫 } ::，<random:猫,貓>, '
+        '/*disabled:猫,貓*/, Blue_Eyes, [貓], 猫\r\n';
+    final reverse = TagTranslationLookup.fromResolver(
+      (_) async => const {},
+      chineseToEnglishResolver: (labels) async {
+        expect(labels, ['Q版', '猫', '貓']);
+        return {'Q版': 'chibi', '猫': 'cat', '貓': ' '};
+      },
+    );
+    addTearDown(reverse.dispose);
+    final plan = await reverse.prepareChineseToEnglishPlan(source);
+    expect(plan.tagCount, 5);
+    expect(plan.unresolvedTags, ['貓']);
+    final result = plan.render({'猫': 'wrong', '貓': 'cat', 'Blue_Eyes': 'wrong'});
+    expect(
+      result.text,
+      ' 1.20:: { chibi , cat } ::，<random:猫,貓>, '
+      '/*disabled:猫,貓*/, Blue_Eyes, [cat], cat\r\n',
+    );
+    expect(result.translatedTagCount, 4);
+  });
+
+  test('跨项圆括号保留组尾和标签内部括号，紧邻别名只替换正文', () {
+    const source = '(猫<衣装>, <random:猫,狗>狗, 照片 (媒介))';
+    expect(TagTranslationLookup.extractTagPayloads(source), [
+      '猫', '狗', '照片 (媒介)',
+    ]);
+    final result = TagTranslationLookup.applyChineseToEnglishTranslations(
+      source,
+      {'猫': 'cat', '狗': 'dog', '照片 (媒介)': 'photo_(medium)'},
+    );
+    expect(result.text, '(cat<衣装>, <random:猫,狗>dog, photo_(medium))');
+    expect(result.translatedTagCount, 3);
+  });
+
+  test('反查缓存复用并发命中与未命中，补译可填入原先缺失的键', () async {
+    final gate = Completer<Map<String, String>>();
+    var requests = 0;
+    final reverse = TagTranslationLookup.fromResolver(
+      (_) async => const {},
+      chineseToEnglishResolver: (labels) {
+        requests++;
+        expect(labels, ['猫', '星雾']);
+        return gate.future;
+      },
+    );
+    addTearDown(reverse.dispose);
+    final first = reverse.translateChineseToEnglishBatch([' 猫 ', '星雾', '猫']);
+    final second = reverse.translateChineseToEnglishBatch(['星雾', '猫']);
+    gate.complete({'猫': 'cat'});
+    expect(await first, {'猫': 'cat'});
+    expect(await second, {'猫': 'cat'});
+    expect(await reverse.translateChineseToEnglishBatch(['星雾']), isEmpty);
+    reverse.addChineseToEnglishTranslations({'星雾': 'star_mist'});
+    expect(await reverse.translateChineseToEnglishBatch(['星雾']), {
+      '星雾': 'star_mist',
+    });
+    expect(requests, 1);
+  });
+
+  test('无反查解析器时仍复用已补译标签', () async {
+    final reverse = TagTranslationLookup.fromResolver((_) async => const {});
+    addTearDown(reverse.dispose);
+    reverse.addChineseToEnglishTranslations({'猫': 'cat'});
+    expect(await reverse.translateChineseToEnglishBatch(['猫', '狗']), {
+      '猫': 'cat',
+    });
   });
 
   test('重复查询会缓存命中项与未命中项', () async {

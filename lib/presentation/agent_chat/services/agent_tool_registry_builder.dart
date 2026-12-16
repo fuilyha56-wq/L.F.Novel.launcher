@@ -4,6 +4,7 @@ import '../../../core/agent/agent.dart';
 import '../../../core/agent/harness/env/dart_io_execution_env.dart';
 import '../../../core/agent/harness/harness_types.dart';
 import '../../../core/agent/harness/skills.dart';
+import '../../../core/agent/memory/agent_memory_store.dart';
 import '../../../core/agent/permissions/permissions.dart';
 import '../../agent_settings/providers/agent_settings_provider.dart';
 import '../../../data/models/prompt_assistant/prompt_assistant_models.dart';
@@ -38,6 +39,7 @@ import 'image_upscale_toolbox.dart';
 import 'tiled_upscale_toolbox.dart';
 import 'image_presentation_toolbox.dart';
 import 'manual_inpaint_toolbox.dart';
+import 'memory_toolbox.dart';
 import 'prompt_toolbox.dart';
 import 'queue_toolbox.dart';
 import 'reference_library_toolbox.dart';
@@ -77,6 +79,7 @@ class AgentToolRegistryBuilder {
     required ManualInpaintToolbox manualInpaintToolbox,
     required ImageUpscaleToolbox imageUpscaleToolbox,
     this.tiledUpscaleToolbox,
+    AgentMemoryStore? memoryStore,
     required String Function() activeSessionId,
     required bool Function() isMounted,
     required List<Message> Function() messages,
@@ -94,6 +97,7 @@ class AgentToolRegistryBuilder {
        _queueRuntime = queueRuntime,
        _manualInpaintToolbox = manualInpaintToolbox,
        _imageUpscaleToolbox = imageUpscaleToolbox,
+       _memoryStore = memoryStore,
        _activeSessionId = activeSessionId,
        _isMounted = isMounted,
        _messages = messages,
@@ -113,6 +117,7 @@ class AgentToolRegistryBuilder {
   final ManualInpaintToolbox _manualInpaintToolbox;
   final ImageUpscaleToolbox _imageUpscaleToolbox;
   final TiledUpscaleToolbox? tiledUpscaleToolbox;
+  final AgentMemoryStore? _memoryStore;
   final String Function() _activeSessionId;
   final bool Function() _isMounted;
   final List<Message> Function() _messages;
@@ -128,11 +133,7 @@ class AgentToolRegistryBuilder {
     required bool fullAccess,
     required AgentPermissionMode permissionMode,
   }) {
-    final webAccessEnabled = _ref
-        .read(agentSettingsProvider)
-        .settings
-        .chat
-        .webAccessEnabled;
+    final settings = _ref.read(agentSettingsProvider).settings;
     _manualInpaintToolbox.configureFileAccess(
       workspaceDir: _workspaceDir,
       allowOutsideWorkspace: fullAccess,
@@ -279,7 +280,9 @@ class AgentToolRegistryBuilder {
       if (tiledUpscaleToolbox case final tiled?) tiled.tool(),
       ...GenerationImageFavoriteToolbox(_ref).tools(),
       ...ImageResourceActionToolbox(imageActionService).tools(),
-      if (webAccessEnabled)
+      if (_memoryStore case final memoryStore? when settings.chat.memoryEnabled)
+        ...MemoryToolbox(_ref, memoryStore).tools(),
+      if (settings.chat.webAccessEnabled)
         ...WebAccessToolbox(
           config: _ref
               .read(webAccessConfigProvider)
@@ -295,6 +298,7 @@ class AgentToolRegistryBuilder {
     final policy = agentPermissionPolicy(
       safeMode: permissionMode == AgentPermissionMode.safe,
       fullAccess: permissionMode.grantsFullAccess,
+      memoryEnabled: settings.chat.memoryEnabled,
       chargeApproval: permissionMode.autoApprovesCharges
           ? AgentChargeApproval.confirmAtThreshold
           : AgentChargeApproval.confirmEach,

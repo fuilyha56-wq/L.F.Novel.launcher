@@ -1,31 +1,37 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:nai_launcher/presentation/providers/copy_drag_watermark_provider.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/watermark_settings_provider.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/history_panel.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/image_preview.dart';
-import 'package:nai_launcher/presentation/widgets/common/draggable_memory_image.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_actions.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_generating.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_hover_motion.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_stream_preview.dart';
-import 'package:nai_launcher/presentation/widgets/common/pro_context_menu.dart';
-import 'package:nai_launcher/presentation/widgets/common/selectable_image_card.dart';
-import 'package:nai_launcher/presentation/widgets/common/transparency_background.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/presentation/providers/copy_drag_watermark_provider.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/data/models/image/image_stream_chunk.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/share_image_settings_provider.dart';
+import 'package:lfn_launcher/presentation/providers/watermark_settings_provider.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/history_panel.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/image_preview.dart';
+import 'package:lfn_launcher/presentation/widgets/common/draggable_memory_image.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_actions.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_generating.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_hover_motion.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_stream_preview.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_surface.dart';
+import 'package:lfn_launcher/presentation/widgets/common/pro_context_menu.dart';
+import 'package:lfn_launcher/presentation/widgets/common/selectable_image_card.dart';
+import 'package:lfn_launcher/presentation/widgets/common/transparency_background.dart';
+
+import '../../../lfn/artifacts/artifact_fixtures.dart' show signedPng;
 
 void main() {
   late Directory hiveTempDir;
@@ -568,6 +574,11 @@ void main() {
       );
       expect(addToAgentIndex, greaterThanOrEqualTo(0));
       expect(shareDiscordIndex, addToAgentIndex + 1);
+      expect(
+        itemIds.indexOf(ImageCardActionId.shareX.name),
+        shareDiscordIndex + 1,
+      );
+      expect(find.text('分享到 X（推特）'), findsOneWidget);
     },
   );
 
@@ -596,7 +607,8 @@ void main() {
       await tester.pumpAndSettle();
       await _openImageContextMenu(tester);
 
-      await tester.tap(find.text('复制图像'));
+      // 菜单选择也要用鼠标；切到触摸会让 DraggableWidget 重挂来源卡片。
+      await tester.tap(find.text('复制图像'), kind: PointerDeviceKind.mouse);
       await tester.pump();
 
       expect(copiedBytes, orderedEquals(expectedBytes));
@@ -611,11 +623,95 @@ void main() {
     },
   );
 
+  for (final strip in [false, true]) {
+    testWidgets('copy distinguishes a marked original from a thumbnail: strip=$strip', (
+      tester,
+    ) async {
+      final original = signedPng('A');
+      final replacement = signedPng('B');
+      final source = File.fromUri(hiveTempDir.uri.resolve('copy.png'))
+        ..writeAsBytesSync(original);
+      final session = _CopySession();
+      final copied = <Uint8List>[];
+      final container = ProviderContainer(
+        overrides: [
+          lfnSessionProvider.overrideWithValue(session),
+          shareImageSettingsProvider.overrideWith(() => _CopySettings(strip)),
+          imageClipboardWriterProvider.overrideWithValue(
+            (bytes) async => copied.add(bytes),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(lfnSessionProvider);
+
+      Future<void> display(Uint8List bytes) async {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              locale: const Locale('zh'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: Scaffold(
+                body: SelectableImageCard(
+                  imageBytes: bytes,
+                  sourceFilePath: source.path,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(session.client.uploads, isEmpty);
+        expect(copied, isEmpty);
+      }
+
+      Future<void> copy(Uint8List expected) async {
+        final surface = tester.widget<ImageCardSurface>(
+          find.byType(ImageCardSurface),
+        );
+        final action = surface.actions.singleWhere(
+          (action) => action.id == ImageCardActionId.copy,
+        );
+        await tester.runAsync(() async {
+          await action.invoke();
+        });
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        if (strip) {
+          expect(session.client.uploads.single, orderedEquals(expected));
+          expect(copied.single, orderedEquals(session.client.output));
+        } else {
+          expect(session.client.uploads, isEmpty);
+          expect(copied.single, orderedEquals(expected));
+        }
+        session.client.uploads.clear();
+        copied.clear();
+      }
+
+      await display(original);
+      source.writeAsBytesSync(replacement);
+      tester.widget<ImageCardSurface>(find.byType(ImageCardSurface)).onWarmShareCache();
+      await tester.pump();
+      expect(session.client.uploads, isEmpty);
+      expect(copied, isEmpty);
+      await copy(original);
+      source.deleteSync();
+      await copy(original);
+      source.writeAsBytesSync(replacement);
+      await display(img.encodePng(img.Image(width: 1, height: 1)));
+      await copy(replacement);
+    });
+  }
+
   testWidgets(
     'generation preview copy applies the active watermark transform',
     (tester) async {
       Uint8List? copiedBytes;
-      var transformed = false;
+      final transformInputs = <Uint8List>[];
       final output = Uint8List.fromList(
         img.encodePng(img.Image(width: 16, height: 16)),
       );
@@ -624,7 +720,7 @@ void main() {
         copyDragTransform: ShareImageTransform(
           cacheKey: 'saved-default',
           apply: (image, {required stripMetadata}) async {
-            transformed = true;
+            transformInputs.add(image.bytes);
             expect(stripMetadata, isFalse);
             return SanitizedShareImage(
               bytes: output,
@@ -638,9 +734,18 @@ void main() {
       await tester.pumpWidget(_buildPreviewApp(container));
       await tester.pumpAndSettle();
       await _openImageContextMenu(tester);
-      await tester.tap(find.text('复制图像'));
+      final original = container
+          .read(imageGenerationNotifierProvider)
+          .displayImages
+          .single
+          .bytes;
+      // 悬停会预热拖拽文件，只统计这次显式复制新增的变换。
+      final beforeCopy = transformInputs.length;
+      await tester.tap(find.text('复制图像'), kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
+      final transformed = transformInputs.length == beforeCopy + 1;
       expect(transformed, isTrue);
+      expect(transformInputs.last, orderedEquals(original));
       expect(copiedBytes, orderedEquals(output));
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
@@ -1200,6 +1305,55 @@ Future<void> _pumpUntilDecoded(
   }
 }
 
+class _CopySettings extends ShareImageSettingsNotifier {
+  _CopySettings(this.strip);
+  final bool strip;
+
+  @override
+  ShareImageSettings build() => ShareImageSettings(
+    protectionMode: true,
+    stripMetadataForCopyAndDrag: strip,
+  );
+}
+
+class _CopySession extends Fake implements LfnSession {
+  @override
+  final _CopyClient client = _CopyClient();
+  @override
+  String get origin => client.origin;
+  @override
+  String get accountId => 'fixture';
+  @override
+  String get ownerId => 'owner';
+  @override
+  int get epoch => 1;
+  @override
+  bool get isCurrent => true;
+  @override
+  void checkCurrent() {}
+}
+
+class _CopyClient extends Fake implements LfnClient {
+  @override
+  final origin = 'https://images.invalid';
+  final uploads = <Uint8List>[];
+  final output = signedPng('response');
+
+  @override
+  Future<({Uint8List bytes, String mimeType})> postImage(
+    String path, {
+    required Uint8List data,
+    required String mimeType,
+    int maxBytes = 0,
+    CancelToken? cancelToken,
+  }) async {
+    uploads.add(data);
+    expect(path, '/api/images/metadata-strip');
+    expect(mimeType, 'image/png');
+    return (bytes: output, mimeType: 'image/png');
+  }
+}
+
 class _EnabledWatermarkSettingsNotifier extends WatermarkSettingsNotifier {
   @override
   WatermarkSettingsState build() => const WatermarkSettingsState(
@@ -1265,12 +1419,16 @@ Widget _buildHistoryApp(ProviderContainer container) {
 
 Future<void> _openImageContextMenu(WidgetTester tester) async {
   final center = tester.getCenter(find.byType(SelectableImageCard).first);
-  final gesture = await tester.startGesture(
-    center,
+  final gesture = await tester.createGesture(
     kind: PointerDeviceKind.mouse,
     buttons: kSecondaryMouseButton,
   );
   addTearDown(gesture.removePointer);
+  // 让拖拽组件先完成从默认触屏到鼠标的切换，再按下右键。
+  await gesture.addPointer(location: Offset.zero);
+  await gesture.moveTo(center);
+  await tester.pumpAndSettle();
+  await gesture.down(center);
   await tester.pumpAndSettle();
   await gesture.up();
   await tester.pumpAndSettle();

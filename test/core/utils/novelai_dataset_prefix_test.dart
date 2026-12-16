@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/model_capabilities.dart';
-import 'package:nai_launcher/core/enums/image_model_mode.dart';
-import 'package:nai_launcher/core/utils/novelai_dataset_prefix.dart';
+import 'package:lfn_launcher/core/constants/model_capabilities.dart';
+import 'package:lfn_launcher/core/enums/image_model_mode.dart';
+import 'package:lfn_launcher/core/utils/novelai_dataset_prefix.dart';
 
 void main() {
   const v5 = ModelCapabilityRegistry.v5Full;

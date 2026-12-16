@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/operation.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/operation.dart';
 
 class CoordinatorTestBackend
     implements CloudSyncBackend, CloudObjectInventoryBackend {

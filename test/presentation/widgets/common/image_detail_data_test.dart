@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/cache/local_file_image.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/services/metadata/isolate_metadata_service.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
+import 'package:lfn_launcher/core/cache/local_file_image.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/services/metadata/isolate_metadata_service.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
 
 import '../../../helpers/image_metadata_service_sandbox.dart';
 

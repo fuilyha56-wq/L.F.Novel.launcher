@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/cloud_sync/tag_library_thumbnail_compressor.dart';
+import 'package:lfn_launcher/data/cloud_sync/tag_library_thumbnail_compressor.dart';
 
 import '../../helpers/grayscale_png_fixture.dart';
 import '../../helpers/shared_compute_gate.dart';

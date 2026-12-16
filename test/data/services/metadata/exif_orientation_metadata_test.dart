@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/metadata/exif_orientation_metadata.dart';
+import 'package:lfn_launcher/data/services/metadata/exif_orientation_metadata.dart';
 
 import '../../../helpers/exif_orientation_fixture.dart';
 
@@ -15,7 +15,7 @@ void main() {
 
       final ifd = readImageIfd(upright);
       expect(ifd.orientation, 1);
-      expect(ifd.make, 'Aaalice Camera');
+      expect(ifd.make, 'LFN Camera');
       expect(ifd.model, 'Orientation Probe');
       expect(ifd.software, 'fixture');
       expect(differsOnlyInOrientation(tiff, upright), isTrue);

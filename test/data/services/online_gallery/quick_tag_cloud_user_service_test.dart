@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/services/online_gallery/quick_tag_cloud_parser.dart';
-import 'package:nai_launcher/data/services/online_gallery/quick_tag_cloud_user_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/services/online_gallery/quick_tag_cloud_parser.dart';
+import 'package:lfn_launcher/data/services/online_gallery/quick_tag_cloud_user_service.dart';
 
 void main() {
   test('收藏快照跨启动保留生成 ID、媒体语义与完整署名', () async {

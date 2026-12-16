@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/shortcuts/default_shortcuts.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_recording_policy.dart';
+import 'package:lfn_launcher/core/shortcuts/default_shortcuts.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_recording_policy.dart';
 
 void main() {
   group('出厂默认必须可录制', () {

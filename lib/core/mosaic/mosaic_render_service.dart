@@ -6,7 +6,8 @@ import '../../data/models/mosaic/mosaic_settings.dart';
 import '../derivatives/derivative_metadata_transfer.dart';
 import '../derivatives/derivative_registry.dart';
 import '../derivatives/derivative_render.dart';
-import '../lfn/lfn_image_container.dart';
+import '../lfn/lfn_image_carrier.dart';
+import '../utils/decoded_image_size.dart';
 import '../utils/image_share_sanitizer.dart';
 
 class MosaicRenderException implements Exception {
@@ -26,8 +27,11 @@ class MosaicRenderRequest {
     required this.regions,
     required this.preserveMetadata,
     this.sourceFileName = 'image.png',
+    this.stripImage,
   });
 
+  /// Only an explicit save may supply a session-bound cleanup.
+  final Future<Uint8List> Function(Uint8List)? stripImage;
   final Uint8List sourceBytes;
   final MosaicSettings settings;
   final List<MosaicRegion> regions;
@@ -67,7 +71,6 @@ class MosaicRenderService {
   static const int _maxSourceDimension = 32768;
 
   static Future<ui.Image> decodePreview(Uint8List bytes) async {
-    LfnImageContainer.guardLegacyOutput(bytes);
     ui.ImmutableBuffer? buffer;
     ui.ImageDescriptor? descriptor;
     ui.Codec? codec;
@@ -249,7 +252,6 @@ class MosaicRenderService {
   }) async {
     final token = cancellationToken ?? DerivativeRenderCancellationToken();
     token.throwIfCancelled();
-    LfnImageContainer.guardLegacyOutput(request.sourceBytes);
     if (!request.regions.any((region) => region.isUsable)) {
       throw const MosaicRenderException(
         'Add at least one enabled redaction region before saving.',
@@ -277,24 +279,40 @@ class MosaicRenderService {
         processedImage,
         request,
       );
+      processedImage?.dispose();
+      processedImage = null;
+      sourceImage.dispose();
+      sourceImage = null;
       token.throwIfCancelled();
 
       final byteData = await outputImage.toByteData(
         format: ui.ImageByteFormat.png,
       );
+      outputImage.dispose();
+      outputImage = null;
       if (byteData == null) {
         throw const MosaicRenderException('PNG encoding failed.');
       }
-      // 下一步要排 ComputeGate，已取消就不再占槽位
+      // Do not start local cleanup or an explicit export after cancellation.
       token.throwIfCancelled();
-      final sanitized =
+      // Carry the source marker on the redacted PNG, never the original pixels.
+      final png = LfnImageCarrier.preserve(
+        request.sourceBytes,
+        Uint8List.sublistView(byteData),
+      );
+      final cleaned =
           await ImageShareSanitizer.prepareForCopyOrDragInBackground(
-            byteData.buffer.asUint8List(),
+            png,
             fileName: 'redacted.png',
             stripMetadata: true,
+            stripImage: request.stripImage,
           );
-      var outputBytes = sanitized.bytes;
       token.throwIfCancelled();
+      if (cleaned.mimeType != 'image/png' ||
+          DecodedImageSize.readHeader(cleaned.bytes) != (width, height)) {
+        throw const MosaicRenderException('Invalid rendered PNG.');
+      }
+      var outputBytes = cleaned.bytes;
 
       var metadataPreserved = false;
       if (request.preserveMetadata) {

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/common/card_action_buttons.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_action.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_action_region.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_batch_scope.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/common/card_action_buttons.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action_region.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_batch_scope.dart';
 
 void main() {
   for (final selected in [true, false]) {

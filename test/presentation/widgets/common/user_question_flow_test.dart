@@ -2,15 +2,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/shortcuts/default_shortcuts.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/core/shortcuts/default_shortcuts.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/interaction/user_question.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/user_question_flow.dart';
-import 'package:nai_launcher/presentation/widgets/shortcuts/shortcut_aware_widget.dart';
+import 'package:lfn_launcher/data/models/interaction/user_question.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/user_question_flow.dart';
+import 'package:lfn_launcher/presentation/widgets/shortcuts/shortcut_aware_widget.dart';
 
 import '../../../fixtures/user_questions.dart';
 

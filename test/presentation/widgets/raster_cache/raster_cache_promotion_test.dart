@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/raster_cache/raster_cache_promotion.dart';
+import 'package:lfn_launcher/presentation/widgets/raster_cache/raster_cache_promotion.dart';
 
 void main() {
   test('backs off when a snapshot is evicted before paying off', () {

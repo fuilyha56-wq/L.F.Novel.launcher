@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/app_background_return.dart';
+import 'package:lfn_launcher/core/utils/app_background_return.dart';
 
 const _focusSwitch = [AppLifecycleState.inactive, AppLifecycleState.resumed];
 

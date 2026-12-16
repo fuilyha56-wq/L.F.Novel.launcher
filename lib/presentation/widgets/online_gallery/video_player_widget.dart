@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/cache/online_gallery_image_cache_manager.dart';

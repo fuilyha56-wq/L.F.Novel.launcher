@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/cooccurrence_completion_source.dart';
-import 'package:nai_launcher/core/autocomplete/completion_models.dart';
-import 'package:nai_launcher/core/autocomplete/tag_catalog_repository.dart';
-import 'package:nai_launcher/core/database/datasources/cooccurrence_data_source.dart';
+import 'package:lfn_launcher/core/autocomplete/cooccurrence_completion_source.dart';
+import 'package:lfn_launcher/core/autocomplete/completion_models.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_catalog_repository.dart';
+import 'package:lfn_launcher/core/database/datasources/cooccurrence_data_source.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {

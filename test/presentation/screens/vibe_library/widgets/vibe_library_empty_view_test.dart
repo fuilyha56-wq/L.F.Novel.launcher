@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_library_empty_view.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_library_empty_view.dart';
 
 void main() {
   testWidgets('空库直接提供文件导入主操作', (tester) async {

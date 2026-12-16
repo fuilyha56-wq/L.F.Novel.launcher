@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 class IncomingImageShareService {
   IncomingImageShareService({
     MethodChannel channel = const MethodChannel(
-      'com.aaalice.nai_launcher/image_share',
+      'com.lfn.launcher/image_share',
     ),
   }) : _channel = channel;
 

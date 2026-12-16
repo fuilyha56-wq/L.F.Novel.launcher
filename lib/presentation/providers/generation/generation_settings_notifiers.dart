@@ -111,6 +111,39 @@ class ResolveAliasOnCopySettings extends _$ResolveAliasOnCopySettings {
   }
 }
 
+/// 中译英本地优先查表设置 Notifier
+@Riverpod(keepAlive: true)
+class ZhToEnLocalTranslationSettings extends _$ZhToEnLocalTranslationSettings {
+  LocalStorageService get _storage => ref.read(localStorageServiceProvider);
+
+  @override
+  bool build() => _storage.getZhToEnLocalTranslation();
+
+  void toggle() => set(!state);
+
+  void set(bool value) {
+    state = value;
+    _storage.setZhToEnLocalTranslation(value);
+  }
+}
+
+/// 翻译时保护提示词片段设置 Notifier
+@Riverpod(keepAlive: true)
+class ProtectPromptSegmentsOnTranslateSettings
+    extends _$ProtectPromptSegmentsOnTranslateSettings {
+  LocalStorageService get _storage => ref.read(localStorageServiceProvider);
+
+  @override
+  bool build() => _storage.getProtectPromptSegmentsOnTranslate();
+
+  void toggle() => set(!state);
+
+  void set(bool value) {
+    state = value;
+    _storage.setProtectPromptSegmentsOnTranslate(value);
+  }
+}
+
 /// 粘贴时识别多角色提示词设置 Notifier
 @Riverpod(keepAlive: true)
 class DetectMultiCharacterOnPasteSettings

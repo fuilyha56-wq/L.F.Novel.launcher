@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/windowing/agent_chat_dock_contract.dart';
-import 'package:nai_launcher/core/windowing/workspace_side_panel_contract.dart';
+import 'package:lfn_launcher/core/windowing/agent_chat_dock_contract.dart';
+import 'package:lfn_launcher/core/windowing/workspace_side_panel_contract.dart';
 
 void main() {
   group('AgentChatDockContract.sideBySideWidthFor', () {

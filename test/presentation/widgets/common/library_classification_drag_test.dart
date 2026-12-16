@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/common/card_drag_source.dart';
-import 'package:nai_launcher/presentation/widgets/common/library_classification_drag.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_sidebar.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/common/card_drag_source.dart';
+import 'package:lfn_launcher/presentation/widgets/common/library_classification_drag.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_sidebar.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 import '../../../helpers/card_drop_test_utils.dart';
 

@@ -1,6 +1,6 @@
 # DLSS 静态图像处理
 
-Windows 使用随应用构建的 `aaalice_dlss_worker.exe` 与 `aaalice_nvngx.dll`，模型 DLL 由现有运行库安装器按固定清单安装。环境指纹包含 worker 协议版本；原生处理协议变化后重新检测 GPU，不沿用旧检测成功状态。
+Windows 使用随应用构建的 `lfn_dlss_worker.exe` 与 `lfn_nvngx.dll`，模型 DLL 由现有运行库安装器按固定清单安装。环境指纹包含 worker 协议版本；原生处理协议变化后重新检测 GPU，不沿用旧检测成功状态。
 
 ## 图像管线
 
@@ -10,7 +10,7 @@ Windows 使用随应用构建的 `aaalice_dlss_worker.exe` 与 `aaalice_nvngx.dl
 4. 读回 NR 结果后转换为线性浮点，Dart 对未修改的基准执行一次细节与颜色混合，再编码最终 PNG。处理中没有 PNG 编码、8 位量化或细节/颜色合成。
 5. 恢复原图透明通道、支持的生成元数据，并记录实际处理参数。原图不覆盖。
 
-worker 必须报告 `AAALICE_NR_START`，成功写出结果后返回 `AAALICE_NR_DONE fp16-single`。输出元数据同时记录 `fp16-single` 管线标记。非零退出、缺失结果、非法尺寸、非有限像素与不完整协议均为失败。取消会终止独立 worker 并清理临时任务文件，不接受部分结果。
+worker 必须报告 `LFN_NR_START`，成功写出结果后返回 `LFN_NR_DONE fp16-single`。输出元数据同时记录 `fp16-single` 管线标记。非零退出、缺失结果、非法尺寸、非有限像素与不完整协议均为失败。取消会终止独立 worker 并清理临时任务文件，不接受部分结果。
 
 SR/VSR 只作为 NR 增强的内部尺寸预处理，不提供独立放大入口、Provider 或独立调用能力。自动增强期间保留最后一帧流式预览，按准备、增强、编码阶段显示中央状态；失败保留原图并提示手动增强重试，批次继续处理后续图片。
 

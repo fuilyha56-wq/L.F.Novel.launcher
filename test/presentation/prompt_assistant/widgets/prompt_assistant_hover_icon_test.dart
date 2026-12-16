@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/widgets/prompt_assistant_hover_icon.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/widgets/prompt_assistant_hover_icon.dart';
 
 void main() {
   for (final reduceMotion in [false, true]) {

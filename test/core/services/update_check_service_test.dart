@@ -1,9 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/app_installation_service.dart';
-import 'package:nai_launcher/core/services/update_check_service.dart';
-import 'package:nai_launcher/data/datasources/remote/github_api_service.dart';
-import 'package:nai_launcher/data/models/version/version_info.dart';
+import 'package:lfn_launcher/core/services/app_installation_service.dart';
+import 'package:lfn_launcher/core/services/update_check_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/github_api_service.dart';
+import 'package:lfn_launcher/data/models/version/version_info.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class _FakeGitHubApiService extends GitHubApiService {
@@ -85,7 +85,7 @@ void main() {
   late _FakeGitHubApiService api;
 
   PackageInfo packageInfo() => PackageInfo(
-    appName: 'NAI Launcher',
+    appName: 'LFN Launcher',
     packageName: 'nai_launcher',
     version: '1.0.0',
     buildNumber: '1',

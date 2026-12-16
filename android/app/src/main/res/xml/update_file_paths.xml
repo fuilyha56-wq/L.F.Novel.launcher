@@ -2,5 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path
         name="verified_updates"
-        path="nai_launcher_updates/" />
+        path="lfn_launcher_updates/" />
 </paths>

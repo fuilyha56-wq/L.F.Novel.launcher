@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../image_viewport_surface.dart';
 import '../../../../core/lfn/lfn_image_container.dart';
@@ -14,6 +14,7 @@ import '../../../../core/save_naming/image_save_naming.dart';
 import '../../../../core/services/image_save_as_service.dart';
 import '../../../../core/services/native_share_service.dart';
 import '../../../services/image_save_as_workflow.dart';
+import '../../../services/social_image_share.dart';
 import '../../../../core/shortcuts/shortcuts.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/image_share_sanitizer.dart';
@@ -1166,11 +1167,9 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
 
   Future<void> _openWatermarkEditor(BuildContext context) async {
     final image = _currentImage;
-    if (image is FileImageDetailData && image.protectedOriginal != null) {
-      AppToast.warning(context, context.l10n.lfnArtifactsProtected);
-      return;
-    }
-    final fileInfo = image.fileInfo;
+    final fileInfo = image is FileImageDetailData && image.protectedOriginal != null
+        ? null
+        : image.fileInfo;
     if (fileInfo != null) {
       await WatermarkEditorLauncher.openForLocalPath(
         context: context,
@@ -1197,11 +1196,9 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
 
   Future<void> _openMosaicEditor(BuildContext context) async {
     final image = _currentImage;
-    if (image is FileImageDetailData && image.protectedOriginal != null) {
-      AppToast.warning(context, context.l10n.lfnArtifactsProtected);
-      return;
-    }
-    final fileInfo = image.fileInfo;
+    final fileInfo = image is FileImageDetailData && image.protectedOriginal != null
+        ? null
+        : image.fileInfo;
     if (fileInfo != null) {
       await MosaicEditorLauncher.openForLocalPath(
         context: context,
@@ -1229,21 +1226,28 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
   Future<void> _shareImage(
     BuildContext context,
     ImageDetailData image,
-    bool Function() isCurrent,
+    bool Function() mediaCurrent,
   ) async {
+    if (!context.mounted || !mediaCurrent()) return;
+    final operation = ImageShareOperation.capture(
+      ProviderScope.containerOf(context, listen: false),
+      isCurrent: () => context.mounted && mediaCurrent(),
+    );
+    final isCurrent = operation.isCurrent;
     final l10n = context.l10n;
     try {
-      final imageBytes = await _readOriginal(image);
-      if (!context.mounted || !isCurrent()) return;
-      final fileName = image.fileInfo?.fileName ?? 'shared.png';
       final stripMetadata = ref
           .read(shareImageSettingsProvider)
           .effectiveStripMetadataForCopyAndDrag;
+      final imageBytes = await _readOriginal(image);
+      if (!context.mounted || !isCurrent()) return;
+      final fileName = image.fileInfo?.fileName ?? 'shared.png';
       final shareImage =
           await ImageShareSanitizer.prepareForCopyOrDragInBackground(
             imageBytes,
             fileName: fileName,
             stripMetadata: stripMetadata,
+            stripImage: stripMetadata ? operation.stripImage : null,
           );
       if (!context.mounted || !isCurrent()) return;
       final renderBox = context.findRenderObject() as RenderBox?;
@@ -1253,6 +1257,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
       await NativeShareService.shareImage(
         bytes: shareImage.bytes,
         fileName: shareImage.fileName,
+        mimeType: shareImage.mimeType,
         sharePositionOrigin: origin,
       );
     } on LfnProtectedImageException {

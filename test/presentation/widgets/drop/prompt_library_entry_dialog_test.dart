@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_entry.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_page_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/adaptive_dialog_frame.dart';
-import 'package:nai_launcher/presentation/widgets/drop/prompt_library_entry_dialog.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/adaptive_dialog_frame.dart';
+import 'package:lfn_launcher/presentation/widgets/drop/prompt_library_entry_dialog.dart';
 
 void main() {
   test('append keeps both existing and selected text byte-for-byte', () {

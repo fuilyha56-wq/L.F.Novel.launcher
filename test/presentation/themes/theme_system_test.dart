@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:nai_launcher/presentation/themes/app_theme.dart';
-import 'package:nai_launcher/presentation/themes/core/input_surface_style.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
-import 'package:nai_launcher/presentation/themes/prompt_control_colors.dart';
-import 'package:nai_launcher/presentation/themes/prompt_semantic_colors.dart';
+import 'package:lfn_launcher/presentation/themes/app_theme.dart';
+import 'package:lfn_launcher/presentation/themes/core/input_surface_style.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/presentation/themes/prompt_control_colors.dart';
+import 'package:lfn_launcher/presentation/themes/prompt_semantic_colors.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

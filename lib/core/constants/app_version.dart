@@ -63,6 +63,6 @@ class AppVersion {
   static String get buildNumber => _info.buildNumber;
 
   /// 获取带版本号的显示文本
-  /// 例如: "NAI Launcher Beta3.1"
+  /// 例如: "LFN Launcher Beta3.1"
   static String getDisplayName(String appName) => '$appName $versionName';
 }

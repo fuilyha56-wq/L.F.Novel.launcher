@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/app_error_reporter.dart';
-import 'package:nai_launcher/core/utils/app_logger.dart';
-import 'package:nai_launcher/core/utils/fatal_diagnostics.dart';
+import 'package:lfn_launcher/core/utils/app_error_reporter.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/core/utils/fatal_diagnostics.dart';
 
 import '../../helpers/isolated_app_log_directory.dart';
 

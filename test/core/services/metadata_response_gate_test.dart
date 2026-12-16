@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/metadata/isolate_metadata_service.dart';
+import 'package:lfn_launcher/data/services/metadata/isolate_metadata_service.dart';
 
 void main() {
   test('metadata response gate rejects stale request ids', () {

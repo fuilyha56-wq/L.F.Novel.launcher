@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/vibe_import_controller.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/vibe_import_controller.dart';
 
 void main() {
   test('isolates path type errors and classifies later drop items', () async {

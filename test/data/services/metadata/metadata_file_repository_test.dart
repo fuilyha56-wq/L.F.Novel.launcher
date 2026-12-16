@@ -5,10 +5,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/services/metadata/image_metadata_container_codec.dart';
-import 'package:nai_launcher/data/services/metadata/image_metadata_parser_service.dart';
-import 'package:nai_launcher/data/services/metadata/metadata_file_repository.dart';
-import 'package:nai_launcher/data/services/metadata/metadata_parse_result.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_parser_service.dart';
+import 'package:lfn_launcher/data/services/metadata/metadata_file_repository.dart';
+import 'package:lfn_launcher/data/services/metadata/metadata_parse_result.dart';
 
 import '../../../helpers/novelai_exif_fixture.dart';
 import '../../../helpers/novelai_webp_layout_fixture.dart';

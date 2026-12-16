@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_media_capability.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_media_capability.dart';
 
 void main() {
   group('GalleryMediaCapability', () {

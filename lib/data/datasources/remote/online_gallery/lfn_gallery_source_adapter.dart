@@ -123,11 +123,45 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
     );
   }
 
+  // A generation size is not the published image size. Never combine axes
+  // from different representations, generation parameters or a previous row.
+  static (int, int) _publicDimensions(LfnJson row) {
+    for (final (w, h) in const [
+      ('imageWidth', 'imageHeight'),
+      ('mediaWidth', 'mediaHeight'),
+      ('width', 'height'),
+    ]) {
+      final width = _integer(row[w]);
+      final height = _integer(row[h]);
+      if (width != null && width > 0 && height != null && height > 0) {
+        return (width, height);
+      }
+    }
+    return (0, 0);
+  }
+
+  static int? _integer(Object? value) {
+    if (value is! num || !value.isFinite) return null;
+    final integer = value.toInt();
+    return integer == value ? integer : null;
+  }
+
+  static String? _label(Object? value) {
+    if (value is! String) return null;
+    final label = value.trim();
+    return label.isEmpty ? null : label;
+  }
+
+  LfnJson _stats(LfnJson row) => {
+    if (row['score'] case final num score when score.isFinite) 'score': score,
+    if (_integer(row['likes']) case final int likes when likes >= 0)
+      'likes': likes,
+  };
+
   LfnJson _ranking(LfnJson row) => {
+    ..._stats(row),
     for (final key in [
       'rank',
-      'score',
-      'likes',
       'imports',
       'rewardRank',
       'reward',
@@ -149,7 +183,8 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
     final version = lfnPublicationVersion(row);
     final thumbnail =
         '$base?variant=thumbnail${version.isEmpty ? '' : '&v=${Uri.encodeComponent(version)}'}';
-    final author = (row['authorName'] as String? ?? '').trim();
+    final (width, height) = _publicDimensions(row);
+    final owner = _label(row['ownerName']);
     final rating = row['rating'] as String;
     final approvedDetail =
         previous != null && version.isNotEmpty && row['hasOriginal'] != false;
@@ -161,20 +196,14 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
       'publicationVersion': version,
       'approvedDetail': approvedDetail,
       'hasOriginal': exportable,
-      for (final key in [
-        'ownerName',
-        'status',
-        'source',
-        'promptMode',
-        'likes',
-        'downloads',
-        'uses',
-      ])
+      if (owner != null) 'ownerName': owner,
+      for (final key in ['status', 'source', 'promptMode', 'downloads', 'uses'])
         if (row[key] is String || row[key] is num) key: row[key],
-      if (board) ..._ranking(row),
-      if (previous?.rank != null) ...{
-        ..._ranking(previous!.rawSourceMetadata),
-        if (row['likes'] is num) 'likes': row['likes'],
+      if (board) ..._ranking(row) else ..._stats(row),
+      if (previous != null && previous.rank != null) ...{
+        ..._ranking(previous.rawSourceMetadata),
+        if (_integer(row['likes']) case final int likes when likes >= 0)
+          'likes': likes,
       },
     };
     return GalleryItem(
@@ -182,19 +211,26 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
       workId: id,
       sourceId: sourceId,
       site: 'lfn',
-      title: row['title'] as String?,
-      author: author.isEmpty ? row['ownerName'] as String? : author,
+      title: _label(row['title']),
+      author: _label(row['authorName']) ?? owner,
+      width: width,
+      height: height,
       source: row['source'] as String? ?? '',
       rating: rating,
       createdAt: row['createdAt'] as String? ?? '',
       tags: (row['tags'] as List? ?? const []).whereType<String>().toList(
         growable: false,
       ),
-      searchTerms: [if (row['ownerName'] is String) row['ownerName'] as String],
-      favoriteCount: row['likes'] as int?,
+      searchTerms: [if (owner != null) owner],
+      favoriteCount: metadata['likes'] as int?,
+      // GalleryItem.score is integral; keep fractional board scores verbatim
+      // in the metadata rather than rounding a participant's score.
+      score: _integer(metadata['score']),
       rank: board ? row['rank'] as int : previous?.rank,
       cover: GalleryMedia(
         id: id,
+        width: width,
+        height: height,
         previewUrl: thumbnail,
         displayUrl: base,
         downloadUrl: exportable ? base : '',
@@ -225,6 +261,8 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
         };
         final media = GalleryMedia(
           id: updated.cover.id,
+          width: updated.cover.width,
+          height: updated.cover.height,
           previewUrl: updated.cover.previewUrl,
           displayUrl: updated.cover.displayUrl,
           downloadUrl: updated.cover.downloadUrl,

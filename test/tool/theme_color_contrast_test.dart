@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:nai_launcher/presentation/providers/font_provider.dart';
-import 'package:nai_launcher/presentation/themes/app_theme.dart';
-import 'package:nai_launcher/presentation/themes/theme_extension.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_text_selection_toolbar.dart';
+import 'package:lfn_launcher/presentation/providers/font_provider.dart';
+import 'package:lfn_launcher/presentation/themes/app_theme.dart';
+import 'package:lfn_launcher/presentation/themes/theme_extension.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_text_selection_toolbar.dart';
 
 import '../helpers/wcag_contrast.dart';
 

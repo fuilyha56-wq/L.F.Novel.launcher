@@ -7,7 +7,7 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace aaalice::dlss {
+namespace lfn::dlss {
 void CheckHr(HRESULT result, const char* operation) {
   if (SUCCEEDED(result)) return;
   std::ostringstream message;
@@ -192,4 +192,4 @@ std::vector<float> Gpu::ReadRgba(Texture& texture) {
   buffer->Unmap(0, &noWrite);
   return output;
 }
-}  // namespace aaalice::dlss
+}  // namespace lfn::dlss

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/browser_identity/chrome_grease_brands.dart';
-import 'package:nai_launcher/core/network/browser_identity/chrome_identity.dart';
+import 'package:lfn_launcher/core/network/browser_identity/chrome_grease_brands.dart';
+import 'package:lfn_launcher/core/network/browser_identity/chrome_identity.dart';
 
 void main() {
   group('buildChromeSecChUa', () {

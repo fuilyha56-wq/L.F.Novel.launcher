@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cache/online_gallery_prefetch_coordinator.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_provider.dart';
-import 'package:nai_launcher/presentation/screens/online_gallery/gallery_grid_item.dart';
-import 'package:nai_launcher/presentation/screens/online_gallery/online_gallery_grid.dart';
-import 'package:nai_launcher/presentation/screens/online_gallery/online_gallery_masonry_layout.dart';
-import 'package:nai_launcher/presentation/screens/online_gallery/online_gallery_screen_controller.dart';
+import 'package:lfn_launcher/core/cache/online_gallery_prefetch_coordinator.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/screens/online_gallery/gallery_grid_item.dart';
+import 'package:lfn_launcher/presentation/screens/online_gallery/online_gallery_grid.dart';
+import 'package:lfn_launcher/presentation/screens/online_gallery/online_gallery_masonry_layout.dart';
+import 'package:lfn_launcher/presentation/screens/online_gallery/online_gallery_screen_controller.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
@@ -350,11 +350,135 @@ void main() {
 
     expect(snapshot.placementFor(0).scrollOffset, 0);
     expect(snapshot.placementFor(1).scrollOffset, 0);
-    expect(snapshot.placementFor(2).scrollOffset, 86);
+    expect(snapshot.placementFor(1).mainAxisExtent, 50);
+    expect(snapshot.placementFor(2).scrollOffset, 56);
     expect(snapshot.placementFor(2).mainAxisExtent, 200);
     expect(snapshot.minIndexForScrollOffset(120), 2);
     expect(snapshot.maxIndexForScrollOffset(120), 3);
-    expect(snapshot.maxScrollExtent, 392);
+    expect(snapshot.maxScrollExtent, 362);
+  });
+
+  test('masonry keeps the natural ratio in both directions, even on narrow tiles', () {
+    final layout = OnlineGalleryMasonryLayoutSnapshot(
+      aspectRatios: const [20, 0.02, 0, double.nan, double.infinity],
+      placeholderCount: 1,
+      columnCount: 1,
+      itemWidth: 20,
+      mainAxisSpacing: 6,
+      crossAxisSpacing: 6,
+    );
+    expect(layout.placementFor(0).mainAxisExtent, 1);
+    expect(layout.placementFor(1).mainAxisExtent, 1000);
+    expect(layout.placementFor(2).scrollOffset, 1013);
+    for (var i = 2; i < layout.childCount; i++) {
+      expect(layout.placementFor(i).mainAxisExtent, 20);
+    }
+    expect(layout.maxScrollExtent, 1111);
+    expect(layout.minIndexForScrollOffset(900), 1);
+  });
+
+  testWidgets('decoded sizes batch at idle and preserve the leading anchor', (
+    tester,
+  ) async {
+    final controller = _gridController();
+    addTearDown(controller.dispose);
+    final grid = GlobalKey<OnlineGalleryGridState>();
+    final posts = List.generate(12, (i) => _privateItem(i));
+    final state = _privateState(posts);
+    await tester.pumpWidget(_grid(grid, controller, state));
+    final first = grid.currentState!.sizeReporterFor(0)!;
+    final second = grid.currentState!.sizeReporterFor(1)!;
+    final scroll = controller.scrollController;
+    // One column, 200 wide. Anchor #2 starts at 12 + 2 * (200 + 6).
+    scroll.jumpTo(442);
+    controller.setScrolling(true);
+    await tester.pump();
+    controller.viewportTracker.recordVisibleItem(
+      index: 2,
+      item: posts[2],
+      itemWidth: 200,
+      leadingScrollOffset: 424,
+      viewportGeneration: controller.viewportGeneration,
+      tokenSequence: 1,
+    );
+    final before = tester.getTopLeft(find.byKey(const ValueKey('tile-2')));
+    first(const Size(100, 400));
+    second(const Size(800, 100));
+    await tester.pump();
+    expect(scroll.offset, 442);
+    expect(grid.currentState!.aspectRatioFor(posts.first), 1);
+
+    controller.setScrolling(false);
+    await tester.pump();
+    expect(scroll.offset, 867);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('tile-2'))), before);
+    final updated = grid.currentState!.layoutForJump(state)!;
+    expect(updated.placementFor(0).mainAxisExtent, 800);
+    expect(updated.placementFor(1).mainAxisExtent, 25);
+    expect(updated.placementFor(2).scrollOffset, 837);
+    expect(
+      controller.viewportTracker.resolveVisibleItems(posts).single.leadingScrollOffset,
+      849,
+    );
+    first(const Size(1, 1));
+    await tester.pump();
+    expect(grid.currentState!.layoutForJump(state), same(updated));
+    expect(grid.currentState!.sizeReporterFor(0), isNull);
+    final appended = _privateState([...posts, _privateItem(12)]);
+    final jump = grid.currentState!.layoutForJump(appended)!;
+    expect(jump.loadedCount, 13);
+    expect(jump.placementFor(2).scrollOffset, 837);
+    await tester.pumpWidget(_grid(grid, controller, appended, width: 430));
+    expect(grid.currentState!.layoutForJump(appended)!.columnCount, 2);
+    expect(grid.currentState!.aspectRatioFor(posts.first), 0.25);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('private geometry ignores stale, invalid and duplicate reports', (
+    tester,
+  ) async {
+    final controller = _gridController();
+    addTearDown(controller.dispose);
+    final grid = GlobalKey<OnlineGalleryGridState>();
+    final post = _privateItem(0);
+    Future<void> show(GalleryItem item, {String scope = 'scope'}) =>
+        tester.pumpWidget(_grid(grid, controller, _privateState([item], scope: scope)));
+    await show(post);
+    final oldVersion = grid.currentState!.sizeReporterFor(0)!;
+    final newer = _privateItem(0, version: 'v2');
+    await show(newer);
+    oldVersion(const Size(20, 10));
+    final current = grid.currentState!.sizeReporterFor(0)!;
+    current(Size.zero);
+    current(const Size(double.infinity, 1));
+    current(const Size(1, double.nan));
+    await tester.pump();
+    expect(grid.currentState!.aspectRatioFor(newer), 1);
+    current(const Size(16, 1));
+    current(const Size(1, 16));
+    await tester.pump();
+    expect(tester.getSize(find.byKey(const ValueKey('tile-0'))).height, 12.5);
+    expect(grid.currentState!.sizeReporterFor(0), isNull);
+
+    final known = newer.copyWith(cover: newer.cover.copyWith(width: 1, height: 8));
+    await show(known);
+    expect(grid.currentState!.aspectRatioFor(known), 0.125);
+    expect(grid.currentState!.sizeReporterFor(0), isNull);
+    await show(post);
+    final oldScope = grid.currentState!.sizeReporterFor(0)!;
+    await show(post, scope: 'new-scope');
+    expect(grid.currentState!.sizeReporterFor(0), isNull);
+    await show(post);
+    oldScope(const Size(16, 1));
+    final oldGeneration = grid.currentState!.sizeReporterFor(0)!;
+    controller.resetViewportTracking();
+    oldGeneration(const Size(1, 20));
+    await tester.pump();
+    expect(grid.currentState!.aspectRatioFor(post), 1);
+    final last = grid.currentState!.sizeReporterFor(0)!;
+    await tester.pumpWidget(const SizedBox.shrink());
+    last(const Size(1, 3));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('far jumps build only the destination cache neighborhood', (
@@ -963,3 +1087,49 @@ void main() {
     expect(second.currentCache.page, 3);
   });
 }
+
+OnlineGalleryScreenController _gridController() => OnlineGalleryScreenController(
+  prefetchCoordinator: OnlineGalleryPrefetchCoordinator(
+    preloader: (_) => throw StateError('No public image requests'),
+  ),
+);
+
+GalleryItem _privateItem(int id, {String version = 'v1'}) => GalleryItem(
+  id: id,
+  sourceId: GallerySourceId.lfn,
+  cover: GalleryMedia(id: 'cover-$id'),
+  rawSourceMetadata: {
+    'favoriteScope': 'account',
+    'accessScope': 'scope',
+    'publicationVersion': version,
+  },
+);
+
+OnlineGalleryState _privateState(
+  List<GalleryItem> items, {
+  String scope = 'scope',
+}) => OnlineGalleryState(
+  sourceId: GallerySourceId.lfn,
+  lfnScope: scope,
+).updateCurrentCache(ModeCache(posts: items, hasMore: false));
+
+Widget _grid(
+  GlobalKey<OnlineGalleryGridState> key,
+  OnlineGalleryScreenController controller,
+  OnlineGalleryState state, {
+  double width = 224,
+}) => MaterialApp(
+  home: Scaffold(
+    body: SizedBox(
+      width: width,
+      height: 400,
+      child: OnlineGalleryGrid(
+        key: key,
+        state: state,
+        controller: controller,
+        itemBuilder: (_, index, _, _) =>
+            SizedBox.expand(key: ValueKey('tile-$index')),
+      ),
+    ),
+  ),
+);

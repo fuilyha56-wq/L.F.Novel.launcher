@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/app_lifecycle_visibility.dart';
+import 'package:lfn_launcher/core/utils/app_lifecycle_visibility.dart';
 
 void main() {
   test('a window that only lost focus is still visible', () {

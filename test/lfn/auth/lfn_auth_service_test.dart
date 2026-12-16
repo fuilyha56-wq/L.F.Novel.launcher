@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/lfn/auth/lfn_auth_policy.dart';
-import 'package:nai_launcher/data/services/lfn/auth/lfn_auth_service.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/lfn/auth/lfn_auth_policy.dart';
+import 'package:lfn_launcher/data/services/lfn/auth/lfn_auth_service.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
 
 import 'auth_test_support.dart';
 

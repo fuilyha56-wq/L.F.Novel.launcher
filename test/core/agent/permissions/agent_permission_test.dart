@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/permissions/permissions.dart';
+import 'package:lfn_launcher/core/agent/permissions/permissions.dart';
 
 void main() {
   test('production toolbox names receive semantic permission metadata', () {
@@ -83,8 +83,75 @@ void main() {
     }
   });
 
+  group('memory tools', () {
+    const names = ['memory_search', 'memory_save', 'memory_delete'];
+    final catalog = AgentToolPermissionCatalog(
+      toolNames: names,
+      descriptors: names.map(describeAgentToolPermission),
+    );
+
+    test('default policy blocks every memory tool even with full access', () {
+      for (final name in names) {
+        final descriptor = catalog.descriptorFor(name);
+        expect(descriptor.domain, AgentPermissionDomain.memory);
+        expect(descriptor.mayConsumeAnlas, isFalse);
+        for (final policy in [
+          agentPermissionPolicy(safeMode: true, fullAccess: false),
+          agentPermissionPolicy(safeMode: false, fullAccess: false),
+          agentPermissionPolicy(safeMode: false, fullAccess: true),
+          agentPermissionPolicy(
+            safeMode: false,
+            fullAccess: true,
+            memoryEnabled: false,
+            chargeApproval: AgentChargeApproval.confirmAtThreshold,
+          ),
+        ]) {
+          expect(
+            catalog.decide(toolName: name, policy: policy),
+            AgentPermissionDecision.block,
+            reason: name,
+          );
+        }
+      }
+    });
+
+    test('opt-in respects write mode and always confirms deletion', () {
+      List<AgentPermissionDecision> decisions({
+        bool safeMode = false,
+        bool fullAccess = false,
+      }) {
+        final policy = agentPermissionPolicy(
+          safeMode: safeMode,
+          fullAccess: fullAccess,
+          memoryEnabled: true,
+        );
+        return [
+          for (final name in names)
+            catalog.decide(toolName: name, policy: policy),
+        ];
+      }
+
+      expect(decisions(safeMode: true), [
+        AgentPermissionDecision.allow,
+        AgentPermissionDecision.block,
+        AgentPermissionDecision.block,
+      ]);
+      expect(decisions(), [
+        AgentPermissionDecision.allow,
+        AgentPermissionDecision.ask,
+        AgentPermissionDecision.ask,
+      ]);
+      expect(decisions(fullAccess: true), [
+        AgentPermissionDecision.allow,
+        AgentPermissionDecision.allow,
+        AgentPermissionDecision.ask,
+      ]);
+    });
+  });
+
   group('stored-data deletions', () {
     const storedDataDeletions = [
+      'memory_delete',
       'delete_fixed_tag',
       'delete_tag_library_entry',
       'delete_tag_library_category',

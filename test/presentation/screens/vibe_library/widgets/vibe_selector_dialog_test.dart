@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/vibe_library_provider.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_selector_dialog.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_provider.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_card.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_selector_dialog.dart';
 
 void main() {
   testWidgets('手机宽度下筛选工具栏完整布局且不溢出', (tester) async {
@@ -150,6 +153,70 @@ void main() {
     });
   }
 
+  testWidgets('缓存回填沿用等待期间最新的搜索、收藏、来源和排序', (tester) async {
+    final loadGate = Completer<void>();
+    VibeLibraryEntry favorite(String id) =>
+        _buildEntry(id: id, tags: const []).toggleFavorite();
+    Iterable<String> visibleIds() => tester
+        .widgetList<VibeCard>(find.byType(VibeCard))
+        .map((card) => card.entry.id);
+
+    await _pumpSelectorHost(
+      tester,
+      size: const Size(1200, 900),
+      loadGate: loadGate.future,
+      entries: [
+        favorite('sky-z').copyWith(createdAt: DateTime(2026, 4, 15)),
+        favorite('rain'),
+        _buildEntry(id: 'sky-b', tags: const []),
+        favorite('sky-png').copyWith(sourceTypeIndex: VibeSourceType.png.index),
+        favorite('sky-a'),
+      ],
+    );
+
+    await tester.tap(find.text('收藏'));
+    await tester.pump();
+    await tester.tap(find.text('全部类型'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is PopupMenuItem<VibeSourceType?> &&
+            widget.value == VibeSourceType.naiv4vibe,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('创建时间'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('名称'));
+    await tester.pumpAndSettle();
+    final searchField = find.byType(TextField);
+    final clearSearch = find.descendant(
+      of: searchField,
+      matching: find.byIcon(Icons.clear),
+    );
+    await tester.enterText(searchField, 'rain');
+    await tester.pump();
+    await tester.enterText(searchField, ' SKY ');
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(clearSearch, findsOneWidget);
+    expect(tester.widget<FilterChip>(find.byType(FilterChip)).selected, isTrue);
+
+    loadGate.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(visibleIds(), ['sky-a', 'sky-z']);
+
+    await tester.enterText(searchField, 'rain');
+    await tester.pump();
+    expect(visibleIds(), ['rain']);
+    await tester.tap(clearSearch);
+    await tester.pump();
+    expect(visibleIds(), ['rain', 'sky-a', 'sky-z']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('过滤、排序和替换选择返回语义保持完整', (tester) async {
     VibeSelectionResult? selection;
     await _pumpSelectorHost(
@@ -229,6 +296,7 @@ Future<void> _pumpSelectorHost(
   EdgeInsets padding = EdgeInsets.zero,
   EdgeInsets viewInsets = EdgeInsets.zero,
   ValueChanged<VibeSelectionResult?>? onResult,
+  Future<void>? loadGate,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -239,7 +307,7 @@ Future<void> _pumpSelectorHost(
     ProviderScope(
       overrides: [
         vibeLibraryNotifierProvider.overrideWith(
-          () => _PopulatedVibeLibraryNotifier(entries),
+          () => _PopulatedVibeLibraryNotifier(entries, loadGate),
         ),
       ],
       child: MaterialApp(
@@ -249,6 +317,8 @@ Future<void> _pumpSelectorHost(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: textScaler,
+            // 等待测试主动放行缓存时，进度条不应阻止菜单动画 settle。
+            disableAnimations: loadGate != null || MediaQuery.disableAnimationsOf(context),
             padding: padding,
             viewPadding: padding,
             viewInsets: viewInsets,
@@ -283,12 +353,22 @@ class _EmptyVibeLibraryNotifier extends VibeLibraryNotifier {
 }
 
 class _PopulatedVibeLibraryNotifier extends VibeLibraryNotifier {
-  _PopulatedVibeLibraryNotifier(this.entries);
+  _PopulatedVibeLibraryNotifier(this.entries, this.loadGate);
 
   final List<VibeLibraryEntry> entries;
+  final Future<void>? loadGate;
 
   @override
-  VibeLibraryState build() => VibeLibraryState(entries: entries);
+  VibeLibraryState build() => loadGate == null
+      ? VibeLibraryState(entries: entries)
+      : const VibeLibraryState();
+
+  @override
+  Future<void> loadFromCache({bool showLoading = false}) async {
+    final gate = loadGate;
+    if (gate != null) await gate;
+    state = VibeLibraryState(entries: entries);
+  }
 }
 
 List<VibeLibraryEntry> _buildEntries(int count) => [

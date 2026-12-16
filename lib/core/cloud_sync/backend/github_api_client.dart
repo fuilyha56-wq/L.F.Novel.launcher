@@ -82,7 +82,7 @@ class GitHubApiClient {
       accepted: const {200, 201},
       data: {
         'message': 'cloud-sync: initialize repository',
-        'content': base64Encode(utf8.encode('Aaalice cloud sync\n')),
+        'content': base64Encode(utf8.encode('LFN cloud sync\n')),
       },
     );
     final commit = initialized['commit'];

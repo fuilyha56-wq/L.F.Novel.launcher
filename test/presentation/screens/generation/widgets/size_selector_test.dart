@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/focused_inpaint_utils.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/size_selector.dart';
+import 'package:lfn_launcher/core/utils/focused_inpaint_utils.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/size_selector.dart';
 
 void main() {
   testWidgets(

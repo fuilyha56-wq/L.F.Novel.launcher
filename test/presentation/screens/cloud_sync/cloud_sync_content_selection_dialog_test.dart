@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/harness/harness_types.dart';
-import 'package:nai_launcher/core/agent/skill_catalog.dart';
-import 'package:nai_launcher/core/cloud_sync/content_selection.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/cloud_sync/cloud_sync_content_selection_dialog.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
+import 'package:lfn_launcher/core/agent/skill_catalog.dart';
+import 'package:lfn_launcher/core/cloud_sync/content_selection.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/cloud_sync/cloud_sync_content_selection_dialog.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
 
 void main() {
   for (final width in const [320.0, 600.0, 840.0, 1180.0, 1600.0]) {

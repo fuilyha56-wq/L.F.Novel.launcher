@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../layers/layer_pixel_test_helpers.dart';

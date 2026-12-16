@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/byte_content.dart';
+import 'package:lfn_launcher/core/utils/byte_content.dart';
 
 Uint8List _pattern(int length) =>
     Uint8List.fromList([for (var i = 0; i < length; i++) (i * 31 + 7) & 0xff]);

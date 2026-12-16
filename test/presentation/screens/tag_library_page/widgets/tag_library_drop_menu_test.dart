@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/tag_library_page/widgets/tag_library_drop_menu.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/tag_library_page/widgets/tag_library_drop_menu.dart';
 
 import '../../../../helpers/adaptive_panel_expectations.dart';
 import '../../../../helpers/flutter_error_collector.dart';

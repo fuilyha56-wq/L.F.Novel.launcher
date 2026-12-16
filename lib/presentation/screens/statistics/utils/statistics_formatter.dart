@@ -1,4 +1,4 @@
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 /// Statistics data formatter utilities
 /// 统计数据格式化工具

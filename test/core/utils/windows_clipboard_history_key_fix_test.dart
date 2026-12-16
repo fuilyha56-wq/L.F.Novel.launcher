@@ -5,7 +5,7 @@ import 'dart:ui';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/windows_clipboard_history_key_fix.dart';
+import 'package:lfn_launcher/core/utils/windows_clipboard_history_key_fix.dart';
 
 const int _injectedPhysical = 0x1600000000;
 const int _controlLeftPhysical = 0x700e0;

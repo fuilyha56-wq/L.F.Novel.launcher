@@ -1,23 +1,37 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/autocomplete_settings.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/prompt_input_controller.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/prompt_input_models.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/prompt_input_toolbar.dart';
+import 'package:hive_ce_flutter/hive_ce_flutter.dart';
+import 'package:lfn_launcher/core/autocomplete/autocomplete_settings.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_settings_notifiers.dart'
+    show
+        protectPromptSegmentsOnTranslateSettingsProvider,
+        zhToEnLocalTranslationSettingsProvider;
+import 'package:lfn_launcher/presentation/screens/generation/widgets/prompt_input_controller.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/prompt_input_models.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/prompt_input_toolbar.dart';
 
 void main() {
-  testWidgets('settings menu toggles the shared underscore preference', (
-    tester,
-  ) async {
-    final storage = _MemoryStorage();
-    final container = ProviderContainer(
-      overrides: [localStorageServiceProvider.overrideWithValue(storage)],
+  late Box<dynamic> settings;
+  late ProviderContainer container;
+
+  setUp(() async {
+    // 使用内存后端，让菜单走真实的 LocalStorageService 读写路径。
+    settings = await Hive.openBox<dynamic>(
+      StorageKeys.settingsBox,
+      bytes: Uint8List(0),
     );
+    addTearDown(settings.close);
+    container = ProviderContainer();
     addTearDown(container.dispose);
+  });
+
+  Future<AppLocalizations> pumpToolbar(WidgetTester tester) async {
     final controller = PromptInputController(prompt: '', negativePrompt: '');
     addTearDown(controller.dispose);
 
@@ -25,6 +39,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
@@ -36,33 +51,102 @@ void main() {
         ),
       ),
     );
+    return AppLocalizations.of(
+      tester.element(find.byType(PromptInputBottomActions)),
+    )!;
+  }
 
-    const title = 'Use Spaces Instead of Underscores';
-    Finder checkbox(IconData icon) => find.descendant(
-      of: find.ancestor(
-        of: find.text(title),
-        matching: find.byType(PopupMenuItem<String>),
-      ),
-      matching: find.byIcon(icon),
+  Future<void> toggleSetting(
+    WidgetTester tester,
+    String title, {
+    required bool checked,
+  }) async {
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    final label = find.text(title);
+    await tester.ensureVisible(label);
+    await tester.pumpAndSettle();
+    final item = find.ancestor(
+      of: label,
+      matching: find.byType(PopupMenuItem<String>),
     );
-
-    await tester.tap(find.byTooltip('Settings'));
+    expect(
+      find.descendant(
+        of: item,
+        matching: find.byIcon(
+          checked ? Icons.check_box : Icons.check_box_outline_blank,
+        ),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(label);
     await tester.pumpAndSettle();
-    expect(checkbox(Icons.check_box_outline_blank), findsOneWidget);
-    await tester.tap(find.text(title));
-    await tester.pumpAndSettle();
+  }
 
+  testWidgets('settings menu toggles the shared underscore preference', (
+    tester,
+  ) async {
+    final l10n = await pumpToolbar(tester);
+    await toggleSetting(tester, l10n.prompt_replaceUnderscores, checked: false);
     expect(container.read(replaceUnderscoresPreferenceProvider), isTrue);
-    expect(storage.values[StorageKeys.autocompleteReplaceUnderscores], isTrue);
+    expect(settings.get(StorageKeys.autocompleteReplaceUnderscores), isTrue);
 
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
-    expect(checkbox(Icons.check_box), findsOneWidget);
-    await tester.tap(find.text(title));
-    await tester.pumpAndSettle();
-
+    await toggleSetting(tester, l10n.prompt_replaceUnderscores, checked: true);
     expect(container.read(replaceUnderscoresPreferenceProvider), isFalse);
-    expect(storage.values[StorageKeys.autocompleteReplaceUnderscores], isFalse);
+    expect(settings.get(StorageKeys.autocompleteReplaceUnderscores), isFalse);
+  });
+
+  const localKey = StorageKeys.zhToEnLocalTranslation;
+  const protectKey = StorageKeys.protectPromptSegmentsOnTranslate;
+  final localProvider = zhToEnLocalTranslationSettingsProvider;
+  final protectProvider = protectPromptSegmentsOnTranslateSettingsProvider;
+
+  test('missing translation settings default to off without writing keys', () {
+    final storage = container.read(localStorageServiceProvider);
+    expect(storage.getZhToEnLocalTranslation(), isFalse);
+    expect(storage.getProtectPromptSegmentsOnTranslate(), isFalse);
+    expect(container.read(localProvider), isFalse);
+    expect(container.read(protectProvider), isFalse);
+    expect(settings.containsKey(localKey), isFalse);
+    expect(settings.containsKey(protectKey), isFalse);
+  });
+
+  testWidgets('settings menu persists the translation switches independently', (
+    tester,
+  ) async {
+    final l10n = await pumpToolbar(tester);
+    final local = l10n.prompt_zhToEnLocalTranslation;
+    final protect = l10n.prompt_protectPromptSegmentsOnTranslate;
+
+    await toggleSetting(tester, local, checked: false);
+    expect(container.read(localProvider), isTrue);
+    expect(settings.get(localKey), isTrue);
+    expect(settings.containsKey(protectKey), isFalse);
+
+    final restored = ProviderContainer();
+    addTearDown(restored.dispose);
+    expect(restored.read(localProvider), isTrue);
+    expect(restored.read(protectProvider), isFalse);
+
+    await toggleSetting(tester, protect, checked: false);
+    expect(container.read(protectProvider), isTrue);
+    expect(settings.get(protectKey), isTrue);
+
+    await toggleSetting(tester, local, checked: true);
+    expect(container.read(localProvider), isFalse);
+    expect(settings.get(localKey), isFalse);
+    expect(settings.get(protectKey), isTrue);
+
+    // 与云同步刷新相同，失效后从存储重新读取两个不同的值。
+    restored.invalidate(localProvider);
+    restored.invalidate(protectProvider);
+    expect(restored.read(localProvider), isFalse);
+    expect(restored.read(protectProvider), isTrue);
+
+    await toggleSetting(tester, protect, checked: true);
+    expect(container.read(protectProvider), isFalse);
+    expect(settings.get(protectKey), isFalse);
+    expect(settings.get(localKey), isFalse);
   });
 }
 
@@ -78,16 +162,3 @@ final _noopCommands = PromptInputCommands(
   showMobileCharacterManager: () async {},
   toggleMaximize: () {},
 );
-
-class _MemoryStorage extends LocalStorageService {
-  final Map<String, Object?> values = {};
-
-  @override
-  T? getSetting<T>(String key, {T? defaultValue}) =>
-      (values[key] ?? defaultValue) as T?;
-
-  @override
-  Future<void> setSetting<T>(String key, T value) async {
-    values[key] = value;
-  }
-}

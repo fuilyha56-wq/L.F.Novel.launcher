@@ -3,12 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/generation/image_card_selection_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/screens/generation/services/generation_image_batch_actions.dart';
-import 'package:nai_launcher/presentation/screens/generation/services/generation_image_deletion.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_action.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/generation/image_card_selection_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/screens/generation/services/generation_image_batch_actions.dart';
+import 'package:lfn_launcher/presentation/screens/generation/services/generation_image_deletion.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action.dart';
 
 typedef _BatchSave = Future<bool> Function(List<GeneratedImage> images);
 
@@ -68,6 +68,39 @@ void main() {
       ..enterAndSelect('b');
     return container;
   }
+
+  testWidgets('批量打包默认保留原图，选择去参后取消仍保留选择', (tester) async {
+    final container = selectedContainer();
+    addTearDown(container.dispose);
+    final actions = await batchActions(tester, container);
+    final pending = actionOf(actions, ImageCardActionId.export).invoke();
+    await tester.pumpAndSettle();
+
+    final options = find.byKey(const ValueKey('zip-export-metadata-options'));
+    expect(options, findsOneWidget);
+    final group = find.descendant(
+      of: options,
+      matching: find.byType(RadioGroup<bool>),
+    );
+    expect(tester.widget<RadioGroup<bool>>(group).groupValue, isTrue);
+    final l10n = AppLocalizations.of(tester.element(options))!;
+    final strip = find.text(l10n.localGallery_zipExcludeMetadata);
+    await tester.ensureVisible(strip);
+    await tester.tap(strip);
+    await tester.pumpAndSettle();
+    expect(tester.widget<RadioGroup<bool>>(group).groupValue, isFalse);
+
+    final cancel = find.text(l10n.common_cancel);
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    await pending;
+    expect(options, findsNothing);
+    expect(container.read(generationImageCardSelectionProvider).selectedIds, {
+      'a',
+      'b',
+    });
+  });
 
   testWidgets('批量保存交给共用保存流程，全部成功后取消选择', (tester) async {
     final container = selectedContainer();

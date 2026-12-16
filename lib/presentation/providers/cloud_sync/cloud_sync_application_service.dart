@@ -217,7 +217,7 @@ class CloudSyncApplicationService implements CloudSyncUiPort {
       );
       return CloudSyncConnectionDraft(
         backend: backend,
-        path: 'aaalice-sync',
+        path: 'lfn-sync',
         accountId: session.accountId,
         accountLabel: session.displayIdentifier,
       );

@@ -4,26 +4,27 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:nai_png_codec/nai_png_codec.dart';
 
+import '../../../../core/lfn/lfn_image_carrier.dart';
 import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/utils/decoded_image_size.dart';
 import '../../../../core/utils/exif_orientation.dart';
 import '../../../../core/utils/image_file_signature.dart';
 import '../../../../core/utils/isolate_pool.dart';
 import '../../../../core/utils/png_share_source.dart';
+import '../lfn_client.dart';
 
-/// Clean copies are always new static PNGs. No clipboard settings, watermark
-/// renderer, metadata composer or fallback to the source bytes participate.
+/// Explicit clean-copy requests only. Never upload on preview or prefetch,
+/// and never retry a failed authenticated request in a different session.
 abstract final class LfnCleanCopy {
   static const maxBytes = 32 * 1024 * 1024;
   static const maxPixels = 16777216;
 
-  static Future<Uint8List> create(Uint8List original) async {
-    // There is no parent-hash/derivative proof in the current public API.
-    // In particular /metadata-strip returning a generic re-sign is insufficient.
-    if (original.isEmpty || original.length > maxBytes) {
-      throw const FormatException('Invalid image size');
-    }
-    LfnImageContainer.guardLegacyOutput(original);
+  static Future<Uint8List> create(
+    Uint8List original, {
+    LfnSession? session,
+  }) async {
+    _checkLength(original);
+    if (session != null) return _stripWithSession(session, original);
     final data = TransferableTypedData.fromList([original]);
     return ComputeGate().runIsolate(
       () => _clean(data.materialize().asUint8List()),
@@ -31,10 +32,75 @@ abstract final class LfnCleanCopy {
     );
   }
 
-  static Uint8List _clean(Uint8List bytes) {
-    if (LfnImageContainer.inspect(bytes) != LfnImageContainer.ordinary) {
+  static void _checkLength(Uint8List bytes) {
+    if (bytes.isEmpty || bytes.length > maxBytes) {
+      throw const FormatException('Invalid image size');
+    }
+  }
+
+  /// Suggested extension and MIME always describe the actual output, not the
+  /// source filename. A server may convert an image during stripping.
+  static ({String extension, String mimeType}) formatOf(Uint8List bytes) =>
+      switch (detectImageExtensionFromHeader(bytes)) {
+        '.png' => (extension: 'png', mimeType: 'image/png'),
+        '.jpg' => (extension: 'jpg', mimeType: 'image/jpeg'),
+        '.webp' => (extension: 'webp', mimeType: 'image/webp'),
+        _ => throw const FormatException('Unsupported image format'),
+      };
+
+  static LfnImageContainer _inspect(Uint8List bytes) {
+    final container = LfnImageContainer.inspect(bytes);
+    if (container == LfnImageContainer.suspect) {
+      throw const LfnProtectedImageException();
+    }
+    if (container == LfnImageContainer.unknown) {
       throw const FormatException('Invalid image container');
     }
+    return container;
+  }
+
+  static Future<Uint8List> _stripWithSession(
+    LfnSession session,
+    Uint8List original,
+  ) async {
+    final client = session.client;
+    final scope = (session.accountId, session.ownerId, session.origin, session.epoch);
+    void checkCurrent() {
+      session.checkCurrent();
+      if (!session.isCurrent ||
+          !identical(session.client, client) ||
+          session.origin != client.origin ||
+          (session.accountId, session.ownerId, session.origin, session.epoch) != scope) {
+        throw const LfnException('session_changed');
+      }
+    }
+
+    checkCurrent();
+    final source = Uint8List.fromList(original).asUnmodifiableView();
+    final mimeType = formatOf(source).mimeType;
+    if (!LfnImageContainer.canStripMetadata(source)) {
+      throw const FormatException('Invalid strip source');
+    }
+    final response = await client.postImage(
+      '/api/images/metadata-strip',
+      data: source,
+      mimeType: mimeType,
+      maxBytes: maxBytes,
+    );
+    checkCurrent();
+    final bytes = response.bytes;
+    _checkLength(bytes);
+    if (formatOf(bytes).mimeType != response.mimeType) {
+      throw const FormatException('Image response type mismatch');
+    }
+    if (!LfnImageContainer.hasStripResponseCarrier(bytes)) {
+      throw const FormatException('Invalid image response carrier');
+    }
+    return bytes;
+  }
+
+  static Uint8List _clean(Uint8List bytes) {
+    final container = _inspect(bytes);
     final extension = detectImageExtensionFromHeader(bytes);
     var source = bytes;
     switch (extension) {
@@ -84,6 +150,9 @@ abstract final class LfnCleanCopy {
       pixels[i + 2] &= 0xfe;
       pixels[i + 3] |= 1;
     }
-    return encodePngRgba(pixels, rgba.width, rgba.height);
+    final png = encodePngRgba(pixels, rgba.width, rgba.height);
+    return container == LfnImageContainer.carrier
+        ? LfnImageCarrier.preserve(bytes, png)
+        : png;
   }
 }

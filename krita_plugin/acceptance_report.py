@@ -29,7 +29,7 @@ class AcceptanceReport(NamedTuple):
 MANUAL_GATES: tuple[tuple[str, str], ...] = (
     (
         "plugin_manager_visible",
-        "NAI Launcher Bridge appears in Krita's Python Plugin Manager after install.",
+        "LFN Launcher Bridge appears in Krita's Python Plugin Manager after install.",
     ),
     (
         "launcher_settings_toggle",
@@ -198,12 +198,12 @@ def build_acceptance_report(
             manual_evidence,
             automation_evidence,
             "plugin_manager_visible",
-            "NAI Launcher Bridge appears in Krita's Python Plugin Manager after install.",
+            "LFN Launcher Bridge appears in Krita's Python Plugin Manager after install.",
         ),
         Gate(
             "docker_visible",
             _docker_visible_status(manual_evidence, diagnostics),
-            "Confirm Settings > Dockers > NAI Launcher Bridge is visible in the real Krita UI.",
+            "Confirm Settings > Dockers > LFN Launcher Bridge is visible in the real Krita UI.",
             _gate_evidence(manual_evidence, automation_evidence, "docker_visible"),
         ),
     ]

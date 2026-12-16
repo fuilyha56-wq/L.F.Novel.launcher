@@ -2,9 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/windowing/desktop_window_controller.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/desktop_window_frame.dart';
+import 'package:lfn_launcher/core/windowing/desktop_window_controller.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/desktop_window_frame.dart';
 import 'package:window_manager/window_manager.dart';
 
 class _ProbeLifecycle {
@@ -269,7 +269,7 @@ void main() {
         '关闭窗口',
       );
 
-      final title = tester.getSemantics(find.text('Love for nai 启动器'));
+      final title = tester.getSemantics(find.text('Love for NAI 启动器'));
       expect(title.flagsCollection.isHeader, isTrue);
       expect(title.headingLevel, 1);
     },

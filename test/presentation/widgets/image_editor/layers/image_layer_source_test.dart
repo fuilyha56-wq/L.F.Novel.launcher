@@ -2,11 +2,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/history_manager.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/image_layer_source.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_manager.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/history_manager.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/image_layer_source.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_manager.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
 
 import 'layer_pixel_test_helpers.dart';
 

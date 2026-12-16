@@ -2,17 +2,17 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_tree_drop_slot.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_category.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_category.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
-import 'package:nai_launcher/presentation/providers/library_sidebar_sort_provider.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_page_provider.dart';
-import 'package:nai_launcher/presentation/providers/vibe_library_category_provider.dart';
-import 'package:nai_launcher/presentation/providers/vibe_library_provider.dart';
-import 'package:nai_launcher/presentation/services/library_sidebar_move_service.dart';
-import 'package:nai_launcher/presentation/utils/library_sidebar_sort.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_tree_drop_slot.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_category.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_category.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/presentation/providers/library_sidebar_sort_provider.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_category_provider.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_provider.dart';
+import 'package:lfn_launcher/presentation/services/library_sidebar_move_service.dart';
+import 'package:lfn_launcher/presentation/utils/library_sidebar_sort.dart';
 
 void main() {
   ProviderContainer containerFor(_Storage storage, {_VibeStorage? vibes}) {

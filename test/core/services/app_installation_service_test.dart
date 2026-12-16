@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/app_installation_service.dart';
+import 'package:lfn_launcher/core/services/app_installation_service.dart';
 
 void main() {
   group('AppInstallationService', () {
@@ -7,9 +7,9 @@ void main() {
       expect(
         AppInstallationService.isExecutableInsideInstallDir(
           executablePath:
-              r'C:\Users\alice\AppData\Local\Programs\Aaalice NAI Launcher\nai_launcher.exe',
+              r'C:\Users\alice\AppData\Local\Programs\Love for NAI\lfn_launcher.exe',
           installLocation:
-              r'C:\Users\alice\AppData\Local\Programs\Aaalice NAI Launcher',
+              r'C:\Users\alice\AppData\Local\Programs\Love for NAI',
         ),
         isTrue,
       );
@@ -19,9 +19,9 @@ void main() {
       expect(
         AppInstallationService.isExecutableInsideInstallDir(
           executablePath:
-              r'C:\Users\alice\AppData\Local\Programs\Aaalice NAI Launcher Portable\nai_launcher.exe',
+              r'C:\Users\alice\AppData\Local\Programs\Love for NAI Portable\lfn_launcher.exe',
           installLocation:
-              r'C:\Users\alice\AppData\Local\Programs\Aaalice NAI Launcher',
+              r'C:\Users\alice\AppData\Local\Programs\Love for NAI',
         ),
         isFalse,
       );
@@ -31,9 +31,9 @@ void main() {
       expect(
         AppInstallationService.isExecutableInsideInstallDir(
           executablePath:
-              'C:/Users/alice/AppData/Local/Programs/Aaalice NAI Launcher/nai_launcher.exe',
+              'C:/Users/alice/AppData/Local/Programs/Love for NAI/lfn_launcher.exe',
           installLocation:
-              r'C:\Users\alice\AppData\Local\Programs\Aaalice NAI Launcher\',
+              r'C:\Users\alice\AppData\Local\Programs\Love for NAI\',
         ),
         isTrue,
       );

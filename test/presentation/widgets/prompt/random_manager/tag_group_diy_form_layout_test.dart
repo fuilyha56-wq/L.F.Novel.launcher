@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/conditional_branch.dart';
-import 'package:nai_launcher/data/models/prompt/dependency_config.dart';
-import 'package:nai_launcher/data/models/prompt/post_process_rule.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_tag_group.dart';
-import 'package:nai_launcher/data/models/prompt/time_condition.dart';
-import 'package:nai_launcher/data/models/prompt/visibility_rule.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/surface_ink_well.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/random_manager/tag_group_card.dart';
+import 'package:lfn_launcher/data/models/prompt/conditional_branch.dart';
+import 'package:lfn_launcher/data/models/prompt/dependency_config.dart';
+import 'package:lfn_launcher/data/models/prompt/post_process_rule.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_tag_group.dart';
+import 'package:lfn_launcher/data/models/prompt/time_condition.dart';
+import 'package:lfn_launcher/data/models/prompt/visibility_rule.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/surface_ink_well.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/random_manager/tag_group_card.dart';
 
 import '../../../../helpers/adaptive_panel_expectations.dart';
 import '../../../../helpers/random_preset_test_harness.dart';

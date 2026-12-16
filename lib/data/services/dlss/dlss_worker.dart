@@ -99,7 +99,7 @@ class DlssWorker {
         _executable ??
             p.join(
               p.dirname(Platform.resolvedExecutable),
-              'aaalice_dlss_worker.exe',
+              'lfn_dlss_worker.exe',
             ),
         [
           '--runtime',
@@ -180,13 +180,13 @@ class DlssWorkerProtocol {
   bool get complete => !_invalid && _started && _done;
 
   void accept(String line) {
-    if (line == 'AAALICE_NR_START') {
+    if (line == 'LFN_NR_START') {
       if (_started || _done) _invalid = true;
       _started = true;
-    } else if (line == 'AAALICE_NR_DONE fp16-single') {
+    } else if (line == 'LFN_NR_DONE fp16-single') {
       if (!_started || _done) _invalid = true;
       _done = true;
-    } else if (line.startsWith('AAALICE_NR_')) {
+    } else if (line.startsWith('LFN_NR_')) {
       _invalid = true;
     }
   }
@@ -311,7 +311,7 @@ Uint8List preserveDlssImage(
   );
   final result = ImageMetadataContainerCodec.embedTextChunkOnly(
     withMetadata,
-    'Aaalice.DLSS',
+    'LFN.DLSS',
     jsonEncode({
       'status': 'success',
       'runtime': version,

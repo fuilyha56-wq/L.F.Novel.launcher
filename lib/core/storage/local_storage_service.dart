@@ -569,6 +569,38 @@ class LocalStorageService {
     await setSetting(StorageKeys.resolveAliasOnCopy, value);
   }
 
+  // ==================== Zh-to-En Local Translation ====================
+
+  /// 获取是否启用中译英本地优先词典查表 (默认关闭)
+  bool getZhToEnLocalTranslation() {
+    return getSetting<bool>(
+          StorageKeys.zhToEnLocalTranslation,
+          defaultValue: false,
+        ) ??
+        false;
+  }
+
+  /// 保存是否启用中译英本地优先词典查表
+  Future<void> setZhToEnLocalTranslation(bool value) async {
+    await setSetting(StorageKeys.zhToEnLocalTranslation, value);
+  }
+
+  // ==================== Protect Prompt Segments On Translate ====================
+
+  /// 获取翻译时是否保护提示词片段（默认关闭）
+  bool getProtectPromptSegmentsOnTranslate() {
+    return getSetting<bool>(
+          StorageKeys.protectPromptSegmentsOnTranslate,
+          defaultValue: false,
+        ) ??
+        false;
+  }
+
+  /// 保存翻译时是否保护提示词片段
+  Future<void> setProtectPromptSegmentsOnTranslate(bool value) async {
+    await setSetting(StorageKeys.protectPromptSegmentsOnTranslate, value);
+  }
+
   // ==================== Detect Multi Character On Paste ====================
 
   /// 获取粘贴时是否识别多角色提示词 (默认开启)

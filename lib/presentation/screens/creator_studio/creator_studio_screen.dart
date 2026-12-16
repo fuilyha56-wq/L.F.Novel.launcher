@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/data/services/lfn/creator/lfn_creator_service.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/data/services/lfn/creator/lfn_creator_service.dart';
 
 import '../../adaptive/adaptive_layout.dart';
 import '../../widgets/common/app_toast.dart';

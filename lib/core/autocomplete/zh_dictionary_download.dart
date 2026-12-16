@@ -109,7 +109,7 @@ class ZhDictionaryDownloader {
         headers: const {
           'Accept': 'application/octet-stream',
           'Accept-Encoding': 'identity',
-          'User-Agent': 'Aaalice-NAI-Launcher',
+          'User-Agent': 'LFN-Launcher',
         },
       );
     } on DioException catch (error, stack) {
@@ -130,7 +130,7 @@ class ZhDictionaryDownloader {
             'Accept': 'application/vnd.github.raw+json',
             'Accept-Encoding': 'identity',
             'X-GitHub-Api-Version': '2022-11-28',
-            'User-Agent': 'Aaalice-NAI-Launcher',
+            'User-Agent': 'LFN-Launcher',
           },
         );
         AppLogger.w(
@@ -193,7 +193,7 @@ class ZhDictionaryDownloader {
   static const _apiHeaders = {
     'Accept': 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'Aaalice-NAI-Launcher',
+    'User-Agent': 'LFN-Launcher',
   };
 
   static Uri _rawUri(String commitSha) => Uri.https(

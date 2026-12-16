@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/card_drag_exit_watcher.dart';
+import 'package:lfn_launcher/presentation/widgets/common/card_drag_exit_watcher.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 class _Notifier<T> extends ValueNotifier<T> {

@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/data/models/gallery/daily_trend_statistics.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_statistics.dart';
-import 'package:nai_launcher/data/services/statistics_cache_service.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/data/models/gallery/daily_trend_statistics.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_statistics.dart';
+import 'package:lfn_launcher/data/services/statistics_cache_service.dart';
 
 import '../../helpers/log_capture.dart';
 

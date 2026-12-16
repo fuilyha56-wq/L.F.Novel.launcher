@@ -12,7 +12,7 @@ enum ComfyuiSyntaxType {
   /// AND+MASK 语法（基于 latent 遮罩的区域划分）
   andMask,
 
-  /// 竖线格式（NAI Launcher 自定义格式）
+  /// 竖线格式（LFN Launcher 自定义格式）
   pipe,
 
   /// 未知/不支持的语法

@@ -5,7 +5,7 @@ setlocal
 cd /d "%~dp0\.."
 
 echo ==========================================
-echo   NAI Launcher - Krita Bridge Preflight
+echo   LFN Launcher - Krita Bridge Preflight
 echo ==========================================
 echo.
 echo This command is read-only for the real Krita profile.

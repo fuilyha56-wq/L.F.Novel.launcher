@@ -7,21 +7,21 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/network/dio_client.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart'
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/network/dio_client.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart'
     as ui_character;
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
-import 'package:nai_launcher/data/models/user/user_subscription.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_save_settings_provider.dart';
-import 'package:nai_launcher/presentation/providers/notification_settings_provider.dart';
-import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/image/image_stream_chunk.dart';
+import 'package:lfn_launcher/data/models/user/user_subscription.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/presentation/providers/character_prompt_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_save_settings_provider.dart';
+import 'package:lfn_launcher/presentation/providers/notification_settings_provider.dart';
+import 'package:lfn_launcher/presentation/providers/subscription_provider.dart';
 
 import '../../../helpers/image_generation_test_environment.dart';
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/nai_syntax_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/nai_syntax_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/unified/prompt_search_utils.dart';
 
 void main() {
   group('NaiSyntaxController official emphasis parity', () {
@@ -194,6 +195,24 @@ void main() {
       expect(match.style?.backgroundColor, isNotNull);
     });
 
+    testWidgets('keeps the last of many cross-span hits active', (tester) async {
+      const count = 512;
+      final text = '${'xa|by, ' * (count - 1)}xA|By';
+      final controller = NaiSyntaxController(text: text, highlightEnabled: false)
+        ..updateSearchHighlights(
+          matches: findPromptSearchMatches(text, 'a|b'),
+          activeMatchIndex: count - 1,
+        );
+      addTearDown(controller.dispose);
+
+      final children = await _buildTextSpanChildren(tester, controller);
+
+      expect(children.map((span) => span.text).join(), text);
+      expect(_searchText(children, active: false), 'a|b' * (count - 1));
+      expect(_searchText(children, active: true), 'A|B');
+      expect(_plainText(children), List.filled(count, 'xy').join(', '));
+    });
+
     testWidgets('reports malformed negative block syntax', (tester) async {
       final controller = NaiSyntaxController(
         text: 'negative(), negative(red hair',
@@ -279,6 +298,40 @@ void main() {
       ]);
     });
 
+    testWidgets('preserves negative and IME styles across adjacent hits', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      const text = 'negative({red|blue}{RED|BLUE}), tail';
+      final matches = findPromptSearchMatches(text, '{red|blue}');
+      final active = matches[1];
+      final controller = compose(
+        text,
+        TextRange(start: active.start + 2, end: active.end - 2),
+      )..updateSearchHighlights(matches: matches, activeMatchIndex: 1);
+
+      final spans = render(controller);
+      final negative = NaiSyntaxColors.fromTheme(Theme.of(hostContext)).negativeColor;
+      expect(spans.map((span) => span.text).join(), text);
+      expect(_searchText(spans, active: false), '{red|blue}');
+      expect(_searchText(spans, active: true), '{RED|BLUE}');
+      expect(
+        spans.where((span) => span.style?.color == negative).map((s) => s.text).join(),
+        'negative({red|blue}{RED|BLUE})',
+      );
+      expect(
+        spans.where((span) => span.style?.fontWeight == FontWeight.w800).map((s) => s.text),
+        ['|', '|'],
+      );
+      expect(
+        spans
+            .where((span) => span.style?.decoration == TextDecoration.underline)
+            .map((span) => span.text)
+            .join(),
+        'ED|BLU',
+      );
+    });
+
     testWidgets('adds no underline when composing is not requested', (
       tester,
     ) async {
@@ -355,6 +408,14 @@ List<String> _highlightedTexts(List<TextSpan> spans) {
       .where((span) => span.style?.backgroundColor != null)
       .map((span) => span.text!)
       .toList();
+}
+
+String _searchText(List<TextSpan> spans, {required bool active}) {
+  final color = active ? const Color(0xFFFFD54F) : const Color(0x99FFF59D);
+  return spans
+      .where((span) => span.style?.backgroundColor == color)
+      .map((span) => span.text)
+      .join();
 }
 
 String _plainText(List<TextSpan> spans) {

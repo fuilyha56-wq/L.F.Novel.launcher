@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_approval.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_approval.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
 
 void main() {
   Widget app({

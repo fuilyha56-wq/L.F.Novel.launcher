@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/services/android_foreground_task_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/datasources/remote/nai_image_generation_api_service.dart';
 import '../../../data/models/image/image_params.dart';
@@ -192,7 +193,8 @@ class BatchGenerationState {
 /// - 取消支持
 @Riverpod(keepAlive: true)
 class BatchGenerationNotifier extends _$BatchGenerationNotifier {
-  final Set<ImageGenerationService> _activeServices = {};
+  final _activeServices =
+      <ImageGenerationService, Completer<ImageGenerationResult>>{};
   int _epoch = 0;
   int? _cancelledEpoch;
   late StreamPreviewPublication _previewPublication;
@@ -223,10 +225,26 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
   void _invalidateActiveTasks() {
     _epoch++;
     _previewPublication.clear();
-    for (final service in _activeServices.toList()) {
-      service.cancel();
-    }
+    _cancelActiveServices();
     _activeServices.clear();
+  }
+
+  void _cancelActiveServices({bool keepPostprocessing = false}) {
+    for (final entry in _activeServices.entries.toList()) {
+      final service = entry.key;
+      final keepImage = keepPostprocessing && service.isPostprocessing;
+      try {
+        if (!service.isCancelled) service.cancel();
+      } catch (error, stackTrace) {
+        AppLogger.e('Batch cancellation failed', error, stackTrace, 'BatchGeneration');
+      } finally {
+        // A transport may never close its stream after cancellation. Only NR
+        // needs to finish locally so we can retain an already received image.
+        if (!keepImage && !entry.value.isCompleted) {
+          entry.value.complete(ImageGenerationResult.cancelled());
+        }
+      }
+    }
   }
 
   /// 开始批量生成
@@ -248,7 +266,6 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
     }
 
     final epoch = _beginEpoch();
-    final createService = _serviceFactory();
 
     // 初始化状态
     final items = List<BatchGenerationItem>.generate(
@@ -273,40 +290,61 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
       'BatchGeneration',
     );
 
-    // 使用信号量控制并发
+    await _runBatch(params, epoch, count, concurrency: concurrency);
+  }
+
+  Future<void> _runBatch(
+    ImageParams params,
+    int epoch,
+    int count, {
+    int concurrency = 1,
+    List<int>? failedIndices,
+  }) async {
+    if (!_isCurrent(epoch) || _cancelledEpoch == epoch) return;
+    final retry = failedIndices != null;
+    final createService = _serviceFactory();
     final semaphore = _Semaphore(
-      ref.read(lfnSessionProvider) == null ? concurrency : 1,
+      ref.read(lfnSessionProvider) == null && concurrency > 0 ? concurrency : 1,
     );
-    final futures = <Future<void>>[];
-
-    for (int i = 0; i < count; i++) {
-      futures.add(
-        semaphore.acquire(
-          () => _generateSingle(params, i, count, epoch, createService),
-        ),
-      );
-    }
-
+    final releaseForeground = await ref
+        .read(androidForegroundTaskServiceProvider)
+        .tryAcquire(context: retry ? 'BatchGeneration.retryFailed' : 'BatchGeneration');
     try {
-      // 使用 eagerError: false 确保等待所有任务完成，即使某些任务失败
-      await Future.wait(futures, eagerError: false);
+      // Semaphore.acquire starts available work synchronously. Never construct
+      // these futures until foreground startup (or its fallback) has settled.
+      if (!_isCurrent(epoch) || _cancelledEpoch == epoch) return;
+      final indices = failedIndices ?? Iterable<int>.generate(count);
+      await Future.wait<void>(
+        indices.map(
+          (index) => semaphore.acquire(
+            () => _generateSingle(params, index, count, epoch, createService),
+          ),
+        ),
+        eagerError: false,
+      );
       if (!_isCurrent(epoch)) return;
 
       final completed = state.items.where((i) => i.isCompleted).length;
       final failed = state.items.where((i) => i.isFailed).length;
-      final cancelled = state.items.where((i) => i.isCancelled).length;
+      final cancelled = _cancelledEpoch == epoch ||
+          (!retry && state.items.any((item) => item.isCancelled));
+      final hasError = retry ? failed > 0 : failed == count;
 
       state = state.copyWith(
-        status: _cancelledEpoch == epoch || cancelled > 0
+        status: cancelled
             ? BatchGenerationStatus.cancelled
-            : failed == count
+            : hasError
             ? BatchGenerationStatus.error
             : BatchGenerationStatus.completed,
         overallProgress: 1.0,
         completedCount: completed,
         failedCount: failed,
         clearStreamPreview: true,
-        errorMessage: failed == count ? '所有生成任务失败' : null,
+        errorMessage: !hasError || cancelled
+            ? null
+            : retry
+            ? '$failed 个任务重试后仍失败'
+            : '所有生成任务失败',
       );
       _previewPublication.clear();
 
@@ -322,6 +360,8 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
           clearStreamPreview: true,
         );
       }
+    } finally {
+      await releaseForeground();
     }
   }
 
@@ -365,7 +405,9 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
       (current) => current.copyWith(startTime: startTime, progress: 0.0),
     );
 
+    if (!_isCurrent(epoch) || _cancelledEpoch == epoch) return;
     state = state.copyWith(currentIndex: index + 1);
+    if (!_isCurrent(epoch) || _cancelledEpoch == epoch) return;
 
     try {
       final result = await _executeSingle(params, index, epoch, createService);
@@ -435,9 +477,10 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
       seed: params.seed == -1 ? -1 : params.seed + index,
     );
     final service = createService();
-    _activeServices.add(service);
+    final interrupted = Completer<ImageGenerationResult>();
+    _activeServices[service] = interrupted;
     try {
-      return await service.generateSingle(
+      final generation = service.generateSingle(
         singleParams,
         onProgress: (current, total, progress, {previewImage}) {
           if (!_isCurrent(epoch)) return;
@@ -453,6 +496,7 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
         },
         onCompleting: () => _previewPublication.closeSlot(service),
       );
+      return await Future.any([generation, interrupted.future]);
     } finally {
       _previewPublication.closeSlot(service);
       _activeServices.remove(service);
@@ -502,14 +546,14 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
     // Starting another batch still invalidates the old epoch normally.
     _cancelledEpoch = _epoch;
     _previewPublication.clear();
-    for (final service in _activeServices) {
-      service.cancel();
-    }
+    _cancelActiveServices(keepPostprocessing: true);
     state = state.copyWith(
       status: BatchGenerationStatus.cancelled,
       items: [
         for (final item in state.items)
-          item.isCompleted ? item : item.copyWith(isCancelled: true),
+          item.isCompleted || item.isFailed
+              ? item
+              : item.copyWith(isCancelled: true),
       ],
       clearStreamPreview: true,
     );
@@ -547,62 +591,22 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
     if (failedIndices.isEmpty) return;
 
     final epoch = _beginEpoch();
-    final createService = _serviceFactory();
     AppLogger.d(
       'Retrying ${failedIndices.length} failed items',
       'BatchGeneration',
     );
 
-    // 重置失败项的状态
+    final items = List<BatchGenerationItem>.of(state.items);
     for (final index in failedIndices) {
-      _updateItem(
-        index,
-        (current) => BatchGenerationItem(id: current.id, index: index),
-      );
+      items[index] = BatchGenerationItem(id: items[index].id, index: index);
     }
-
     state = state.copyWith(
       status: BatchGenerationStatus.generating,
-      errorMessage: null,
+      items: items,
       failedCount: 0,
+      clearStreamPreview: true,
     );
-
-    // 重试失败的项
-    final semaphore = _Semaphore(1);
-    final futures = <Future<void>>[];
-
-    for (final index in failedIndices) {
-      futures.add(
-        semaphore.acquire(
-          () => _generateSingle(
-            params,
-            index,
-            state.items.length,
-            epoch,
-            createService,
-          ),
-        ),
-      );
-    }
-
-    await Future.wait(futures, eagerError: false);
-
-    if (_isCurrent(epoch)) {
-      final completed = state.items.where((i) => i.isCompleted).length;
-      final failed = state.items.where((i) => i.isFailed).length;
-
-      state = state.copyWith(
-        status: _cancelledEpoch == epoch
-            ? BatchGenerationStatus.cancelled
-            : failed == 0
-            ? BatchGenerationStatus.completed
-            : BatchGenerationStatus.error,
-        overallProgress: 1.0,
-        completedCount: completed,
-        failedCount: failed,
-        errorMessage: failed > 0 ? '$failed 个任务重试后仍失败' : null,
-      );
-    }
+    await _runBatch(params, epoch, items.length, failedIndices: failedIndices);
   }
 
   /// 获取成功的图像列表

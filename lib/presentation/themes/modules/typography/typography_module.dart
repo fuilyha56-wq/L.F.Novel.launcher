@@ -5,7 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:nai_launcher/presentation/themes/core/theme_modules.dart';
+import 'package:lfn_launcher/presentation/themes/core/theme_modules.dart';
 
 export 'presets/retro_typography.dart';
 export 'presets/grunge_typography.dart';

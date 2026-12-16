@@ -10,11 +10,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/derivatives/derivative_registry.dart';
 import '../../../core/derivatives/derivative_render.dart';
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/services/native_share_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
-import '../../../data/services/lfn/artifacts/lfn_artifacts.dart';
+import '../../../data/services/lfn/artifacts/lfn_clean_copy.dart';
+import '../../../data/services/lfn/lfn_session.dart';
 import '../../../data/services/watermark/watermark_assets.dart';
 import '../../../data/models/watermark/watermark_preset.dart';
 import '../../../core/watermark/watermark_render_service.dart';
@@ -96,7 +98,6 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
   bool _analysisStarted = false;
   bool _analysisFailed = false;
   bool _loading = true;
-  bool _protected = false;
   Object? _loadError;
   bool get _saving => _saveRun != null;
 
@@ -113,13 +114,6 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
 
   Future<void> _loadImages() async {
     try {
-      _protected = true;
-      _protected = await LfnArtifacts.isProtected(_sourceBytes);
-      if (!mounted) return;
-      if (_protected) {
-        setState(() => _loading = false);
-        return;
-      }
       final library = await ref
           .read(watermarkSettingsProvider.notifier)
           .openLibrary();
@@ -186,11 +180,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
       ui.Image? pending;
       try {
         final bytes = await _assets.read(id);
-        if (await LfnArtifacts.isProtected(bytes) ||
-            !mounted ||
-            generation != _decodeGeneration) {
-          continue;
-        }
+        if (!mounted || generation != _decodeGeneration) return;
         pending = await widget.decodePreview(bytes, requireStatic: true);
         if (pixels + pending.width * pending.height > 32000000) continue;
         final luminance = await WatermarkLogoLuminance.fromImage(pending);
@@ -308,7 +298,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
   }
 
   Future<void> _saveCopy() async {
-    if (_saving || _protected) return;
+    if (_saving) return;
     final preset = _preset;
     if (!preset.layers.any((l) => l.visible)) {
       _showError(context.l10n.watermark_noLayer);
@@ -336,14 +326,29 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     final render = widget.renderCopy;
     final source = _sourceBytes;
     final name = _sourceFileName;
+    final clean = !globals.preserveMetadata ||
+        LfnImageContainer.inspect(source).hasMarker;
+    final session = clean ? ref.read(lfnSessionProvider) : null;
+    void checkSession() {
+      if (!clean) return;
+      if (!mounted || run.isClosed) {
+        throw const DerivativeRenderCancelledException();
+      }
+      if (!identical(ref.read(lfnSessionProvider), session) ||
+          session?.isCurrent == false) {
+        throw const LfnException('session_changed');
+      }
+    }
+
     final lease = _assets.retain(preset.visibleLogos.map((l) => l.assetId!));
     setState(() => _saveRun = run);
     final outcome = await run.save(
       render: (cancellationToken) async {
+        final WatermarkRenderResult result;
         try {
           final snapshot = await _assets.snapshot(preset);
           cancellationToken.throwIfCancelled();
-          return await render(
+          result = await render(
             WatermarkRenderRequest(
               sourceBytes: source,
               sourceFileName: name,
@@ -351,12 +356,20 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
               preserveMetadata: globals.preserveMetadata,
               preset: preset,
               assets: snapshot,
+              stripImage: clean
+                  ? (bytes) {
+                      checkSession();
+                      return LfnCleanCopy.create(bytes, session: session);
+                    }
+                  : null,
             ),
             cancellationToken: cancellationToken,
           );
         } finally {
           await lease.close();
         }
+        checkSession();
+        return result;
       },
       sourceBytes: source,
       sourcePath: _sourcePath,
@@ -373,7 +386,11 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     setState(() => _saveRun = null);
     switch (outcome) {
       case DerivativeCopySaved(:final copy, :final outputPath):
-        await _showSaved(copy, outputPath);
+        await _showSaved(
+          copy,
+          outputPath,
+          alreadyStripped: !globals.preserveMetadata,
+        );
         if (mounted) Navigator.of(context).pop(outputPath);
       case DerivativeCopyCancelled():
         return;
@@ -387,7 +404,11 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     }
   }
 
-  Future<void> _showSaved(DerivativeRenderedCopy result, String output) async {
+  Future<void> _showSaved(
+    DerivativeRenderedCopy result,
+    String output, {
+    required bool alreadyStripped,
+  }) async {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -405,7 +426,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
             label: Text(context.l10n.watermark_open),
           ),
           TextButton.icon(
-            onPressed: () => _share(result),
+            onPressed: () => _share(result, alreadyStripped: alreadyStripped),
             icon: const Icon(Icons.share_outlined),
             label: Text(context.l10n.watermark_share),
           ),
@@ -418,20 +439,36 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     );
   }
 
-  Future<void> _share(DerivativeRenderedCopy result) async {
-    final stripMetadata = ref
-        .read(shareImageSettingsProvider)
-        .effectiveStripMetadataForCopyAndDrag;
-    final prepared = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
-      result.bytes,
-      fileName: result.fileName,
-      stripMetadata: stripMetadata,
-    );
-    await NativeShareService.shareImage(
-      bytes: prepared.bytes,
-      fileName: prepared.fileName,
-      mimeType: prepared.mimeType,
-    );
+  Future<void> _share(
+    DerivativeRenderedCopy result, {
+    required bool alreadyStripped,
+  }) async {
+    final stripMetadata =
+        !alreadyStripped &&
+        ref.read(shareImageSettingsProvider).effectiveStripMetadataForCopyAndDrag;
+    final session = stripMetadata ? ref.read(lfnSessionProvider) : null;
+    try {
+      final prepared =
+          await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+            result.bytes,
+            fileName: result.fileName,
+            stripMetadata: stripMetadata,
+            stripImage: (bytes) => LfnCleanCopy.create(bytes, session: session),
+          );
+      if (!mounted) return;
+      if (stripMetadata &&
+          (!identical(ref.read(lfnSessionProvider), session) ||
+              session?.isCurrent == false)) {
+        throw const LfnException('session_changed');
+      }
+      await NativeShareService.shareImage(
+        bytes: prepared.bytes,
+        fileName: prepared.fileName,
+        mimeType: prepared.mimeType,
+      );
+    } on Object {
+      if (mounted) _showError(context.l10n.watermark_failedGeneric);
+    }
   }
 
   void _openMetadataSettings() {
@@ -538,9 +575,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  _protected
-                      ? context.l10n.lfnPresetsProtected
-                      : context.l10n.watermark_sourceLoadFailed,
+                  context.l10n.watermark_sourceLoadFailed,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
@@ -668,11 +703,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
 
   Widget _buildActions() {
     final ready =
-        _sourceImage != null &&
-        !_loading &&
-        _loadError == null &&
-        !_protected &&
-        !_saving;
+        _sourceImage != null && !_loading && _loadError == null && !_saving;
     final l10n = context.l10n;
     return Material(
       color: sectionSurfaceColor(Theme.of(context).colorScheme),

@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/providers/generation/image_generation_selectors.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/image_generation_selectors.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
 
 class _TestImageGenerationNotifier extends ImageGenerationNotifier {
   _TestImageGenerationNotifier(this.initialState);

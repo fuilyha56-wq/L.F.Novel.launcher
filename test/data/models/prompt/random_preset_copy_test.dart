@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/algorithm_config.dart';
-import 'package:nai_launcher/data/models/prompt/conditional_branch.dart';
-import 'package:nai_launcher/data/models/prompt/dependency_config.dart';
-import 'package:nai_launcher/data/models/prompt/diy_category_references.dart';
-import 'package:nai_launcher/data/models/prompt/post_process_rule.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/data/models/prompt/random_tag_group.dart';
-import 'package:nai_launcher/data/models/prompt/visibility_rule.dart';
+import 'package:lfn_launcher/data/models/prompt/algorithm_config.dart';
+import 'package:lfn_launcher/data/models/prompt/conditional_branch.dart';
+import 'package:lfn_launcher/data/models/prompt/dependency_config.dart';
+import 'package:lfn_launcher/data/models/prompt/diy_category_references.dart';
+import 'package:lfn_launcher/data/models/prompt/post_process_rule.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/data/models/prompt/random_tag_group.dart';
+import 'package:lfn_launcher/data/models/prompt/visibility_rule.dart';
 
 // 分支条件的取值写成场景名，按取值找到条件在副本里的变量键
 ConditionalBranchConfig _branch(

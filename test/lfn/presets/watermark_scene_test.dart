@@ -3,16 +3,18 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/watermark/watermark_auto_placement.dart';
-import 'package:nai_launcher/core/watermark/watermark_logo_service.dart';
-import 'package:nai_launcher/core/watermark/watermark_render_service.dart';
-import 'package:nai_launcher/core/watermark/watermark_scene.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_library.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_preset.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
-import 'package:nai_launcher/data/services/watermark/watermark_assets.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_draft.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/lfn/lfn_original_store.dart';
+import 'package:lfn_launcher/core/watermark/watermark_auto_placement.dart';
+import 'package:lfn_launcher/core/watermark/watermark_logo_service.dart';
+import 'package:lfn_launcher/core/watermark/watermark_render_service.dart';
+import 'package:lfn_launcher/core/watermark/watermark_scene.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_library.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_preset.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/data/services/watermark/watermark_assets.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_draft.dart';
 
 import '../../helpers/watermark_analysis_fixture.dart';
 
@@ -242,55 +244,123 @@ void main() {
   );
 
   test(
-    'protected and unresolved input is stopped before rendering or logo import',
+    'local edits retain the source carrier without signing the new pixels',
     () async {
-      final png = img.encodePng(img.Image(width: 12, height: 8));
+      final png = img.encodePng(img.Image(width: 240, height: 160));
       final marked = UnifiedMetadataParser.embedTextChunkOnly(
-        png,
+        UnifiedMetadataParser.embedTextChunkOnly(png, 'Author', 'local'),
         'LFN-Watermark',
         'fixture',
       );
-      for (final source in [
-        marked,
-        Uint8List.fromList([1, 2, 3]),
-      ]) {
-        final before = Uint8List.fromList(source);
-        for (final keep in [true, false]) {
-          await expectLater(
-            WatermarkRenderService.render(
-              WatermarkRenderRequest(
-                sourceBytes: source,
-                settings: base,
-                preserveMetadata: keep,
-              ),
-            ),
-            throwsA(
-              isA<WatermarkRenderException>().having(
-                (e) => e.message,
-                'reason',
-                contains('Protected'),
-              ),
-            ),
-          );
-        }
-        await expectLater(
-          const WatermarkLogoService().validate(source),
-          throwsA(isA<WatermarkLogoException>()),
-        );
-        expect(source, orderedEquals(before));
-      }
+      final before = Uint8List.fromList(marked);
       await expectLater(
-        WatermarkRenderService.render(
-          WatermarkRenderRequest(
-            sourceBytes: png,
-            settings: const WatermarkSettings(
-              textStyle: WatermarkTextStyle(enabled: false),
-            ),
-            preserveMetadata: false,
-          ),
-        ),
-        throwsA(isA<WatermarkRenderException>()),
+        const WatermarkLogoService().validate(marked, expectedExtension: 'png'),
+        completes,
       );
+      for (final keep in [true, false]) {
+        final result = await WatermarkRenderService.render(
+          WatermarkRenderRequest(
+            sourceBytes: marked,
+            settings: base,
+            preserveMetadata: keep,
+          ),
+        );
+        final image = img.decodePng(result.bytes)!;
+        expect((image.width, image.height), (240, 160));
+        expect(image.any((pixel) => pixel.r > 0), isTrue);
+        expect(result.metadataPreserved, keep);
+        final text = UnifiedMetadataParser.extractPngTextData(result.bytes);
+        expect(text['Author'], keep ? 'local' : null);
+        expect(text['LFN-Watermark'], 'fixture');
+        expect(LfnImageContainer.inspect(result.bytes), LfnImageContainer.carrier);
+        await expectLater(
+          LfnOriginalLease.require(result.bytes),
+          throwsA(isA<LfnProtectedImageException>()),
+        );
+        expect(marked, orderedEquals(before));
+      }
     },
   );
+
+  test('a marked logo does not give an ordinary image a carrier', () async {
+    final logo = UnifiedMetadataParser.embedTextChunkOnly(
+      img.encodePng(
+        img.fill(
+          img.Image(width: 8, height: 8),
+          color: img.ColorRgb8(253, 24, 54),
+        ),
+      ),
+      'LFN-Watermark',
+      'logo-only',
+    );
+    final result = await WatermarkRenderService.render(
+      WatermarkRenderRequest(
+        sourceBytes: img.encodePng(img.Image(width: 240, height: 160)),
+        settings: const WatermarkSettings(
+          textStyle: WatermarkTextStyle(enabled: false),
+          logoStyle: WatermarkLogoStyle(enabled: true, opacity: 1),
+        ),
+        logoBytes: logo,
+        preserveMetadata: true,
+      ),
+    );
+    expect(img.decodePng(result.bytes)!.getPixel(16, 144).r, greaterThan(200));
+    expect(LfnImageContainer.inspect(result.bytes), LfnImageContainer.ordinary);
+  });
+
+  test(
+    'non-image bytes still fail decoding and logo format validation',
+    () async {
+      final source = Uint8List.fromList([1, 2, 3]);
+      final before = Uint8List.fromList(source);
+      for (final keep in [true, false]) {
+        await expectLater(
+          WatermarkRenderService.render(
+            WatermarkRenderRequest(
+              sourceBytes: source,
+              settings: base,
+              preserveMetadata: keep,
+            ),
+          ),
+          throwsA(
+            isA<WatermarkRenderException>()
+                .having((e) => e.message, 'reason', contains('could not be decoded'))
+                .having((e) => e.cause, 'decoder error', isNotNull),
+          ),
+        );
+      }
+      await expectLater(
+        const WatermarkLogoService().validate(source),
+        throwsA(
+          isA<WatermarkLogoException>().having(
+            (e) => e.message,
+            'reason',
+            contains('supported image format'),
+          ),
+        ),
+      );
+      expect(source, orderedEquals(before));
+    },
+  );
+
+  test('rendering still requires a visible layer', () async {
+    await expectLater(
+      WatermarkRenderService.render(
+        WatermarkRenderRequest(
+          sourceBytes: img.encodePng(img.Image(width: 12, height: 8)),
+          settings: const WatermarkSettings(
+            textStyle: WatermarkTextStyle(enabled: false),
+          ),
+          preserveMetadata: false,
+        ),
+      ),
+      throwsA(
+        isA<WatermarkRenderException>().having(
+          (e) => e.message,
+          'reason',
+          contains('Enable at least one watermark layer'),
+        ),
+      ),
+    );
+  });
 }

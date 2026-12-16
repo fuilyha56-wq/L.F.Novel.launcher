@@ -7,13 +7,13 @@
 #
 # 用法：scripts/dev_run_macos_signed.sh [debug|release]   （默认 debug）
 # 依赖：先用 scripts/create_macos_dev_cert.sh 创建证书。
-#       证书名默认 "NAI Launcher Local Dev"，可用环境变量 SIGN_IDENTITY 覆盖。
+#       证书名默认 "LFN Launcher Local Dev"，可用环境变量 SIGN_IDENTITY 覆盖。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LANG="${LANG:-en_US.UTF-8}"
 
 MODE="${1:-debug}"
-IDENTITY="${SIGN_IDENTITY:-NAI Launcher Local Dev}"
+IDENTITY="${SIGN_IDENTITY:-LFN Launcher Local Dev}"
 
 if ! security find-identity -p codesigning | grep -q "$IDENTITY"; then
   echo "[ERROR] 找不到代码签名证书 '$IDENTITY'。"
@@ -28,10 +28,10 @@ else
 fi
 
 echo "[1/3] flutter build macos --$MODE ..."
-pkill -f "Aaalice NAI Launcher.app/Contents/MacOS" 2>/dev/null || true
+pkill -f "Love for NAI.app/Contents/MacOS" 2>/dev/null || true
 flutter build macos --"$MODE"
 
-APP="build/macos/Build/Products/$SUBDIR/Aaalice NAI Launcher.app"
+APP="build/macos/Build/Products/$SUBDIR/Love for NAI.app"
 echo "[2/3] 用 '$IDENTITY' 重签 ..."
 codesign --force --deep --sign "$IDENTITY" --entitlements "$ENT" "$APP"
 

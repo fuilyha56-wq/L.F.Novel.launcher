@@ -1,4 +1,4 @@
-import 'package:nai_launcher/data/models/interaction/user_question.dart';
+import 'package:lfn_launcher/data/models/interaction/user_question.dart';
 
 Map<String, dynamic> questionJson(String id) => {
   'id': id,

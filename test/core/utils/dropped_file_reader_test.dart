@@ -3,8 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/share_temp_directories.dart';
-import 'package:nai_launcher/presentation/utils/dropped_file_reader.dart';
+import 'package:lfn_launcher/core/utils/share_temp_directories.dart';
+import 'package:lfn_launcher/presentation/utils/dropped_file_reader.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:super_clipboard/super_clipboard.dart';

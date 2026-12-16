@@ -7,6 +7,7 @@ import '../../../core/cache/online_gallery_detail_coordinator.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/online_gallery/danbooru_post.dart';
 import 'online_gallery_grid.dart';
+import 'online_gallery_masonry_layout.dart';
 import 'online_gallery_viewport_tracker.dart';
 import '../../agent_chat/services/online_gallery_resource_identity.dart';
 import '../../agent_chat/widgets/agent_resource_drop_region.dart';
@@ -25,6 +26,7 @@ class GalleryGridItem extends StatefulWidget {
     required this.post,
     required this.index,
     required this.itemWidth,
+    this.layoutAspectRatio,
     required this.columnCount,
     required this.scrolling,
     this.initiallyLoadMedia = false,
@@ -44,6 +46,7 @@ class GalleryGridItem extends StatefulWidget {
   final GalleryItem post;
   final int index;
   final double itemWidth;
+  final double? layoutAspectRatio;
   final int columnCount;
   final ValueListenable<bool> scrolling;
   final bool initiallyLoadMedia;
@@ -143,17 +146,16 @@ class _GalleryGridItemState extends State<GalleryGridItem> {
     required bool mediaRequestActive,
     GalleryDetail? detail,
   }) {
-    if (item.sourceId == GallerySourceId.lfn) {
-      return widget.buildCard(
-        context,
-        item,
-        widget.itemWidth,
-        layoutAspectRatio: layoutAspectRatio,
-        loadMedia: loadMedia,
-        mediaRequestActive: mediaRequestActive,
-        detail: detail,
-      );
-    }
+    final card = widget.buildCard(
+      context,
+      item,
+      widget.itemWidth,
+      layoutAspectRatio: layoutAspectRatio,
+      loadMedia: loadMedia,
+      mediaRequestActive: mediaRequestActive,
+      detail: detail,
+    );
+    if (item.sourceId == GallerySourceId.lfn) return card;
     return AgentResourceDragSource(
       selectionId: item.stableKey,
       referenceForSelection: (id) {
@@ -174,24 +176,19 @@ class _GalleryGridItemState extends State<GalleryGridItem> {
             'author': item.author!.trim(),
         },
       ),
-      child: widget.buildCard(
-        context,
-        item,
-        widget.itemWidth,
-        layoutAspectRatio: layoutAspectRatio,
-        loadMedia: loadMedia,
-        mediaRequestActive: mediaRequestActive,
-        detail: detail,
-      ),
+      child: card,
     );
   }
 
+  double _itemHeight(double ratio) =>
+      OnlineGalleryMasonryLayoutSnapshot.mainAxisExtentFor(
+        itemWidth: widget.itemWidth,
+        aspectRatio: ratio,
+      );
+
   Widget _buildDeferredCard(double layoutAspectRatio) {
     return SizedBox(
-      height: (widget.itemWidth / layoutAspectRatio).clamp(
-        80.0,
-        widget.itemWidth * 2.5,
-      ),
+      height: _itemHeight(layoutAspectRatio),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: const OnlineGalleryImagePlaceholder(loading: true),
@@ -203,9 +200,10 @@ class _GalleryGridItemState extends State<GalleryGridItem> {
   Widget build(BuildContext context) {
     widget.onTileBuild?.call();
     final post = widget.post;
-    final layoutAspectRatio = post.width > 0 && post.height > 0
-        ? post.width / post.height
-        : 1.0;
+    final layoutAspectRatio = OnlineGalleryMasonryLayoutSnapshot.aspectRatioFor(
+      post,
+      layoutAspectRatio: widget.layoutAspectRatio,
+    );
     return KeyedSubtree(
       key: widget.anchorKey,
       child: OnlineGalleryVisibilityDrivenItem(
@@ -248,10 +246,7 @@ class _GalleryGridItemState extends State<GalleryGridItem> {
                   return _buildDeferredCard(layoutAspectRatio);
                 }
                 return SizedBox(
-                  height: (widget.itemWidth / layoutAspectRatio).clamp(
-                    80.0,
-                    widget.itemWidth * 2.5,
-                  ),
+                  height: _itemHeight(layoutAspectRatio),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: ImageViewportSurface.background,

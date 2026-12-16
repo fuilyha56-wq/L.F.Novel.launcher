@@ -2,17 +2,17 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/datasources/remote/danbooru_api_service.dart';
-import 'package:nai_launcher/data/models/danbooru/danbooru_user.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
-import 'package:nai_launcher/data/services/danbooru_auth_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/danbooru_login_dialog.dart';
-import 'package:nai_launcher/presentation/widgets/online_gallery/blacklist_settings_panel.dart';
-import 'package:nai_launcher/presentation/widgets/online_gallery/gallery_tag_rules_editor.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/danbooru_api_service.dart';
+import 'package:lfn_launcher/data/models/danbooru/danbooru_user.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/data/services/danbooru_auth_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/danbooru_login_dialog.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/blacklist_settings_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/gallery_tag_rules_editor.dart';
 
 void main() {
   Future<_FakeDanbooruApiService> pumpPanel(

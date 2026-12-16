@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../../core/enums/precise_ref_type.dart';
 import '../../../../core/extensions/precise_ref_type_extensions.dart';

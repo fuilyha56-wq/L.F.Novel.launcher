@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/autocomplete/autocomplete_cache_database.dart';
-import 'package:nai_launcher/core/autocomplete/llm_translation_resolver.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_port.dart';
+import 'package:lfn_launcher/core/autocomplete/autocomplete_cache_database.dart';
+import 'package:lfn_launcher/core/autocomplete/llm_translation_resolver.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_port.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

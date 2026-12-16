@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_form_input.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_form_input.dart';
 
 import '../../../../../data/models/prompt/visibility_rule.dart';
 import '../diy_badges.dart';

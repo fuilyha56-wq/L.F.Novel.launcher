@@ -8,7 +8,7 @@ import '../mcp_discovery_file.dart';
 import 'mcp_client_config_printer.dart';
 import 'mcp_stdio_proxy.dart';
 
-/// Process exit codes shared by every `nai_launcher_mcp` command.
+/// Process exit codes shared by every `lfn_launcher_mcp` command.
 abstract final class McpCliExitCode {
   static const int success = 0;
   static const int launcherUnavailable =
@@ -89,7 +89,7 @@ void _addSharedOptions(ArgParser parser) {
     );
 }
 
-/// Base class for every `nai_launcher_mcp` command: shares the endpoint,
+/// Base class for every `lfn_launcher_mcp` command: shares the endpoint,
 /// token and discovery-file options plus their resolution order.
 abstract class McpCliCommand extends Command<int> {
   McpCliCommand(this.context) {
@@ -133,7 +133,7 @@ abstract class McpCliCommand extends Command<int> {
       return document;
     }
     context.diagnostics.writeln(
-      'NAI Launcher is not running or its MCP server is disabled '
+      'LFN Launcher is not running or its MCP server is disabled '
       '(looked for ${discoveryFile.path})',
     );
     throw const McpCliExit(McpCliExitCode.launcherUnavailable);
@@ -272,7 +272,7 @@ class _PrintConfigCommand extends McpCliCommand {
       'Print the configuration snippet for an MCP client.';
 
   @override
-  String get invocation => 'nai_launcher_mcp print-config <${_clientNames()}>';
+  String get invocation => 'lfn_launcher_mcp print-config <${_clientNames()}>';
 
   @override
   Future<int> run() async {
@@ -303,7 +303,7 @@ class _PrintConfigCommand extends McpCliCommand {
       McpClientKind.values.map((kind) => kind.cliName).join('|');
 }
 
-/// Runs the `nai_launcher_mcp` command line and returns its process exit code.
+/// Runs the `lfn_launcher_mcp` command line and returns its process exit code.
 Future<int> runNaiLauncherMcpCli(
   List<String> args, {
   required Stream<List<int>> input,
@@ -325,8 +325,8 @@ Future<int> runNaiLauncherMcpCli(
   );
   final runner =
       CommandRunner<int>(
-          'nai_launcher_mcp',
-          'Bridges MCP clients to a running NAI Launcher.',
+          'lfn_launcher_mcp',
+          'Bridges MCP clients to a running LFN Launcher.',
         )
         ..addCommand(_ProxyCommand(context))
         ..addCommand(_StatusCommand(context))

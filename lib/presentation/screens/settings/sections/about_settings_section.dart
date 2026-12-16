@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_version.dart';
@@ -10,6 +10,7 @@ import '../../../../core/services/update_check_service.dart';
 import '../../../../core/storage/local_storage_service.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../providers/update_provider.dart';
+import '../../../widgets/common/lfn_mark.dart';
 import '../../../widgets/common/update_check_dialog.dart';
 import '../widgets/settings_card.dart';
 import '../widgets/settings_page_layout.dart';
@@ -43,7 +44,7 @@ class _AboutSettingsSectionState extends ConsumerState<AboutSettingsSection> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ListTile(
-                leading: const Icon(Icons.info_outline),
+                leading: const LfnMark(size: 28),
                 title: Text(context.l10n.app_title),
                 subtitle: Text(
                   context.l10n.settings_version(AppVersion.versionName),

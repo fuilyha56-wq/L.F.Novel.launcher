@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/comfyui/comfyui.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/bulk_operation_provider.dart';
-import 'package:nai_launcher/presentation/providers/category_operation_error.dart';
-import 'package:nai_launcher/presentation/providers/comfyui/comfyui_provider.dart';
-import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:lfn_launcher/core/comfyui/comfyui.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/bulk_operation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/category_operation_error.dart';
+import 'package:lfn_launcher/presentation/providers/comfyui/comfyui_provider.dart';
+import 'package:lfn_launcher/presentation/providers/local_gallery_provider.dart';
 
 void main() {
   group('ARB parity', () {

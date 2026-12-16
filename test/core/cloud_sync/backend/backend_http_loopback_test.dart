@@ -4,10 +4,10 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/backend_http.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/backend_http_metrics.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/operation.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/backend_http.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/backend_http_metrics.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/operation.dart';
 
 import '../../../helpers/unreachable_loopback.dart';
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/sd_to_nai_converter.dart';
+import 'package:lfn_launcher/core/utils/sd_to_nai_converter.dart';
 
 void main() {
   group('SdToNaiConverter', () {

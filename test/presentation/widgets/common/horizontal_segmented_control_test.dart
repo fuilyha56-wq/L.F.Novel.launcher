@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/horizontal_segmented_control.dart';
+import 'package:lfn_launcher/presentation/widgets/common/horizontal_segmented_control.dart';
 
 void main() {
   for (final width in [320.0, 600.0, 840.0, 1180.0, 1600.0]) {

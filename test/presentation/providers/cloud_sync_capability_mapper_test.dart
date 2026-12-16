@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/presentation/providers/cloud_sync/cloud_sync_capability_mapper.dart';
-import 'package:nai_launcher/presentation/providers/cloud_sync/cloud_sync_ui_provider.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/presentation/providers/cloud_sync/cloud_sync_capability_mapper.dart';
+import 'package:lfn_launcher/presentation/providers/cloud_sync/cloud_sync_ui_provider.dart';
 
 void main() {
   test('maps every backend capability without imposing a backup-size cap', () {

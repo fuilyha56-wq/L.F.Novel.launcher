@@ -171,7 +171,7 @@ class SkillArchiveService {
       await recoverInterruptedInstalls(targetDirectory);
     }
     final temporary = await Directory.systemTemp.createTemp(
-      'aaalice-skill-preview-',
+      'lfn-skill-preview-',
     );
     try {
       final grouped = await _extract(bytes, temporary);

@@ -20,7 +20,8 @@ import '../settings/settings_section.dart';
 import 'dlss_environment_card.dart';
 
 Future<void> showDlssEnhancement(BuildContext context, Uint8List bytes) async {
-  if (LfnImageContainer.inspect(bytes).hasMarker) {
+  // The local PNG encoder carries a single LFN payload into the derivative.
+  if (LfnImageContainer.inspect(bytes) == LfnImageContainer.suspect) {
     AppToast.warning(context, context.l10n.lfnArtifactsProtected);
     return;
   }

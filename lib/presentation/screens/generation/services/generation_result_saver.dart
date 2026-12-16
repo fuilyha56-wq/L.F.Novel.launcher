@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 
 import '../../../../core/lfn/lfn_image_container.dart';
-import '../../../../core/lfn/lfn_original_store.dart';
 import '../../../../core/save_naming/image_save_naming.dart';
 import '../../../../core/save_naming/save_name_context.dart';
 import '../../../../core/services/system_gallery_publisher.dart';
@@ -214,16 +213,10 @@ class GenerationResultSaver {
     required int index,
   }) async {
     final existing = await _reusablePath(rootPath, request.savedPath);
-    if (existing != null) {
-      final protected = LfnImageContainer.inspect(request.bytes).hasMarker;
-      if (!protected ||
-          await (await LfnOriginalLease.require(
-            request.bytes,
-          )).matchesExistingFile(File(existing))) {
-        return GenerationResultAlreadySaved(rootPath: rootPath, path: existing);
-      }
-      // The old path now contains another file. Save a fresh original under
-      // its own UUID, leaving the external replacement completely untouched.
+    if (existing != null &&
+        (!LfnImageContainer.inspect(request.bytes).hasMarker ||
+            await _matchesOriginal(File(existing), request.bytes))) {
+      return GenerationResultAlreadySaved(rootPath: rootPath, path: existing);
     }
 
     final saved = await ImageSaveUtils.saveResultImage(
@@ -241,15 +234,39 @@ class GenerationResultSaver {
       fixedTagUsageSnapshot: request.fixedTagUsageSnapshot,
     );
     recordSavedPath(request.imageId, saved.path);
-    final systemGalleryOutcome = await systemGallery.publishPng(
-      bytes: saved.bytes,
-      fileName: p.basename(saved.path),
-    );
+    final fileName = p.basename(saved.path);
+    final systemGalleryOutcome = p.extension(fileName) == '.png'
+        ? await systemGallery.publishPng(bytes: saved.bytes, fileName: fileName)
+        : await systemGallery.publishFile(
+            sourcePath: saved.path,
+            fileName: fileName,
+          );
     return GenerationResultNewlySaved(
       rootPath: rootPath,
       saved: saved,
       systemGalleryOutcome: systemGalleryOutcome,
     );
+  }
+
+  // 已记录的路径可能被替换。只复用字节一致的普通文件，否则另存，保留旧文件。
+  static Future<bool> _matchesOriginal(File file, Uint8List bytes) async {
+    try {
+      if (await FileSystemEntity.type(file.path, followLinks: false) !=
+              FileSystemEntityType.file ||
+          await file.length() != bytes.length) {
+        return false;
+      }
+      var offset = 0;
+      await for (final chunk in file.openRead()) {
+        if (offset + chunk.length > bytes.length) return false;
+        for (final byte in chunk) {
+          if (byte != bytes[offset++]) return false;
+        }
+      }
+      return offset == bytes.length;
+    } on FileSystemException {
+      return false;
+    }
   }
 
   // 换过图库根目录后，旧文件不在当前图库里，要重新落一份。

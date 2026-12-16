@@ -15,6 +15,7 @@ import '../providers/theme_provider.dart';
 import '../providers/update_provider.dart';
 import '../services/mobile_image_metadata_importer.dart';
 import '../widgets/common/app_toast.dart';
+import '../widgets/common/lfn_mark.dart';
 import '../widgets/navigation/main_nav_rail.dart';
 import '../widgets/settings/account_profile_sheet.dart';
 import 'app_branch.dart';
@@ -244,13 +245,13 @@ Future<void> showMobileMorePanel({
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _MobileCommunityButton(
-                        key: const ValueKey('mobile-more-discord'),
-                        icon: const Icon(Icons.discord, size: 20),
-                        label: panelContext.l10n.nav_joinDiscord,
-                        backgroundColor: const Color(0xFF5865F2),
+                        key: const ValueKey('mobile-more-website'),
+                        icon: const LfnMark(size: 20),
+                        label: panelContext.l10n.nav_lfnWebsite,
+                        backgroundColor: const Color(0xFF171719),
                         onPressed: () => _openCommunityLink(
                           panelContext,
-                          CommunityLinks.discord,
+                          CommunityLinks.website,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -270,13 +271,13 @@ Future<void> showMobileMorePanel({
                     children: [
                       Expanded(
                         child: _MobileCommunityButton(
-                          key: const ValueKey('mobile-more-discord'),
-                          icon: const Icon(Icons.discord, size: 20),
-                          label: panelContext.l10n.nav_joinDiscord,
-                          backgroundColor: const Color(0xFF5865F2),
+                          key: const ValueKey('mobile-more-website'),
+                          icon: const LfnMark(size: 20),
+                          label: panelContext.l10n.nav_lfnWebsite,
+                          backgroundColor: const Color(0xFF171719),
                           onPressed: () => _openCommunityLink(
                             panelContext,
-                            CommunityLinks.discord,
+                            CommunityLinks.website,
                           ),
                         ),
                       ),

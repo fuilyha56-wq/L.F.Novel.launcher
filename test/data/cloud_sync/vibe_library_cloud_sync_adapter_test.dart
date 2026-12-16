@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/cloud_sync/cloud_sync.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_category.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/data/services/vibe_library_hive_repository.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/data/cloud_sync/cloud_sync.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_category.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/data/services/vibe_library_hive_repository.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
 
 void main() {
   test(

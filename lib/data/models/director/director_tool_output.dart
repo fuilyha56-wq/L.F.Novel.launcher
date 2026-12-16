@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 /// 背景移除一次返回的三种结果，按响应里的图片顺序依次对应。
 enum DirectorResultVariant { masked, generated, blend }

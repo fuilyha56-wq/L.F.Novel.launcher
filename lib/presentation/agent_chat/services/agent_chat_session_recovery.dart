@@ -1,6 +1,6 @@
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/harness/session/session.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_types.dart'
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_types.dart'
     as session_types;
 
 class AgentChatRecoveredQueueMessage {

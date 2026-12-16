@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/data/services/lfn/creator/lfn_creator_service.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/lfn/creator/lfn_creator_service.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
 
 // Families include the captured service (and therefore session epoch). Riverpod
 // must not deliver a previous account's AsyncData during dependency reloads.

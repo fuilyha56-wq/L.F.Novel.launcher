@@ -1,4 +1,4 @@
-import 'package:nai_launcher/presentation/widgets/common/pro_context_menu.dart';
+import 'package:lfn_launcher/presentation/widgets/common/pro_context_menu.dart';
 // 回归：精准参考库右键菜单必须在抬起后打开且不扰动指针设备检测器；
 // 设备类型翻转重建卡片时，缩略图内存缓存保证首帧不闪占位符。
 import 'dart:typed_data';
@@ -7,12 +7,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/precise_ref/precise_ref_library_entry.dart';
-import 'package:nai_launcher/data/services/precise_ref_library_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/precise_ref_library_provider.dart';
-import 'package:nai_launcher/presentation/screens/precise_ref_library/precise_ref_library_screen.dart';
-import 'package:nai_launcher/presentation/screens/precise_ref_library/widgets/precise_ref_card.dart';
+import 'package:lfn_launcher/data/models/precise_ref/precise_ref_library_entry.dart';
+import 'package:lfn_launcher/data/services/precise_ref_library_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/precise_ref_library_provider.dart';
+import 'package:lfn_launcher/presentation/screens/precise_ref_library/precise_ref_library_screen.dart';
+import 'package:lfn_launcher/presentation/screens/precise_ref_library/widgets/precise_ref_card.dart';
 import 'package:super_native_extensions/raw_drag_drop.dart' as raw;
 
 const List<int> _kTransparentPng = <int>[

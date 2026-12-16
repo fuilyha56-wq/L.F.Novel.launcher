@@ -1,11 +1,11 @@
-# Love for nai 启动器
+# Love for NAI 启动器
 
 <p align="center">
   简体中文 · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.en-US.md">English</a>
 </p>
 
 <p align="center">
-  <img src="assets/icons/Icon.png" alt="Love for nai 启动器图标" width="112">
+  <img src="assets/icons/Icon.png" alt="Love for NAI 启动器图标" width="112">
 </p>
 
 <p align="center">
@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="https://nai.lycoris-radiata.fans">LFN 官网</a> ·
   <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases"><img src="https://img.shields.io/badge/LFN-Releases-5865F2" alt="LFN 版本与下载"></a>
   <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher"><img src="https://img.shields.io/badge/GitHub-LFN-373a40?logo=github" alt="LFN · GitHub"></a>
   <img src="https://img.shields.io/badge/license-MIT-5b8c5a" alt="MIT License">
@@ -24,7 +25,7 @@
   <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/issues">反馈问题</a>
 </p>
 
-这是 **Love for nai 启动器**，基于 Aaalice233 与社区贡献者开发的 [NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher)。原项目的 **16 套主题** 均保留，可在「设置 → 外观」分别选择浅色和深色主题。跳过登录也能整理本地图库和词库。
+这是 **Love for NAI 启动器**，基于 Aaalice233 与社区贡献者开发的 [NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher)。原项目的 **16 套主题** 均保留，可在「设置 → 外观」分别选择浅色和深色主题。跳过登录也能整理本地图库和词库。
 
 > “官方”仅指 LFN。启动器同时是 NovelAI 第三方客户端，并非 NovelAI 官方产品。请遵守所用服务的条款、内容规则与当地法律。
 
@@ -93,6 +94,7 @@
 - 重绘编辑器提供画笔、蒙版、Focused Inpaint 区域和画布扩展；也可以先让智能代理准备蒙版或扩图草稿，再由你检查后提交。
 - 支持从 NovelAI 图片元数据读取模型、尺寸、采样器、Steps、CFG、Seed、角色词等内容，并选择性恢复；下次导入会沿用上次勾选的项目。导入角色时可以覆盖现有角色，也可以按原图顺序增添到末尾。
 - Android 可从 Discord 等应用将单张图片或图片直链分享到 LFN 启动器，读取图片后选择提取元数据、图生图或参考图等用途；图片直链需可访问，恢复参数需原图保留元数据。
+- 在生成预览或画廊的图片菜单里，选择「分享到 Discord」或紧邻的「分享到 X（推特）」。默认分享会移除图片的生成参数。Android 会打开目标应用，未安装时显示系统分享面板。桌面端会复制图片并打开网页，请粘贴并确认发送。
 
 ### 🗂️ 本地图库与作品整理
 
@@ -210,7 +212,7 @@
 
 请在 `release_manifest.json` 中按文件名核对所选安装包的大小和 SHA-256。请勿使用 [原版 NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases) 的安装包或校验值更新 LFN。
 
-已有设置和作品继续使用 `NAI_Launcher` 数据目录，无需手动改名。
+新版本的 Android 包名为 `com.lfn.launcher`。旧包和新包可以同时安装。请先用旧版导出设置并备份作品，再安装新版、重新登录并检查数据。确认备份可用后再卸载旧版。桌面端也更换了应用标识，旧的自定义目录可以在设置中重新选择。
 
 ### 2. 选择登录方式
 
@@ -249,9 +251,6 @@
 ## 🆘 支持与反馈
 
 - 在 [LFN 问题反馈](https://github.com/fuilyha56-wq/L.F.Novel.launcher/issues) 提供版本、平台和复现步骤。可从「设置 → 关于 → 导出诊断日志」获取日志，公开前请移除个人信息、令牌和私密图片。
-- [上游 Issue](https://github.com/Aaalice233/Aaalice_NAI_Launcher/issues)：报告在原版中也能复现的问题。
-- [上游 Discord](https://discord.gg/R48n6GwXzD)：交流原版使用经验、获取社区帮助。
-- [上游 Releases](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases)：下载原版、校验文件并阅读更新内容。
 
 ## 🙏 致谢
 

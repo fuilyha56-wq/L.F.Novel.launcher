@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/data/services/lfn/creator/lfn_creator_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/data/services/lfn/creator/lfn_creator_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 import '../settings/widgets/settings_card.dart';
 import '../statistics/widgets/cards/metric_card.dart';

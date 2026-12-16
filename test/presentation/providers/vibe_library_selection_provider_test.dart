@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/providers/vibe_library_selection_provider.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_selection_provider.dart';
 
 void main() {
   test('取消当前页全选会保留其他页的选择', () {

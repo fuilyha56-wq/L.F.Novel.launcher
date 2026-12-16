@@ -5,13 +5,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/core/cache/gallery_aspect_ratio_cache.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_content_view.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/grouped_gallery_card.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/local_image_card_3d.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/core/cache/gallery_aspect_ratio_cache.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_content_view.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/grouped_gallery_card.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/local_image_card_3d.dart';
 
 void main() {
   testWidgets('grouped scrolling keeps mounted cards without a view rebuild', (

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/autocomplete/cooccurrence_data_pack_service.dart';
-import 'package:nai_launcher/core/database/datasources/cooccurrence_data_source.dart';
-import 'package:nai_launcher/core/database/services/cooccurrence_service.dart';
+import 'package:lfn_launcher/core/autocomplete/cooccurrence_data_pack_service.dart';
+import 'package:lfn_launcher/core/database/datasources/cooccurrence_data_source.dart';
+import 'package:lfn_launcher/core/database/services/cooccurrence_service.dart';
 
 import '../../../helpers/log_capture.dart';
 

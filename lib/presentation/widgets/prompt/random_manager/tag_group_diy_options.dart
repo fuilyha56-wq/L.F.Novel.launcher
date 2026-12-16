@@ -1,5 +1,5 @@
 import 'package:collection/collection.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 import '../../../../data/models/prompt/conditional_branch_targets.dart';
 import '../../../../data/models/prompt/diy_category_references.dart';

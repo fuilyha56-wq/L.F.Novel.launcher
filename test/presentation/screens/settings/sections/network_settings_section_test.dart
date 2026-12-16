@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/core/network/proxy_settings_provider.dart';
-import 'package:nai_launcher/data/models/settings/proxy_settings.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/network_settings_section.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/core/network/proxy_settings_provider.dart';
+import 'package:lfn_launcher/data/models/settings/proxy_settings.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/network_settings_section.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input.dart';
 
 void main() {
   testWidgets('代理开关即时应用，不再提示重启', (tester) async {

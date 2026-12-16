@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
-import 'package:nai_launcher/presentation/themes/core/theme_composer.dart';
-import 'package:nai_launcher/presentation/themes/core/theme_modules.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/presentation/themes/core/theme_composer.dart';
+import 'package:lfn_launcher/presentation/themes/core/theme_modules.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
 
 void main() {
   test('Grunge 暗色主题仍能形成画布、区块和控件三级色面', () {

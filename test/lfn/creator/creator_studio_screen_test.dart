@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/services/lfn/creator/lfn_creator_service.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/creator_studio/creator_state.dart';
-import 'package:nai_launcher/presentation/screens/creator_studio/creator_studio_screen.dart';
+import 'package:lfn_launcher/data/services/lfn/creator/lfn_creator_service.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/creator_studio/creator_state.dart';
+import 'package:lfn_launcher/presentation/screens/creator_studio/creator_studio_screen.dart';
 
 class _Session extends Mock implements LfnSession {}
 

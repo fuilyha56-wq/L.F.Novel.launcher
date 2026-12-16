@@ -7,22 +7,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image_lib;
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference_codec.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_tool_widgets.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_hover_motion.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_viewer.dart';
-import 'package:nai_launcher/presentation/widgets/online_gallery/gallery_detail_dialog.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference_codec.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_tool_widgets.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_hover_motion.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/image_detail_viewer.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/gallery_detail_dialog.dart';
 
 import '../../../helpers/ink_expectations.dart';
 import '../../../helpers/real_async_pump.dart';
@@ -423,17 +423,17 @@ void main() {
     expect(find.textContaining('missing-generated-result.png'), findsWidgets);
   });
 
-  testWidgets('stable ref replaces inline thumbnail and opens original bytes', (
-    tester,
-  ) async {
-    final originalBytes = Uint8List.fromList(
-      image_lib.encodePng(image_lib.Image(width: 4, height: 3)),
-    );
+  Future<void> pumpGeneratedResource(
+    WidgetTester tester, {
+    required Uint8List? originalBytes,
+    String? filePath,
+  }) async {
     final reference = AgentChatResourceReference(
       kind: AgentChatResourceKind.generatedImage,
       source: 'generation',
       resourceId: 'original-1',
     );
+    final thumbnail = image_lib.encodePng(image_lib.Image(width: 1, height: 1));
     final result = ToolResultMessage(
       toolCallId: 'display-ref-1',
       toolName: 'display_images',
@@ -442,7 +442,7 @@ void main() {
           ImageContent(
             source: ImageSource.base64(
               mimeType: 'image/png',
-              base64Data: base64Encode(_onePixelPng),
+              base64Data: base64Encode(thumbnail),
             ),
           ),
         ),
@@ -475,12 +475,22 @@ void main() {
                 reference: value,
                 label: 'Original',
                 bytes: originalBytes,
+                filePath: filePath,
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  testWidgets('stable ref replaces inline thumbnail and opens original bytes', (
+    tester,
+  ) async {
+    final originalBytes = Uint8List.fromList(
+      image_lib.encodePng(image_lib.Image(width: 4, height: 3)),
+    );
+    await pumpGeneratedResource(tester, originalBytes: originalBytes);
 
     expect(find.byType(Image), findsOneWidget);
     expect(
@@ -501,6 +511,87 @@ void main() {
     final decoded = image_lib.decodeImage(detail.imageBytes);
     expect(decoded?.width, 4);
     expect(decoded?.height, 3);
+  });
+
+  File writeResourceImage(Uint8List bytes) {
+    final dir = Directory.systemTemp.createTempSync('agent_resource_detail_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    return File('${dir.path}${Platform.pathSeparator}result.png')
+      ..writeAsBytesSync(bytes);
+  }
+
+  Future<FileImageDetailData> openResourceDetail(WidgetTester tester) async {
+    await pumpUntilRealAsync(
+      tester,
+      () => tester.widget<RawImage>(find.byType(RawImage)).image != null,
+    );
+    await tester.tap(find.byType(Image));
+    await tester.pump();
+    await tester.pump(ImageDetailViewer.metadataPrefetchWaitLimit);
+    await tester.pump();
+
+    final viewer = tester.widget<ImageDetailViewer>(
+      find.byType(ImageDetailViewer),
+    );
+    expect(viewer.callbacks?.onDelete, isNull);
+    return viewer.images.single as FileImageDetailData;
+  }
+
+  for (final replace in [false, true]) {
+    testWidgets(
+      'marked resource keeps its original after file '
+      '${replace ? 'replacement' : 'deletion'}',
+      (tester) async {
+        final original = image_lib.encodePng(
+          image_lib.Image(width: 8, height: 6)
+            ..textData = {'LFN-Watermark': 'synthetic-A'},
+        );
+        final file = writeResourceImage(original);
+        await pumpGeneratedResource(
+          tester,
+          originalBytes: original,
+          filePath: file.path,
+        );
+        await tester.pump();
+        expect(find.byKey(ObjectKey(original)), findsOneWidget);
+
+        if (replace) {
+          file.writeAsBytesSync(
+            image_lib.encodePng(image_lib.Image(width: 3, height: 5)),
+          );
+        } else {
+          file.deleteSync();
+        }
+
+        final detail = await openResourceDetail(tester);
+        expect(detail.filePath, file.path);
+        expect(detail.identifier, file.path);
+        expect(detail.protectedOriginal, same(original));
+        expect(detail.preserveOriginalBytesOnSave, isTrue);
+        final provider = detail.getImageProvider() as ResizeImage;
+        expect(provider.imageProvider, MemoryImage(original));
+        expect(await detail.getImageBytes(), orderedEquals(original));
+      },
+    );
+  }
+
+  testWidgets('path-only resource never caches the inline thumbnail', (
+    tester,
+  ) async {
+    final stored = image_lib.encodePng(image_lib.Image(width: 8, height: 6));
+    final file = writeResourceImage(stored);
+    await pumpGeneratedResource(
+      tester,
+      originalBytes: null,
+      filePath: file.path,
+    );
+    await tester.pump();
+
+    final detail = await openResourceDetail(tester);
+    expect(detail.filePath, file.path);
+    expect(detail.protectedOriginal, isNull);
+    expect(detail.preserveOriginalBytesOnSave, isFalse);
+    expect(await tester.runAsync(detail.getImageBytes), orderedEquals(stored));
   });
 
   testWidgets('online gallery refs render quiet multi-card metadata layout', (

@@ -3,23 +3,25 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/watermark/watermark_render_service.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_library.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/watermark/watermark_preset_selector.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_editor_controls.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_editor_preview.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_editor_screen.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_preset_panel.dart';
-import 'package:nai_launcher/presentation/widgets/common/lfn_select.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/watermark/watermark_render_service.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_library.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/watermark/watermark_preset_selector.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_editor_controls.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_editor_preview.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_editor_screen.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_preset_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/common/lfn_select.dart';
 
 Finder _preset(String name) => find.byKey(ValueKey('watermark-preset-$name'));
 
@@ -53,51 +55,143 @@ void main() {
     await Hive.close().timeout(const Duration(seconds: 5));
     await directory.delete(recursive: true);
   });
-  Widget app({Uint8List? bytes, double scale = 1, double keyboard = 0}) =>
-      ProviderScope(
-        overrides: [localStorageServiceProvider.overrideWithValue(storage)],
-        child: MaterialApp(
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              textScaler: TextScaler.linear(scale),
-              viewInsets: EdgeInsets.only(bottom: keyboard),
-            ),
-            child: child!,
-          ),
-          home: Scaffold(
-            body: WatermarkEditorScreen(
-              defaultsOnly: true,
-              sourceBytes: bytes ?? png,
-              sourceFileName: 'sample.png',
-              decodePreview: (_, {requireStatic = false}) async {
-                decodes++;
-                return preview.clone();
-              },
-            ),
-          ),
+  Widget app({
+    Uint8List? bytes,
+    WatermarkPreviewDecoder? decoder,
+    VoidCallback? onSessionRead,
+    bool defaultsOnly = true,
+    double scale = 1,
+    double keyboard = 0,
+  }) => ProviderScope(
+    overrides: [
+      localStorageServiceProvider.overrideWithValue(storage),
+      if (onSessionRead != null)
+        lfnSessionProvider.overrideWith((_) {
+          onSessionRead();
+          return null;
+        }),
+    ],
+    child: MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          textScaler: TextScaler.linear(scale),
+          viewInsets: EdgeInsets.only(bottom: keyboard),
         ),
-      );
+        child: child!,
+      ),
+      home: Scaffold(
+        body: WatermarkEditorScreen(
+          defaultsOnly: defaultsOnly,
+          sourceBytes: bytes ?? png,
+          sourceFileName: 'sample.png',
+          decodePreview: decoder ?? (_, {requireStatic = false}) async {
+            decodes++;
+            return preview.clone();
+          },
+        ),
+      ),
+    ),
+  );
+
   testWidgets(
-    'marked source never reaches preview decoding or editable layers',
+    'marked local PNG previews and edits offline without changing the source',
     (tester) async {
       final marked = UnifiedMetadataParser.embedTextChunkOnly(
         png,
         'LFN-Watermark',
         'fixture',
       );
-      await tester.pumpWidget(app(bytes: marked));
-      await tester.pumpAndSettle();
-      expect(decodes, 0);
-      expect(find.textContaining('protected'), findsOneWidget);
-      expect(find.byType(WatermarkEditorPreview), findsNothing);
-      expect(find.byType(WatermarkPresetPanel), findsNothing);
+      final before = Uint8List.fromList(marked);
+      var sessionReads = 0;
+      var httpClients = 0;
+      final inputs = <Uint8List>[];
+      final staticChecks = <bool>[];
+      final scene = find.byType(WatermarkEditorPreview);
+      WatermarkEditorPreview current() => tester.widget(scene);
+      double textX() => current()
+          .preset
+          .layer('text')
+          .placements[WatermarkLayoutKind.universal]!
+          .offsetXRatio;
+
+      await HttpOverrides.runZoned(
+        () async {
+          final decoded = (await tester.runAsync(
+            () => WatermarkRenderService.decodePreview(
+              marked,
+              requireStatic: true,
+            ),
+          ))!;
+          addTearDown(decoded.dispose);
+          await tester.pumpWidget(
+            app(
+              bytes: marked,
+              defaultsOnly: false,
+              onSessionRead: () => sessionReads++,
+              decoder: (bytes, {requireStatic = false}) async {
+                inputs.add(Uint8List.fromList(bytes));
+                staticChecks.add(requireStatic);
+                return decoded.clone();
+              },
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.textContaining('protected'), findsNothing);
+          expect(scene, findsOneWidget);
+          expect(find.byType(WatermarkPresetPanel), findsOneWidget);
+          expect(current().sceneSize, const Size(60, 40));
+          expect(current().selectedLayer, 'text');
+          final originalX = textX();
+          current().focusNode.requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+          await tester.pumpAndSettle();
+          expect(textX(), lessThan(originalX));
+          await _tap(tester, find.byTooltip('Undo'));
+          expect(textX(), originalX);
+        },
+        createHttpClient: (_) {
+          httpClients++;
+          throw StateError('Unexpected HTTP client during local preview');
+        },
+      );
+      expect(inputs.single, orderedEquals(before));
+      expect(staticChecks.single, isTrue);
+      expect(marked, orderedEquals(before));
+      expect(sessionReads, 0);
+      expect(httpClients, 0);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('failed preview decoding shows retry instead of layers', (
+    tester,
+  ) async {
+    final invalid = Uint8List.fromList([1, 2, 3]);
+    await tester.pumpWidget(
+      app(
+        bytes: invalid,
+        defaultsOnly: false,
+        decoder: (bytes, {requireStatic = false}) async {
+          decodes++;
+          throw const FormatException('Invalid image data');
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(decodes, 1);
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    await _tap(tester, find.byIcon(Icons.refresh));
+    expect(decodes, 2);
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    expect(find.byType(WatermarkEditorPreview), findsNothing);
+    expect(find.byType(WatermarkPresetPanel), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'new text layer survives breakpoints; undo, redo and explicit save apply to draft',

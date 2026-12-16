@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/database/datasources/translation_data_source.dart';
+import 'package:lfn_launcher/core/database/datasources/translation_data_source.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -44,6 +44,34 @@ void main() {
     expect(matches.first.translation, '白发');
     expect(matches.first.category, 0);
     expect(matches.first.count, 956400);
+  });
+
+  test('中文反查只取精确命中，同名按热度与标签名排序，跨批保留结果', () async {
+    sqfliteFfiInit();
+    final database = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+    final source = TranslationDataSource(database: database);
+    addTearDown(source.dispose);
+    await database.execute('''
+      CREATE TABLE tags(name TEXT, cn_name TEXT, category INTEGER, post_count INTEGER)
+    ''');
+    await database.execute('''
+      INSERT INTO tags VALUES
+        ('cat_ears', '猫耳', 0, 100), ('kitten', '猫', 0, 5),
+        ('kitty', '猫', 0, 20), ('cat', '猫', 0, 20),
+        (' ', '猫', 0, 200), (NULL, '猫', 0, 300),
+        ('blue_eyes', '蓝眼睛', 0, 10), ('missing', NULL, 0, 10),
+        ('blank', char(9) || char(10), 0, 1)
+    ''');
+
+    expect(await source.query('blank'), isNull);
+    expect(await source.queryBatch(['blank', 'missing', 'cat']), {'cat': '猫'});
+    expect(await source.queryChineseToEnglishBatch(['', '  ']), isEmpty);
+    final result = await source.queryChineseToEnglishBatch([
+      ' 猫 ', '猫', '蓝眼', '猫%',
+      for (var i = 0; i < 400; i++) '未命中$i',
+      '蓝眼睛',
+    ]);
+    expect(result, {'猫': 'cat', '蓝眼睛': 'blue_eyes'});
   });
 
   test('文件操作等待正在执行的查询，后续查询等文件操作结束再打开', () async {

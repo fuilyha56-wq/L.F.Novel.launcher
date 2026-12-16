@@ -1,14 +1,16 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as p;
+
 import '../../../core/agent/agent_types.dart';
 import '../../../core/agent/harness/harness_types.dart';
 import '../../../core/agent/harness/tools/image.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 import '../../../core/krita/krita_outbound_image.dart';
-import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/platform/platform_capabilities.dart';
+import '../../../core/utils/media_mime_type.dart';
 import '../../utils/clipboard_image.dart';
 import 'defined_agent_tool.dart';
 import 'generated_image_export_writer.dart';
@@ -21,11 +23,13 @@ final class ResolvedImageResourceActionSource {
     required this.label,
     required this.bytes,
     this.metadataStripped,
+    this.isCurrent,
   });
 
   final String label;
   final Uint8List bytes;
   final bool? metadataStripped;
+  final bool Function()? isCurrent;
 }
 
 /// Injectable boundary for image clipboard writes.
@@ -60,8 +64,7 @@ final class ImageResourceActionService {
   ImageResourceActionService({
     required ImageResourceActionResolver resolve,
     required ExecutionEnv env,
-    ResourceImageClipboardWriter clipboardWriter =
-        writeImageBytesToClipboardAsPng,
+    ResourceImageClipboardWriter? clipboardWriter,
     bool Function()? supportsKritaBridge,
     ImageResourceKritaBridgeState Function()? readKritaBridgeState,
     ResourceImageKritaSender? sendToKrita,
@@ -81,7 +84,7 @@ final class ImageResourceActionService {
        _prepareExport = prepareExport;
 
   final ImageResourceActionResolver _resolve;
-  final ResourceImageClipboardWriter _clipboardWriter;
+  final ResourceImageClipboardWriter? _clipboardWriter;
   final bool Function() _supportsKritaBridge;
   final ImageResourceKritaBridgeState Function()? _readKritaBridgeState;
   final ResourceImageKritaSender? _sendToKrita;
@@ -89,7 +92,7 @@ final class ImageResourceActionService {
   final ImageResourceExportPreparer? _prepareExport;
 
   Future<AgentToolResult> save(Map<String, dynamic> args) async {
-    final loaded = await _loadGeneratedImage(
+    var loaded = await _loadGeneratedImage(
       args,
       action: 'save_generated_image',
     );
@@ -103,6 +106,19 @@ final class ImageResourceActionService {
       );
     }
 
+    if (_prepareExport != null) {
+      // Reject disallowed or occupied targets before any session-bound strip.
+      // The actual MIME may change, so check it again at the write boundary.
+      final check = await _exportWriter.validate(
+        requestedPath,
+        mimeType: mediaMimeTypeForExtension(p.extension(requestedPath.trim())),
+      );
+      if (check.errorOrNull case final failure?) {
+        return _exportFailureResult(failure, loaded);
+      }
+      loaded = await _prepareLoadedExport(loaded);
+      if (loaded.error case final error?) return error;
+    }
     final prepared = await _exportWriter.prepareTarget(
       requestedPath,
       mimeType: loaded.mimeType!,
@@ -112,6 +128,7 @@ final class ImageResourceActionService {
     }
     final target = prepared.valueOrNull!;
 
+    if (loaded.isCurrent?.call() == false) return _preparationFailed();
     final writeFailure = await _exportWriter.write(target, loaded.bytes!);
     if (writeFailure != null) return _exportFailureResult(writeFailure, loaded);
 
@@ -180,13 +197,28 @@ final class ImageResourceActionService {
   }
 
   Future<AgentToolResult> copy(Map<String, dynamic> args) async {
-    final loaded = await _loadGeneratedImage(
+    var loaded = await _loadGeneratedImage(
       args,
       action: 'copy_generated_image_to_clipboard',
     );
     if (loaded.error case final error?) return error;
+    if (_prepareExport != null) {
+      loaded = await _prepareLoadedExport(loaded);
+      if (loaded.error case final error?) return error;
+    }
     try {
-      await _clipboardWriter(loaded.bytes!);
+      final isCurrent = loaded.isCurrent;
+      if (isCurrent?.call() == false) return _preparationFailed();
+      final writer = _clipboardWriter;
+      if (writer != null) {
+        await writer(loaded.bytes!);
+      } else {
+        await writeImageBytesToClipboardAsPng(
+          loaded.bytes!,
+          isCurrent: isCurrent,
+        );
+        if (isCurrent?.call() == false) return _preparationFailed();
+      }
     } on Object catch (error) {
       return agentToolError(
         'clipboard_write_failed',
@@ -322,28 +354,14 @@ final class ImageResourceActionService {
         ),
       );
     }
-    // This boundary has no verified desktop file lease, and both clipboard
-    // and Krita consume pixels. Check the original before any preparation.
-    if (LfnImageContainer.inspect(bytes).hasMarker) return _protectedImage();
-    final loaded = _LoadedImage(
+    // Keep one immutable snapshot of the resolved resource for this action.
+    return _LoadedImage(
       reference: reference,
       bytes: Uint8List.fromList(bytes).asUnmodifiableView(),
       mimeType: mimeType,
       label: resolved.label,
     );
-    return _prepareExport != null &&
-            (action == 'save_generated_image' ||
-                action == 'copy_generated_image_to_clipboard')
-        ? _prepareLoadedExport(loaded)
-        : loaded;
   }
-
-  static _LoadedImage _protectedImage() => _LoadedImage.error(
-    agentToolError(
-      'lfn_protected_image',
-      'This LFN original requires a verified Save As operation in the viewer.',
-    ),
-  );
 
   Future<_LoadedImage> _prepareLoadedExport(_LoadedImage loaded) async {
     try {
@@ -354,7 +372,6 @@ final class ImageResourceActionService {
         ),
       );
       final bytes = prepared.bytes;
-      if (LfnImageContainer.inspect(bytes).hasMarker) return _protectedImage();
       final mimeType = detectSupportedImageMimeType(bytes);
       if (mimeType == null) throw StateError('Unsupported export format');
       return _LoadedImage(
@@ -365,17 +382,18 @@ final class ImageResourceActionService {
         mimeType: mimeType,
         label: prepared.label,
         metadataStripped: prepared.metadataStripped,
+        isCurrent: prepared.isCurrent,
       );
     } on Object {
-      return _LoadedImage.error(
-        agentToolError(
-          'image_export_preparation_failed',
-          'The image could not be prepared under the current sharing policy. '
-              'No image was exported; original bytes were not used as a fallback.',
-        ),
-      );
+      return _LoadedImage.error(_preparationFailed());
     }
   }
+
+  static AgentToolResult _preparationFailed() => agentToolError(
+    'image_export_preparation_failed',
+    'The image could not be prepared under the current sharing policy. '
+        'No image was exported; original bytes were not used as a fallback.',
+  );
 
   static Map<String, dynamic> _exportReferenceJson(_LoadedImage loaded) {
     final reference = loaded.reference!;
@@ -400,6 +418,7 @@ final class _LoadedImage {
     this.mimeType,
     this.label,
     this.metadataStripped,
+    this.isCurrent,
   }) : error = null;
 
   const _LoadedImage.error(AgentToolResult this.error)
@@ -407,6 +426,7 @@ final class _LoadedImage {
       bytes = null,
       mimeType = null,
       metadataStripped = null,
+      isCurrent = null,
       label = null;
 
   final AgentChatResourceReference? reference;
@@ -414,5 +434,6 @@ final class _LoadedImage {
   final String? mimeType;
   final String? label;
   final bool? metadataStripped;
+  final bool Function()? isCurrent;
   final AgentToolResult? error;
 }

@@ -61,8 +61,8 @@ function Assert-WindowsFlutterRuntime {
   param([string]$BundlePath)
 
   foreach ($required in @(
-      'nai_launcher.exe',
-      'nai_launcher_mcp.exe',
+      'lfn_launcher.exe',
+      'lfn_launcher_mcp.exe',
       'flutter_windows.dll',
       'data/icudtl.dat'
     )) {
@@ -96,7 +96,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 
 $distPath = Join-Path $root $DistDir
 $buildPath = Join-Path $root "build/windows/x64/runner/$BuildMode"
-$nsisScript = Join-Path $root "installer/windows/nai_launcher.nsi"
+$nsisScript = Join-Path $root "installer/windows/lfn_launcher.nsi"
 $portablePath = Join-Path $distPath "NAI_Launcher_Windows_${Version}_Portable.zip"
 $installerPath = Join-Path $distPath "NAI_Launcher_Windows_${Version}_Setup.exe"
 
@@ -118,7 +118,7 @@ if (-not $SkipFlutterBuild) {
   $flutterBuildMode = $BuildMode.ToLowerInvariant()
   Invoke-CheckedCommand -Command 'flutter' -Arguments @('build', 'windows', "--$flutterBuildMode")
   & (Join-Path $PSScriptRoot "build_mcp_cli.ps1") `
-    -OutputPath (Join-Path $buildPath "nai_launcher_mcp.exe")
+    -OutputPath (Join-Path $buildPath "lfn_launcher_mcp.exe")
 }
 
 function New-WindowsPackage([string]$BundlePath) {
@@ -172,7 +172,7 @@ function New-WindowsPackage([string]$BundlePath) {
     '/INPUTCHARSET'
     'UTF8'
     if ($LfnRelease) {
-      '/DAPP_NAME=Love for nai 启动器'
+      '/DAPP_NAME=Love for NAI 启动器'
       '/DPUBLISHER=LFN'
       '/DINSTALL_DIR=$LOCALAPPDATA\Programs\Love for NAI'
     }

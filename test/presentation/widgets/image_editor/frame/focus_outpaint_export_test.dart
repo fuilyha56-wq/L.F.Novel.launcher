@@ -3,13 +3,13 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/editor_compression_utils.dart';
-import 'package:nai_launcher/core/utils/hard_edge_mask_exporter.dart';
-import 'package:nai_launcher/core/utils/inpaint_mask_utils.dart';
-import 'package:nai_launcher/core/utils/inpaint_outpaint_utils.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/frame/focus_outpaint_export.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/frame/frame_geometry.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_processing_service.dart';
+import 'package:lfn_launcher/core/utils/editor_compression_utils.dart';
+import 'package:lfn_launcher/core/utils/hard_edge_mask_exporter.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
+import 'package:lfn_launcher/core/utils/inpaint_outpaint_utils.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/frame/focus_outpaint_export.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/frame/frame_geometry.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_processing_service.dart';
 
 /// 物化与蒙版缩放在当前 isolate 内完成，测试不依赖后台 isolate 调度
 class _InlineProcessingService extends ImageEditorProcessingService {

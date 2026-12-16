@@ -7,12 +7,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/derivatives/derivative_registry.dart';
 import '../../../core/derivatives/derivative_render.dart';
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/mosaic/mosaic_render_service.dart';
 import '../../../core/services/native_share_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/mosaic/mosaic_settings.dart';
+import '../../../data/services/lfn/artifacts/lfn_clean_copy.dart';
+import '../../../data/services/lfn/lfn_session.dart';
 import '../../providers/mosaic_settings_provider.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../widgets/image_editor/widgets/color_picker.dart';
@@ -75,15 +78,25 @@ Future<void> showMosaicSavedDialog({
 Future<void> shareMosaicRenderedCopy({
   required WidgetRef ref,
   required DerivativeRenderedCopy result,
+  bool alreadyStripped = false,
 }) async {
-  final stripMetadata = ref
-      .read(shareImageSettingsProvider)
-      .effectiveStripMetadataForCopyAndDrag;
+  final context = ref.context;
+  final stripMetadata =
+      !alreadyStripped &&
+      ref.read(shareImageSettingsProvider).effectiveStripMetadataForCopyAndDrag;
+  final session = stripMetadata ? ref.read(lfnSessionProvider) : null;
   final prepared = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
     result.bytes,
     fileName: result.fileName,
     stripMetadata: stripMetadata,
+    stripImage: (bytes) => LfnCleanCopy.create(bytes, session: session),
   );
+  if (!context.mounted) return;
+  if (stripMetadata &&
+      (!identical(ref.read(lfnSessionProvider), session) ||
+          session?.isCurrent == false)) {
+    throw const LfnException('session_changed');
+  }
   await NativeShareService.shareImage(
     bytes: prepared.bytes,
     fileName: prepared.fileName,
@@ -152,10 +165,44 @@ Future<void> executeMosaicSaveCopy({
       galleryIndexFailed: l10n.mosaic_galleryRefreshFailed,
     ),
   );
+  final clean =
+      !request.preserveMetadata ||
+      LfnImageContainer.inspect(request.sourceBytes).hasMarker;
+  final session = clean ? ref.read(lfnSessionProvider) : null;
+  void checkSession() {
+    if (!clean) return;
+    if (run.isClosed || !isMounted() || !context.mounted) {
+      throw const DerivativeRenderCancelledException();
+    }
+    if (!identical(ref.read(lfnSessionProvider), session) ||
+        session?.isCurrent == false) {
+      throw const LfnException('session_changed');
+    }
+  }
+
+  final export = clean
+      ? MosaicRenderRequest(
+          sourceBytes: request.sourceBytes,
+          settings: request.settings,
+          regions: request.regions,
+          preserveMetadata: request.preserveMetadata,
+          sourceFileName: request.sourceFileName,
+          stripImage: (bytes) {
+            checkSession();
+            return LfnCleanCopy.create(bytes, session: session);
+          },
+        )
+      : request;
   onSaveRunChanged(run);
   final outcome = await run.save(
-    render: (cancellationToken) =>
-        renderCopy(request, cancellationToken: cancellationToken),
+    render: (cancellationToken) async {
+      final result = await renderCopy(
+        export,
+        cancellationToken: cancellationToken,
+      );
+      checkSession();
+      return result;
+    },
     sourceBytes: request.sourceBytes,
     sourcePath: sourcePath,
   );
@@ -178,8 +225,19 @@ Future<void> executeMosaicSaveCopy({
         context: context,
         result: copy,
         output: outputPath,
-        onShare: (rendered) =>
-            shareMosaicRenderedCopy(ref: ref, result: rendered),
+        onShare: (rendered) async {
+          try {
+            await shareMosaicRenderedCopy(
+              ref: ref,
+              result: rendered,
+              alreadyStripped: !request.preserveMetadata,
+            );
+          } on Object {
+            if (isMounted() && context.mounted) {
+              onError(l10n.mosaic_failedGeneric);
+            }
+          }
+        },
       );
       if (isMounted() && context.mounted) {
         Navigator.of(context).pop(outputPath);

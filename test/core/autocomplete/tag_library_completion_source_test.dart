@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/completion_models.dart';
-import 'package:nai_launcher/core/autocomplete/tag_library_completion_source.dart';
+import 'package:lfn_launcher/core/autocomplete/completion_models.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_library_completion_source.dart';
 
 void main() {
   test('returns library candidates only for alias queries', () async {

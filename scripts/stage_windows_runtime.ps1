@@ -1,8 +1,8 @@
 # Shared by the LFN packager and portable verifier. Dot-source only; no build steps.
 function Get-LfnRequiredRuntime {
   @(
-    'nai_launcher.exe', 'nai_launcher_mcp.exe', 'flutter_windows.dll',
-    'aaalice_dlss_probe.exe', 'aaalice_dlss_worker.exe', 'aaalice_nvngx.dll',
+    'lfn_launcher.exe', 'lfn_launcher_mcp.exe', 'flutter_windows.dll',
+    'lfn_dlss_probe.exe', 'lfn_dlss_worker.exe', 'lfn_nvngx.dll',
     'licenses/NVIDIA-DLSS.txt', 'licenses/dlss-com.txt',
     'sqlite3.dll', 'onnxruntime.dll', 'nai_png_codec.dll', 'super_native_extensions.dll',
     'libmpv-2.dll', 'd3dcompiler_47.dll', 'libEGL.dll', 'libGLESv2.dll',
@@ -31,7 +31,7 @@ function Test-LfnRuntimePath([string]$Path) {
       )([./_-]|$)') {
     return $false
   }
-  if ($Path -match '^(nai_launcher(_mcp)?|aaalice_dlss_(probe|worker))\.exe$' -or
+  if ($Path -match '^(lfn_launcher(_mcp)?|lfn_dlss_(probe|worker))\.exe$' -or
       $Path -match '^[^/]+\.dll$' -or $Path -match '^data/(app\.so|icudtl\.dat)$' -or
       $Path -match '^licenses/(NVIDIA-DLSS|dlss-com)\.txt$' -or
       $Path -match '^(licenses/(.*/)?)?(licen[sc]e|notice|ofl|copying)(\.txt)?$') {
@@ -109,8 +109,8 @@ function Copy-LfnWindowsRuntime([string]$Root, [string]$Destination) {
 
   # The runner target is already at its destination. MCP is compiled after
   # INSTALL. The NuGet target can independently copy WebView2Loader.dll.
-  $files['nai_launcher.exe'] = $true
-  $files['nai_launcher_mcp.exe'] = $true
+  $files['lfn_launcher.exe'] = $true
+  $files['lfn_launcher_mcp.exe'] = $true
   $loader = 'WebView2Loader.dll'
   $nugetLoader = "build/windows/x64/packages/Microsoft.Web.WebView2/runtimes/win-x64/native/$loader"
   if (!$files.ContainsKey($loader) -and (Test-Path -LiteralPath (Join-Path $Root $nugetLoader))) {

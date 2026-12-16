@@ -23,9 +23,9 @@ void main() {
     ).readAsStringSync();
 
     for (final target in [
-      'aaalice_dlss_probe',
-      'aaalice_nr_bridge',
-      'aaalice_dlss_worker',
+      'lfn_dlss_probe',
+      'lfn_nr_bridge',
+      'lfn_dlss_worker',
     ]) {
       expect(
         dlssCmakeSource,

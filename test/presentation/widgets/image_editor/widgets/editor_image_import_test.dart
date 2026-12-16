@@ -5,11 +5,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_types.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_types.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/fake_save_file_picker.dart';
+import '../../../../lfn/artifacts/artifact_fixtures.dart' as fixtures;
 import '../image_editor_workspace_harness.dart';
 
 void main() {
@@ -33,6 +34,23 @@ void main() {
     expect(state.layerManager.activeLayer!.name, 'scan.jfif');
     expect(state.layerManager.activeLayer!.hasBaseImage, isTrue);
     expect(state.layerTransformer.isActive, isTrue);
+  });
+
+  testWidgets('a marked local PNG can be placed as a layer', (tester) async {
+    _selectFile('layer.png', fixtures.signedPng());
+    final (_, session) = await pumpEditorWorkspace(
+      tester,
+      viewSize: const Size(1600, 900),
+    );
+    final layers = session.editorState.layerManager;
+    final before = layers.layerCount;
+
+    await _pressPickerButton(tester, 'Import Image');
+
+    expect(layers.layerCount, before + 1);
+    expect(layers.activeLayer!.name, 'layer.png');
+    expect(layers.activeLayer!.hasBaseImage, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Load Mask adds a mask layer from an extensionless PNG', (

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
 
 Future<void> main(List<String> args) async {
   if (args.length != 1 && args.length != 2) {

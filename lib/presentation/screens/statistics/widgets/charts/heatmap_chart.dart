@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/themes/theme_extension.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/themes/theme_extension.dart';
 
 import '../../../../adaptive/interaction_policy.dart';
 import '../../../../utils/single_line_text_width.dart';

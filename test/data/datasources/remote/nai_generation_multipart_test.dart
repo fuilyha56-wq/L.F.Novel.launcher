@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/browser_multipart_body.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_generation_transport.dart';
+import 'package:lfn_launcher/core/network/browser_multipart_body.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_generation_transport.dart';
 
 import '../../../helpers/browser_multipart_reader.dart';
 import '../../../helpers/precise_reference_baseline.dart';

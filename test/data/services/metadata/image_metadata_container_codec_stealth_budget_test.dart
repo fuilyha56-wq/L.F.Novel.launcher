@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_container_codec.dart';
 
 void main() {
   group('stealth decode budget', () {

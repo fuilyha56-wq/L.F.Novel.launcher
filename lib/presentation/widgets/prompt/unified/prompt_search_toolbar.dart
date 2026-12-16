@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/presentation/themes/core/input_surface_style.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/presentation/themes/core/input_surface_style.dart';
 
 /// 提示词输入框的搜索与替换悬浮工具栏。
 class PromptSearchToolbar extends StatelessWidget {

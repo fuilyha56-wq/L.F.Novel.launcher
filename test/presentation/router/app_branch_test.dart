@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/shortcuts/default_shortcuts.dart';
-import 'package:nai_launcher/presentation/router/app_branch.dart';
+import 'package:lfn_launcher/core/shortcuts/default_shortcuts.dart';
+import 'package:lfn_launcher/presentation/router/app_branch.dart';
 
 void main() {
   test('global navigation shortcuts map to their actual shell branches', () {

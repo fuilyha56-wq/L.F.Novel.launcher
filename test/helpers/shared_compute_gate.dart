@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/isolate_pool.dart';
+import 'package:lfn_launcher/core/utils/isolate_pool.dart';
 
 /// 占满 [gate] 的全部许可，调用返回的函数后归还。
 Future<void> Function() holdComputeGate(ComputeGate gate) {

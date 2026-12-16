@@ -1,4 +1,4 @@
-import 'package:nai_launcher/data/models/image/image_postprocess_phase.dart';
+import 'package:lfn_launcher/data/models/image/image_postprocess_phase.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -67,6 +67,7 @@ class SelectableImageCard extends ConsumerStatefulWidget {
     this.onEnhance,
     this.onSendToKrita,
     this.onShareToDiscord,
+    this.onShareToX,
     this.onOpenInExplorer,
     this.sourceFilePath,
     this.onSaveToLibrary,
@@ -136,6 +137,7 @@ class SelectableImageCard extends ConsumerStatefulWidget {
   final ImageCardCallback? onEnhance;
   final ImageCardCallback? onSendToKrita;
   final ImageCardCallback? onShareToDiscord;
+  final ImageCardCallback? onShareToX;
   final ImageCardCallback? onOpenInExplorer;
   final String? sourceFilePath;
   final void Function(Uint8List imageBytes, String prompt)? onSaveToLibrary;
@@ -226,6 +228,7 @@ class _SelectableImageCardState extends ConsumerState<SelectableImageCard>
     onEnhance: widget.onEnhance,
     onSendToKrita: widget.onSendToKrita,
     onShareToDiscord: widget.onShareToDiscord,
+    onShareToX: widget.onShareToX,
     onOpenInExplorer: widget.onOpenInExplorer,
     onSaveToLibrary: widget.onSaveToLibrary,
     onFavoriteToggle: widget.onFavoriteToggle,

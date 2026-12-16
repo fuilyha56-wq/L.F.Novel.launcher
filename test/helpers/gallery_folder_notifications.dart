@@ -1,4 +1,4 @@
-import 'package:nai_launcher/presentation/providers/gallery_category_provider.dart';
+import 'package:lfn_launcher/presentation/providers/gallery_category_provider.dart';
 
 class RecordingGalleryFolders extends GalleryCategoryNotifier {
   RecordingGalleryFolders([this.initial = const GalleryCategoryState()]);

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/presentation/widgets/common/composition_guide.dart';
+import 'package:lfn_launcher/presentation/widgets/common/composition_guide.dart';
 
 class _MockCanvas extends Mock implements Canvas {}
 

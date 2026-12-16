@@ -56,7 +56,7 @@ class SafeWebReader {
             headers: const {
               'Accept':
                   'text/html, text/plain, application/json, application/xml, text/xml;q=0.9',
-              'User-Agent': 'Aaalice-NAI-Launcher/2 WebReader',
+              'User-Agent': 'LFN-Launcher/2 WebReader',
             },
             responseType: ResponseType.stream,
             followRedirects: false,

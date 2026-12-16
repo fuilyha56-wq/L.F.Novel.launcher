@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 const _userAgent =
-    'Aaalice-NAI-Launcher/online-gallery-contract-check (+https://github.com/Aaalice-Team/Aaalice_NAI_Launcher)';
+    'LFN-Launcher/online-gallery-contract-check (+https://github.com/LFN-Team/L.F.Novel.launcher)';
 
 const _aiTagBase = 'https://aitag.win';
 // aitag.win 对 /api 与图片 CDN 都要求同源 Referer，且必须带路径斜杠，去掉斜杠返回 403
@@ -307,7 +307,7 @@ Future<void> _verifyGelbooru(Dio dio) async {
       headers: const {
         'Accept':
             'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'User-Agent': 'Mozilla/5.0 NAI-Launcher/1.0',
+        'User-Agent': 'Mozilla/5.0 LFN-Launcher/1.0',
         'Referer': 'https://gelbooru.com/',
         'Cookie': 'fringeBenefits=yup',
       },

@@ -2,9 +2,9 @@ import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/window_state_persistence.dart';
-import 'package:nai_launcher/core/windowing/desktop_window_state_controller.dart';
-import 'package:nai_launcher/core/windowing/desktop_window_state_observer.dart';
+import 'package:lfn_launcher/core/utils/window_state_persistence.dart';
+import 'package:lfn_launcher/core/windowing/desktop_window_state_controller.dart';
+import 'package:lfn_launcher/core/windowing/desktop_window_state_observer.dart';
 
 class _FakeWindowStatePlatform implements DesktopWindowStatePlatform {
   Rect bounds = const Rect.fromLTWH(20, 30, 1200, 800);

@@ -2,17 +2,17 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_types.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_session_view.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_header.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel_view_data.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/web_access_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/workspace_panel_header.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_types.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_session_view.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_header.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_view_data.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/web_access_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/workspace_panel_header.dart';
 
 void main() {
   testWidgets(

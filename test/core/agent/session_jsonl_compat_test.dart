@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/harness/session/session.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_jsonl.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_jsonl.dart';
 
 void main() {
   group('Session JSONL compatibility', () {

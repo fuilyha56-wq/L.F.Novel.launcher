@@ -60,14 +60,14 @@ jobs:
             /LICENSE
             /licenses/
             /lib/
-            /bin/nai_launcher_mcp.dart
+            /bin/lfn_launcher_mcp.dart
             /fonts/
             /assets/
             /packages/
             /windows/
             /macos/
             /android/
-            /installer/windows/nai_launcher.nsi
+            /installer/windows/lfn_launcher.nsi
             /scripts/build_mcp_cli.ps1
             /scripts/package_windows_release.ps1
             /scripts/prepare_bundled_database.ps1
@@ -157,7 +157,7 @@ jobs:
             badging="$(dirname "$tools")/aapt"
             package="$("$badging" dump badging "$apk")"
             line="${package%%$'\n'*}"
-            [[ "$line" == *"name='com.aaalice.nai_launcher'"* ]]
+            [[ "$line" == *"name='com.lfn.launcher'"* ]]
             [[ "$line" == *"versionCode='${APP_VERSION##*+}'"* ]]
             [[ "$line" == *"versionName='${APP_VERSION%+*}'"* ]]
             [[ "$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ {print $2}' | sort -u)" == "$abi" ]]
@@ -170,7 +170,7 @@ jobs:
         run: |
           flutter build windows --release --no-pub
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./scripts/build_mcp_cli.ps1 -OutputPath 'build/windows/x64/runner/Release/nai_launcher_mcp.exe'
+          ./scripts/build_mcp_cli.ps1 -OutputPath 'build/windows/x64/runner/Release/lfn_launcher_mcp.exe'
           ./scripts/package_windows_release.ps1 -Version $env:APP_VERSION -SkipFlutterBuild -LfnRelease
           $zip = "dist/LFN_Windows_x64_$($env:APP_VERSION)_Portable.zip"
           ./scripts/verify_windows_portable_package.ps1 -LfnRelease -ArchivePath $zip -ExpectedVersion $env:APP_VERSION
@@ -187,17 +187,17 @@ jobs:
           if ($apps[0].Name -cne 'Love for NAI.app') {
             Rename-Item -LiteralPath $apps[0].FullName -NewName 'Love for NAI.app'
           }
-          ./scripts/build_mcp_cli.ps1 -OutputPath "$dir/Love for NAI.app/Contents/MacOS/nai_launcher_mcp"
+          ./scripts/build_mcp_cli.ps1 -OutputPath "$dir/Love for NAI.app/Contents/MacOS/lfn_launcher_mcp"
       - name: Ad-hoc sign and archive the macOS bundle
         if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
           app='build/macos/Build/Products/Release/Love for NAI.app'
-          plutil -replace CFBundleName -string 'Love for nai 启动器' "$app/Contents/Info.plist"
+          plutil -replace CFBundleName -string 'Love for NAI 启动器' "$app/Contents/Info.plist"
           executable="$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
           lipo -info "$app/Contents/MacOS/$executable"
-          lipo -info "$app/Contents/MacOS/nai_launcher_mcp"
+          lipo -info "$app/Contents/MacOS/lfn_launcher_mcp"
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
           mkdir dist

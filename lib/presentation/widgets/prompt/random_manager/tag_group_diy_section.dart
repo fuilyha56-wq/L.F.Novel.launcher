@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 /// DIY 能力条目：未启用时按钮为添加，已启用时标记并改为编辑，两者打开同一表单
 class TagGroupDiySection extends StatefulWidget {

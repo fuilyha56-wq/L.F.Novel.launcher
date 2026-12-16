@@ -5,17 +5,17 @@ import 'dart:typed_data';
 import 'package:dart_mcp/server.dart' as mcp;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference_codec.dart';
-import 'package:nai_launcher/core/mcp/mcp_tool_adapter.dart';
-import 'package:nai_launcher/core/mcp/mcp_image_http_endpoint.dart';
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/defined_agent_tool.dart';
-import 'package:nai_launcher/presentation/mcp/services/mcp_image_response_service.dart';
-import 'package:nai_launcher/presentation/providers/share_image_settings_provider.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference_codec.dart';
+import 'package:lfn_launcher/core/mcp/mcp_tool_adapter.dart';
+import 'package:lfn_launcher/core/mcp/mcp_image_http_endpoint.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/defined_agent_tool.dart';
+import 'package:lfn_launcher/presentation/mcp/services/mcp_image_response_service.dart';
+import 'package:lfn_launcher/presentation/providers/share_image_settings_provider.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -493,9 +493,9 @@ void main() {
       'claude-ai 0.1.0': McpImageDisplayStyle.inlineWithLink,
       'claude-code 2.0.0': McpImageDisplayStyle.link,
       'claude-code 0.1.0': McpImageDisplayStyle.link,
-      'local-agent-mode-nai-launcher 1.0.0':
+      'local-agent-mode-lfn-launcher 1.0.0':
           McpImageDisplayStyle.inlineWorkspaceFile,
-      'pi-mcp-nai-launcher 1.0.0': McpImageDisplayStyle.link,
+      'pi-mcp-lfn-launcher 1.0.0': McpImageDisplayStyle.link,
       'codex-mcp-client 0.154.0': McpImageDisplayStyle.inlineFile,
       'Cherry Studio 2.0.14': McpImageDisplayStyle.inlineUrl,
       'unknown client': McpImageDisplayStyle.inlineUrl,

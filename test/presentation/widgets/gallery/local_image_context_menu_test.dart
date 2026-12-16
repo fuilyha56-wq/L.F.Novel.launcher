@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_action.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_context_menu.dart';
-import 'package:nai_launcher/presentation/widgets/common/pro_context_menu.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/local_image_context_menu.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_context_menu.dart';
+import 'package:lfn_launcher/presentation/widgets/common/pro_context_menu.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/local_image_context_menu.dart';
 
 List<ProMenuItem> menuItems(WidgetTester tester) => tester
     .widget<ProContextMenu>(find.byType(ProContextMenu))
@@ -115,10 +115,16 @@ void main() {
           ImageCardActionId.upscale.name,
           ImageCardActionId.dlssEnhance.name,
           ImageCardActionId.shareDiscord.name,
+          ImageCardActionId.shareX.name,
           ImageCardActionId.createWatermark.name,
         ]),
       );
-      expect(ids.length, 11);
+      final order = ids.toList();
+      expect(
+        order.indexOf(ImageCardActionId.shareX.name),
+        order.indexOf(ImageCardActionId.shareDiscord.name) + 1,
+      );
+      expect(ids.length, 12);
     },
   );
 
@@ -147,6 +153,35 @@ void main() {
           .enabled,
       isTrue,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Android landscape menu dispatches X separately from Discord', (
+    tester,
+  ) async {
+    PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+      TargetPlatform.android,
+    );
+    tester.view.physicalSize = const Size(700, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    LocalImageContextAction? selected;
+    await tester.pumpWidget(
+      _MenuHarness(touch: true, onSelected: (action) => selected = action),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final x = find.text('Share to X (Twitter)');
+    await tester.scrollUntilVisible(
+      x,
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(x);
+    await tester.pumpAndSettle();
+    expect(selected, LocalImageContextAction.shareToX);
     expect(tester.takeException(), isNull);
   });
 

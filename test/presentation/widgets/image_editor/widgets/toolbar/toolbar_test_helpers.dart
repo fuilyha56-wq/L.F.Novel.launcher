@@ -4,14 +4,14 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SemanticsData;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/frame/editor_frame_commands.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/toolbar/editor_toolbar_flyout.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/frame/editor_frame_commands.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/toolbar/editor_toolbar_flyout.dart';
 
 /// 工具栏只看会话是否提供了取景框命令
 class FrameCommandsStub extends Fake implements EditorFrameCommands {}

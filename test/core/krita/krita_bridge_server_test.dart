@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/krita/krita_bridge_models.dart';
-import 'package:nai_launcher/core/krita/krita_bridge_server.dart';
+import 'package:lfn_launcher/core/krita/krita_bridge_models.dart';
+import 'package:lfn_launcher/core/krita/krita_bridge_server.dart';
 
 // Far beyond loopback buffering, so close() cannot flush without a reader.
 const _stalledPayloadBytes = 16 * 1024 * 1024;

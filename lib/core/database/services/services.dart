@@ -5,7 +5,7 @@
 ///
 /// 使用示例：
 /// ```dart
-/// import 'package:nai_launcher/core/database/services/services.dart';
+/// import 'package:lfn_launcher/core/database/services/services.dart';
 ///
 /// // 获取服务实例（通过 Riverpod）
 /// final translationService = ref.watch(translationServiceProvider);

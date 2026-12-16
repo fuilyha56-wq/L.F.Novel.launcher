@@ -40,7 +40,7 @@ class NAILauncherBridgeDocker(DockWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("NAI Launcher Bridge")
+        self.setWindowTitle("LFN Launcher Bridge")
         self._client = BridgeClient(self)
         self._active_request_id: Optional[str] = None
         self._pending_params_request_id: Optional[str] = None
@@ -588,7 +588,7 @@ class NAILauncherBridgeDocker(DockWidget):
         self._inpaint_strength.setValue(float(message.get("inpaint_strength", 1.0)))
         self._minimum_context.setValue(int(message.get("minimum_context_pixels", 88)))
         self._pending_params_request_id = None
-        self._set_status("已从 NAI Launcher 复制参数")
+        self._set_status("已从 LFN Launcher 复制参数")
 
     def _apply_progress(self, message: Dict[str, Any]) -> None:
         step = message.get("step")
@@ -678,7 +678,7 @@ class NAILauncherBridgeDocker(DockWidget):
         name: Optional[str] = None,
     ) -> QListWidgetItem:
         image = decode_image_field(message, field)
-        image_name = name or str(message.get("name") or "NAI Launcher Result")
+        image_name = name or str(message.get("name") or "LFN Launcher Result")
         item = QListWidgetItem(image_name)
         pixmap = QPixmap()
         if pixmap.loadFromData(image, "PNG"):
@@ -781,7 +781,7 @@ class NAILauncherBridgeDocker(DockWidget):
         self._preview_frame_count = 0
         self._progress.setValue(0)
         self._progress.setVisible(True)
-        self._set_status("请求已发送到 NAI Launcher")
+        self._set_status("请求已发送到 LFN Launcher")
         self._update_buttons()
 
     def _finish_request(self, *, clear_preview: bool = True) -> None:
@@ -832,7 +832,7 @@ class NAILauncherBridgeDocker(DockWidget):
         if self._status.text() != text:
             return
         self._set_status(
-            "已连接 NAI Launcher" if self._client.is_connected else "未连接",
+            "已连接 LFN Launcher" if self._client.is_connected else "未连接",
         )
 
     def _new_request_id(self, prefix: str) -> str:

@@ -4,12 +4,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/novelai_vibe_codec.dart';
-import 'package:nai_launcher/core/utils/vibe_file_parser.dart';
+import 'package:lfn_launcher/core/utils/novelai_vibe_codec.dart';
+import 'package:lfn_launcher/core/utils/vibe_file_parser.dart';
 import 'package:path/path.dart' as p;
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
 
 import '../../helpers/shared_compute_gate.dart';
 

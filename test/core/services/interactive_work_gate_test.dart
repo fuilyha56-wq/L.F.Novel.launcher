@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/interactive_work_gate.dart';
+import 'package:lfn_launcher/core/services/interactive_work_gate.dart';
 
 void main() {
   testWidgets('idle work is serialized in registration order', (tester) async {

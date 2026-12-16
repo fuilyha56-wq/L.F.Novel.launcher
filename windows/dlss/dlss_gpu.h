@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace aaalice::dlss {
+namespace lfn::dlss {
 using Microsoft::WRL::ComPtr;
 void CheckHr(HRESULT result, const char* operation);
 
@@ -47,4 +47,4 @@ class Gpu {
   UINT64 sequence_ = 0;
   std::vector<ComPtr<ID3D12Resource>> transfers_;
 };
-}  // namespace aaalice::dlss
+}  // namespace lfn::dlss

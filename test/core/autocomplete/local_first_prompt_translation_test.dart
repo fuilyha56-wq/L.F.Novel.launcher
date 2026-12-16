@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/local_first_prompt_translation.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/core/autocomplete/local_first_prompt_translation.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
 
 void main() {
   test('只把本地未命中的标签交给 AI 并按原语法合并结果', () async {
@@ -27,6 +27,29 @@ void main() {
     ]);
     expect(result?.text, '杰作, 1.2::未知标签::, {最差质量}');
     expect(result?.translatedTagCount, 3);
+  });
+
+  test('中文别名不改变英译中方向，模糊匹配与补译只填缺失键', () async {
+    final lookup = TagTranslationLookup.fromResolver(
+      (_) async => {'cat': '猫'},
+      fuzzyResolver: (tags) async {
+        expect(tags, ['star_mist']);
+        return {'cat': '错误', 'star_mist': '  '};
+      },
+    );
+    addTearDown(lookup.dispose);
+    final pipeline = LocalFirstPromptTranslationPipeline(lookup);
+    final result = await pipeline.translate(
+      'cat, <random:猫,狗>, 1.2:: [star_mist] ::',
+      enableZhToEn: true,
+      translateMissing: (tags) async {
+        expect(tags, ['star_mist']);
+        return {'star_mist': '星雾', 'cat': '错误', 'other': '多余'};
+      },
+    );
+    expect(result?.text, '猫, <random:猫,狗>, 1.2:: [星雾] ::');
+    expect(lookup.cachedTranslation('cat'), '猫');
+    expect(lookup.cachedTranslation('other'), isNull);
   });
 
   test('全部本地命中时不会调用 AI', () async {
@@ -64,6 +87,162 @@ void main() {
 
     expect(batches.map((batch) => batch.length), [10]);
     expect(result?.translatedTagCount, 10);
+  });
+
+  group('中译英本地优先', () {
+    late LocalFirstPromptTranslationPipeline pipeline;
+    late List<List<String>> lookups;
+    late List<List<String>> delegated;
+
+    Future<Map<String, String>> unexpected(List<String> tags) async =>
+        fail('不应调用此翻译方向：$tags');
+
+    Future<Map<String, String>> fallback(List<String> labels) async {
+      delegated.add(labels);
+      return {
+        for (final label in labels)
+          if (label == '星雾') label: 'star_mist',
+        '猫': 'wrong',
+        'Blue_Eyes': 'wrong',
+        '未请求': 'wrong',
+      };
+    }
+
+    setUp(() {
+      lookups = [];
+      delegated = [];
+      final lookup = TagTranslationLookup.fromResolver(
+        (_) async => const {},
+        chineseToEnglishResolver: (labels) async {
+          lookups.add(labels);
+          const entries = {'猫': 'cat', '貓': 'cat', '蓝眼睛': 'blue_eyes'};
+          return {
+            for (final label in labels)
+              if (entries[label] case final tag?) label: tag,
+          };
+        },
+      );
+      addTearDown(lookup.dispose);
+      pipeline = LocalFirstPromptTranslationPipeline(lookup);
+    });
+
+    test('默认关闭，非英文目标和普通句子使用通用翻译', () async {
+      expect(
+        await pipeline.translate(
+          '1.2::猫::',
+          translateMissing: unexpected,
+          translateMissingToEnglish: unexpected,
+        ),
+        isNull,
+      );
+      for (final target in ['zh-Hant', 'Japanese', 'French']) {
+        expect(
+          await pipeline.translate(
+            '猫, 蓝眼睛',
+            enableZhToEn: true,
+            targetLanguage: target,
+            translateMissing: unexpected,
+            translateMissingToEnglish: unexpected,
+          ),
+          isNull,
+        );
+      }
+      expect(lookups, isEmpty);
+      for (final text in [
+        '请画一只猫，它有蓝眼睛。',
+        '猫, please draw it!',
+        '1.2::猫::, 这是一句话.',
+        '这是一只坐在窗边看着夜空的猫',
+        'Please translate this sentence',
+      ]) {
+        expect(
+          await pipeline.translate(
+            text,
+            enableZhToEn: true,
+            translateMissing: unexpected,
+            translateMissingToEnglish: unexpected,
+          ),
+          isNull,
+          reason: text,
+        );
+      }
+    });
+
+    test('纯标签与带符号小数权重均只查中文正文', () async {
+      for (final text in ['猫', '1.2::猫::', '  { -.5:: [ 猫 ] :: } ', '+1.20::猫::']) {
+        final result = await pipeline.translate(
+          text,
+          enableZhToEn: true,
+          targetLanguage: 'en-US',
+          translateMissing: unexpected,
+          translateMissingToEnglish: unexpected,
+        );
+        expect(result?.text, text.replaceAll('猫', 'cat'));
+        expect(result?.translatedTagCount, 1);
+      }
+      expect(lookups, [
+        ['猫'],
+      ]);
+    });
+
+    test('混排只补缺一次，保护别名、原有英文、权重组、换行和本地缓存', () async {
+      const source = '1.2:: 猫， [星雾] ::, Blue_Eyes, <random:貓,猫.>,\r\n'
+          '  {貓, 蓝眼睛}, 星雾, <未请求>, \uE0000\uE001';
+      const translated = '1.2:: cat， [star_mist] ::, Blue_Eyes, <random:貓,猫.>,\r\n'
+          '  {cat, blue_eyes}, star_mist, <未请求>, \uE0000\uE001';
+      for (var i = 0; i < 2; i++) {
+        final result = await pipeline.translate(
+          source,
+          enableZhToEn: true,
+          targetLanguage: '英語',
+          translateMissing: unexpected,
+          translateMissingToEnglish: fallback,
+        );
+        expect(result?.text, translated);
+        expect(result?.translatedTagCount, 5);
+      }
+      expect(lookups, [
+        ['猫', '星雾', '貓', '蓝眼睛'],
+      ]);
+      expect(delegated, [
+        ['星雾'],
+      ]);
+    });
+
+    test('单个缺失标签、全部未命中与部分补译都保留未解析原文', () async {
+      final single = await pipeline.translate(
+        '1.2::星雾::',
+        enableZhToEn: true,
+        translateMissing: unexpected,
+        translateMissingToEnglish: fallback,
+      );
+      expect(single?.text, '1.2::star_mist::');
+      final missing = await pipeline.translate(
+        '未请求, {雲朵}，未请求',
+        enableZhToEn: true,
+        translateMissing: unexpected,
+        translateMissingToEnglish: (labels) async {
+          delegated.add(labels);
+          return {'雲朵': 'cloud', '未请求': ' '};
+        },
+      );
+      expect(missing?.text, '未请求, {cloud}，未请求');
+      expect(missing?.translatedTagCount, 1);
+      expect(delegated, [
+        ['星雾'],
+        ['未请求', '雲朵'],
+      ]);
+    });
+
+    test('未配置补译时保留本地命中和未命中原文', () async {
+      final result = await pipeline.translate(
+        '猫, [ 雲霧 ], solo',
+        enableZhToEn: true,
+        translateMissing: unexpected,
+      );
+      expect(result?.text, 'cat, [ 雲霧 ], solo');
+      expect(result?.translatedTagCount, 1);
+    });
   });
 
   test('中文输入、非中文目标和普通句子保留原通用翻译流程', () async {

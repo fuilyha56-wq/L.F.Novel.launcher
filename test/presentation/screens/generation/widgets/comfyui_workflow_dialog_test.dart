@@ -4,11 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cache/box_fit_resize_image.dart';
-import 'package:nai_launcher/core/comfyui/workflow_template.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/comfyui/comfyui_provider.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/comfyui_workflow_dialog.dart';
+import 'package:lfn_launcher/core/cache/box_fit_resize_image.dart';
+import 'package:lfn_launcher/core/comfyui/workflow_template.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/comfyui/comfyui_provider.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/comfyui_workflow_dialog.dart';
 
 void main() {
   testWidgets('320dp、3x 字号、IME 和 SafeArea 下全高 bottom sheet 保留执行结果语义', (

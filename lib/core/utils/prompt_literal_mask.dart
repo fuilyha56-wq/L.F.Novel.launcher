@@ -11,8 +11,8 @@ typedef _Range = ({int start, int end});
 final class PromptLiteralMask {
   const PromptLiteralMask._(this.text, this._literals, this._token);
 
-  factory PromptLiteralMask.of(String prompt) {
-    final ranges = _literalRanges(prompt);
+  factory PromptLiteralMask.of(String prompt, {bool protectDisabled = false}) {
+    final ranges = _literalRanges(prompt, protectDisabled: protectDisabled);
     if (ranges.isEmpty) return PromptLiteralMask._(prompt, const [], null);
 
     // 前缀取输入里不存在的长度，用户文本无法拼出合法占位符
@@ -48,6 +48,26 @@ final class PromptLiteralMask {
   final List<String> _literals;
   final RegExp? _token;
 
+  bool get hasLiterals => _literals.isNotEmpty;
+
+  /// 外部回复必须逐个原样保留占位符。把孤立的首尾字符也纳入比对，
+  /// 既拒绝残缺的标记，也容许原文中已有的私用区字符。
+  String restoreStrict(String reply) {
+    final token = _token;
+    if (token == null) return reply;
+    final markers = RegExp('${token.pattern}|[$tokenStart$tokenEnd]');
+    final expected = markers.allMatches(text).iterator;
+    for (final actual in markers.allMatches(reply)) {
+      if (!expected.moveNext() || expected.current[0] != actual[0]) {
+        throw const FormatException('Invalid prompt placeholder sequence');
+      }
+    }
+    if (expected.moveNext()) {
+      throw const FormatException('Missing prompt placeholder');
+    }
+    return restore(reply);
+  }
+
   String restore(String formatted) {
     final token = _token;
     if (token == null) return formatted;
@@ -57,9 +77,18 @@ final class PromptLiteralMask {
     );
   }
 
-  static List<_Range> _literalRanges(String prompt) {
-    final view = _blankDisabled(prompt);
+  static List<_Range> _literalRanges(
+    String prompt, {
+    required bool protectDisabled,
+  }) {
+    final disabled = PromptEditDocument.disabledRanges(
+      prompt,
+      allowIncomplete: true,
+    );
+    final view = _blankDisabled(prompt, disabled);
     final ranges = <_Range>[
+      if (protectDisabled)
+        for (final (start, end) in disabled) (start: start, end: end),
       ...NovelAiAutoText.quotedRanges(view),
       ..._textPayloadRanges(view),
       ..._angleRanges(view),
@@ -80,11 +109,7 @@ final class PromptLiteralMask {
   }
 
   // 禁用片段不会发送，既不能开启也不能闭合字面量；等长留白保持下标对齐
-  static String _blankDisabled(String prompt) {
-    final disabled = PromptEditDocument.disabledRanges(
-      prompt,
-      allowIncomplete: true,
-    );
+  static String _blankDisabled(String prompt, List<(int, int)> disabled) {
     if (disabled.isEmpty) return prompt;
     final buffer = StringBuffer();
     var cursor = 0;

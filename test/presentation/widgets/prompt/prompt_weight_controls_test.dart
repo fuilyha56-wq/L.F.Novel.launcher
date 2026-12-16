@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/prompt_action_overlay.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/prompt_weight_controls.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/prompt_action_overlay.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/prompt_weight_controls.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

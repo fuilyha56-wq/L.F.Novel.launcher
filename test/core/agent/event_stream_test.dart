@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/event_stream.dart';
+import 'package:lfn_launcher/core/agent/event_stream.dart';
 
 void main() {
   test(

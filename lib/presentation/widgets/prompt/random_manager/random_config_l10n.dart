@@ -1,8 +1,8 @@
-import 'package:nai_launcher/data/models/prompt/character_count_config.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/data/models/prompt/random_tag_group.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/models/prompt/character_count_config.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/data/models/prompt/random_tag_group.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 extension RandomConfigDisplayL10n on AppLocalizations {
   String randomCategoryName(RandomCategory category) {

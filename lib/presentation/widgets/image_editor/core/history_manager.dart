@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/utils/app_logger.dart';
+import '../tools/tool_base.dart';
 import 'editor_state.dart';
 import '../layers/layer.dart';
 import '../layers/layer_patch_baker.dart';
@@ -400,6 +401,7 @@ class StrokeData {
   final double opacity;
   final double hardness;
   final bool isEraser;
+  final BrushShape shape;
 
   StrokeData({
     required this.points,
@@ -408,6 +410,7 @@ class StrokeData {
     required this.opacity,
     required this.hardness,
     this.isEraser = false,
+    this.shape = BrushShape.round,
   });
 
   StrokeData copyWith({
@@ -417,6 +420,7 @@ class StrokeData {
     double? opacity,
     double? hardness,
     bool? isEraser,
+    BrushShape? shape,
   }) {
     return StrokeData(
       points: points ?? this.points,
@@ -425,6 +429,7 @@ class StrokeData {
       opacity: opacity ?? this.opacity,
       hardness: hardness ?? this.hardness,
       isEraser: isEraser ?? this.isEraser,
+      shape: shape ?? this.shape,
     );
   }
 }

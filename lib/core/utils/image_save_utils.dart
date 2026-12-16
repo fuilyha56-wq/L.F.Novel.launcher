@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 
 import '../../data/models/gallery/nai_image_metadata.dart';
 import '../../data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
@@ -20,12 +21,12 @@ import '../constants/nai_model_source_fingerprints.dart';
 import '../enums/image_model_mode.dart';
 import '../enums/precise_ref_type.dart';
 import '../lfn/lfn_image_container.dart';
-import '../lfn/lfn_original_store.dart';
 import '../save_naming/image_save_naming.dart';
 import '../save_naming/save_name_context.dart';
 import 'app_logger.dart';
 import 'decoded_image_size.dart';
 import 'file_name_sanitizer.dart';
+import 'image_file_signature.dart';
 import 'isolate_pool.dart';
 import 'nai_resolution_adapter.dart';
 import 'novelai_dataset_prefix.dart';
@@ -202,7 +203,8 @@ class ImageSaveUtils {
     bool useStealth = false,
     bool preserveExistingNovelAiMetadata = false,
   }) async {
-    LfnImageContainer.guardLegacyOutput(imageBytes);
+    // 本地原件只透传，不重写可能与水印绑定的元数据。
+    if (LfnImageContainer.inspect(imageBytes).hasMarker) return imageBytes;
     final existingMetadata = _extractEmbeddedPngMetadata(imageBytes);
     if (preserveExistingNovelAiMetadata &&
         await _hasReadableNovelAiMetadataOffUi(imageBytes, existingMetadata)) {
@@ -429,9 +431,16 @@ class ImageSaveUtils {
     int? maxPathLength,
   }) async {
     if (LfnImageContainer.inspect(bytes).hasMarker) {
-      final lease = await LfnOriginalLease.require(bytes);
-      final snapshot = Uint8List.fromList(bytes).asUnmodifiableView();
-      return lease.saveInGallery(snapshot, rootPath);
+      if (rootPath.trim().isEmpty || !p.isAbsolute(rootPath)) {
+        throw const FileSystemException('Gallery directory unavailable');
+      }
+      // 保留匿名目录及原格式。仅复制本地字节，不生成已验签的旁路记录。
+      return _writeGalleryFile(
+        directory: Directory(p.join(rootPath, 'LFN')),
+        stem: const Uuid().v4(),
+        bytes: bytes,
+        extension: detectImageExtensionFromHeader(bytes) ?? '.png',
+      );
     }
     final resolved = await resolveNamingContext(
       naming: naming,
@@ -444,16 +453,28 @@ class ImageSaveUtils {
       preferredFileName: preferredFileName,
     );
     final dir = Directory(p.joinAll([rootPath, ...target.folders]));
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
-    }
-    final baseName = _fitPathLength(
-      dir.path,
-      target.stem,
-      protectedSuffix: resolved.fileNameSuffix,
-      maxPathLength: maxPathLength ?? _platformMaxPathLength,
+    return _writeGalleryFile(
+      directory: dir,
+      stem: _fitPathLength(
+        dir.path,
+        target.stem,
+        protectedSuffix: resolved.fileNameSuffix,
+        maxPathLength: maxPathLength ?? _platformMaxPathLength,
+      ),
+      bytes: bytes,
     );
-    var candidate = p.join(dir.path, '$baseName.png');
+  }
+
+  static Future<String> _writeGalleryFile({
+    required Directory directory,
+    required String stem,
+    required Uint8List bytes,
+    String extension = '.png',
+  }) async {
+    if (!await directory.exists()) {
+      await directory.create(recursive: true);
+    }
+    var candidate = p.join(directory.path, '$stem$extension');
     var suffix = 2;
     File file;
     while (true) {
@@ -464,7 +485,7 @@ class ImageSaveUtils {
         break;
       } on FileSystemException {
         if (!await File(candidate).exists()) rethrow;
-        candidate = p.join(dir.path, '$baseName-$suffix.png');
+        candidate = p.join(directory.path, '$stem-$suffix$extension');
         suffix++;
       }
     }

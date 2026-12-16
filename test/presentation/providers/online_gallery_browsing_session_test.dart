@@ -3,15 +3,15 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/datasources/remote/danbooru_api_service.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/quick_tag_cloud_gallery_source_adapter.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_provider.dart';
-import 'package:nai_launcher/presentation/providers/quick_tag_cloud_gallery_provider.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/danbooru_api_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/quick_tag_cloud_gallery_source_adapter.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/providers/quick_tag_cloud_gallery_provider.dart';
 
 void main() {
   test('browsing session restores choices but resets viewport position', () {

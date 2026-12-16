@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/auth/network_troubleshooting_dialog.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/auth/network_troubleshooting_dialog.dart';
 
 void main() {
   for (final scenario in <({Size size, double scale, double keyboard})>[

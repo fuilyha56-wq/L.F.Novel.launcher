@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_question_notifications.dart';
-import 'package:nai_launcher/presentation/agent_chat/models/agent_user_question_request.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_question_notifications.dart';
+import 'package:lfn_launcher/presentation/agent_chat/models/agent_user_question_request.dart';
 import '../../../fixtures/user_questions.dart';
 import 'dart:io';
 
@@ -11,35 +11,36 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart' as md;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_session_picker.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_session_picker.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/network/web_access/web_access_models.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/models/agent/agent_settings.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/web_access_provider.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_hover_motion.dart';
-import 'package:nai_launcher/presentation/widgets/common/draggable_memory_image.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_viewer.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/draggable_image_card.dart';
-import 'package:nai_launcher/presentation/providers/mobile_shell_overlay_provider.dart';
-import 'package:nai_launcher/presentation/screens/generation/mobile_layout.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/generation_workspace_row.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/right_panel.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
-import 'package:nai_launcher/presentation/utils/clipboard_image.dart';
-import 'package:nai_launcher/presentation/utils/dropped_file_reader.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/network/web_access/web_access_models.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/adaptive/keyboard_viewport.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/web_access_provider.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_hover_motion.dart';
+import 'package:lfn_launcher/presentation/widgets/common/draggable_memory_image.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/image_detail_viewer.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/draggable_image_card.dart';
+import 'package:lfn_launcher/presentation/providers/mobile_shell_overlay_provider.dart';
+import 'package:lfn_launcher/presentation/screens/generation/mobile_layout.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/generation_workspace_row.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/right_panel.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/presentation/utils/clipboard_image.dart';
+import 'package:lfn_launcher/presentation/utils/dropped_file_reader.dart';
 
 import '../../../helpers/ink_expectations.dart';
 
@@ -1642,11 +1643,14 @@ void main() {
                 disableAnimations: true,
                 textScaler: const TextScaler.linear(1.5),
               ),
-              child: const Scaffold(
-                body: SizedBox(
-                  width: 800,
-                  height: 500,
-                  child: MobileGenerationLayout(),
+              // Publish IME changes before the shell Scaffold consumes the inset.
+              child: const KeyboardVisibilityScope(
+                child: Scaffold(
+                  body: SizedBox(
+                    width: 800,
+                    height: 500,
+                    child: MobileGenerationLayout(),
+                  ),
                 ),
               ),
             ),
@@ -1656,8 +1660,14 @@ void main() {
 
       tester.view.viewInsets = const FakeViewPadding(bottom: 280);
       addTearDown(() => tester.view.resetViewInsets());
+      // The layout clears its overlays on dispose, while the container is live.
+      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
       await tester.pumpWidget(app(keyboardInset: 280));
       await tester.pump();
+      final bottomBar = find.byKey(
+        const ValueKey('generation-mobile-bottom-bar'),
+      );
+      expect(bottomBar, findsNothing);
       final hintOpacity = tester.widget<AnimatedOpacity>(
         find.byKey(const ValueKey('generation-gesture-hint')),
       );
@@ -1679,6 +1689,7 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding();
       await tester.pumpWidget(app(keyboardInset: 0));
       await tester.pump();
+      expect(bottomBar, findsOneWidget);
       final motionWidgets = tester.widgetList<AnimatedSlide>(
         find.byType(AnimatedSlide),
       );

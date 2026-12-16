@@ -3,10 +3,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/utils/exif_container.dart';
-import 'package:nai_launcher/data/services/metadata/metadata_file_repository.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/utils/exif_container.dart';
+import 'package:lfn_launcher/data/services/metadata/metadata_file_repository.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../../helpers/metadata_parse_result_expectations.dart';
 import '../../../helpers/novelai_exif_fixture.dart';

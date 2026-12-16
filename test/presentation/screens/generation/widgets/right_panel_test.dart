@@ -5,14 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/history_panel.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/right_panel.dart';
-import 'package:nai_launcher/presentation/widgets/common/owned_scroll_controller.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/history_panel.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/right_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/common/owned_scroll_controller.dart';
 
 void main() {
   late Directory hiveDir;

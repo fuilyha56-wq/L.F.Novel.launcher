@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/services/lfn/auth/lfn_auth_policy.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
-import 'package:nai_launcher/presentation/widgets/auth/lfn_auth_controller.dart';
+import 'package:lfn_launcher/data/services/lfn/auth/lfn_auth_policy.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/presentation/widgets/auth/lfn_auth_controller.dart';
 
 import 'auth_test_support.dart';
 

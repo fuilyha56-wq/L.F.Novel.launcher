@@ -168,11 +168,12 @@ Future<_Fixture> _writeFixture(
         'recordCount': recordCount,
       },
       'release': {
-        'tag': 'autocomplete-data-fixture-v2',
+        'tag': 'autocomplete-data-cooccurrence-fixture-v2',
         'asset': 'cooccurrence-v2.db.gz',
         'url':
-            'https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/'
-            'download/autocomplete-data-fixture-v2/cooccurrence-v2.db.gz',
+            'https://github.com/Aaalice233/Aaalice_NAI_Launcher/'
+            'releases/download/autocomplete-data-cooccurrence-fixture-v2/'
+            'cooccurrence-v2.db.gz',
         'prerelease': true,
         'makeLatest': false,
       },

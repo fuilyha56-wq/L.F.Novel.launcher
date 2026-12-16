@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 const _secret = 'secret lighthouse keeper';
 const _damagedComment = '{"prompt":"$_secret",}';

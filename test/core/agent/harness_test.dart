@@ -3,18 +3,18 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/context_usage.dart';
-import 'package:nai_launcher/core/agent/harness/compaction/compaction.dart';
-import 'package:nai_launcher/core/agent/harness/compaction/compaction_utils.dart';
-import 'package:nai_launcher/core/agent/harness/harness_messages.dart';
-import 'package:nai_launcher/core/agent/harness/harness_types.dart';
-import 'package:nai_launcher/core/agent/harness/session/session.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_context.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_jsonl.dart';
-import 'package:nai_launcher/core/agent/harness/tools/edit_diff.dart';
-import 'package:nai_launcher/core/agent/harness/tools/image.dart';
-import 'package:nai_launcher/core/agent/harness/utils/truncate.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/context_usage.dart';
+import 'package:lfn_launcher/core/agent/harness/compaction/compaction.dart';
+import 'package:lfn_launcher/core/agent/harness/compaction/compaction_utils.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_messages.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_context.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_jsonl.dart';
+import 'package:lfn_launcher/core/agent/harness/tools/edit_diff.dart';
+import 'package:lfn_launcher/core/agent/harness/tools/image.dart';
+import 'package:lfn_launcher/core/agent/harness/utils/truncate.dart';
 
 const _model = Model(
   id: 'm',

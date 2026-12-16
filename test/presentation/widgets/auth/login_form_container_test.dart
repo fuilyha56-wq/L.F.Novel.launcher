@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/core/services/auth_error_service.dart';
-import 'package:nai_launcher/presentation/themes/core/input_surface_style.dart';
-import 'package:nai_launcher/presentation/widgets/auth/auth_mode_switcher.dart';
-import 'package:nai_launcher/presentation/widgets/auth/credentials_login_form.dart';
-import 'package:nai_launcher/presentation/widgets/auth/login_form_container.dart';
-import 'package:nai_launcher/presentation/widgets/auth/third_party_api_login_card.dart';
-import 'package:nai_launcher/presentation/widgets/common/floating_label_input.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/core/services/auth_error_service.dart';
+import 'package:lfn_launcher/presentation/themes/core/input_surface_style.dart';
+import 'package:lfn_launcher/presentation/widgets/auth/auth_mode_switcher.dart';
+import 'package:lfn_launcher/presentation/widgets/auth/credentials_login_form.dart';
+import 'package:lfn_launcher/presentation/widgets/auth/login_form_container.dart';
+import 'package:lfn_launcher/presentation/widgets/auth/third_party_api_login_card.dart';
+import 'package:lfn_launcher/presentation/widgets/common/floating_label_input.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/ink_expectations.dart';

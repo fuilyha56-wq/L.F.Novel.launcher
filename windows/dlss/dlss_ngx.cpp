@@ -8,7 +8,7 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace aaalice::dlss {
+namespace lfn::dlss {
 namespace {
 void CheckNgx(NVSDK_NGX_Result result, const char* operation) {
   if (NVSDK_NGX_SUCCEED(result)) return;
@@ -54,7 +54,7 @@ Ngx::Ngx(Gpu& gpu, const std::filesystem::path& runtime,
   info.PathListInfo.Length = 1;
   CheckNgx(NVSDK_NGX_D3D12_Init_with_ProjectID(
       "3d89c3dd-3704-4593-93ad-cdf647285ac3", NVSDK_NGX_ENGINE_TYPE_CUSTOM,
-      "Aaalice-1", logPath_.c_str(), gpu_.device(), &info,
+      "LFN-1", logPath_.c_str(), gpu_.device(), &info,
       NVSDK_NGX_Version_API), "NGX Init_with_ProjectID");
   initialized_ = true;
   model_ = LoadLibraryExW((runtime_ / "nvngx_dlssnr.dll").c_str(), nullptr,
@@ -221,4 +221,4 @@ Frame Ngx::Refine(const Frame& input, const NrOptions& options,
     if (i % 4 != 3) result[i] = ToLinear(result[i]);
   return Frame{input.width, input.height, std::move(result)};
 }
-}  // namespace aaalice::dlss
+}  // namespace lfn::dlss

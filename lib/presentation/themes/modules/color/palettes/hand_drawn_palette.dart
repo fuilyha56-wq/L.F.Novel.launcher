@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/color_module.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/color_module.dart';
 
 /// Hand-Drawn color palette - warm, paper-like colors.
 /// Note: This theme only supports light mode.

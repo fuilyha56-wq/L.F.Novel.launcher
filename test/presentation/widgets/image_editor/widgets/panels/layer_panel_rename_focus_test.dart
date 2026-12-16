@@ -5,11 +5,11 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/canvas/editor_canvas.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_workspace.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/model3d_layer_data.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/panels/layer_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/canvas/editor_canvas.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_workspace.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/model3d_layer_data.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/panels/layer_panel.dart';
 
 import '../../image_editor_workspace_harness.dart';
 

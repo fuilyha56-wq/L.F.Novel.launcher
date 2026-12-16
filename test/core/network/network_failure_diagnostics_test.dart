@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/network_failure_diagnostics.dart';
+import 'package:lfn_launcher/core/network/network_failure_diagnostics.dart';
 
 void main() {
   test('diagnostics omit credentials, query data, and user-provided paths', () {

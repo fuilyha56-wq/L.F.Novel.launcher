@@ -510,7 +510,7 @@ def _rgba8888_to_krita_bgra(raw: bytes) -> bytes:
 
 def _validate_v1_canvas(doc) -> None:
     if doc.width() < 64 or doc.height() < 64:
-        raise RuntimeError("Canvas is too small for NAI Launcher bridge")
+        raise RuntimeError("Canvas is too small for LFN Launcher bridge")
     if doc.width() > MAX_V1_CANVAS_EDGE or doc.height() > MAX_V1_CANVAS_EDGE:
         raise RuntimeError(
             "Canvas is too large for bridge V1; use a canvas up to 4096x4096"

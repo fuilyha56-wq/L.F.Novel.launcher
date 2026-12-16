@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/agent/agent_settings.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
 
 void main() {
   group('AgentSettings', () {
@@ -34,6 +34,65 @@ void main() {
         settings.toJson()['schemaVersion'],
         AgentSettings.currentSchemaVersion,
       );
+    });
+
+    test('memory defaults off for new, migrated and missing settings', () {
+      const defaults = AgentSettings();
+      expect(defaults.chat.memoryEnabled, isFalse);
+      final migrated = AgentSettings.migrateLegacy(
+        promptAssistant: PromptAssistantConfigState.defaults(),
+        webAccessEnabled: true,
+      );
+      expect(migrated.chat.memoryEnabled, isFalse);
+
+      for (var version = 1; version <= AgentSettings.currentSchemaVersion; version++) {
+        final chat = const AgentChatConfig().toJson()..remove('memoryEnabled');
+        final raw = {
+          'schemaVersion': version,
+          'chat': chat,
+          if (version < 4)
+            'disabledSkillIds': <String>[]
+          else
+            'skillEnabledOverrides': <String, bool>{},
+        };
+        expect(
+          AgentSettings.decode(jsonEncode(raw)).chat.memoryEnabled,
+          isFalse,
+          reason: 'schema $version without a memory preference',
+        );
+        if (version < 7) {
+          chat['memoryEnabled'] = true;
+          expect(
+            AgentSettings.decode(jsonEncode(raw)).chat.memoryEnabled,
+            isFalse,
+            reason: 'schema $version predates memory opt-in',
+          );
+        }
+      }
+    });
+
+    test('persists explicit memory opt-in and opt-out as booleans', () {
+      var settings = const AgentSettings();
+      for (final enabled in [true, false]) {
+        settings = settings.copyWith(
+          chat: settings.chat.copyWith(memoryEnabled: enabled),
+        );
+        final encoded = settings.encode();
+        expect(jsonDecode(encoded)['chat']['memoryEnabled'], enabled);
+        settings = AgentSettings.decode(encoded);
+        expect(settings.chat.copyWith(webAccessEnabled: true).memoryEnabled, enabled);
+      }
+    });
+
+    test('rejects non-boolean memory preferences', () {
+      for (final value in [null, 1, 'true', 'false']) {
+        final raw = const AgentSettings().toJson();
+        (raw['chat'] as Map<String, dynamic>)['memoryEnabled'] = value;
+        expect(
+          () => AgentSettings.decode(jsonEncode(raw)),
+          throwsFormatException,
+        );
+      }
     });
 
     test('round-trips every permission mode using its canonical name', () {

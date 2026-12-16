@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/file_name_sanitizer.dart';
+import 'package:lfn_launcher/core/utils/file_name_sanitizer.dart';
 
 void main() {
   group('segment', () {

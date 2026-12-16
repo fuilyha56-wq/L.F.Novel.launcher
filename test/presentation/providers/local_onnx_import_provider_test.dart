@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/local_onnx_model_service.dart';
-import 'package:nai_launcher/presentation/providers/local_onnx_import_provider.dart';
+import 'package:lfn_launcher/data/services/local_onnx_model_service.dart';
+import 'package:lfn_launcher/presentation/providers/local_onnx_import_provider.dart';
 
 import '../../helpers/memory_local_storage.dart';
 

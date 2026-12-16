@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/lfn/active_model_catalog.dart';
+import 'package:lfn_launcher/core/lfn/active_model_catalog.dart';
 
 void main() {
   ModelScope scope({

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_form_input.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_text_selection_toolbar.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_form_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_text_selection_toolbar.dart';
 
 import '../../../helpers/input_surface_expectations.dart';
 import '../../../helpers/text_layout_expectations.dart';

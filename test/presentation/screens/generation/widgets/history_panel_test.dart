@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/history_panel.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/history_panel.dart';
 
 void main() {
   group('resolveHistoryPreviewAspectRatio', () {

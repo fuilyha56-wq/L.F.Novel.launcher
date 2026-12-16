@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/local_onnx_tagger_labels.dart';
+import 'package:lfn_launcher/data/services/local_onnx_tagger_labels.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

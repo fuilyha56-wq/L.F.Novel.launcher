@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/shortcuts/default_shortcuts.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/selection/card_selection.dart';
-import 'package:nai_launcher/presentation/selection/card_selection_scope.dart';
-import 'package:nai_launcher/presentation/screens/local_gallery/local_gallery_shortcuts.dart';
+import 'package:lfn_launcher/core/shortcuts/default_shortcuts.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/selection/card_selection.dart';
+import 'package:lfn_launcher/presentation/selection/card_selection_scope.dart';
+import 'package:lfn_launcher/presentation/screens/local_gallery/local_gallery_shortcuts.dart';
 
 class _ReadyShortcutConfigNotifier extends ShortcutConfigNotifier {
   _ReadyShortcutConfigNotifier(this._config);

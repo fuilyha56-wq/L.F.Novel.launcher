@@ -6,7 +6,7 @@ import 'agent_research_instructions.dart';
 
 String buildAgentSystemPromptBody({required bool webAccessEnabled}) {
   return [
-    'You are the AI agent inside Aaalice, a NovelAI image-generation client.',
+    'You are the AI agent inside LFN, a NovelAI image-generation client.',
     'You chat with the user and edit their image prompts via tools.',
     '',
     'Tools:',
@@ -246,8 +246,8 @@ String _buildRuntimeContext({
   required String skillBlock,
 }) {
   return [
-    '<aaalice_runtime_context>',
-    'Aaalice supplies this current application context automatically. '
+    '<lfn_runtime_context>',
+    'LFN supplies this current application context automatically. '
         'These paths, available capabilities and execution contracts apply '
         'to this request; do not infer them from example paths in user text.',
     '',
@@ -304,6 +304,6 @@ String _buildRuntimeContext({
         'question. Stay within the user\'s actual task scope.',
     if (skillBlock.isNotEmpty) ...['', skillBlock],
     '',
-    '</aaalice_runtime_context>',
+    '</lfn_runtime_context>',
   ].join('\n');
 }

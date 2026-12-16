@@ -2,13 +2,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/settings_card.dart';
-import 'package:nai_launcher/presentation/themes/app_theme.dart';
-import 'package:nai_launcher/presentation/widgets/common/compact_icon_button.dart';
-import 'package:nai_launcher/presentation/widgets/common/elevated_card.dart';
-import 'package:nai_launcher/presentation/widgets/common/input_surface_container.dart';
-import 'package:nai_launcher/presentation/widgets/common/safe_dropdown.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_switch.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/settings_card.dart';
+import 'package:lfn_launcher/presentation/themes/app_theme.dart';
+import 'package:lfn_launcher/presentation/widgets/common/compact_icon_button.dart';
+import 'package:lfn_launcher/presentation/widgets/common/elevated_card.dart';
+import 'package:lfn_launcher/presentation/widgets/common/input_surface_container.dart';
+import 'package:lfn_launcher/presentation/widgets/common/safe_dropdown.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_switch.dart';
 
 void main() {
   testWidgets('普通卡片和设置分组不绘制完整结构边框', (tester) async {

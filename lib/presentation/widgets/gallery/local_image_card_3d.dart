@@ -24,6 +24,7 @@ import '../../providers/mosaic_settings_provider.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../providers/copy_drag_watermark_provider.dart';
 import '../../providers/watermark_settings_provider.dart';
+import '../../services/social_image_share.dart';
 import '../../utils/clipboard_image.dart';
 import '../common/app_toast.dart';
 import '../common/card_action_buttons.dart';
@@ -174,12 +175,17 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
   }
 
   Future<void> _copyImageToClipboard(LocalImageRecord record) async {
-    bool isCurrent() =>
-        mounted &&
-        widget.record.path == record.path &&
-        widget.record.size == record.size &&
-        widget.record.modifiedAt == record.modifiedAt;
-    if (_isCopyingImage || !isCurrent()) return;
+    if (_isCopyingImage || !mounted) return;
+    final operation = ImageShareOperation.capture(
+      ProviderScope.containerOf(context, listen: false),
+      isCurrent: () =>
+          mounted &&
+          widget.record.path == record.path &&
+          widget.record.size == record.size &&
+          widget.record.modifiedAt == record.modifiedAt,
+    );
+    final isCurrent = operation.isCurrent;
+    if (!isCurrent()) return;
     setState(() => _isCopyingImage = true);
     final transform = ref.read(copyDragWatermarkProvider);
     final stripMetadata = ref
@@ -189,7 +195,9 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
     try {
       final sourceFile = File(record.path);
       if (!await sourceFile.exists()) {
-        if (mounted) AppToast.error(context, context.l10n.gallery_fileMissing);
+        if (mounted && isCurrent()) {
+          AppToast.error(context, context.l10n.gallery_fileMissing);
+        }
         return;
       }
 
@@ -208,20 +216,21 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
             originalBytes,
             fileName: sourceName,
             stripMetadata: stripMetadata,
+            stripImage: stripMetadata ? operation.stripImage : null,
             transform: transform,
           );
 
-      // 跨平台复制到剪贴板（原 Windows 端走 PowerShell + System.Drawing，
-      // macOS/Linux 不可用）。统一规范化为 PNG，避免 jpg/webp 原始字节被当成
-      // PNG 导致粘贴失败。
       if (!isCurrent()) return;
-      await writeImageBytesToClipboardAsPng(shareImage.bytes);
+      await writeImageBytesToClipboardAsPng(
+        shareImage.bytes,
+        isCurrent: isCurrent,
+      );
 
-      if (mounted) {
+      if (mounted && isCurrent()) {
         AppToast.success(context, context.l10n.gallery_copiedToClipboard);
       }
     } on LfnProtectedImageException {
-      if (mounted) {
+      if (mounted && isCurrent()) {
         AppToast.warning(context, context.l10n.lfnArtifactsProtected);
       }
     } on Object {

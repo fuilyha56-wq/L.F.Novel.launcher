@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/request_builders/reference_strength_normalization.dart';
+import 'package:lfn_launcher/core/network/request_builders/reference_strength_normalization.dart';
 
 void main() {
   group('normalizeReferenceStrengths', () {

@@ -10,7 +10,6 @@ import '../../core/watermark/watermark_logo_service.dart';
 import '../../core/watermark/watermark_render_service.dart';
 import '../../data/models/watermark/watermark_library.dart';
 import '../../data/models/watermark/watermark_settings.dart';
-import '../../data/services/lfn/artifacts/lfn_artifacts.dart';
 import '../../data/services/watermark/watermark_assets.dart';
 
 class WatermarkSettingsState {
@@ -38,6 +37,7 @@ class WatermarkSettingsState {
     Uint8List bytes, {
     required String fileName,
     required bool preserveMetadata,
+    bool stripHandledByShare = false,
   }) async {
     if (loadIssue != null) {
       throw const WatermarkRenderException(
@@ -47,9 +47,6 @@ class WatermarkSettingsState {
     final active = library?.active;
     final lease = assets?.retain(library?.assetIds ?? const <String>{});
     try {
-      if (await LfnArtifacts.isProtected(bytes)) {
-        throw const WatermarkRenderException('Protected or unknown source.');
-      }
       final legacyLogo = active == null && configuration.logoStyle.enabled
           ? await (assets?.logos ?? const WatermarkLogoService()).readValidated(
               localLogoPath ?? '',
@@ -67,6 +64,7 @@ class WatermarkSettingsState {
           assets: snapshot,
           logoBytes: legacyLogo,
           preserveMetadata: preserveMetadata,
+          stripHandledByShare: stripHandledByShare,
         ),
       );
     } finally {

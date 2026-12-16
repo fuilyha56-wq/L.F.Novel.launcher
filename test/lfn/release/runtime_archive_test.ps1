@@ -68,8 +68,8 @@ function Get-FlutterAssets {
 }
 
 $windows = @(
-  'nai_launcher.exe', 'nai_launcher_mcp.exe', 'aaalice_dlss_probe.exe', 'aaalice_dlss_worker.exe',
-  'flutter_windows.dll', 'aaalice_nvngx.dll', 'nai_png_codec.dll', 'WebView2Loader.dll',
+  'lfn_launcher.exe', 'lfn_launcher_mcp.exe', 'lfn_dlss_probe.exe', 'lfn_dlss_worker.exe',
+  'flutter_windows.dll', 'lfn_nvngx.dll', 'nai_png_codec.dll', 'WebView2Loader.dll',
   'licenses/NVIDIA-DLSS.txt', 'licenses/dlss-com.txt', 'licenses/THIRD-PARTY-NOTICES.md',
   'licenses/fonts/lxgw-zhenkai/OFL.txt', 'licenses/codec/COPYING', 'NOTICE.txt',
   'data/icudtl.dat', 'data/app.so', 'app_files_manifest.json', 'data/', 'data/flutter_assets/'
@@ -80,7 +80,7 @@ $macAssets = $contents + 'Frameworks/App.framework/Versions/A/Resources/flutter_
 $mac = @(
   'Love for NAI.app/', '__MACOSX/', '__MACOSX/._Love for NAI.app', '__MACOSX/Love for NAI.app/._Contents',
   "__MACOSX/${contents}._Info.plist", "__MACOSX/${macAssets}assets/data/opencc/._TSCharacters.txt",
-  "${contents}Info.plist", "${contents}MacOS/Aaalice NAI Launcher", "${contents}MacOS/nai_launcher_mcp",
+  "${contents}Info.plist", "${contents}MacOS/Love for NAI", "${contents}MacOS/lfn_launcher_mcp",
   "${contents}_CodeSignature/CodeResources", "${contents}Resources/Assets.car", "${contents}PkgInfo",
   "${contents}Frameworks/App.framework/App", "${contents}Frameworks/App.framework/Versions/Current",
   "${contents}Frameworks/App.framework/Versions/A/App", "${contents}Frameworks/App.framework/Resources",
@@ -153,7 +153,7 @@ try {
     'data/flutter_assets/.env.production', 'data/flutter_assets/key.properties', 'data/flutter_assets/token.pfx',
     'data/flutter_assets/secret.pem', 'data/flutter_assets/service-account.json', 'data/flutter_assets/publish.P12',
     'data/flutter_assets/logs/debug.log', 'data/flutter_assets/.github/CONTRIBUTING', 'data/flutter_assets/test.png',
-    'nai_launcher.PDB', 'nai_launcher.lib', 'diag.exe', 'flutter_windows.dll.map', 'plugin_test.dll',
+    'lfn_launcher.PDB', 'lfn_launcher.lib', 'diag.exe', 'flutter_windows.dll.map', 'plugin_test.dll',
     'README.md', 'tools/dev.exe', 'licenses/guide.txt', 'CHANGELOG', '.git/config', 'test/README.md'
   )) {
     New-Sample $winPath ($windows + $bad)
@@ -198,12 +198,12 @@ try {
   Assert-Archive $macPath 'Missing or empty runtime file: .*nai_png_codec'
   New-Sample $winPath ($windows -cne 'nai_png_codec.dll')
   Assert-Archive $winPath 'Missing or empty runtime file: nai_png_codec.dll'
-  New-Sample $macPath ($mac -cne "${contents}MacOS/Aaalice NAI Launcher")
+  New-Sample $macPath ($mac -cne "${contents}MacOS/Love for NAI")
   Assert-Archive $macPath 'macOS application executable'
   New-Sample $macPath ($mac -cne "${contents}_CodeSignature/CodeResources")
   Assert-Archive $macPath 'Missing or empty runtime file: .*CodeResources'
-  New-Sample $winPath ($windows -cne 'nai_launcher_mcp.exe')
-  Assert-Archive $winPath 'Missing or empty runtime file: nai_launcher_mcp.exe'
+  New-Sample $winPath ($windows -cne 'lfn_launcher_mcp.exe')
+  Assert-Archive $winPath 'Missing or empty runtime file: lfn_launcher_mcp.exe'
   foreach ($manifest in 'NativeAssetsManifest.json', 'FontManifest.json') {
     New-Sample $winPath ($windows -cne "data/flutter_assets/$manifest")
     Assert-Archive $winPath "Missing or empty runtime file: .*$manifest"

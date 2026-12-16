@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../../../data/models/prompt/dependency_config.dart';
 import '../../../../../data/models/prompt/diy_category_references.dart';
@@ -14,8 +14,8 @@ import '../diy_category_field.dart';
 import '../diy_panel_header.dart';
 import '../diy_section_card.dart';
 import '../diy_switch_card.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_form_input.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_form_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input.dart';
 
 /// 依赖配置面板：按源类别的结果或角色人数决定本词组的抽取
 class DependencyConfigPanel extends StatefulWidget {

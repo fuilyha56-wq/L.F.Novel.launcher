@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/cache/local_gallery_thumbnail_migration.dart';
+import 'package:lfn_launcher/core/cache/local_gallery_thumbnail_migration.dart';
 
 void main() {
   group('LocalGalleryThumbnailMigration', () {

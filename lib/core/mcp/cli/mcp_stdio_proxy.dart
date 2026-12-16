@@ -161,7 +161,7 @@ class McpStdioProxy {
     late final Future<void> entry;
     entry = _forward(outgoing)
         .catchError((Object error) {
-          _settle(outgoing, 'NAI Launcher MCP proxy failed to forward: $error');
+          _settle(outgoing, 'LFN Launcher MCP proxy failed to forward: $error');
         })
         .whenComplete(() {
           _inFlight.remove(entry);
@@ -198,7 +198,7 @@ class McpStdioProxy {
     for (final outgoing in abandoned.where((o) => o.expectsResponse)) {
       _settle(
         outgoing,
-        'NAI Launcher MCP proxy stopped before sending this '
+        'LFN Launcher MCP proxy stopped before sending this '
         'request, which therefore never reached the launcher.',
       );
     }
@@ -218,13 +218,13 @@ class McpStdioProxy {
       response = await _post(outgoing.line);
     } on SocketException catch (error) {
       _warn(
-        'Cannot reach the NAI Launcher MCP endpoint at $_endpoint: '
+        'Cannot reach the LFN Launcher MCP endpoint at $_endpoint: '
         '${error.message}',
       );
       _stop(launcherUnavailableExitCode);
       return;
     } on Exception catch (error) {
-      _settle(outgoing, 'NAI Launcher MCP request failed: $error');
+      _settle(outgoing, 'LFN Launcher MCP request failed: $error');
       return;
     }
     if (outgoing.isHandshake) {
@@ -240,14 +240,14 @@ class McpStdioProxy {
     } on Exception catch (error) {
       _settle(
         outgoing,
-        'NAI Launcher MCP stream failed: $error $_alreadySubmitted',
+        'LFN Launcher MCP stream failed: $error $_alreadySubmitted',
       );
       return;
     }
     if (outgoing.expectsResponse && !outgoing.answered) {
       _settle(
         outgoing,
-        'NAI Launcher MCP closed the stream before answering. '
+        'LFN Launcher MCP closed the stream before answering. '
         '$_alreadySubmitted',
       );
     }
@@ -305,7 +305,7 @@ class McpStdioProxy {
     final detail = _truncate(body);
     _settle(
       outgoing,
-      'NAI Launcher MCP endpoint returned HTTP $status'
+      'LFN Launcher MCP endpoint returned HTTP $status'
       '${detail.isEmpty ? '' : ': $detail'}',
     );
     if (expiredSession) {
@@ -454,7 +454,7 @@ class McpStdioProxy {
     } on FormatException catch (error) {
       _settle(
         outgoing,
-        'NAI Launcher MCP sent a malformed server-sent event: '
+        'LFN Launcher MCP sent a malformed server-sent event: '
         '${error.message}. $_alreadySubmitted',
       );
     }
@@ -470,7 +470,7 @@ class McpStdioProxy {
     } on FormatException catch (error) {
       _settle(
         outgoing,
-        'NAI Launcher MCP sent a malformed JSON response: ${error.message}. '
+        'LFN Launcher MCP sent a malformed JSON response: ${error.message}. '
         '$_alreadySubmitted',
       );
       return;
@@ -478,7 +478,7 @@ class McpStdioProxy {
     if (decoded is! Map<String, Object?>) {
       _settle(
         outgoing,
-        'NAI Launcher MCP sent a JSON response that is not an object. '
+        'LFN Launcher MCP sent a JSON response that is not an object. '
         '$_alreadySubmitted',
       );
       return;
@@ -590,12 +590,12 @@ class McpStdioProxy {
 
   void _log(String message) {
     if (_verbose) {
-      _diagnostics.writeln('[nai-launcher-mcp] $message');
+      _diagnostics.writeln('[lfn-launcher-mcp] $message');
     }
   }
 
   void _warn(String message) {
-    _diagnostics.writeln('[nai-launcher-mcp] $message');
+    _diagnostics.writeln('[lfn-launcher-mcp] $message');
   }
 }
 

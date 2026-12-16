@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../../data/models/online_gallery/gallery_item.dart';
+
 @immutable
 class OnlineGalleryMasonryPlacement {
   const OnlineGalleryMasonryPlacement({
@@ -96,14 +98,34 @@ class OnlineGalleryMasonryLayoutSnapshot {
 
   OnlineGalleryMasonryPlacement placementFor(int index) => _placements[index];
 
+  /// An explicit slot ratio wins even when a deferred detail resolves to a
+  /// different cover. Without a slot, prefer metadata over decoded estimates.
+  static double aspectRatioFor(
+    GalleryItem item, {
+    double? layoutAspectRatio,
+    double? decodedAspectRatio,
+  }) {
+    if (layoutAspectRatio != null &&
+        layoutAspectRatio.isFinite &&
+        layoutAspectRatio > 0) {
+      return layoutAspectRatio;
+    }
+    if (item.width > 0 && item.height > 0) return item.width / item.height;
+    if (decodedAspectRatio != null &&
+        decodedAspectRatio.isFinite &&
+        decodedAspectRatio > 0) {
+      return decodedAspectRatio;
+    }
+    return 1.0;
+  }
+
   static double mainAxisExtentFor({
     required double itemWidth,
     required double aspectRatio,
   }) {
-    final safeAspectRatio = aspectRatio.isFinite && aspectRatio > 0
-        ? aspectRatio
-        : 1.0;
-    return (itemWidth / safeAspectRatio).clamp(80.0, itemWidth * 2.5);
+    if (!aspectRatio.isFinite || aspectRatio <= 0) return itemWidth;
+    final height = itemWidth / aspectRatio;
+    return height.isFinite ? height : itemWidth;
   }
 
   int minIndexForScrollOffset(double scrollOffset) {

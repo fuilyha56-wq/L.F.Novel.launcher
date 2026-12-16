@@ -5,17 +5,17 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/github_cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/google_drive_cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/onedrive_cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/webdav_cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/bounded_transfer_scheduler.dart';
-import 'package:nai_launcher/core/cloud_sync/data_source.dart';
-import 'package:nai_launcher/core/cloud_sync/journal.dart';
-import 'package:nai_launcher/core/cloud_sync/operation.dart';
-import 'package:nai_launcher/core/cloud_sync/snapshot_uploader.dart';
-import 'package:nai_launcher/core/cloud_sync/telemetry.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/github_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/google_drive_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/onedrive_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/webdav_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/bounded_transfer_scheduler.dart';
+import 'package:lfn_launcher/core/cloud_sync/data_source.dart';
+import 'package:lfn_launcher/core/cloud_sync/journal.dart';
+import 'package:lfn_launcher/core/cloud_sync/operation.dart';
+import 'package:lfn_launcher/core/cloud_sync/snapshot_uploader.dart';
+import 'package:lfn_launcher/core/cloud_sync/telemetry.dart';
 
 Future<void> main(List<String> args) => runCloudSyncBenchmark(args);
 

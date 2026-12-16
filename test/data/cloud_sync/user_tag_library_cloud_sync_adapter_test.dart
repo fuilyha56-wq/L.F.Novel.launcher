@@ -5,10 +5,10 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/cloud_sync/cloud_sync.dart';
-import 'package:nai_launcher/data/services/tag_library_io_service.dart';
-import 'package:nai_launcher/data/services/tag_library_portable_thumbnail_store.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/cloud_sync/cloud_sync.dart';
+import 'package:lfn_launcher/data/services/tag_library_io_service.dart';
+import 'package:lfn_launcher/data/services/tag_library_portable_thumbnail_store.dart';
 
 void main() {
   test(

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/save_naming/image_save_naming.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/save_naming/save_naming_preview_sample.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/save_naming/save_naming_tile.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/save_naming/image_save_naming.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/save_naming/save_naming_preview_sample.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/save_naming/save_naming_tile.dart';
 
 import '../../../../../helpers/memory_local_storage.dart';
 import '../../../../../helpers/reachability_expectations.dart';

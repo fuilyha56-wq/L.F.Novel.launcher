@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
-import '../lfn/lfn_image_container.dart';
 import '../platform/platform_capabilities.dart';
 import '../utils/media_mime_type.dart';
 import '../utils/permission_utils.dart';
@@ -17,7 +16,7 @@ class AndroidMediaStoreService {
   AndroidMediaStoreService._();
 
   static const MethodChannel _channel = MethodChannel(
-    'com.aaalice.nai_launcher/media_store',
+    'com.lfn.launcher/media_store',
   );
 
   static Future<String?> savePng({
@@ -31,7 +30,6 @@ class AndroidMediaStoreService {
     String? mimeType,
   }) async {
     if (!PlatformCapabilities.current.isAndroid) return null;
-    LfnImageContainer.guardLegacyOutput(bytes);
     if (bytes.isEmpty) {
       throw ArgumentError.value(bytes, 'bytes', 'Image bytes cannot be empty');
     }
@@ -61,9 +59,6 @@ class AndroidMediaStoreService {
         'Image file does not exist',
       );
     }
-    // Publishing through this channel exposes the destination immediately;
-    // there is no pending-destination readback for a protected original.
-    await LfnImageContainer.guardFile(File(sourcePath));
     if (!await PermissionUtils.requestLegacyMediaWritePermission()) {
       throw PlatformException(
         code: 'media_permission_denied',

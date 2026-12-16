@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_composer_image_input.dart';
-import 'package:nai_launcher/presentation/utils/dropped_file_reader.dart';
-import 'package:nai_launcher/presentation/widgets/drop/image_paste_shortcuts.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_composer_image_input.dart';
+import 'package:lfn_launcher/presentation/utils/dropped_file_reader.dart';
+import 'package:lfn_launcher/presentation/widgets/drop/image_paste_shortcuts.dart';
 
 void main() {
   group('AgentChatImagePasteScope', () {

@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/agent_protocol.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/assistant_model_capability.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/pi_model_profiles.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/pi_reasoning_model_catalog.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/reasoning_payload.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/models/agent_protocol.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/models/assistant_model_capability.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/models/pi_model_profiles.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/models/pi_reasoning_model_catalog.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/reasoning_payload.dart';
 
 ProviderProtocol protocolFor(AgentReasoningApi api) => switch (api) {
   AgentReasoningApi.openAiResponses => ProviderProtocol.openaiResponses,

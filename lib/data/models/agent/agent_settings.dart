@@ -125,6 +125,7 @@ class AgentChatConfig {
     this.modelReference = const AgentModelReference(),
     this.permissionMode = AgentPermissionMode.askBeforeSensitiveActions,
     this.webAccessEnabled = false,
+    this.memoryEnabled = false,
     this.systemPromptMode = AgentSystemPromptMode.append,
     this.customSystemPrompt = '',
     this.migratedChatRules = const [],
@@ -138,6 +139,7 @@ class AgentChatConfig {
   final AgentModelReference modelReference;
   final AgentPermissionMode permissionMode;
   final bool webAccessEnabled;
+  final bool memoryEnabled;
   final AgentSystemPromptMode systemPromptMode;
   final String customSystemPrompt;
   final List<AgentMigratedChatRule> migratedChatRules;
@@ -179,6 +181,7 @@ class AgentChatConfig {
     AgentModelReference? modelReference,
     AgentPermissionMode? permissionMode,
     bool? webAccessEnabled,
+    bool? memoryEnabled,
     AgentSystemPromptMode? systemPromptMode,
     String? customSystemPrompt,
     List<AgentMigratedChatRule>? migratedChatRules,
@@ -190,6 +193,7 @@ class AgentChatConfig {
       modelReference: modelReference ?? this.modelReference,
       permissionMode: permissionMode ?? this.permissionMode,
       webAccessEnabled: webAccessEnabled ?? this.webAccessEnabled,
+      memoryEnabled: memoryEnabled ?? this.memoryEnabled,
       systemPromptMode: systemPromptMode ?? this.systemPromptMode,
       customSystemPrompt: customSystemPrompt ?? this.customSystemPrompt,
       migratedChatRules: migratedChatRules ?? this.migratedChatRules,
@@ -204,6 +208,7 @@ class AgentChatConfig {
     'modelReference': modelReference.toJson(),
     'permissionMode': permissionMode.name,
     'webAccessEnabled': webAccessEnabled,
+    'memoryEnabled': memoryEnabled,
     'systemPromptMode': systemPromptMode.name,
     'customSystemPrompt': customSystemPrompt,
     'migratedChatRules': [for (final rule in migratedChatRules) rule.toJson()],
@@ -226,39 +231,27 @@ class AgentChatConfig {
     }
     final permission = value['permissionMode'];
     final webAccess = value['webAccessEnabled'];
+    final memoryEnabledRaw = value['memoryEnabled'];
     final promptMode = value['systemPromptMode'];
     final customPrompt = value['customSystemPrompt'];
     if (permission is! String ||
         webAccess is! bool ||
-        customPrompt is! String) {
+        customPrompt is! String ||
+        (value.containsKey('memoryEnabled') && memoryEnabledRaw is! bool)) {
       throw const FormatException('chat contains invalid field types.');
     }
-    _rejectUnknownFields(
-      value,
-      schemaVersion >= 6
-          ? const {
-              'modelReference',
-              'permissionMode',
-              'webAccessEnabled',
-              'systemPromptMode',
-              'customSystemPrompt',
-              'migratedChatRules',
-              'readingTextScale',
-              'density',
-              'contextWindowOverrides',
-            }
-          : const {
-              'modelReference',
-              'permissionMode',
-              'webAccessEnabled',
-              'systemPromptMode',
-              'customSystemPrompt',
-              'migratedChatRules',
-              'readingTextScale',
-              'density',
-            },
-      'chat',
-    );
+    _rejectUnknownFields(value, {
+      'modelReference',
+      'permissionMode',
+      'webAccessEnabled',
+      'memoryEnabled',
+      'systemPromptMode',
+      'customSystemPrompt',
+      'migratedChatRules',
+      'readingTextScale',
+      'density',
+      if (schemaVersion >= 6) 'contextWindowOverrides',
+    }, 'chat');
     final permissionMode = AgentPermissionMode.values
         .cast<AgentPermissionMode?>()
         .firstWhere((mode) => mode?.name == permission, orElse: () => null);
@@ -324,6 +317,8 @@ class AgentChatConfig {
       modelReference: AgentModelReference.fromJson(value['modelReference']),
       permissionMode: permissionMode,
       webAccessEnabled: webAccess,
+      // Only schema 7 and newer can record an explicit opt-in.
+      memoryEnabled: schemaVersion >= 7 && memoryEnabledRaw == true,
       systemPromptMode: systemPromptMode,
       customSystemPrompt: customPrompt,
       migratedChatRules: List.unmodifiable(migratedRules),
@@ -371,7 +366,7 @@ class AgentSettings {
     this.skillEnabledOverrides = const {},
   });
 
-  static const int currentSchemaVersion = 6;
+  static const int currentSchemaVersion = 7;
   static const int maxCustomPromptLength = 50000;
   static const int maxSkillPreferences = 5000;
   static const int maxMigratedChatRules = 100;

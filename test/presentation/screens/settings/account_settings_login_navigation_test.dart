@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nai_launcher/data/models/auth/saved_account.dart';
-import 'package:nai_launcher/data/models/user/user_subscription.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/core/services/auth_error_service.dart';
-import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
-import 'package:nai_launcher/presentation/router/app_routes.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/account_settings_section.dart';
-import 'package:nai_launcher/presentation/widgets/settings/account_profile_sheet.dart';
+import 'package:lfn_launcher/data/models/auth/saved_account.dart';
+import 'package:lfn_launcher/data/models/user/user_subscription.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/core/services/auth_error_service.dart';
+import 'package:lfn_launcher/presentation/providers/subscription_provider.dart';
+import 'package:lfn_launcher/presentation/router/app_routes.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/account_settings_section.dart';
+import 'package:lfn_launcher/presentation/widgets/settings/account_profile_sheet.dart';
 
 class _UnauthenticatedAuthNotifier extends AuthNotifier {
   @override

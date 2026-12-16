@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_entry.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
 
 void main() {
   final created = DateTime(2026);

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/screens/settings/settings_section.dart';
+import 'package:lfn_launcher/presentation/screens/settings/settings_section.dart';
 
 void main() {
   test('settings navigation uses stable IDs independent of list indexes', () {

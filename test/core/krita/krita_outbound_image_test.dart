@@ -2,10 +2,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/krita/krita_outbound_image.dart';
-import 'package:nai_launcher/core/utils/isolate_pool.dart';
+import 'package:lfn_launcher/core/krita/krita_outbound_image.dart';
+import 'package:lfn_launcher/core/utils/isolate_pool.dart';
 
 import '../../helpers/shared_compute_gate.dart';
+import '../../lfn/artifacts/artifact_fixtures.dart' as fixtures;
 
 void main() {
   group('KritaOutboundImage', () {
@@ -19,6 +20,21 @@ void main() {
 
       expect(prepared.bytes, png);
       expect(prepared.name, 'sample.png');
+    });
+
+    test('marked PNG keeps its exact bytes on both paths', () async {
+      final png = fixtures.signedPng('original');
+      final before = Uint8List.fromList(png);
+      final direct = KritaOutboundImage.prepare(png, name: 'layer.jpg');
+      final background = await KritaOutboundImage.prepareInBackground(
+        png,
+        name: 'layer.jpg',
+      );
+      for (final layer in [direct, background]) {
+        expect(layer.name, 'layer.png');
+        expect(layer.bytes, same(png));
+        expect(layer.bytes, orderedEquals(before));
+      }
     });
 
     test('converts decodable non-png images to png', () {

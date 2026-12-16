@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:nai_launcher/presentation/router/app_routes.dart';
+import 'package:lfn_launcher/presentation/router/app_routes.dart';
 import '../../../core/utils/localization_extension.dart';
 import 'agent_chat_session_picker.dart';
 import '../../../l10n/app_localizations.dart';

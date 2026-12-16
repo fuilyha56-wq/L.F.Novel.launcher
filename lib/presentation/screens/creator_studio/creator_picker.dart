@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/data/services/lfn/creator/lfn_creator_service.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/data/services/lfn/creator/lfn_creator_service.dart';
 
 import '../../adaptive/adaptive_presenter.dart';
 import 'creator_controls.dart';

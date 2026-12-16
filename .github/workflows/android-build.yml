@@ -132,7 +132,7 @@ jobs:
           test -x "$aapt"
           badging="$("$aapt" dump badging "$apk")"
           package_line="${badging%%$'\n'*}"
-          if [[ "$package_line" != *"name='com.aaalice.nai_launcher'"* || \
+          if [[ "$package_line" != *"name='com.lfn.launcher'"* || \
                 "$package_line" != *"versionCode='$version_code'"* || \
                 "$package_line" != *"versionName='$version'"* ]]; then
             echo "Android APK package/version mismatch: $package_line" >&2

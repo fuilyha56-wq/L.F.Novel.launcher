@@ -4,12 +4,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cache/online_gallery_detail_coordinator.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/online_gallery/gallery_grid_item.dart';
-import 'package:nai_launcher/presentation/widgets/online_gallery/online_gallery_image_placeholder.dart';
+import 'package:lfn_launcher/core/cache/online_gallery_detail_coordinator.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/online_gallery/gallery_grid_item.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/online_gallery_image_placeholder.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 void main() {
@@ -266,6 +266,44 @@ void main() {
     },
   );
 
+  testWidgets('private visibility releases media without losing the slot ratio', (
+    tester,
+  ) async {
+    const post = GalleryItem(id: 9, sourceId: GallerySourceId.lfn);
+    final active = <bool>[];
+    final ratios = <double>[];
+    await tester.pumpWidget(
+      _app(
+        post: post,
+        layoutAspectRatio: 8,
+        containerHeight: null,
+        detailRequestScope: 1,
+        loadDetail: (_, {required priority, forceRefresh = false}) =>
+            throw StateError('Private previews do not request detail'),
+        onMediaRequestActive: active.add,
+        onLayoutAspectRatio: ratios.add,
+      ),
+    );
+    expect(tester.getSize(find.byType(GalleryGridItem)), const Size(200, 25));
+    final detector = tester.widget<VisibilityDetector>(
+      find.byType(VisibilityDetector),
+    );
+    for (final visible in [true, false, true]) {
+      detector.onVisibilityChanged?.call(
+        VisibilityInfo(
+          key: detector.key!,
+          size: const Size(200, 25),
+          visibleBounds: visible ? const Rect.fromLTWH(0, 0, 200, 25) : Rect.zero,
+        ),
+      );
+      await tester.pump();
+      expect(active.last, visible);
+      expect(ratios.last, 8);
+      expect(tester.getSize(find.byType(GalleryGridItem)), const Size(200, 25));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('AI TAG resolved media keeps the masonry snapshot aspect ratio', (
     tester,
   ) async {
@@ -432,6 +470,7 @@ const _item = GalleryItem(
 
 Widget _app({
   GalleryItem post = _item,
+  double? layoutAspectRatio,
   int viewportGeneration = 0,
   required Object detailRequestScope,
   required Future<GalleryDetail> Function(
@@ -443,7 +482,7 @@ Widget _app({
   ValueChanged<bool>? onBuildCard,
   ValueChanged<bool>? onMediaRequestActive,
   ValueChanged<double>? onLayoutAspectRatio,
-  double containerHeight = 200,
+  double? containerHeight = 200,
 }) {
   return ProviderScope(
     child: MaterialApp(
@@ -456,6 +495,7 @@ Widget _app({
           height: containerHeight,
           child: GalleryGridItem(
             post: post,
+            layoutAspectRatio: layoutAspectRatio,
             index: 0,
             itemWidth: 200,
             columnCount: 1,

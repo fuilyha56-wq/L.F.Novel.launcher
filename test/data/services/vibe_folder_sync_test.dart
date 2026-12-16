@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/utils/novelai_vibe_codec.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/data/services/vibe_file_storage_protocol.dart';
-import 'package:nai_launcher/data/services/vibe_folder_sync.dart';
+import 'package:lfn_launcher/core/utils/novelai_vibe_codec.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/data/services/vibe_file_storage_protocol.dart';
+import 'package:lfn_launcher/data/services/vibe_folder_sync.dart';
 
 class _FileRepository extends Mock implements VibeFileRepositoryProtocol {}
 

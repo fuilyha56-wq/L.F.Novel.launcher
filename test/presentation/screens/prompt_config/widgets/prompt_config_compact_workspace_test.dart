@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/random_prompt_result.dart';
-import 'package:nai_launcher/presentation/providers/prompt_config_provider.dart';
-import 'package:nai_launcher/presentation/screens/prompt_config/widgets/prompt_config_compact_workspace.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/random_manager/algorithm_config_card.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/random_manager/preview_generator_panel.dart';
+import 'package:lfn_launcher/data/models/prompt/random_prompt_result.dart';
+import 'package:lfn_launcher/presentation/providers/prompt_config_provider.dart';
+import 'package:lfn_launcher/presentation/screens/prompt_config/widgets/prompt_config_compact_workspace.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/random_manager/algorithm_config_card.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/random_manager/preview_generator_panel.dart';
 
 import '../../../../helpers/random_preset_test_harness.dart';
 

@@ -5,11 +5,11 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/data/services/vibe_file_storage_service.dart';
-import 'package:nai_launcher/data/services/vibe_import_service.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_selector_dialog.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/data/services/vibe_file_storage_service.dart';
+import 'package:lfn_launcher/data/services/vibe_import_service.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_selector_dialog.dart';
 
 import '../../helpers/log_capture.dart';
 

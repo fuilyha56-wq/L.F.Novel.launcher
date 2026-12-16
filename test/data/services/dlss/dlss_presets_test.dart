@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_options.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_presets.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_options.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_presets.dart';
 
 void main() {
   test(

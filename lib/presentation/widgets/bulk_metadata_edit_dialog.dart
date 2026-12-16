@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/bulk_tag_edit_utils.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/core/utils/bulk_tag_edit_utils.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 import '../adaptive/adaptive_presenter.dart';
 import '../providers/bulk_operation_provider.dart';
@@ -16,7 +16,7 @@ import '../widgets/common/app_toast.dart';
 import '../widgets/common/translated_tag_text.dart';
 import '../widgets/autocomplete/autocomplete_config.dart';
 import '../widgets/autocomplete/autocomplete_wrapper.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input.dart';
 
 /// Bulk Metadata Edit Dialog Widget
 /// 批量元数据编辑对话框组件

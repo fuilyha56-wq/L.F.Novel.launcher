@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 final cardDragFormat = CustomValueFormat<String>(
-  applicationId: 'application/vnd.aaalice.card-resource+json',
+  applicationId: 'application/vnd.lfn.card-resource+json',
   onEncode: (value, _) => value,
   onDecode: (value, _) async => switch (value) {
     String() => value,

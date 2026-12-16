@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_editor_view.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_editor_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_mode_prompt_field.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_mode_prompt_field.dart';
 
 import '../../../helpers/memory_local_storage.dart';
 

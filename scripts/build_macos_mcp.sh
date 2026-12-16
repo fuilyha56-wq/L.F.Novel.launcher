@@ -47,8 +47,8 @@ if [[ $# -lt 3 ]]; then
   [[ -f $root/.dart_tool/package_config.json ]] || die 'Resolve locked dependencies first.'
   # Dart 3.13.4 exposes --target-arch but this package has native build hooks.
   # Use the host toolchain on each runner, not a cross-target snapshot/runtime.
-  (cd "$root" && dart build cli --target bin/nai_launcher_mcp.dart --output "$work/native")
-  first="$work/native/bundle/bin/nai_launcher_mcp"
+  (cd "$root" && dart build cli --target bin/lfn_launcher_mcp.dart --output "$work/native")
+  first="$work/native/bundle/bin/lfn_launcher_mcp"
   first_arch=$(slice_arch "$first")
   [[ $first_arch == "$host" ]] || die 'Dart produced a non-native slice.'
 else
@@ -56,7 +56,7 @@ else
   first_arch=$(slice_arch "$first")
 fi
 
-result="$work/nai_launcher_mcp"
+result="$work/lfn_launcher_mcp"
 if [[ $# -eq 1 ]]; then
   cp "$first" "$result"
 else

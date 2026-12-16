@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/statistics/statistics_screen.dart';
-import 'package:nai_launcher/presentation/screens/statistics/statistics_state.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/statistics/statistics_screen.dart';
+import 'package:lfn_launcher/presentation/screens/statistics/statistics_state.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
 
 void main() {
   test('statistics dashboard columns account for 3x text scale', () {

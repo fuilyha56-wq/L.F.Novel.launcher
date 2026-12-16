@@ -2,8 +2,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_manager.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_manager.dart';
 
 /// 纯色图片，调用方负责释放
 Future<ui.Image> solidImage(int width, int height, Color color) async {

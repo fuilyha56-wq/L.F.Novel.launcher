@@ -1,11 +1,11 @@
 {
   "plugin_manager_visible": {
     "passed": null,
-    "note": "Confirm NAI Launcher Bridge appears in Krita's Python Plugin Manager."
+    "note": "Confirm LFN Launcher Bridge appears in Krita's Python Plugin Manager."
   },
   "docker_visible": {
     "passed": null,
-    "note": "Confirm Settings > Dockers > NAI Launcher Bridge is visible."
+    "note": "Confirm Settings > Dockers > LFN Launcher Bridge is visible."
   },
   "launcher_settings_toggle": {
     "passed": null,

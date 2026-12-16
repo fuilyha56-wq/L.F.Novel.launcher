@@ -36,7 +36,7 @@ class HiveStorageHelper {
   /// 获取当前 Hive 存储路径（数据库文件存放路径）
   ///
   /// 优先返回用户自定义路径，如果没有则返回默认路径
-  /// 默认路径: {appSupportDir}/hive/ (Windows: %APPDATA%/com.example/nai_launcher/hive/)
+  /// 默认路径: {appSupportDir}/hive/ (Windows: %APPDATA%/LFN/Love for NAI 启动器/hive/)
   Future<String> getPath() async {
     if (_cachedPath != null) {
       return _cachedPath!;
@@ -171,7 +171,7 @@ class HiveStorageHelper {
   /// 旧位置 1：Documents 根目录下的 .hive 文件（最早的版本）
   /// 旧位置 2：Documents/NAI_Launcher/hive/（中间版本）
   /// 旧位置 3：%APPDATA%/NAI_Launcher/hive/（beta2.1版本）
-  /// 新位置：%APPDATA%/com.example/nai_launcher/hive/（当前版本）
+  /// 新位置：%APPDATA%/LFN/Love for NAI 启动器/hive/（当前版本）
   Future<void> _migrateFromOldLocation(
     String newPath, {
     Set<String>? includedHiveFileNames,
@@ -182,7 +182,7 @@ class HiveStorageHelper {
       final appSupportDir = await getApplicationSupportDirectory();
 
       // 检查所有可能的旧位置
-      // getApplicationSupportDirectory() 返回 %APPDATA%/com.example/nai_launcher/
+      // getApplicationSupportDirectory() 返回 %APPDATA%/LFN/Love for NAI 启动器/
       // 需要两次 p.dirname 才能到达 %APPDATA% 目录
       final appDataDir = p.dirname(p.dirname(appSupportDir.path));
       final oldLocations = [

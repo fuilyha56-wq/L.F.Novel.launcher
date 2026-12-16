@@ -14,7 +14,7 @@
 这是 NovelAI 的 Flutter 跨平台客户端。主应用按 `core`、`data`、`presentation` 分层，平台工程、资源、测试和工具各自独立；新增代码应放入现有职责最接近的目录，不在仓库根目录堆放临时实现。
 
 ```text
-Aaalice_NAI_Launcher/
+L.F.Novel.launcher/
 ├── lib/
 │   ├── core/               # 网络、存储、数据库、缓存、通用服务与基础能力
 │   ├── data/               # API 数据源、业务模型、仓库与领域服务
@@ -58,22 +58,22 @@ flutter analyze
 flutter build windows --release
 flutter build apk --release
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/verify_nuget.ps1
-pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/aaalice-dev-sessions/scripts/start.ps1 -Target All -EmulatorId Aaalice_API35
-pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/aaalice-hot-reload/scripts/control.ps1 -Action Status
-pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/aaalice-hot-reload/scripts/control.ps1 -Action Reload -Target All
-pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/aaalice-hot-reload/scripts/control.ps1 -Action Restart -Target All
-pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/aaalice-hot-reload/scripts/control.ps1 -Action Logs -Target All -Last 200
-pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/aaalice-hot-reload/scripts/control.ps1 -Action Stop -Target All
-pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/aaalice-runtime-verify/scripts/android_verify.ps1 -Name <scenario> -HotReload -Action "tap:x,y","wait:500"
+pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/lfn-dev-sessions/scripts/start.ps1 -Target All -EmulatorId LFN_API35
+pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/lfn-hot-reload/scripts/control.ps1 -Action Status
+pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/lfn-hot-reload/scripts/control.ps1 -Action Reload -Target All
+pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/lfn-hot-reload/scripts/control.ps1 -Action Restart -Target All
+pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/lfn-hot-reload/scripts/control.ps1 -Action Logs -Target All -Last 200
+pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/lfn-hot-reload/scripts/control.ps1 -Action Stop -Target All
+pwsh -NoProfile -ExecutionPolicy Bypass -File .agents/skills/lfn-runtime-verify/scripts/android_verify.ps1 -Name <scenario> -HotReload -Action "tap:x,y","wait:500"
 ```
 
-Windows release 产物位于 `build/windows/x64/runner/Release/`。macOS 使用 `flutter build macos --release`，产物位于 `build/macos/Build/Products/Release/Aaalice NAI Launcher.app`；本地 Keychain 反复授权时使用 `scripts/create_macos_dev_cert.sh` 与 `scripts/dev_run_macos_signed.sh debug`。Android 通用 APK 位于 `build/app/outputs/flutter-apk/app-release.apk`；推送 `v*` Tag 时由 `.github/workflows/release.yml` 构建并发布正式签名 APK，`.github/workflows/android-build.yml` 仅用于按需手动构建可安装 APK 与 SHA-256 Actions artifact。
+Windows release 产物位于 `build/windows/x64/runner/Release/`。macOS 使用 `flutter build macos --release`，产物位于 `build/macos/Build/Products/Release/Love for NAI.app`；本地 Keychain 反复授权时使用 `scripts/create_macos_dev_cert.sh` 与 `scripts/dev_run_macos_signed.sh debug`。Android 通用 APK 位于 `build/app/outputs/flutter-apk/app-release.apk`；推送 `v*` Tag 时由 `.github/workflows/release.yml` 构建并发布正式签名 APK，`.github/workflows/android-build.yml` 仅用于按需手动构建可安装 APK 与 SHA-256 Actions artifact。
 
-项目热重载与按需运行验收由 `.agents/skills/` 中的三个项目 skill 管理：`aaalice-dev-sessions` 负责让 Agent 创建、复用和关闭唯一的 `PC热重载` / `安卓热重载` 独立 PowerShell 窗口；`aaalice-hot-reload` 负责判定并触发 `r`、`R` 或完整重建，并读取两端控制台验证结果；`aaalice-runtime-verify` 在用户要求自动化验收时自动启动或复用所需会话，完成真实 UI 操作、逐张截图检查与增量日志验证。不得依赖外部终端编排器，不得另开第二个 `flutter run`、`flutter attach` 或额外的子代理重复启动应用。
+项目热重载与按需运行验收由 `.agents/skills/` 中的三个项目 skill 管理：`lfn-dev-sessions` 负责让 Agent 创建、复用和关闭唯一的 `PC热重载` / `安卓热重载` 独立 PowerShell 窗口；`lfn-hot-reload` 负责判定并触发 `r`、`R` 或完整重建，并读取两端控制台验证结果；`lfn-runtime-verify` 在用户要求自动化验收时自动启动或复用所需会话，完成真实 UI 操作、逐张截图检查与增量日志验证。不得依赖外部终端编排器，不得另开第二个 `flutter run`、`flutter attach` 或额外的子代理重复启动应用。
 
 `build_runner` 不是常规测试或纯 Dart/UI 改动的默认验证步骤。只有改动了 Riverpod/Freezed/JSON/Drift 等生成输入，或开发 Runner 预检明确报告生成文件缺失/过期时才运行；针对性测试直接运行相关测试文件，不得为此先扫描全仓库生成代码。用户要求立即启动热重载时先执行会话状态检查和 Runner 预检，不得先跑测试或生成器；若预检阻塞且必须全量生成，应明确说明这是一次性环境准备及预计耗时，让命令完整结束后立即继续启动，不得称其为“最小验证”或反复中断重跑。生成命令中断后必须检查并恢复被删除但未重新生成的已有输出。
 
-已有热重载会话运行时，代码修改完成后必须按 `aaalice-hot-reload` 自动刷新受影响的已启动会话，无需用户再次提醒；先检查 `Status`，再根据改动选择 `Reload`、`Restart` 或完整重建，并验证完成结果与增量日志后交付。共享代码覆盖所有已启动平台，平台代码只刷新对应端；自动刷新不启动原本未运行的平台。仅修改文档或用户明确要求不刷新时不触发；刷新失败如实报告，不能以“已发送指令”代替成功。
+已有热重载会话运行时，代码修改完成后必须按 `lfn-hot-reload` 自动刷新受影响的已启动会话，无需用户再次提醒；先检查 `Status`，再根据改动选择 `Reload`、`Restart` 或完整重建，并验证完成结果与增量日志后交付。共享代码覆盖所有已启动平台，平台代码只刷新对应端；自动刷新不启动原本未运行的平台。仅修改文档或用户明确要求不刷新时不触发；刷新失败如实报告，不能以“已发送指令”代替成功。
 
 普通 Dart 方法、Widget 布局、样式和文案使用 `Reload`；状态字段、`initState`、Provider/依赖注入、路由/启动流程、静态缓存或生成 Dart 代码使用 `Restart`；依赖、Windows C++/插件注册、Android Kotlin/Manifest/Gradle/插件注册变化必须重建受影响会话。双端均运行时共享代码使用 `All`，只运行一端时明确指定该端。
 
@@ -165,7 +165,7 @@ Material 3 的中性色面必须在 `ThemeComposer` 中补全并作为跨端唯�
 
 用户要求自动化验收，即授权为本次成果启动或复用必要的热重载会话、正确刷新、进入相关页面、操作控件和查看截图，无需再询问是否启动或是否点击。普通 UI/文档修改不默认触发真实运行验收。
 
-- 执行流程统一见 [aaalice-runtime-verify](.agents/skills/aaalice-runtime-verify/SKILL.md)：先 Status，缺失会话由开发会话 skill 启动；确认构建日志和真实应用进程后继续操作，不能停在“窗口已打开”。
+- 执行流程统一见 [lfn-runtime-verify](.agents/skills/lfn-runtime-verify/SKILL.md)：先 Status，缺失会话由开发会话 skill 启动；确认构建日志和真实应用进程后继续操作，不能停在“窗口已打开”。
 - 应用内调试与操作统一使用项目级 Dart/Flutter MCP，不使用 Computer Use 或系统键鼠注入。配置与连接流程见 [MCP 调试](docs/mcp_debugging.md)；Android 系统界面按需使用 ADB。
 - 指定平台时仅验收该端；共享 UI 未限定平台时覆盖 Windows 与 Android。按本次影响建立“页面 × 子部件 × 状态 × 展开层级”矩阵，实际打开相关菜单、弹窗和编辑态，不把局部任务扩大为全应用遍历。
 - 当前 Agent 必须逐张查看截图，检查四边、工具栏首尾、文字/图标、对齐、对比、命中区、滚动及 IME/SafeArea；同时验证操作结果和增量日志。只读 UI 树或无异常日志不能替代视觉验收。
@@ -190,7 +190,7 @@ CI 与 Release checkout 不直接消耗 GitHub LFS 流量；`scripts/prepare_bun
 
 ## README 多语言同步规范
 
-`README.md`（简体中文）、`README.zh-TW.md`（繁體中文）与 `README.en-US.md`（English）只面向最终用户，保留产品简介、功能、界面、平台、下载安装、隐私、支持和致谢；构建命令、项目结构和开发约定写在 `AGENTS.md`，版本发布流程写在项目级 `aaalice-launcher-release` skill，不要再放回 README。
+`README.md`（简体中文）、`README.zh-TW.md`（繁體中文）与 `README.en-US.md`（English）只面向最终用户，保留产品简介、功能、界面、平台、下载安装、隐私、支持和致谢；构建命令、项目结构和开发约定写在 `AGENTS.md`，版本发布流程写在项目级 `lfn-launcher-release` skill，不要再放回 README。
 
 三份 README 内容必须保持同步：任一用户可见功能、平台支持、安装方式或隐私说明变化时，在同一提交中同时更新。三份文件顶部均保留语言切换链接；繁中版与英文版只翻译简中版事实，不自行增删承诺。
 

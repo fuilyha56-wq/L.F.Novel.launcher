@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/adaptive/pointer_press_tracker.dart';
+import 'package:lfn_launcher/presentation/adaptive/pointer_press_tracker.dart';
 
 void main() {
   testWidgets('tracks mouse buttons from press until release or cancel', (

@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:nai_launcher/presentation/widgets/common/horizontal_action_strip.dart';
+import 'package:lfn_launcher/presentation/widgets/common/horizontal_action_strip.dart';
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/api_constants.dart';

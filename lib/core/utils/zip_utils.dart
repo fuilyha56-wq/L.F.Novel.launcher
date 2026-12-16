@@ -7,7 +7,7 @@ import 'package:archive/archive.dart';
 import 'package:archive/archive_io.dart' show InputFileStream, ZipFileEncoder;
 import 'package:path/path.dart' as path;
 
-import '../lfn/lfn_image_container.dart';
+import 'image_file_signature.dart';
 import 'image_share_sanitizer.dart';
 import 'isolate_pool.dart';
 
@@ -53,14 +53,25 @@ class _ZipWorkerRequest {
   const _ZipWorkerRequest({
     required this.sendPort,
     required this.imagePaths,
-    required this.outputPath,
+    required this.temporaryPath,
     required this.stripMetadata,
+    required this.stripOnCaller,
   });
 
   final SendPort sendPort;
   final List<String> imagePaths;
-  final String outputPath;
+  final String temporaryPath;
   final bool stripMetadata;
+  final bool stripOnCaller;
+}
+
+typedef _StripRequest = ({TransferableTypedData input, SendPort reply});
+
+class _ExportCancelled implements Exception {
+  const _ExportCancelled();
+
+  @override
+  String toString() => 'ZIP export cancelled';
 }
 
 /// ZIP 工具类 - 处理 NovelAI 返回的 ZIP 响应
@@ -114,11 +125,14 @@ class ZipUtils {
     return result.succeeded;
   }
 
-  /// 在独立 isolate 中流式创建 ZIP，并返回可用于展示部分失败的结构化结果。
+  /// 只有显式去参才会调用 [stripImage]。回调和会话检查始终留在调用端，
+  /// worker 每次只请求一张图，完成校验后由调用端决定是否提交临时文件。
   static Future<ZipCreationResult> createZipFromImagesDetailed(
     List<String> imagePaths,
     String outputPath, {
     bool stripMetadata = false,
+    Future<Uint8List> Function(Uint8List)? stripImage,
+    bool Function()? isCurrent,
     void Function(ZipCreationProgress progress)? onProgress,
   }) async {
     if (imagePaths.isEmpty) {
@@ -130,201 +144,243 @@ class ZipUtils {
       );
     }
 
-    final receivePort = ReceivePort();
+    final paths = List<String>.of(imagePaths);
+    final output = File(outputPath);
+    final suffix = '${DateTime.now().microsecondsSinceEpoch}';
+    final temporary = File(
+      path.join(output.parent.path, '.${path.basename(outputPath)}.$suffix.part'),
+    );
+    var created = false;
+    var failures = const <ZipCreationFailure>[];
     try {
-      await Isolate.spawn(
-        _createZipWorker,
-        _ZipWorkerRequest(
-          sendPort: receivePort.sendPort,
-          imagePaths: List<String>.of(imagePaths),
-          outputPath: outputPath,
-          stripMetadata: stripMetadata,
-        ),
-        debugName: 'local-gallery-zip-export',
+      _checkCurrent(isCurrent);
+      await temporary.create(exclusive: true);
+      created = true;
+      final result = await _runZipWorker(
+        paths,
+        temporary.path,
+        stripMetadata: stripMetadata,
+        stripImage: stripMetadata ? stripImage : null,
+        isCurrent: isCurrent,
+        onProgress: onProgress,
       );
-
-      await for (final message in receivePort) {
-        if (message is! Map<Object?, Object?>) continue;
-        switch (message['type']) {
-          case 'progress':
-            onProgress?.call(
-              ZipCreationProgress(
-                current: message['current']! as int,
-                total: message['total']! as int,
-                currentFileName: message['fileName']! as String,
-              ),
-            );
-            break;
-          case 'result':
-            final failureMaps = message['failures']! as List<Object?>;
-            return ZipCreationResult(
-              requestedCount: message['requestedCount']! as int,
-              exportedCount: message['exportedCount']! as int,
-              failures: failureMaps
-                  .map((failure) {
-                    final map = failure! as Map<Object?, Object?>;
-                    return ZipCreationFailure(
-                      path: map['path']! as String,
-                      error: map['error']! as String,
-                    );
-                  })
-                  .toList(growable: false),
-              error: message['error'] as String?,
-            );
-        }
-      }
+      if (!result.succeeded) return result;
+      failures = result.failures;
+      await _commitZipAtomically(temporary, output, suffix, isCurrent);
+      created = false;
+      return result;
     } on Object catch (error) {
       return ZipCreationResult(
-        requestedCount: imagePaths.length,
+        requestedCount: paths.length,
         exportedCount: 0,
-        failures: const [],
+        failures: failures,
         error: error.toString(),
       );
     } finally {
-      receivePort.close();
-    }
-
-    return ZipCreationResult(
-      requestedCount: imagePaths.length,
-      exportedCount: 0,
-      failures: const [],
-      error: 'ZIP worker exited without a result',
-    );
-  }
-
-  /// 将多个图片文件打包成 ZIP 字节数据
-  ///
-  /// [imagePaths] 图片文件路径列表
-  /// 返回 ZIP 的字节数据，失败返回 null
-  static Future<Uint8List?> createZipBytesFromImages(
-    List<String> imagePaths,
-  ) async {
-    try {
-      final archive = Archive();
-
-      for (final imagePath in imagePaths) {
-        final file = File(imagePath);
-
-        if (await file.exists()) {
-          final bytes = await file.readAsBytes();
-          LfnImageContainer.guardLegacyOutput(bytes);
-          final fileName = path.basename(imagePath);
-
-          archive.addFile(ArchiveFile(fileName, bytes.length, bytes));
+      if (created) {
+        try {
+          await temporary.delete();
+        } on FileSystemException {
+          // Preserve the export error if removal of the temporary file fails.
         }
       }
+    }
+  }
 
-      if (archive.isEmpty) {
-        return null;
+  /// 无法报告部分失败的内存版本：去参失败时返回 null，不回退到原图。
+  static Future<Uint8List?> createZipBytesFromImages(
+    List<String> imagePaths, {
+    bool stripMetadata = false,
+    Future<Uint8List> Function(Uint8List)? stripImage,
+    bool Function()? isCurrent,
+  }) async {
+    try {
+      final archive = Archive();
+      final usedNames = <String>{};
+      for (final imagePath in List<String>.of(imagePaths)) {
+        _checkCurrent(isCurrent);
+        final file = File(imagePath);
+        if (!await file.exists()) continue;
+        var bytes = await file.readAsBytes();
+        var name = path.basename(imagePath);
+        if (stripMetadata) {
+          _checkCurrent(isCurrent);
+          final image = await ImageShareSanitizer.sanitizeForShare(
+            bytes,
+            fileName: name,
+            stripImage: stripImage,
+          );
+          bytes = image.bytes;
+          name = image.fileName;
+        } else {
+          name = _originalName(name, bytes);
+        }
+        final uniqueName = _allocateUniqueArchiveName(name, usedNames);
+        archive.addFile(ArchiveFile(uniqueName, bytes.length, bytes));
       }
-
-      final zipEncoder = ZipEncoder();
-      final zipData = zipEncoder.encode(archive);
-
+      _checkCurrent(isCurrent);
+      if (archive.isEmpty) return null;
+      final zipData = ZipEncoder().encode(archive);
       return zipData != null ? Uint8List.fromList(zipData) : null;
-    } catch (e) {
+    } on Object {
       return null;
     }
   }
 }
 
-Future<void> _createZipWorker(_ZipWorkerRequest request) async {
-  final failures = <Map<String, String>>[];
-  final outputFile = File(request.outputPath);
-  final suffix = '${DateTime.now().microsecondsSinceEpoch}';
-  final temporaryFile = File(
-    path.join(
-      outputFile.parent.path,
-      '.${path.basename(outputFile.path)}.$suffix.part',
-    ),
-  );
-  final encoder = ZipFileEncoder();
-  var encoderIsOpen = false;
-  var exportedCount = 0;
+void _checkCurrent(bool Function()? isCurrent) {
+  if (isCurrent?.call() == false) throw const _ExportCancelled();
+}
 
+Future<ZipCreationResult> _runZipWorker(
+  List<String> paths,
+  String temporaryPath, {
+  required bool stripMetadata,
+  required Future<Uint8List> Function(Uint8List)? stripImage,
+  required bool Function()? isCurrent,
+  required void Function(ZipCreationProgress)? onProgress,
+}) async {
+  final events = ReceivePort();
+  Isolate? worker;
+  try {
+    worker = await Isolate.spawn(
+      _createZipWorker,
+      _ZipWorkerRequest(
+        sendPort: events.sendPort,
+        imagePaths: paths,
+        temporaryPath: temporaryPath,
+        stripMetadata: stripMetadata,
+        stripOnCaller: stripImage != null,
+      ),
+      onExit: events.sendPort,
+      onError: events.sendPort,
+      debugName: 'local-gallery-zip-export',
+    );
+    await for (final message in events) {
+      if (message is ZipCreationResult) return message;
+      if (message is ZipCreationProgress) {
+        onProgress?.call(message);
+      } else if (message is _StripRequest) {
+        try {
+          _checkCurrent(isCurrent);
+          final input = message.input.materialize().asUint8List();
+          final bytes = await stripImage!(input);
+          _checkCurrent(isCurrent);
+          message.reply.send(TransferableTypedData.fromList([bytes]));
+        } on _ExportCancelled catch (cancelled) {
+          message.reply.send(cancelled);
+        } on Object catch (error) {
+          // Do not send an exception with a client or session back to the worker.
+          message.reply.send(error.toString());
+        }
+      } else {
+        break;
+      }
+    }
+    throw StateError('ZIP worker exited without a result');
+  } finally {
+    events.close();
+    worker?.kill();
+  }
+}
+
+Future<Uint8List> _requestStrip(SendPort caller, Uint8List input) async {
+  final reply = ReceivePort();
+  try {
+    caller.send((
+      input: TransferableTypedData.fromList([input]),
+      reply: reply.sendPort,
+    ));
+    final result = await reply.first;
+    if (result is TransferableTypedData) {
+      return result.materialize().asUint8List();
+    }
+    if (result is _ExportCancelled) throw result;
+    throw ImageSanitizeException(result as String);
+  } finally {
+    reply.close();
+  }
+}
+
+// A null byte buffer tells the encoder to stream the unchanged source file.
+typedef _ZipEntry = ({String name, Uint8List? bytes});
+
+Future<_ZipEntry> _prepareZipEntry(
+  File source,
+  _ZipWorkerRequest request,
+) async {
+  if (!await source.exists()) throw const FileSystemException('File not found');
+  final name = path.basename(source.path);
+  if (request.stripMetadata) {
+    final image = await ImageShareSanitizer.sanitizeForShare(
+      await source.readAsBytes(),
+      fileName: name,
+      stripImage: request.stripOnCaller
+          ? (bytes) => _requestStrip(request.sendPort, bytes)
+          : null,
+    );
+    return (name: image.fileName, bytes: image.bytes);
+  }
+  final file = await source.open();
+  try {
+    return (name: _originalName(name, await file.read(12)), bytes: null);
+  } finally {
+    await file.close();
+  }
+}
+
+Future<void> _createZipWorker(_ZipWorkerRequest request) async {
+  final failures = <ZipCreationFailure>[];
+  var exportedCount = 0;
   void sendResult({String? error}) {
-    request.sendPort.send({
-      'type': 'result',
-      'requestedCount': request.imagePaths.length,
-      'exportedCount': exportedCount,
-      'failures': failures,
-      'error': error,
-    });
+    request.sendPort.send(
+      ZipCreationResult(
+        requestedCount: request.imagePaths.length,
+        exportedCount: error == null ? exportedCount : 0,
+        failures: failures,
+        error: error,
+      ),
+    );
   }
 
   try {
-    if (!await outputFile.parent.exists()) {
-      throw FileSystemException(
-        'Output directory does not exist',
-        outputFile.parent.path,
-      );
-    }
-    if (await temporaryFile.exists()) {
-      await temporaryFile.delete();
-    }
-
-    encoder.create(temporaryFile.path, level: ZipFileEncoder.STORE);
-    encoderIsOpen = true;
-    final usedNames = <String>{};
-
-    for (var index = 0; index < request.imagePaths.length; index++) {
-      final imagePath = request.imagePaths[index];
-      final sourceFile = File(imagePath);
-      var archiveName = path.basename(imagePath);
-
-      if (!await sourceFile.exists()) {
-        failures.add({'path': imagePath, 'error': 'File not found'});
-        _sendZipProgress(request, index, archiveName);
-        continue;
-      }
-
-      SanitizedShareImage? sanitized;
-      if (request.stripMetadata) {
+    final encoder = ZipFileEncoder()
+      ..create(request.temporaryPath, level: ZipFileEncoder.STORE);
+    try {
+      final usedNames = <String>{};
+      for (var index = 0; index < request.imagePaths.length; index++) {
+        final source = File(request.imagePaths[index]);
+        final _ZipEntry entry;
         try {
-          sanitized = await ImageShareSanitizer.sanitizeForShare(
-            await sourceFile.readAsBytes(),
-            fileName: archiveName,
-          );
-          archiveName = sanitized.fileName;
+          entry = await _prepareZipEntry(source, request);
+        } on _ExportCancelled {
+          rethrow;
         } on Object catch (error) {
-          failures.add({'path': imagePath, 'error': error.toString()});
-          _sendZipProgress(request, index, archiveName);
+          failures.add(ZipCreationFailure(path: source.path, error: '$error'));
+          _sendZipProgress(request, index, path.basename(source.path));
           continue;
         }
-      }
 
-      archiveName = _allocateUniqueArchiveName(archiveName, usedNames);
-      if (sanitized == null) {
-        // This worker has no account lease and cannot attest ZIP extraction.
-        // Reject only the affected entry, including when strip is disabled.
-        if (await LfnImageContainer.fileHasMarker(sourceFile)) {
-          failures.add({'path': imagePath, 'error': 'LFN: protected original'});
-          _sendZipProgress(request, index, archiveName);
-          continue;
+        final name = _allocateUniqueArchiveName(entry.name, usedNames);
+        final bytes = entry.bytes;
+        if (bytes == null) {
+          await encoder.addFile(source, name, ZipFileEncoder.STORE);
+        } else {
+          encoder.addArchiveFile(
+            ArchiveFile(name, bytes.length, bytes)..compress = false,
+          );
         }
-        await encoder.addFile(sourceFile, archiveName, ZipFileEncoder.STORE);
-      } else {
-        final archiveFile = ArchiveFile(
-          archiveName,
-          sanitized.bytes.length,
-          sanitized.bytes,
-        )..compress = false;
-        encoder.addArchiveFile(archiveFile);
+        exportedCount++;
+        _sendZipProgress(request, index, name);
       }
-      exportedCount++;
-      _sendZipProgress(request, index, archiveName);
+    } finally {
+      await encoder.close();
     }
-
-    await encoder.close();
-    encoderIsOpen = false;
-
     if (exportedCount == 0) {
-      await temporaryFile.delete();
       sendResult(error: 'No readable images were available for export');
       return;
     }
-
-    final input = InputFileStream(temporaryFile.path);
+    final input = InputFileStream(request.temporaryPath);
     try {
       final archive = ZipDecoder().decodeBuffer(input);
       if (archive.files.length != exportedCount) {
@@ -333,24 +389,8 @@ Future<void> _createZipWorker(_ZipWorkerRequest request) async {
     } finally {
       await input.close();
     }
-
-    await _commitZipAtomically(temporaryFile, outputFile, suffix);
     sendResult();
   } on Object catch (error) {
-    if (encoderIsOpen) {
-      try {
-        await encoder.close();
-      } on Object {
-        // The original export error is more useful than close cleanup errors.
-      }
-    }
-    if (await temporaryFile.exists()) {
-      try {
-        await temporaryFile.delete();
-      } on Object {
-        // The worker still reports the original failure to the caller.
-      }
-    }
     sendResult(error: error.toString());
   }
 }
@@ -360,12 +400,23 @@ void _sendZipProgress(
   int zeroBasedIndex,
   String fileName,
 ) {
-  request.sendPort.send({
-    'type': 'progress',
-    'current': zeroBasedIndex + 1,
-    'total': request.imagePaths.length,
-    'fileName': fileName,
-  });
+  request.sendPort.send(
+    ZipCreationProgress(
+      current: zeroBasedIndex + 1,
+      total: request.imagePaths.length,
+      currentFileName: fileName,
+    ),
+  );
+}
+
+String _originalName(String name, Uint8List header) {
+  final actual = detectImageExtensionFromHeader(header);
+  final extension = path.extension(name).toLowerCase();
+  if (actual == null || extension == actual ||
+      (actual == '.jpg' && extension == '.jpeg')) {
+    return name;
+  }
+  return path.setExtension(name, actual);
 }
 
 String _allocateUniqueArchiveName(String requestedName, Set<String> usedNames) {
@@ -387,14 +438,17 @@ Future<void> _commitZipAtomically(
   File temporaryFile,
   File outputFile,
   String suffix,
+  bool Function()? isCurrent,
 ) async {
   File? backupFile;
   if (await outputFile.exists()) {
+    _checkCurrent(isCurrent);
     backupFile = File('${outputFile.path}.$suffix.backup');
     await outputFile.rename(backupFile.path);
   }
 
   try {
+    _checkCurrent(isCurrent);
     await temporaryFile.rename(outputFile.path);
     if (backupFile != null && await backupFile.exists()) {
       await backupFile.delete();

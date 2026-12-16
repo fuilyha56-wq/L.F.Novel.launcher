@@ -1,5 +1,7 @@
 # Google Drive / OneDrive OAuth 开发者配置
 
+LFN 使用独立应用标识 `com.lfn.launcher`。发布前请在提供商控制台登记新包名、签名指纹及下列回调地址，旧应用的 OAuth 注册无法直接复用。
+
 Google Drive 的应用授权审核尚未通过，产品暂时禁用新增连接按钮；已有连接及历史备份代码保留。以下 Google 配置说明仍用于维护现有集成，不能据此认为正式用户入口已开放。
 
 本文只描述云盘 OAuth 基础设施和人工控制台配置。仓库中不得提交真实 client ID、Google Windows Desktop client secret、token、`google-services.json` 或下载的 Google plist。
@@ -34,8 +36,8 @@ Google Drive 的应用授权审核尚未通过，产品暂时禁用新增连接�
 
 1. 在 [Google Cloud Console](https://console.cloud.google.com/apis/credentials) 创建/选择项目，启用 Google Drive API。
 2. 配置 [OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent)，只声明本应用使用的 `drive.appdata` 文件业务 scope。按 Google 当前规则设置测试用户、隐私政策、应用域名和发布状态；在对外发布前完成品牌/权限审核前置工作。`drive.appdata` 当前属于 non-sensitive scope，但 Console 要求与审核政策可能变化，发布前必须复核官方页面。
-3. Android：注册 package `com.aaalice.nai_launcher` 的 Android OAuth client，并登记 debug/release/CI 签名证书 SHA-1/SHA-256；再创建 Web OAuth client，将其 client ID 作为 `GOOGLE_DRIVE_ANDROID_CLIENT_ID`（官方 SDK 的 `serverClientId`）。Google SDK 自行完成 Android 回调，不配置 `GOOGLE_DRIVE_ANDROID_REDIRECT_URI`，仓库也不提交 `google-services.json`。
-4. macOS：创建与 bundle ID `com.aaalice.naiLauncher` 对应的 OAuth client。redirect URI 的 scheme 必须是 Console 提供的 reversed client ID（`com.googleusercontent.apps.…`）。macOS 构建脚本从 `GOOGLE_DRIVE_MACOS_REDIRECT_URI` 注入该 URL scheme。
+3. Android：注册 package `com.lfn.launcher` 的 Android OAuth client，并登记 debug/release/CI 签名证书 SHA-1/SHA-256；再创建 Web OAuth client，将其 client ID 作为 `GOOGLE_DRIVE_ANDROID_CLIENT_ID`（官方 SDK 的 `serverClientId`）。Google SDK 自行完成 Android 回调，不配置 `GOOGLE_DRIVE_ANDROID_REDIRECT_URI`，仓库也不提交 `google-services.json`。
+4. macOS：创建与 bundle ID `com.lfn.launcher` 对应的 OAuth client。redirect URI 的 scheme 必须是 Console 提供的 reversed client ID（`com.googleusercontent.apps.…`）。macOS 构建脚本从 `GOOGLE_DRIVE_MACOS_REDIRECT_URI` 注入该 URL scheme。
 5. Windows：创建 Desktop app OAuth client。Google 的 Desktop client 原生应用策略允许 loopback IP redirect；应用以 `http://127.0.0.1` 为基值，在运行时追加随机端口和 `/oauth2/callback`。将该 Desktop client 下载凭据中的 client secret 作为构建环境配置传入；不要使用 Web client 的 ID/secret 或 redirect 配置。桌面二进制无法把该值视为机密，因此仍必须依赖 PKCE、state 和 nonce，且不得把它当作服务端凭据。
 
 Google disconnect 在 Android 调用官方 SDK `disconnect`，在 macOS/Windows 调用 Google [revocation endpoint](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke)，随后无论远端撤销结果如何都删除本地 secure-storage session。
@@ -45,7 +47,7 @@ Google disconnect 在 Android 调用官方 SDK `disconnect`，在 macOS/Windows 
 1. 在 [Microsoft Entra app registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) 注册 public client/native application。正式发布的应用必须选择“任何组织目录中的帐户和个人 Microsoft 帐户”，其 manifest `signInAudience` 为 `AzureADandPersonalMicrosoftAccount`，并使用 `ONEDRIVE_TENANT_ID=common`。仅组织目录或单租户注册会让个人 OneDrive 登录返回 `unauthorized_client`，不能作为本项目的发布配置。
 2. 在 API permissions 中只添加委托权限 `Files.ReadWrite.AppFolder`。OIDC 的 `openid profile email offline_access` 用于登录身份和续期；不要添加 `Files.ReadWrite.All`、`User.ReadWrite.All` 或 `User.RevokeSessions.All`。按租户政策完成管理员同意和发布审核。
 3. manifest 中把 `api.requestedAccessTokenVersion` 设为 `2`。当 `signInAudience` 包含个人 Microsoft 帐户时，Microsoft 要求访问令牌版本为 2。
-4. Android/macOS 注册 redirect：`com.aaalice.nailauncher.oauth://oauth2redirect/microsoft`。Entra 自定义 redirect URI 必须使用 `customScheme://` 形式；Android 的 AppAuth receiver scheme 和 macOS `CFBundleURLTypes` 已登记，redirect define 必须逐字符一致。
+4. Android/macOS 注册 redirect：`com.lfn.launcher.oauth://oauth2redirect/microsoft`。Entra 自定义 redirect URI 必须使用 `customScheme://` 形式；Android 的 AppAuth receiver scheme 和 macOS `CFBundleURLTypes` 已登记，redirect define 必须逐字符一致。
 5. Windows 在应用 manifest 的 `replyUrlsWithType` 中注册 `http://127.0.0.1/oauth2/callback`，类型为 `InstalledClient`；构建 define 仍填基值 `ONEDRIVE_WINDOWS_REDIRECT_URI=http://127.0.0.1`，运行时会追加随机端口和固定 `/oauth2/callback` 路径。Microsoft 官方说明 `127.0.0.1` 比 `localhost` 更不易受主机名/防火墙配置影响，但 Portal 的普通 Redirect URIs 文本框目前不能配置 HTTP IP loopback，必须编辑 manifest。参考 [Redirect URI 限制](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url)。启用 public client flow，不创建 client secret。
 
 Microsoft 没有适合本最小权限流程的单 token revoke 调用。断开只删除本地 secure-storage token，不申请或调用 `User.RevokeSessions.All`。如产品未来提供“退出浏览器中的 Microsoft 账号”，应作为明确可选操作打开 Microsoft logout endpoint；它会影响共享系统浏览器 SSO，不应与普通断开绑定。
@@ -102,7 +104,7 @@ Release workflow 要求先设置 GitHub Actions repository variables：`GOOGLE_D
 
 ## 数据与账号隔离
 
-- Google 只写隐藏 `appDataFolder`，OneDrive 只写 `/special/approot` 下的 `aaalice-sync`；两者都不会请求或扫描普通网盘文件。
+- Google 只写隐藏 `appDataFolder`，OneDrive 只写 `/special/approot` 下的 `lfn-sync`；两者都不会请求或扫描普通网盘文件。
 - 两个 provider 复用同一套明文不可变 object/manifest + 小型 HEAD 协议和现有同步数据 allowlist，不创建 `KEY.json`，也不要求恢复密钥。
 - 保存连接只验证并保存配置，不会自动上传、拉取或恢复待处理同步；所有数据传输都必须由用户点击对应操作触发。
 - OAuth token、WebDAV/GitHub 凭据、设备配置、缓存、索引、队列和日志都不进入备份。断开账号会撤销（Google）或删除（Microsoft）OAuth session，但不会删除远端数据；“删除云端备份”始终使用独立高风险确认。

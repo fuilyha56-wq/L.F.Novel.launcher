@@ -36,7 +36,15 @@ bool _localPath(String path) =>
 /// The bytes inspected for the preview and approved by the user are the only
 /// bytes the worker can decode. Never reopen a mutable source path on start.
 final class LocalTileSource {
-  const LocalTileSource._(this.previewBytes, this.size, this.digest);
+  const LocalTileSource._(
+    this.previewBytes,
+    this.size,
+    this.digest,
+    this._carrier,
+  );
+
+  // Raw payload in the approved snapshot, never proof of the rendered pixels.
+  final Uint8List? _carrier;
 
   static const maxBytes = 128 * 1024 * 1024;
   static const _maxPixels = 32 * 1024 * 1024;
@@ -86,10 +94,18 @@ final class LocalTileSource {
   }
 
   static LocalTileSource _inspect(Uint8List bytes) {
-    final container = LfnImageContainer.inspect(bytes);
-    if (container.hasMarker) throw const LocalTileException('tiled_protected');
+    Uint8List? carrier;
+    final container = LfnImageContainer.inspect(
+      bytes,
+      onCarrier: (start, end) {
+        carrier = Uint8List.sublistView(bytes, start, end).asUnmodifiableView();
+      },
+    );
+    if (container == LfnImageContainer.suspect) {
+      throw const LocalTileException('tiled_protected');
+    }
     final size = DecodedImageSize.readHeader(bytes);
-    if (container != LfnImageContainer.ordinary || size == null) {
+    if (container == LfnImageContainer.unknown || size == null) {
       throw const LocalTileException('tiled_source');
     }
     // Bound decoded source memory before starting any full-resolution codec.
@@ -111,6 +127,7 @@ final class LocalTileSource {
       bytes.asUnmodifiableView(),
       size,
       sha256.convert(bytes).toString(),
+      carrier,
     );
   }
 }
@@ -347,6 +364,7 @@ Future<void> _worker(_RenderRequest request) async {
       File(request.output),
       layout.outputWidth,
       layout.outputHeight,
+      carrier: request.source._carrier,
     );
     await renderLocalTiles(
       image: image,

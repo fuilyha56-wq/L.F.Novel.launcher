@@ -3,13 +3,13 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/common/animated_favorite_button.dart';
-import 'package:nai_launcher/presentation/widgets/common/card_action_buttons.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_actions.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_surface.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/common/animated_favorite_button.dart';
+import 'package:lfn_launcher/presentation/widgets/common/card_action_buttons.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_actions.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_surface.dart';
 
 void main() {
   testWidgets(

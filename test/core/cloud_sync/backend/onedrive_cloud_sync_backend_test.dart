@@ -5,9 +5,9 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/onedrive_cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/operation.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/onedrive_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/operation.dart';
 
 import 'cloud_sync_backend_contract.dart';
 import '../packed_snapshot_contract.dart';
@@ -978,7 +978,7 @@ class _FakeOneDriveApi implements HttpClientAdapter {
         appRootRequested = true;
         return _FakeResponse.json(200, {
           'id': 'approot-id',
-          'name': 'Aaalice NAI Launcher',
+          'name': 'Love for NAI',
           'eTag': '"approot"',
           'size': 0,
           'folder': <String, Object?>{},

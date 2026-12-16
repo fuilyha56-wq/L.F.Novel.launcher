@@ -11,10 +11,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/cache/online_gallery_image_cache_manager.dart';
 import '../../../core/lfn/lfn_image_container.dart';
-import '../../../core/save_naming/image_save_naming.dart';
 import '../../../core/services/file_export_service.dart';
 import '../../../core/services/image_save_as_service.dart';
 import '../../../data/services/lfn/artifacts/lfn_artifacts.dart';
+import '../../../data/services/online_gallery/artist_chain_parser.dart';
 import '../../../data/services/online_gallery/lfn_gallery_access.dart';
 import '../../providers/online_gallery_dependencies.dart'
     show lfnGalleryAccessProvider;
@@ -23,6 +23,7 @@ import '../../widgets/settings/lfn_account_entry.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/media_mime_type.dart';
+import '../../../core/utils/nai_multi_character_prompt_codec.dart';
 import '../../../data/models/character/character_prompt.dart';
 import '../../../data/models/online_gallery/ai_tag_generation_info.dart';
 import '../../../data/models/online_gallery/gallery_item.dart';
@@ -35,6 +36,7 @@ import '../../providers/online_gallery_prompt_tag_settings_provider.dart';
 import '../../providers/online_gallery_provider.dart';
 import '../../providers/replication_queue_provider.dart';
 import '../../providers/reverse_prompt_provider.dart';
+import '../../providers/tag_library_page_provider.dart';
 import '../../providers/watermark_settings_provider.dart';
 import '../../services/gallery_prompt_projection_service.dart';
 import '../../services/generation_prompt_transfer_service.dart';
@@ -43,6 +45,7 @@ import '../../widgets/queue/enqueue_result_toast.dart';
 import '../../widgets/online_gallery/gallery_detail_dialog.dart';
 import '../../widgets/online_gallery/gallery_generation_transfer_dialog.dart';
 import '../../widgets/online_gallery/gallery_prompt_copy_dialog.dart';
+import '../tag_library_page/widgets/entry_add_dialog.dart';
 import '../watermark/watermark_editor_launcher.dart';
 import 'online_gallery_detail_loading_dialog.dart';
 import 'online_gallery_screen_controller.dart';
@@ -112,6 +115,14 @@ class OnlineGalleryDetailLauncher {
           .read(watermarkSettingsProvider)
           .configuration
           .enabled;
+      // A pending swipe can finish while the copy sheet is already open.
+      int? mediaPage;
+      bool isCurrentMedia(GalleryMedia? media) {
+        if (media == null) return detail.media.isEmpty;
+        final index = mediaPage ?? detail.media.indexOf(media);
+        return index >= 0 && identical(detail.media.elementAtOrNull(index), media);
+      }
+
       await AdaptivePresenter.showForm<void>(
         context: context,
         showHeader: false,
@@ -145,7 +156,7 @@ class OnlineGalleryDetailLauncher {
                     loadBytes: () => _verifiedLfnBytes(ctx, access, item),
                   )
                 : null;
-            return GalleryDetailDialog(
+            final dialog = GalleryDetailDialog(
               embedded: true,
               imageOutputs: outputs == null
                   ? null
@@ -219,7 +230,13 @@ class OnlineGalleryDetailLauncher {
                 sendToReverse: l10n.onlineGallery_sendToReversePrompt,
               ),
               onCopyPrompt: (media) => unawaited(
-                _showPromptCopy(isLfn ? ctx : context, item, detail, media),
+                _showPromptCopy(
+                  isLfn ? ctx : context,
+                  item,
+                  detail,
+                  media,
+                  isCurrentMedia: () => ctx.mounted && isCurrentMedia(media),
+                ),
               ),
               onToggleFavorite: () => toggleFavorite(context, item),
               onOpenSource: () => unawaited(
@@ -266,6 +283,17 @@ class OnlineGalleryDetailLauncher {
               onSendToReverse: isLfn
                   ? null
                   : (media) => _sendGalleryMediaToReverse(context, item, media),
+            );
+            if (detail.media.length < 2) return dialog;
+            return NotificationListener<ScrollUpdateNotification>(
+              onNotification: (notification) {
+                final metrics = notification.metrics;
+                if (metrics is PageMetrics && metrics.axis == Axis.horizontal) {
+                  mediaPage = metrics.page?.round();
+                }
+                return false;
+              },
+              child: dialog,
             );
           },
         ),
@@ -319,11 +347,9 @@ class OnlineGalleryDetailLauncher {
       );
       if (!ctx.mounted || !access.allows(item)) return;
       final path = session == null
-          ? await ImageSaveAsService.saveOne(
-              ImageSaveAsSource(bytes: verified, preserveOriginalBytes: true),
+          ? await ImageSaveAsService.saveGuestDownload(
+              verified,
               dialogTitle: l.common_download,
-              naming: ImageSaveNaming.standard,
-              preventOverwrite: true,
             )
           : await LfnArtifacts.saveOriginal(session, verified);
       if (path != null && ctx.mounted && access.allows(item)) {
@@ -410,8 +436,9 @@ class OnlineGalleryDetailLauncher {
     BuildContext dialogContext,
     GalleryItem item,
     GalleryDetail detail,
-    GalleryMedia? media,
-  ) async {
+    GalleryMedia? media, {
+    required bool Function() isCurrentMedia,
+  }) async {
     if (!_current(item)) return;
     final projection = _projectionFor(item, detail, media);
     if (item.sourceId == GallerySourceId.lfn && !projection.hasUsableOutput) {
@@ -425,15 +452,86 @@ class OnlineGalleryDetailLauncher {
     final initialSelection = projection.copy.defaultSelection(
       preferredCategories: preferredCategories,
     );
+    final detailKey = item.detailStableKey;
+    bool canSaveFromDetail() =>
+        isCurrentMedia() &&
+        item.detailStableKey == detailKey &&
+        detail.item.detailStableKey == detailKey &&
+        (item.sourceId != GallerySourceId.lfn ||
+            ref.read(onlineGalleryNotifierProvider).lfnScope ==
+                ref.read(lfnGalleryAccessProvider).scope);
+
+    final hasArtistChain = canSaveFromDetail() &&
+        _artistChainFor(detail, media, projection.copy).isNotEmpty;
+    var saveArtistChain = false;
     final selection = await GalleryPromptCopyDialog.show(
       dialogContext,
       projection: projection.copy,
       initialSelection: initialSelection,
+      onSaveArtistChain: hasArtistChain ? () => saveArtistChain = true : null,
     );
-    if (selection == null || !dialogContext.mounted || !_current(item)) return;
+    if (!dialogContext.mounted || !_current(item)) return;
+    if (saveArtistChain) {
+      if (!canSaveFromDetail()) return;
+      final latest = _projectionFor(item, detail, media);
+      final formattedText = _artistChainFor(detail, media, latest.copy);
+      if (formattedText.isEmpty) return;
+      final library = ref.read(tagLibraryPageNotifierProvider);
+      final selected = library.selectedCategoryId;
+      await EntryAddDialog.show(
+        dialogContext,
+        categories: library.categories,
+        initialCategoryId: library.categories.any((c) => c.id == selected)
+            ? selected
+            : null,
+        initialContent: formattedText,
+      );
+      return;
+    }
+    if (selection == null) return;
     final text = projection.copy.buildText(selection);
     if (text.isEmpty) return;
     await _copyCodexText(text, dialogContext.l10n.onlineGallery_copyPrompt);
+  }
+
+  String _artistChainFor(
+    GalleryDetail detail,
+    GalleryMedia? media,
+    GalleryPromptCopyProjection copy,
+  ) {
+    // AI TAG's detail prompt is the first image's prompt. Never use the
+    // projection's cover/metadata fallback for a page without a prompt.
+    final positive = switch (detail.item.sourceId) {
+      GallerySourceId.danbooru || GallerySourceId.safebooru =>
+        copy.categorizedPrompts[GalleryPromptCopyCategory.artist] ?? '',
+      GallerySourceId.aiTag when media?.prompt?.trim().isNotEmpty != true => '',
+      GallerySourceId.quickTagCloud
+          when media?.prompt?.trim().isNotEmpty != true &&
+              detail.prompt?.trim().isNotEmpty != true => '',
+      // LFN Web publication and lock checks are part of the copy projection.
+      _ => copy.mainPositive,
+    };
+    final base = NaiMultiCharacterPromptCodec.tryDecode(positive)?.basePrompt ??
+        positive;
+    final chain = ArtistChainParser.parse(base);
+    if (chain.isEmpty) return '';
+
+    // The output filter keeps a weighted group as a single token. Check its
+    // individual artist leaves too, without stripping a shared weight.
+    final filter = ref.read(onlineGalleryOutputFilterProvider);
+    final excluded = chain.artistNames
+        .where((name) => filter.contains('artist:$name'))
+        .map(RegExp.escape);
+    if (excluded.isEmpty) return chain.formattedText;
+    final blocked = RegExp(
+      r'(^|, |::|[\[{])'
+      'artist:(?:${excluded.join('|')})'
+      r'(?=, |::|[}\]]|$)',
+      caseSensitive: false,
+    );
+    return ArtistChainParser.parse(
+      chain.formattedText.replaceAllMapped(blocked, (match) => match[1]!),
+    ).formattedText;
   }
 
   GalleryPromptCopyCategory _copyCategory(

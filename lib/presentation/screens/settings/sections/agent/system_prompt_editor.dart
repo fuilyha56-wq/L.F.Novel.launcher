@@ -1,12 +1,12 @@
-import 'package:nai_launcher/presentation/widgets/common/horizontal_action_strip.dart';
+import 'package:lfn_launcher/presentation/widgets/common/horizontal_action_strip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/data/models/agent/agent_settings.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_prompt_draft_provider.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/app_toast.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_prompt_draft_provider.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/app_toast.dart';
 import '../../widgets/settings_card.dart';
 
 class AgentSystemPromptEditor extends ConsumerStatefulWidget {

@@ -98,7 +98,7 @@ class DiagnosticLogExportService {
 
     final timestamp = _now();
     final fileName =
-        'nai-launcher-diagnostics-${_fileTimestamp(timestamp)}.zip';
+        'lfn-launcher-diagnostics-${_fileTimestamp(timestamp)}.zip';
     final exported = await FileExportService.withTemporaryOutput<bool>(
       fileName: fileName,
       action: (archivePath) async {

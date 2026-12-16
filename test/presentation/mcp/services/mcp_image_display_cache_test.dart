@@ -2,9 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:nai_launcher/data/services/metadata/hash_calculator.dart';
-import 'package:nai_launcher/presentation/mcp/services/mcp_image_display_cache.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/data/services/metadata/hash_calculator.dart';
+import 'package:lfn_launcher/presentation/mcp/services/mcp_image_display_cache.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../helpers/content_hash.dart';

@@ -300,6 +300,7 @@ class _OnlineGalleryContentPresenter {
   /// 构建图片网格
   Widget _buildImageGrid(ThemeData theme, OnlineGalleryState state) {
     return OnlineGalleryGrid(
+      key: _scrollCoordinator.gridKey,
       state: state,
       controller: _controller,
       itemBuilder: (context, index, itemWidth, columnCount) =>
@@ -318,9 +319,12 @@ class _OnlineGalleryContentPresenter {
     int columnCount,
   ) {
     final post = state.posts[index];
+    final grid = _scrollCoordinator.gridKey.currentState!;
+    final onDecodedSize = grid.sizeReporterFor(index);
     return GalleryGridItem(
       key: ValueKey('grid-item:${post.stableKey}'),
       post: post,
+      layoutAspectRatio: grid.aspectRatioFor(post),
       index: index,
       itemWidth: itemWidth,
       columnCount: columnCount,
@@ -362,6 +366,7 @@ class _OnlineGalleryContentPresenter {
             item,
             width,
             layoutAspectRatio: layoutAspectRatio,
+            onDecodedSize: onDecodedSize,
             loadMedia: loadMedia,
             mediaRequestActive: mediaRequestActive,
             detail: detail,
@@ -374,6 +379,7 @@ class _OnlineGalleryContentPresenter {
     GalleryItem post,
     double itemWidth, {
     required double layoutAspectRatio,
+    required ValueChanged<Size>? onDecodedSize,
     required bool loadMedia,
     required bool mediaRequestActive,
     GalleryDetail? detail,
@@ -464,6 +470,7 @@ class _OnlineGalleryContentPresenter {
           post: post,
           itemWidth: itemWidth,
           layoutAspectRatio: layoutAspectRatio,
+          onDecodedSize: mediaRequestActive ? onDecodedSize : null,
           loadMedia: loadMedia,
           mediaRequestActive: mediaRequestActive,
           isFavorited: isFavorited,

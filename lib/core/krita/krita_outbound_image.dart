@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
-import '../lfn/lfn_image_container.dart';
+import '../lfn/lfn_image_carrier.dart';
 import '../utils/exif_orientation.dart';
 import '../utils/isolate_pool.dart';
 
@@ -17,8 +17,7 @@ class KritaOutboundImage {
     Uint8List imageBytes, {
     required String name,
   }) {
-    // The bridge delivers a raster layer, not a verifiable original file.
-    LfnImageContainer.guardLegacyOutput(imageBytes);
+    // Keep PNG bytes intact. A converted layer is not a signed original.
     if (_isPng(imageBytes)) {
       return KritaOutboundImage(bytes: imageBytes, name: _pngName(name));
     }
@@ -34,7 +33,7 @@ class KritaOutboundImage {
     }
 
     return KritaOutboundImage(
-      bytes: Uint8List.fromList(img.encodePng(decoded)),
+      bytes: LfnImageCarrier.preserve(imageBytes, img.encodePng(decoded)),
       name: _pngName(name),
     );
   }

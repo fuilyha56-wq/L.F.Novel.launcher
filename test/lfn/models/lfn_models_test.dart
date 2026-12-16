@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/lfn/lfn_model_migration.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_client.dart';
-import 'package:nai_launcher/data/services/lfn/models/lfn_models.dart';
-import 'package:nai_launcher/presentation/providers/lfn_models.dart';
+import 'package:lfn_launcher/core/lfn/lfn_model_migration.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
+import 'package:lfn_launcher/data/services/lfn/models/lfn_models.dart';
+import 'package:lfn_launcher/presentation/providers/lfn_models.dart';
 
 class _Session extends Mock implements LfnSession {}
 

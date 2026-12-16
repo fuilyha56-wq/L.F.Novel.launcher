@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:nai_launcher/core/storage/replication_queue_blob_store.dart';
-import 'package:nai_launcher/core/storage/storage_file_system.dart';
+import 'package:lfn_launcher/core/storage/replication_queue_blob_store.dart';
+import 'package:lfn_launcher/core/storage/storage_file_system.dart';
 import 'package:path/path.dart' as p;
 
 /// 只存在于内存的文件系统，供队列图片存储的 provider 测试使用。

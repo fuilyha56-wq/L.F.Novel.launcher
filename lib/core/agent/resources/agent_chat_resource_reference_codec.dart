@@ -17,9 +17,9 @@ final class AgentChatResourceMimePayload {
 /// Strict JSON, MIME, and URI encoding for [AgentChatResourceReference].
 abstract final class AgentChatResourceReferenceCodec {
   static const String mediaType =
-      'application/vnd.aaalice.agent-chat-resource+json';
+      'application/vnd.lfn.agent-chat-resource+json';
   static const String mimeType = '$mediaType; version=1';
-  static const String uriScheme = 'aaalice-agent-resource';
+  static const String uriScheme = 'lfn-agent-resource';
 
   /// Tool callers receive one identity, never the surrounding attachment list.
   static const Map<String, dynamic> jsonSchema = {

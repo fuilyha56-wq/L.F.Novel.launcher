@@ -3,29 +3,49 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show ZipDecoder;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/agent/harness/env/dart_io_execution_env.dart';
-import 'package:nai_launcher/core/krita/krita_outbound_image.dart';
-import 'package:nai_launcher/core/lfn/lfn_image_container.dart';
-import 'package:nai_launcher/core/save_naming/image_save_naming.dart';
-import 'package:nai_launcher/core/services/file_export_service.dart';
-import 'package:nai_launcher/core/services/image_save_as_service.dart';
-import 'package:nai_launcher/core/services/native_share_service.dart';
-import 'package:nai_launcher/core/utils/image_save_utils.dart';
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:nai_launcher/core/utils/zip_utils.dart';
-import 'package:nai_launcher/data/services/lfn/artifacts/lfn_artifacts.dart';
-import 'package:nai_launcher/data/services/lfn/artifacts/lfn_clean_copy.dart';
-import 'package:nai_launcher/data/services/metadata/image_metadata_container_codec.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/image_resource_action_service.dart';
-import 'package:nai_launcher/presentation/utils/card_image_drag_factory.dart';
-import 'package:nai_launcher/presentation/utils/clipboard_image.dart';
-import 'package:nai_launcher/presentation/widgets/lfn/lfn_image_outputs.dart';
+import 'package:lfn_launcher/core/agent/harness/env/dart_io_execution_env.dart';
+import 'package:lfn_launcher/core/krita/krita_outbound_image.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/lfn/lfn_original_store.dart';
+import 'package:lfn_launcher/core/save_naming/image_save_naming.dart';
+import 'package:lfn_launcher/core/services/file_export_service.dart';
+import 'package:lfn_launcher/core/services/image_save_as_service.dart';
+import 'package:lfn_launcher/core/services/native_share_service.dart';
+import 'package:lfn_launcher/core/utils/image_save_utils.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/core/utils/zip_utils.dart';
+import 'package:lfn_launcher/data/services/lfn/artifacts/lfn_artifacts.dart';
+import 'package:lfn_launcher/data/services/lfn/artifacts/lfn_clean_copy.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/image_resource_action_service.dart';
+import 'package:lfn_launcher/presentation/utils/card_image_drag_factory.dart';
+import 'package:lfn_launcher/presentation/utils/clipboard_image.dart';
+import 'package:lfn_launcher/presentation/widgets/lfn/lfn_image_outputs.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/exif_orientation_fixture.dart';
+import '../../helpers/riff_webp_builder.dart';
 import 'artifact_fixtures.dart';
+
+Uint8List _markedWithComment() => ImageMetadataContainerCodec.embedTextChunkOnly(
+  ImageMetadataContainerCodec.embedTextChunkOnly(
+    ordinaryPng(),
+    'Comment',
+    'private-label',
+  ),
+  'LFN-Watermark',
+  'original-proof',
+);
+
+void _expectCarrier(Uint8List bytes, String proof) {
+  expect(LfnImageContainer.inspect(bytes), LfnImageContainer.carrier);
+  final text = ImageMetadataContainerCodec.extractPngTextData(bytes);
+  expect(text['LFN-Watermark'], proof);
+  expect(text, isNot(contains('Comment')));
+}
 
 void main() {
   final protected = throwsA(isA<LfnProtectedImageException>());
@@ -84,74 +104,107 @@ void main() {
     },
   );
 
-  test(
-    'original-only policy blocks clipboard, sharing, rewrite and transformation',
-    () async {
-      final bytes = signedPng('private');
-      final result = await ImageSaveUtils.prepareResultBytes(
-        imageBytes: bytes,
-        preserveOriginalBytes: false,
-      );
-      expect(result.bytes, same(bytes));
-      expect(
-        () => ImageMetadataContainerCodec.embedTextChunkOnly(
-          bytes,
-          'Comment',
-          'new',
+  test('original PNG passes through local save, clipboard and share', () async {
+    final bytes = _markedWithComment();
+    final expected = Uint8List.fromList(bytes);
+    final result = await ImageSaveUtils.prepareResultBytes(
+      imageBytes: bytes,
+      preserveOriginalBytes: false,
+    );
+    expect(result.bytes, same(bytes));
+    final edited = ImageMetadataContainerCodec.embedTextChunkOnly(
+      bytes,
+      'Comment',
+      'new',
+    );
+    final text = ImageMetadataContainerCodec.extractPngTextData(edited);
+    expect(text['Comment'], 'new');
+    expect(text['LFN-Watermark'], 'original-proof');
+    expect(LfnImageContainer.inspect(edited), LfnImageContainer.carrier);
+    await expectLater(LfnOriginalLease.require(edited), protected);
+    final clipboard = <Uint8List>[];
+    await writeImageBytesToClipboardAsPng(
+      bytes,
+      writePng: (png) async => clipboard.add(png),
+    );
+    expect(clipboard.single, orderedEquals(expected));
+    final share = NativeShareService.imageFile(bytes: bytes, fileName: 'x.png');
+    expect(share.mimeType, 'image/png');
+    expect(await share.readAsBytes(), orderedEquals(expected));
+    final copy = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+      bytes,
+      fileName: 'x.png',
+      stripMetadata: false,
+    );
+    expect(copy.bytes, orderedEquals(expected));
+    final file = await FileExportService.writeBytesToDirectory(
+      directory: directory.path,
+      bytes: bytes,
+      fileName: 'x.png',
+      mimeType: 'image/png',
+    );
+    expect(await File(file).readAsBytes(), orderedEquals(expected));
+    expect(await directory.list().toList(), hasLength(1));
+  });
+
+  test('stripping and PNG transforms preserve the original carrier', () async {
+    final bytes = _markedWithComment();
+    final expected = Uint8List.fromList(bytes);
+    expect(latin1.decode(bytes), contains('private-label'));
+    final clean = await LfnCleanCopy.create(bytes);
+    _expectCarrier(clean, 'original-proof');
+    expect(latin1.decode(clean), isNot(contains('private-label')));
+    for (final strip in [false, true]) {
+      final transformed = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+        bytes,
+        fileName: 'x.png',
+        stripMetadata: strip,
+        transform: ShareImageTransform(
+          cacheKey: 'user-watermark',
+          apply: (image, {required stripMetadata}) async {
+            expect(stripMetadata, strip);
+            if (strip) {
+              _expectCarrier(image.bytes, 'original-proof');
+            } else {
+              expect(image.bytes, orderedEquals(expected));
+            }
+            return SanitizedShareImage(
+              bytes: ordinaryPng(),
+              fileName: image.fileName,
+              mimeType: 'image/png',
+            );
+          },
         ),
-        protected,
       );
-      await expectLater(LfnCleanCopy.create(bytes), protected);
-      await expectLater(writeImageBytesToClipboardAsPng(bytes), protected);
-      await expectLater(
-        NativeShareService.shareImage(bytes: bytes, fileName: 'x.png'),
-        protected,
-      );
-      for (final strip in [false, true]) {
-        await expectLater(
-          ImageShareSanitizer.prepareForCopyOrDragInBackground(
-            bytes,
-            fileName: 'x.png',
-            stripMetadata: strip,
-            transform: ShareImageTransform(
-              cacheKey: 'user-watermark',
-              apply: (_, {required stripMetadata}) async =>
-                  fail('unexpected transform'),
-            ),
-          ),
-          protected,
-        );
-      }
-      await expectLater(
-        FileExportService.writeBytesToDirectory(
-          directory: directory.path,
-          bytes: bytes,
-          fileName: 'x.png',
-          mimeType: 'image/png',
-        ),
-        protected,
-      );
-      expect(await directory.list().toList(), isEmpty);
-    },
-  );
+      _expectCarrier(transformed.bytes, 'original-proof');
+    }
+    expect(bytes, orderedEquals(expected));
+  });
 
   test(
-    'agent and MCP exports reject marked bytes before invoking external sinks',
+    'agent and MCP exports preserve originals and enforce file checks',
     () async {
+      final original = _markedWithComment();
+      final clipboard = <Uint8List>[];
+      final layers = <Uint8List>[];
+      final env = DartIoExecutionEnv(workingDirectory: directory.path);
       final service = ImageResourceActionService(
-        env: DartIoExecutionEnv(workingDirectory: directory.path),
+        env: env,
         resolve: (_) async => ResolvedImageResourceActionSource(
           label: 'layer.png',
-          bytes: signedPng(),
+          bytes: original,
         ),
-        prepareExport: (_) async => fail('unexpected sanitization'),
-        clipboardWriter: (_) async => fail('unexpected clipboard write'),
+        prepareExport: (source) async => source,
+        clipboardWriter: (bytes) async => clipboard.add(bytes),
         supportsKritaBridge: () => true,
         readKritaBridgeState: () => const ImageResourceKritaBridgeState(
           configured: true,
           connected: true,
         ),
-        sendToKrita: (_, {required name}) => fail('unexpected layer'),
+        sendToKrita: (bytes, {required name}) {
+          layers.add(bytes);
+          return true;
+        },
       );
       const request = {
         'resource_ref': {
@@ -161,48 +214,81 @@ void main() {
           'resourceId': 'image',
         },
       };
+      final save = {...request, 'destination_path': 'copy.png'};
       for (final result in [
-        await service.save({...request, 'destination_path': 'copy.png'}),
+        await service.save(save),
         await service.copy(request),
         await service.sendKrita(request),
       ]) {
-        expect(result.details['code'], 'lfn_protected_image');
+        expect(result.details['ok'], isTrue);
       }
-      final staleExport = ImageResourceActionService(
-        env: DartIoExecutionEnv(workingDirectory: directory.path),
+      final file = File(p.join(directory.path, 'copy.png'));
+      expect(await file.readAsBytes(), orderedEquals(original));
+      expect(clipboard.single, orderedEquals(original));
+      expect(layers.single, orderedEquals(original));
+      final duplicate = await service.save(save);
+      expect(duplicate.details['code'], 'destination_exists');
+      final mismatch = await service.save({
+        ...request,
+        'destination_path': 'copy.jpg',
+      });
+      expect(mismatch.details['code'], 'invalid_destination_extension');
+
+      final prepared = signedPng('prepared');
+      final preparedExport = ImageResourceActionService(
+        env: env,
         resolve: (_) async => ResolvedImageResourceActionSource(
           label: 'a.png',
           bytes: ordinaryPng(),
         ),
         prepareExport: (_) async => ResolvedImageResourceActionSource(
           label: 'b.png',
-          bytes: signedPng(),
+          bytes: prepared,
+          metadataStripped: true,
         ),
-        clipboardWriter: (_) async => fail('unexpected clipboard write'),
+        clipboardWriter: (bytes) async => clipboard.add(bytes),
       );
       for (final result in [
-        await staleExport.save({...request, 'destination_path': 'copy.png'}),
-        await staleExport.copy(request),
+        await preparedExport.save({...request, 'destination_path': 'b.png'}),
+        await preparedExport.copy(request),
       ]) {
-        expect(result.details['code'], 'lfn_protected_image');
+        expect(result.details['ok'], isTrue);
+        expect(result.details['metadata_stripped'], isTrue);
       }
-      expect(await directory.list().toList(), isEmpty);
+      final output = File(p.join(directory.path, 'b.png'));
+      expect(await output.readAsBytes(), orderedEquals(prepared));
+      expect(clipboard.last, orderedEquals(prepared));
+      expect(await file.readAsBytes(), orderedEquals(original));
+      expect(await directory.list().toList(), hasLength(2));
     },
   );
 
   test(
-    'Krita rejects marked originals, but ordinary JPEG and WebP are still upright PNGs',
+    'Krita preserves carriers and orients ordinary JPEG and WebP layers',
     () async {
-      for (final bytes in [signedPng(), jpeg(), webp()]) {
-        expect(
-          () => KritaOutboundImage.prepare(bytes, name: 'layer.png'),
-          protected,
+      final markedWebp = riffWebp([
+        ...plainWebp.skip(12),
+        ...riffChunk('LFNW', ascii.encode('LFN-Watermark\x00webp-proof')),
+      ]);
+      for (final (bytes, proof) in [
+        (signedPng(), 'fake-proof'),
+        (jpeg(), 'jpeg-proof'),
+        (markedWebp, 'webp-proof'),
+      ]) {
+        final direct = KritaOutboundImage.prepare(bytes, name: 'layer.png');
+        final background = await KritaOutboundImage.prepareInBackground(
+          bytes,
+          name: 'layer.png',
         );
-        await expectLater(
-          KritaOutboundImage.prepareInBackground(bytes, name: 'layer.png'),
-          protected,
-        );
+        for (final layer in [direct, background]) {
+          expect(img.decodePng(layer.bytes), isNotNull);
+          _expectCarrier(layer.bytes, proof);
+        }
       }
+      expect(
+        () => KritaOutboundImage.prepare(Uint8List(3), name: 'invalid.png'),
+        throwsFormatException,
+      );
       for (final (source, expectedSize) in [
         (orientedCameraJpeg(orientation: 6), (4, 6)),
         (orientedCameraWebp(orientation: 8), (14, 20)),
@@ -217,7 +303,7 @@ void main() {
         final clean = await LfnCleanCopy.create(source);
         final upright = img.decodePng(clean)!;
         expect((upright.width, upright.height), expectedSize);
-        expect(latin1.decode(clean), isNot(contains('Aaalice Camera')));
+        expect(latin1.decode(clean), isNot(contains('LFN Camera')));
       }
     },
   );
@@ -230,6 +316,7 @@ void main() {
         cacheKey: 'mark',
         apply: (_, {required stripMetadata}) async => fail('unexpected render'),
       );
+      final invalid = throwsA(isA<ImageSanitizeException>());
       for (final strip in [true, false]) {
         await expectLater(
           ImageShareSanitizer.prepareForCopyOrDragInBackground(
@@ -238,9 +325,13 @@ void main() {
             stripMetadata: strip,
             transform: transform,
           ),
-          protected,
+          invalid,
         );
       }
+      await expectLater(
+        ImageShareSanitizer.sanitizeForShare(input, fileName: 'unknown.png'),
+        invalid,
+      );
       final file = await File(
         p.join(directory.path, 'unknown.png'),
       ).writeAsBytes(input);
@@ -249,52 +340,41 @@ void main() {
         fileName: 'unknown.png',
         sourceFilePath: file.path,
       );
+      addTearDown(cache.dispose);
       await expectLater(
         cache.prepareImage(stripMetadata: true, transform: transform),
-        protected,
+        invalid,
       );
-      await cache.dispose();
       final service = ShareImagePreparationService();
-      service.enqueue(
-        imageId: 'unknown',
-        imageBytes: input,
-        fileName: 'unknown.png',
-        stripMetadata: true,
-        transform: transform,
-      );
-      expect(
-        service
-            .snapshotFor('unknown', stripMetadata: true, transform: transform)
-            .error,
-        isA<LfnProtectedImageException>(),
-      );
-      service.enqueue(
-        imageId: 'unknown-file',
-        imageBytes: ordinaryPng(),
-        fileName: 'unknown.png',
-        sourceFilePath: file.path,
-        stripMetadata: true,
-        transform: transform,
-      );
-      expect(
-        await service.waitUntilReady(
-          'unknown-file',
+      addTearDown(service.dispose);
+      for (final (id, bytes, path) in [
+        ('unknown', input, null),
+        ('unknown-file', ordinaryPng(), file.path),
+      ]) {
+        service.enqueue(
+          imageId: id,
+          imageBytes: bytes,
+          fileName: 'unknown.png',
+          sourceFilePath: path,
           stripMetadata: true,
           transform: transform,
-        ),
-        isNull,
-      );
-      expect(
-        service
-            .snapshotFor(
-              'unknown-file',
-              stripMetadata: true,
-              transform: transform,
-            )
-            .error,
-        isA<LfnProtectedImageException>(),
-      );
-      service.dispose();
+        );
+        expect(
+          await service.waitUntilReady(
+            id,
+            stripMetadata: true,
+            transform: transform,
+          ),
+          isNull,
+        );
+        final snapshot = service.snapshotFor(
+          id,
+          stripMetadata: true,
+          transform: transform,
+        );
+        expect(snapshot.status, ShareImagePreparationStatus.failed);
+        expect(snapshot.error, isA<ImageSanitizeException>());
+      }
       final ready = await File(
         p.join(directory.path, 'prepared.png'),
       ).writeAsBytes(ordinaryPng());
@@ -307,17 +387,18 @@ void main() {
         stripMetadata: true,
         transform: transform,
       );
-      await expectLater(drag.readyFile!(), protected);
-      await expectLater(drag.prepare!(), protected);
+      expect(await drag.readyFile!(), isNull);
+      await expectLater(drag.prepare!(), invalid);
     },
   );
 
   test(
-    'unsigned thumbnail and fake sidecar grant no access to the original',
+    'a local file wins over its preview without trusting a fake sidecar',
     () async {
+      final original = _markedWithComment();
       final file = await File(
         p.join(directory.path, 'original.png'),
-      ).writeAsBytes(signedPng());
+      ).writeAsBytes(original);
       await File(
         '${file.path}.lfn.json',
       ).writeAsString('{"valid":true,"shaMatch":true}');
@@ -327,8 +408,12 @@ void main() {
         fileName: 'x.png',
         sourceFilePath: file.path,
       );
-      await expectLater(transfer.prepareImage(stripMetadata: true), protected);
-      await expectLater(transfer.prepareFile(stripMetadata: false), protected);
+      addTearDown(transfer.dispose);
+      final clean = await transfer.prepareImage(stripMetadata: true);
+      _expectCarrier(clean.bytes, 'original-proof');
+      final raw = await transfer.prepareFile(stripMetadata: false);
+      expect(raw.path, file.path);
+      expect(await raw.readAsBytes(), orderedEquals(original));
       final drag = imageCardDragResource(
         id: 'tile',
         fileName: 'photo.png',
@@ -336,31 +421,52 @@ void main() {
         bytes: preview,
         filePath: file.path,
       );
-      await expectLater(drag.readyFile!(), protected);
-      await expectLater(drag.prepare!(), protected);
-      await expectLater(
-        ImageSaveAsService.writeToDirectory(
-          ImageSaveAsSource(bytes: preview, filePath: file.path),
-          directory: directory.path,
-          naming: ImageSaveNaming.standard,
-        ),
-        protected,
+      expect((await drag.readyFile!())?.path, file.path);
+      expect(await drag.prepare!(), orderedEquals(original));
+      final saved = await ImageSaveAsService.writeToDirectory(
+        ImageSaveAsSource(bytes: preview, filePath: file.path),
+        directory: directory.path,
+        naming: ImageSaveNaming.standard,
       );
-      expect(await ZipUtils.createZipBytesFromImages([file.path]), isNull);
-      for (final strip in [false, true]) {
-        final target = p.join(directory.path, 'archive.zip');
-        final result = await ZipUtils.createZipFromImagesDetailed(
-          [file.path],
-          target,
-          stripMetadata: strip,
-        );
-        expect(result.exportedCount, 0);
-        expect(result.failures, hasLength(1));
-        expect(await File(target).exists(), isFalse);
-      }
-      await transfer.dispose();
+      expect(p.basename(saved), 'original (1).png');
+      expect(await File(saved).readAsBytes(), orderedEquals(original));
+      expect(await File('$saved.lfn.json').exists(), isFalse);
+      await expectLater(LfnOriginalLease.require(original), protected);
     },
   );
+
+  test('ZIP exports keep originals or strip only the parameters', () async {
+    final original = _markedWithComment();
+    final file = await File(
+      p.join(directory.path, 'original.png'),
+    ).writeAsBytes(original);
+    Uint8List unpack(Uint8List archive) {
+      final entry = ZipDecoder().decodeBytes(archive).files.single;
+      expect(entry.name, 'original.png');
+      return Uint8List.fromList(entry.content as List<int>);
+    }
+
+    final memory = await ZipUtils.createZipBytesFromImages([file.path]);
+    expect(unpack(memory!), orderedEquals(original));
+    for (final strip in [false, true]) {
+      final target = p.join(directory.path, 'archive-$strip.zip');
+      final result = await ZipUtils.createZipFromImagesDetailed(
+        [file.path],
+        target,
+        stripMetadata: strip,
+      );
+      expect(result.exportedCount, 1);
+      expect(result.failures, isEmpty);
+      final copy = unpack(await File(target).readAsBytes());
+      if (strip) {
+        _expectCarrier(copy, 'original-proof');
+        expect(latin1.decode(copy), isNot(contains('private-label')));
+      } else {
+        expect(copy, orderedEquals(original));
+      }
+    }
+    expect(await file.readAsBytes(), orderedEquals(original));
+  });
 
   test(
     'cached clipboard and drag data recheck replaced source and prepared files',
@@ -386,12 +492,17 @@ void main() {
       );
       addTearDown(transfer.dispose);
       final prepared = await transfer.prepareFile(stripMetadata: true);
-      await original.writeAsBytes(signedPng('replaced'));
-      await expectLater(transfer.prepareImage(stripMetadata: true), protected);
-      await expectLater(transfer.prepareFile(stripMetadata: true), protected);
-      await original.writeAsBytes(preview);
-      await prepared.writeAsBytes(signedPng('modified'));
-      await expectLater(transfer.prepareFile(stripMetadata: true), protected);
+      expect(await prepared.readAsBytes(), orderedEquals(preview));
+      final replacement = signedPng('replaced');
+      await original.writeAsBytes(replacement);
+      final refreshed = await transfer.prepareImage(stripMetadata: true);
+      expect(refreshed.bytes, orderedEquals(replacement));
+      final latest = await transfer.prepareFile(stripMetadata: true);
+      expect(await latest.readAsBytes(), orderedEquals(replacement));
+      await latest.writeAsBytes(signedPng('modified-by-another-process'));
+      final repaired = await transfer.prepareFile(stripMetadata: true);
+      expect(await repaired.readAsBytes(), orderedEquals(replacement));
+      expect(await original.readAsBytes(), orderedEquals(replacement));
     },
   );
 
@@ -399,18 +510,25 @@ void main() {
     'a superseded pending copy cannot return its stale file or unblock a new variant',
     () async {
       final old = Completer<SanitizedShareImage>();
-      final ready = Completer<void>();
+      final started = Completer<void>();
+      final replacement = signedPng('next');
       final service = ShareImagePreparationService(
-        prepareImage: (bytes, {required fileName, required stripMetadata}) =>
-            old.future,
-        writePreparedFile: (key, image) async {
-          final file = await File(
-            p.join(directory.path, 'old.png'),
-          ).writeAsBytes(image.bytes);
-          ready.complete();
-          return file;
+        prepareImage: (bytes, {required fileName, required stripMetadata}) async {
+          if (!started.isCompleted) {
+            started.complete();
+            return old.future;
+          }
+          return SanitizedShareImage(
+            bytes: bytes,
+            fileName: 'next.png',
+            mimeType: 'image/png',
+          );
         },
+        writePreparedFile: (key, image) => File(
+          p.join(directory.path, image.fileName),
+        ).writeAsBytes(image.bytes),
       );
+      addTearDown(service.dispose);
       void enqueue(Uint8List bytes) => service.enqueue(
         imageId: 'same',
         imageBytes: bytes,
@@ -418,13 +536,10 @@ void main() {
         stripMetadata: true,
       );
       enqueue(ordinaryPng());
+      await started.future;
       final waiter = service.waitUntilReady('same', stripMetadata: true);
-      enqueue(signedPng());
-      expect(await waiter, isNull);
-      final finished = Completer<void>();
-      service.addListener(() {
-        if (ready.isCompleted && !finished.isCompleted) finished.complete();
-      });
+      enqueue(replacement);
+      final latest = service.waitUntilReady('same', stripMetadata: true);
       old.complete(
         SanitizedShareImage(
           bytes: ordinaryPng(),
@@ -432,14 +547,17 @@ void main() {
           mimeType: 'image/png',
         ),
       );
-      await finished.future;
-      expect(service.readyFileFor('same', stripMetadata: true), isNull);
-      expect(
-        service.snapshotFor('same', stripMetadata: true).error,
-        isA<LfnProtectedImageException>(),
-      );
+      expect(await waiter, isNull);
+      final prepared = await latest;
+      expect(prepared!.path, p.join(directory.path, 'next.png'));
+      expect(await prepared.readAsBytes(), orderedEquals(replacement));
+      final snapshot = service.snapshotFor('same', stripMetadata: true);
+      expect(snapshot.status, ShareImagePreparationStatus.ready);
+      expect(snapshot.file?.path, prepared.path);
+      expect(snapshot.error, isNull);
+      expect(await File(p.join(directory.path, 'old.png')).exists(), isFalse);
+      await service.clearAll();
       expect(await directory.list().toList(), isEmpty);
-      service.dispose();
     },
   );
 

@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/official_wordlist.dart';
-import 'package:nai_launcher/data/services/official_random_prompt_generator.dart';
-import 'package:nai_launcher/data/services/official_wordlist_errata.dart';
+import 'package:lfn_launcher/data/models/prompt/official_wordlist.dart';
+import 'package:lfn_launcher/data/services/official_random_prompt_generator.dart';
+import 'package:lfn_launcher/data/services/official_wordlist_errata.dart';
 
 void main() {
   late OfficialWordlistData data;

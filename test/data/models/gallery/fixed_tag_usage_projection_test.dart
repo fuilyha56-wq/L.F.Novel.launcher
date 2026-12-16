@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/gallery/fixed_tag_usage_projection.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/gallery/fixed_tag_usage_projection.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
 
 Map<String, dynamic> _entry({
   required String content,

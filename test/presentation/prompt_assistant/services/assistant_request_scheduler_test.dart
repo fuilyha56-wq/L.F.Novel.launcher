@@ -6,10 +6,10 @@ import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logger/logger.dart';
-import 'package:nai_launcher/core/utils/app_logger.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/assistant_request_scheduler.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/assistant_request_scheduler.dart';
 
 /// Hands out [values] in order, repeating the last one.
 class _ScriptedRandom implements math.Random {

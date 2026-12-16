@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_prompt_projection.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/online_gallery/gallery_prompt_copy_dialog.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_prompt_projection.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/gallery_prompt_copy_dialog.dart';
 
 import '../../../helpers/adaptive_panel_expectations.dart';
 
@@ -47,6 +47,7 @@ void main() {
                 context,
                 projection: projection,
                 initialSelection: selection,
+                onSaveArtistChain: () => fail('Copy must not open the library'),
               );
             },
             child: const Text('open'),
@@ -78,10 +79,14 @@ void main() {
       scrollController.jumpTo(scrollController.position.maxScrollExtent);
       await tester.pump();
     }
-    expect(find.text('Copy'), findsOneWidget);
+    expect(find.byKey(const ValueKey('gallery-save-artist-chain')), findsOneWidget);
+    final copy = find.widgetWithText(FilledButton, 'Copy');
+    expect(copy, findsOneWidget);
+    await tester.ensureVisible(copy);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Copy'));
+    await tester.tap(copy);
     await tester.pumpAndSettle();
     expect(result, selection);
     expect(surface, findsNothing);

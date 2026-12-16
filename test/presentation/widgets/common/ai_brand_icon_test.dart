@@ -4,10 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/widgets/common/model_family_icon.dart';
-import 'package:nai_launcher/presentation/widgets/common/provider_icon.dart';
-import 'package:nai_launcher/presentation/widgets/common/searchable_model_picker.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/widgets/common/model_family_icon.dart';
+import 'package:lfn_launcher/presentation/widgets/common/provider_icon.dart';
+import 'package:lfn_launcher/presentation/widgets/common/searchable_model_picker.dart';
 
 const _provider = ProviderConfig(
   id: 'relay',

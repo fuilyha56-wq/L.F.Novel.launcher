@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:nai_launcher/presentation/themes/core/layered_surface_style.dart';
+import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
 
 import '../../../../core/utils/localization_extension.dart';
 import '../../../adaptive/adaptive_form_footer.dart';

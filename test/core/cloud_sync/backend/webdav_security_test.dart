@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/webdav_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/webdav_cloud_sync_backend.dart';
 
 import 'backend_test_support.dart';
 
@@ -105,18 +105,18 @@ void main() {
     final adapter = RecordingAdapter((request) {
       if (request.method == 'PROPFIND') {
         if (request.uri.path.endsWith('/objects/')) {
-          const path = '/sync/aaalice-sync/objects/item.0';
+          const path = '/sync/lfn-sync/objects/item.0';
           return _davResponse(removed.contains(path) ? [] : [_davFile(path)]);
         }
         if (request.uri.path.endsWith('/snapshots/')) {
-          const path = '/sync/aaalice-sync/snapshots/item.json';
+          const path = '/sync/lfn-sync/snapshots/item.json';
           return _davResponse(removed.contains(path) ? [] : [_davFile(path)]);
         }
-        const head = '/sync/aaalice-sync/HEAD.json';
+        const head = '/sync/lfn-sync/HEAD.json';
         return _davResponse([
           if (!removed.contains(head)) _davFile(head),
-          _davFile('/sync/aaalice-sync/objects/', collection: true),
-          _davFile('/sync/aaalice-sync/snapshots/', collection: true),
+          _davFile('/sync/lfn-sync/objects/', collection: true),
+          _davFile('/sync/lfn-sync/snapshots/', collection: true),
         ]);
       }
       if (request.method == 'DELETE') {
@@ -133,7 +133,7 @@ void main() {
     expect(
       deleted.every(
         (request) =>
-            request.uri.path != '/sync/aaalice-sync/' &&
+            request.uri.path != '/sync/lfn-sync/' &&
             request.headers['If-Match'] != null,
       ),
       isTrue,
@@ -144,11 +144,11 @@ void main() {
     var rootScans = 0;
     final adapter = RecordingAdapter((request) {
       if (request.method == 'PROPFIND') {
-        if (request.uri.path.endsWith('/aaalice-sync/')) {
+        if (request.uri.path.endsWith('/lfn-sync/')) {
           rootScans++;
           return _davResponse([
             _davFile(
-              '/sync/aaalice-sync/HEAD.json',
+              '/sync/lfn-sync/HEAD.json',
               etagValue: rootScans == 1 ? 'old' : 'new',
             ),
           ]);
@@ -210,6 +210,6 @@ WebDavCloudSyncBackend _backend(RecordingAdapter adapter) =>
       baseUri: Uri.parse('https://dav.example/sync/'),
       username: 'alice',
       password: 'secret',
-      namespace: 'aaalice-sync',
+      namespace: 'lfn-sync',
       dio: Dio()..httpClientAdapter = adapter,
     );

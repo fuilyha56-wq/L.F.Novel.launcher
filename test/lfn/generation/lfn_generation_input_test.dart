@@ -2,15 +2,15 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/core/lfn/lfn_image_container.dart';
-import 'package:nai_launcher/core/network/nai_api_endpoint_service.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_enhancement_api_service.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/data/services/lfn/generation/lfn_generation_input.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/network/nai_api_endpoint_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_enhancement_api_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/data/services/lfn/generation/lfn_generation_input.dart';
 
 import '../artifacts/artifact_fixtures.dart';
 

@@ -61,6 +61,7 @@ class CooccurrenceManifestCodec {
     final uri = Uri.parse(_string(release, 'url'));
     final releaseTag = _string(release, 'tag');
     final archiveName = _string(archive, 'name');
+    // This pinned data pack is distributed by the upstream repository.
     final expectedPath =
         '/Aaalice233/Aaalice_NAI_Launcher/releases/download/'
         '$releaseTag/$archiveName';

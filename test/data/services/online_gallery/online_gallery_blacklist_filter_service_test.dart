@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cache/online_gallery_detail_coordinator.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/quick_tag_cloud_gallery_mapper.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/quick_tag_cloud_gallery_repository.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
-import 'package:nai_launcher/data/services/online_gallery/online_gallery_blacklist_filter_service.dart';
-import 'package:nai_launcher/data/services/online_gallery/quick_tag_cloud_parser.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_provider.dart';
+import 'package:lfn_launcher/core/cache/online_gallery_detail_coordinator.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/quick_tag_cloud_gallery_mapper.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/quick_tag_cloud_gallery_repository.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/data/services/online_gallery/online_gallery_blacklist_filter_service.dart';
+import 'package:lfn_launcher/data/services/online_gallery/quick_tag_cloud_parser.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/ai_tag_character_gallery.dart';

@@ -5,12 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/validate_tool_arguments.dart';
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/data/services/precise_ref_library_storage_service.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/reference_library_toolbox.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/validate_tool_arguments.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/data/services/precise_ref_library_storage_service.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/reference_library_toolbox.dart';
 import 'package:path/path.dart' as p;
 
 final _refProvider = Provider<Ref>((ref) => ref);

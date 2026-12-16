@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/data/models/precise_ref/precise_ref_type_codec.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/data/models/precise_ref/precise_ref_type_codec.dart';
 
 void main() {
   for (final type in PreciseRefType.values) {

@@ -4,16 +4,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/bulk_operation_provider.dart';
-import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
-import 'package:nai_launcher/presentation/providers/selection_mode_provider.dart';
-import 'package:nai_launcher/presentation/screens/local_gallery/local_gallery_action_coordinator.dart';
-import 'package:nai_launcher/presentation/services/local_gallery_deletion.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/local_image_context_menu.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/bulk_operation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/providers/selection_mode_provider.dart';
+import 'package:lfn_launcher/presentation/screens/local_gallery/local_gallery_action_coordinator.dart';
+import 'package:lfn_launcher/presentation/services/local_gallery_deletion.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/local_image_context_menu.dart';
 
 void main() {
   test('single-image route request keeps its typed record and action', () {

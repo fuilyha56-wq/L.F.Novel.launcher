@@ -294,9 +294,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnArtifactsProtected => '此操作可能破坏 LFN 签名。请使用“另存为”保存已验签原件。';
 
   @override
-  String get lfnArtifactsNoDerivative => '站点尚未提供此 LFN 图片的签名衍生证明，未创建去参副本。';
-
-  @override
   String get lfnArtifactsUnsupported =>
       '请选择每通道 8 位及以下的静态 PNG、JPEG 或 WebP 图片，最大 32 MiB、16,777,216 像素。';
 
@@ -305,13 +302,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lfnArtifactsFailed => '图像操作失败，请检查原文件后重试。';
-
-  @override
-  String get lfnArtifactsVerify => '向 LFN 验证原件？';
-
-  @override
-  String get lfnArtifactsSendOriginal =>
-      '将向下方站点发送完整原图（含内嵌提示词和元数据）以核验签名。仅在验签通过后另存原件。';
 
   @override
   String get lfnArtifactsUnverified => '未保存文件。请登录原始 LFN 站点验签，并在支持回读的桌面位置另存原件。';
@@ -757,9 +747,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnPresetsResetLast => '重置最后一份预设并清除其中的图层吗？';
 
   @override
-  String get lfnPresetsProtected => '此图受保护或来源未确定。请在独立示例图上预览水印。';
-
-  @override
   String get lfnPresetsLayers => '图层（从底到顶）';
 
   @override
@@ -859,7 +846,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get generation_enhancementFinalizing => '合成并编码图像…';
 
   @override
-  String get app_title => 'Love for nai 启动器';
+  String get app_title => 'Love for NAI 启动器';
 
   @override
   String get settings_lfnRoadmap => 'LFN 生图、画廊与创作者工作台';
@@ -1129,13 +1116,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nav_dictionary => '词库';
 
   @override
-  String get nav_discordCommunity => 'Discord 社群';
+  String get nav_lfnWebsite => 'LFN 官网';
 
   @override
   String get nav_githubRepo => 'GitHub 仓库';
-
-  @override
-  String get nav_joinDiscord => '加入 Discord';
 
   @override
   String get nav_projectRepository => '项目仓库';
@@ -2934,6 +2918,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get prompt_resolveAliasOnCopySubtitle => '复制或剪切时把 <词库名> 替换为词库内容';
 
   @override
+  String get prompt_zhToEnLocalTranslation => '中译英本地查表优先';
+
+  @override
+  String get prompt_zhToEnLocalTranslationSubtitle =>
+      '先匹配本地词库中文标签，仅将未命中项交给翻译模型';
+
+  @override
+  String get prompt_protectPromptSegmentsOnTranslate => '翻译时保护字面片段';
+
+  @override
+  String get prompt_protectPromptSegmentsOnTranslateSubtitle =>
+      '原样保留引号文字、text: 段、<别名>与颜文字';
+
+  @override
   String get prompt_detectMultiCharacterOnPaste => '粘贴时识别多角色';
 
   @override
@@ -3618,6 +3616,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get editor_brushPresets => '笔刷预设';
+
+  @override
+  String get editor_brushShape => '形状';
+
+  @override
+  String get editor_brushShapeRound => '圆形';
+
+  @override
+  String get editor_brushShapeSquare => '方形';
 
   @override
   String get editor_size => '大小';
@@ -5244,6 +5251,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onlineGallery_copyArtistChain => '复制画师串';
+
+  @override
+  String get onlineGallery_saveArtistChainToLibrary => '画师串入库';
 
   @override
   String get onlineGallery_copyPrompt => '复制提示词';
@@ -8537,6 +8547,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tagLibrary_copyContent => '复制内容';
 
   @override
+  String get tagLibrary_insertFromLibrary => '插入词库正文';
+
+  @override
   String get tagLibrary_moveToCategoryTitle => '移动到分类';
 
   @override
@@ -11291,13 +11304,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get image_viewDetail => '查看详情';
 
   @override
+  String get socialShare_x => '分享到 X（推特）';
+
+  @override
+  String get socialShare_copied => '图片已复制。请在发布页粘贴并确认发送。';
+
+  @override
+  String get socialShare_openManually => '图片已复制，未能打开网页。请手动打开并粘贴。';
+
+  @override
+  String get socialShare_failed => '图片分享失败，请检查图片后重试。';
+
+  @override
   String get discordShare_action => '分享到 Discord';
 
   @override
   String get discordShare_title => '分享到 Discord';
 
   @override
-  String get discordShare_subtitle => '将图片发布到 Aaalice 社区频道';
+  String get discordShare_subtitle => '将图片发布到 LFN 社区频道';
 
   @override
   String get discordShare_verifyTitle => '验证 Discord 成员身份';
@@ -11316,7 +11341,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get discordShare_verifyingHint => '请在浏览器中完成授权，然后返回应用。';
 
   @override
-  String get discordShare_joinRequired => '请先加入 Aaalice Discord 服务器';
+  String get discordShare_joinRequired => '请先加入 LFN Discord 服务器';
 
   @override
   String get discordShare_joinDescription =>
@@ -15200,7 +15225,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudSync_deleteRemoteNamespaceDescription =>
-      '删除 Aaalice 在此服务中保存的全部备份，不会删除当前设备的数据。';
+      '删除 LFN 在此服务中保存的全部备份，不会删除当前设备的数据。';
 
   @override
   String get cloudSync_deleteRemoteConfirm => '确定删除全部云端备份吗？当前设备的数据会保留。';
@@ -15525,6 +15550,48 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get agentSettings_skillsTitle => 'Skills';
+
+  @override
+  String get agentSettings_memoryTitle => '记忆';
+
+  @override
+  String get agentSettings_memoryEnabled => '启用跨会话记忆';
+
+  @override
+  String get agentSettings_memorySearchHint => '搜索记忆';
+
+  @override
+  String get agentSettings_memoryEmpty => '暂无记忆';
+
+  @override
+  String get agentSettings_memoryAdd => '新增记忆';
+
+  @override
+  String get agentSettings_memoryEdit => '编辑记忆';
+
+  @override
+  String get agentSettings_memoryKey => '键';
+
+  @override
+  String get agentSettings_memoryContent => '内容';
+
+  @override
+  String get agentSettings_memoryPin => '置顶';
+
+  @override
+  String get agentSettings_memoryKindPreference => '偏好';
+
+  @override
+  String get agentSettings_memoryKindCharacter => '角色';
+
+  @override
+  String get agentSettings_memoryKindStyle => '画风';
+
+  @override
+  String get agentSettings_memoryKindWorkflow => '工作流';
+
+  @override
+  String get agentSettings_memoryKindFact => '事实';
 
   @override
   String get agentSettings_skillsSourceHint =>
@@ -16974,9 +17041,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnArtifactsProtected => '此操作可能破壞 LFN 簽章。請使用「另存新檔」儲存已驗證的原件。';
 
   @override
-  String get lfnArtifactsNoDerivative => '站點尚未提供此 LFN 圖片的簽章衍生證明，未建立移除參數的副本。';
-
-  @override
   String get lfnArtifactsUnsupported =>
       '請選擇每通道 8 位元以下（含）的靜態 PNG、JPEG 或 WebP 圖片，最大 32 MiB、16,777,216 像素。';
 
@@ -16985,13 +17049,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lfnArtifactsFailed => '影像操作失敗，請檢查原始檔案後重試。';
-
-  @override
-  String get lfnArtifactsVerify => '向 LFN 驗證原件？';
-
-  @override
-  String get lfnArtifactsSendOriginal =>
-      '將向下方站點傳送完整原圖（含內嵌提示詞和中繼資料）以核驗簽章。僅在驗證通過後另存原件。';
 
   @override
   String get lfnArtifactsUnverified =>
@@ -17438,9 +17495,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnPresetsResetLast => '重設最後一份預設並清除其中的圖層嗎？';
 
   @override
-  String get lfnPresetsProtected => '此圖受保護或來源未確定。請在獨立範例圖上預覽浮水印。';
-
-  @override
   String get lfnPresetsLayers => '圖層（由底至頂）';
 
   @override
@@ -17541,7 +17595,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get generation_enhancementFinalizing => '合成並編碼影像…';
 
   @override
-  String get app_title => 'Love for nai 啟動器';
+  String get app_title => 'Love for NAI 啟動器';
 
   @override
   String get settings_lfnRoadmap => 'LFN 生圖、畫廊與創作者工作臺';
@@ -17811,13 +17865,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get nav_dictionary => '詞庫';
 
   @override
-  String get nav_discordCommunity => 'Discord 社群';
+  String get nav_lfnWebsite => 'LFN 官網';
 
   @override
   String get nav_githubRepo => 'GitHub 倉庫';
-
-  @override
-  String get nav_joinDiscord => '加入 Discord';
 
   @override
   String get nav_projectRepository => '專案倉庫';
@@ -19617,6 +19668,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get prompt_resolveAliasOnCopySubtitle => '複製或剪下時把 <詞庫名> 替換為詞庫內容';
 
   @override
+  String get prompt_zhToEnLocalTranslation => '中譯英本地查表優先';
+
+  @override
+  String get prompt_zhToEnLocalTranslationSubtitle =>
+      '先匹配本地詞庫中文標籤，僅將未命中項交給翻譯模型';
+
+  @override
+  String get prompt_protectPromptSegmentsOnTranslate => '翻譯時保護字面片段';
+
+  @override
+  String get prompt_protectPromptSegmentsOnTranslateSubtitle =>
+      '原樣保留引號文字、text: 段、<別名>與顏文字';
+
+  @override
   String get prompt_detectMultiCharacterOnPaste => '貼上時識別多角色';
 
   @override
@@ -20301,6 +20366,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get editor_brushPresets => '筆刷預設';
+
+  @override
+  String get editor_brushShape => '形狀';
+
+  @override
+  String get editor_brushShapeRound => '圓形';
+
+  @override
+  String get editor_brushShapeSquare => '方形';
 
   @override
   String get editor_size => '大小';
@@ -21927,6 +22001,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onlineGallery_copyArtistChain => '複製畫師串';
+
+  @override
+  String get onlineGallery_saveArtistChainToLibrary => '畫師串入庫';
 
   @override
   String get onlineGallery_copyPrompt => '複製提示詞';
@@ -25220,6 +25297,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get tagLibrary_copyContent => '複製內容';
 
   @override
+  String get tagLibrary_insertFromLibrary => '插入詞庫正文';
+
+  @override
   String get tagLibrary_moveToCategoryTitle => '移動到分類';
 
   @override
@@ -27974,13 +28054,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get image_viewDetail => '檢視詳情';
 
   @override
+  String get socialShare_x => '分享到 X（推特）';
+
+  @override
+  String get socialShare_copied => '圖片已複製。請在發佈頁面貼上並確認傳送。';
+
+  @override
+  String get socialShare_openManually => '圖片已複製，無法開啟網頁。請手動開啟並貼上。';
+
+  @override
+  String get socialShare_failed => '圖片分享失敗，請檢查圖片後重試。';
+
+  @override
   String get discordShare_action => '分享到 Discord';
 
   @override
   String get discordShare_title => '分享到 Discord';
 
   @override
-  String get discordShare_subtitle => '將圖片釋出到 Aaalice 社群頻道';
+  String get discordShare_subtitle => '將圖片釋出到 LFN 社群頻道';
 
   @override
   String get discordShare_verifyTitle => '驗證 Discord 成員身份';
@@ -27999,7 +28091,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get discordShare_verifyingHint => '請在瀏覽器中完成授權，然後返回應用。';
 
   @override
-  String get discordShare_joinRequired => '請先加入 Aaalice Discord 伺服器';
+  String get discordShare_joinRequired => '請先加入 LFN Discord 伺服器';
 
   @override
   String get discordShare_joinDescription =>
@@ -31884,7 +31976,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get cloudSync_deleteRemoteNamespaceDescription =>
-      '刪除 Aaalice 在此服務中儲存的全部備份，不會刪除目前裝置的資料。';
+      '刪除 LFN 在此服務中儲存的全部備份，不會刪除目前裝置的資料。';
 
   @override
   String get cloudSync_deleteRemoteConfirm => '確定刪除全部雲端備份嗎？目前裝置的資料會保留。';
@@ -32209,6 +32301,48 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get agentSettings_skillsTitle => 'Skills';
+
+  @override
+  String get agentSettings_memoryTitle => '記憶';
+
+  @override
+  String get agentSettings_memoryEnabled => '啟用跨會話記憶';
+
+  @override
+  String get agentSettings_memorySearchHint => '搜尋記憶';
+
+  @override
+  String get agentSettings_memoryEmpty => '尚無記憶';
+
+  @override
+  String get agentSettings_memoryAdd => '新增記憶';
+
+  @override
+  String get agentSettings_memoryEdit => '編輯記憶';
+
+  @override
+  String get agentSettings_memoryKey => '鍵';
+
+  @override
+  String get agentSettings_memoryContent => '內容';
+
+  @override
+  String get agentSettings_memoryPin => '置頂';
+
+  @override
+  String get agentSettings_memoryKindPreference => '偏好';
+
+  @override
+  String get agentSettings_memoryKindCharacter => '角色';
+
+  @override
+  String get agentSettings_memoryKindStyle => '畫風';
+
+  @override
+  String get agentSettings_memoryKindWorkflow => '工作流程';
+
+  @override
+  String get agentSettings_memoryKindFact => '事實';
 
   @override
   String get agentSettings_skillsSourceHint =>

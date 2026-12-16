@@ -5,11 +5,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/watermark/watermark_auto_placement.dart';
-import 'package:nai_launcher/core/watermark/watermark_render_service.dart';
-import 'package:nai_launcher/core/watermark/watermark_scene.dart';
-import 'package:nai_launcher/core/watermark/watermark_tone.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/core/watermark/watermark_auto_placement.dart';
+import 'package:lfn_launcher/core/watermark/watermark_render_service.dart';
+import 'package:lfn_launcher/core/watermark/watermark_scene.dart';
+import 'package:lfn_launcher/core/watermark/watermark_tone.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 
 import '../../helpers/watermark_analysis_fixture.dart';
 
@@ -229,7 +229,7 @@ void main() {
       addTearDown(logo.dispose);
       const settings = WatermarkSettings(
         textStyle: WatermarkTextStyle(
-          text: 'AaaliceWatermarkSignature',
+          text: 'LFNWatermarkSignature',
           strokeWidthRatio: 0,
           shadowBlurRatio: 0,
           shadowOffsetXRatio: 0,
@@ -362,7 +362,7 @@ void main() {
         sourceBytes: sourceBytes,
         settings: const WatermarkSettings(
           autoPlacement: true,
-          textStyle: WatermarkTextStyle(text: 'Aaalice', autoTone: true),
+          textStyle: WatermarkTextStyle(text: 'LFN', autoTone: true),
         ),
         preserveMetadata: false,
       ),

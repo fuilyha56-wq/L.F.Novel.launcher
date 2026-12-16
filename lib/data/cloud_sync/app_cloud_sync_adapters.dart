@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
 
 import '../../core/constants/storage_keys.dart';
 import '../../core/cloud_sync/content_selection.dart';
@@ -250,6 +250,8 @@ const portableSettingKeys = <String>{
   StorageKeys.sdSyntaxAutoConvert,
   StorageKeys.separateNumericWeightClosing,
   StorageKeys.resolveAliasOnCopy,
+  StorageKeys.zhToEnLocalTranslation,
+  StorageKeys.protectPromptSegmentsOnTranslate,
   StorageKeys.detectMultiCharacterOnPaste,
   StorageKeys.enablePromptWeightScroll,
   StorageKeys.promptRegexRules,

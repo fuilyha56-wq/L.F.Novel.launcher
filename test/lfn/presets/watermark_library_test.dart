@@ -6,17 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/watermark/watermark_logo_service.dart';
-import 'package:nai_launcher/data/cloud_sync/app_cloud_sync_adapters.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_library.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_preset.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
-import 'package:nai_launcher/data/services/watermark/watermark_assets.dart';
-import 'package:nai_launcher/presentation/providers/copy_drag_watermark_provider.dart';
-import 'package:nai_launcher/presentation/providers/share_image_settings_provider.dart';
-import 'package:nai_launcher/presentation/providers/watermark_settings_provider.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/watermark/watermark_logo_service.dart';
+import 'package:lfn_launcher/data/cloud_sync/app_cloud_sync_adapters.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_library.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_preset.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/data/services/watermark/watermark_assets.dart';
+import 'package:lfn_launcher/presentation/providers/copy_drag_watermark_provider.dart';
+import 'package:lfn_launcher/presentation/providers/share_image_settings_provider.dart';
+import 'package:lfn_launcher/presentation/providers/watermark_settings_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

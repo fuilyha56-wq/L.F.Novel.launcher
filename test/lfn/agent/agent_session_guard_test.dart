@@ -4,16 +4,16 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel_controller.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel_coordinator.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel_view_data.dart';
-import 'package:nai_launcher/presentation/utils/clipboard_image.dart';
-import 'package:nai_launcher/presentation/utils/dropped_file_reader.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_coordinator.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_view_data.dart';
+import 'package:lfn_launcher/presentation/utils/clipboard_image.dart';
+import 'package:lfn_launcher/presentation/utils/dropped_file_reader.dart';
 
 class _Chat extends AgentChatNotifier {
   final preview = Completer<ResolvedAgentResource?>();

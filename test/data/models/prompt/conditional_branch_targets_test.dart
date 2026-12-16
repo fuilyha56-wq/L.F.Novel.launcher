@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/conditional_branch.dart';
-import 'package:nai_launcher/data/models/prompt/conditional_branch_targets.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_tag_group.dart';
+import 'package:lfn_launcher/data/models/prompt/conditional_branch.dart';
+import 'package:lfn_launcher/data/models/prompt/conditional_branch_targets.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_tag_group.dart';
 
 RandomTagGroup _owner(
   String id,

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/clone_stamp_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/clone_stamp_tool.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../layers/layer_pixel_test_helpers.dart';

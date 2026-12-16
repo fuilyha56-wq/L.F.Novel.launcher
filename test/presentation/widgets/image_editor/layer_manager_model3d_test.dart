@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_manager.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/model3d_layer_data.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_manager.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/model3d_layer_data.dart';
 
 /// 1x1 透明 PNG
 final _png1 = base64Decode(

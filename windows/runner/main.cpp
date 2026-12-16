@@ -10,12 +10,12 @@
 
 // 单实例互斥体名称（使用应用唯一标识）
 constexpr const wchar_t kSingleInstanceMutexName[] =
-    L"NAI_Launcher_SingleInstance_Mutex";
+    L"LFN_Launcher_SingleInstance_Mutex";
 constexpr const wchar_t kFlutterRunnerWindowClassName[] =
     L"FLUTTER_RUNNER_WIN32_WINDOW";
-constexpr const wchar_t kLauncherWindowTitle[] = L"Love for nai 启动器";
+constexpr const wchar_t kLauncherWindowTitle[] = L"Love for NAI 启动器";
 constexpr const wchar_t kWakeUpMessageName[] =
-    L"NAI_Launcher_WakeUp_Message";
+    L"LFN_Launcher_WakeUp_Message";
 constexpr DWORD kExistingWindowWaitTimeoutMs = 3000;
 constexpr DWORD kExistingWindowPollIntervalMs = 200;
 constexpr const wchar_t kAlreadyStartingMessage[] =

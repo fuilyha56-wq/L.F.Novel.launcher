@@ -109,7 +109,7 @@ class GelbooruApiService {
         options: Options(
           headers: {
             'Accept': 'application/json',
-            'User-Agent': 'NAI-Launcher/1.0',
+            'User-Agent': 'LFN-Launcher/1.0',
             if (noCache) 'Cache-Control': 'no-cache',
           },
         ),

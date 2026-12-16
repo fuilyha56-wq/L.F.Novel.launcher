@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 /// Builds a PNG whose NovelAI metadata lives only in the alpha stealth payload,
 /// which forces the parser through its full pixel decode.

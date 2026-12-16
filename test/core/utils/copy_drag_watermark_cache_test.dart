@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
 
 void main() {
   final png = img.encodePng(img.Image(width: 1, height: 1));

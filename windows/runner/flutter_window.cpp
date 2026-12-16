@@ -73,7 +73,7 @@ std::optional<std::vector<std::string>> GetSystemFonts(
 }
 
 constexpr const wchar_t kWakeUpMessageName[] =
-    L"NAI_Launcher_WakeUp_Message";
+    L"LFN_Launcher_WakeUp_Message";
 constexpr UINT kPickDirectoryMessage = WM_APP + 0x31B;
 
 std::wstring ReadDialogTitleArgument(

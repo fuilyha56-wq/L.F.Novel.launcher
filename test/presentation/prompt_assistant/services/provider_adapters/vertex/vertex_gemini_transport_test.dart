@@ -1,15 +1,15 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/vertex_target.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/agent_protocol.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/gemini_generate_content_adapter.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/gemini_transport.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/provider_adapter_registry.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_access_tokens.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_gemini_transport.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/vertex_target.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/models/agent_protocol.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/gemini_generate_content_adapter.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/gemini_transport.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/provider_adapter_registry.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_access_tokens.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_gemini_transport.dart';
 
 import 'vertex_test_support.dart';
 

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/harness/harness_messages.dart';
-import 'package:nai_launcher/core/agent/harness/session/jsonl/session_jsonl_codec.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_messages.dart';
+import 'package:lfn_launcher/core/agent/harness/session/jsonl/session_jsonl_codec.dart';
 
 void main() {
   test('round-trips ordered assistant thinking and text blocks', () {

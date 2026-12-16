@@ -3,13 +3,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/mcp/mcp_discovery_file.dart';
-import 'package:nai_launcher/core/mcp/mcp_server_constants.dart';
-import 'package:nai_launcher/core/storage/secure_storage_unavailable_exception.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/mcp/providers/mcp_server_notifier.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/mcp_server/mcp_token_actions.dart';
+import 'package:lfn_launcher/core/mcp/mcp_discovery_file.dart';
+import 'package:lfn_launcher/core/mcp/mcp_server_constants.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_unavailable_exception.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/mcp/providers/mcp_server_notifier.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/mcp_server/mcp_token_actions.dart';
 
 const _unavailable = SecureStorageUnavailableException(
   SecureStorageStep.replaceFile,

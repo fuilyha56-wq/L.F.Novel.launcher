@@ -50,7 +50,7 @@ class DanbooruApiService {
 
   Map<String, String> _getHeaders() => {
     'Accept': 'application/json',
-    'User-Agent': 'NAI-Launcher/1.0',
+    'User-Agent': 'LFN-Launcher/1.0',
     if (_authHeader != null) 'Authorization': _authHeader!,
   };
 

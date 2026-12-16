@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
@@ -81,22 +82,39 @@ class McpImageResponseService {
   final ShareImageWriteTempFileFunction _writeDisplayFile;
   final McpImageDisplayPublisher? _publishDisplayImage;
 
+  static String _fileNameFor(String mime) =>
+      'image.${mime == 'image/jpeg' ? 'jpg' : mime.split('/').last}';
+
   /// Save/copy are side effects: sanitizing their result afterwards is too late.
+  /// A session-bound [stripImage] belongs only to this explicit export. Never
+  /// store it on the service used by display, inspection or model responses.
   Future<ResolvedImageResourceActionSource> prepareExportImage(
-    ResolvedImageResourceActionSource source,
-  ) async {
+    ResolvedImageResourceActionSource source, {
+    Future<Uint8List> Function(Uint8List)? stripImage,
+    bool Function()? isCurrent,
+  }) async {
+    if (isCurrent?.call() == false) throw StateError('Stale image export');
     final stripMetadata = _shouldStripMetadata();
     final mime = detectSupportedImageMimeType(source.bytes);
     if (mime == null) throw const ImageSanitizeException('Unsupported image');
-    final prepared = await _prepareImage(
-      source.bytes,
-      fileName: 'image.${mime == 'image/jpeg' ? 'jpg' : mime.split('/').last}',
-      stripMetadata: stripMetadata,
-    );
+    final fileName = _fileNameFor(mime);
+    final prepared = stripMetadata && stripImage != null
+        ? await ImageShareSanitizer.sanitizeForShare(
+            source.bytes,
+            fileName: fileName,
+            stripImage: stripImage,
+          )
+        : await _prepareImage(
+            source.bytes,
+            fileName: fileName,
+            stripMetadata: stripMetadata,
+          );
+    if (isCurrent?.call() == false) throw StateError('Stale image export');
     return ResolvedImageResourceActionSource(
       label: prepared.fileName,
       bytes: prepared.bytes,
       metadataStripped: stripMetadata,
+      isCurrent: isCurrent,
     );
   }
 
@@ -233,7 +251,7 @@ class McpImageResponseService {
     if (mime == null) return null;
     final image = await _prepareImage(
       source,
-      fileName: 'image.${mime == 'image/jpeg' ? 'jpg' : mime.split('/').last}',
+      fileName: _fileNameFor(mime),
       stripMetadata: stripMetadata,
     );
     throwIfAborted(signal);

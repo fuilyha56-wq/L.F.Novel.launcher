@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/data_source.dart';
-import 'package:nai_launcher/core/cloud_sync/models.dart';
-import 'package:nai_launcher/core/cloud_sync/telemetry.dart';
-import 'package:nai_launcher/data/cloud_sync/cloud_sync_operation_storage.dart';
-import 'package:nai_launcher/data/cloud_sync/verified_blob_store.dart';
+import 'package:lfn_launcher/core/cloud_sync/data_source.dart';
+import 'package:lfn_launcher/core/cloud_sync/models.dart';
+import 'package:lfn_launcher/core/cloud_sync/telemetry.dart';
+import 'package:lfn_launcher/data/cloud_sync/cloud_sync_operation_storage.dart';
+import 'package:lfn_launcher/data/cloud_sync/verified_blob_store.dart';
 
 void main() {
   late Directory root;

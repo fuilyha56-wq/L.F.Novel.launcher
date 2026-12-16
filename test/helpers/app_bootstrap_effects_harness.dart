@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/app.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart'
+import 'package:lfn_launcher/app.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart'
     show ImageParams;
-import 'package:nai_launcher/presentation/providers/generation/generation_params_notifier.dart';
-import 'package:nai_launcher/presentation/providers/queue_execution_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_params_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/queue_execution_provider.dart';
 
 // AppBootstrapEffects 生命周期测试共用：进出后台时队列与参数保存都是空操作。
 

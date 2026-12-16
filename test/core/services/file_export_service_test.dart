@@ -4,11 +4,12 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/file_export_service.dart';
+import 'package:lfn_launcher/core/services/file_export_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import '../../helpers/fake_save_file_picker.dart';
+import '../../lfn/artifacts/artifact_fixtures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -57,6 +58,41 @@ void main() {
       expect(await File(second).readAsBytes(), [4, 5]);
     },
   );
+
+  test('marked copies keep bytes, path checks and I/O errors', () async {
+    final bytes = signedPng();
+    final output = await FileExportService.writeBytesToDirectory(
+      directory: exportDirectory.path,
+      bytes: bytes,
+      fileName: '../image.png',
+      mimeType: 'image/png',
+    );
+    expect(p.dirname(output), exportDirectory.path);
+    expect(await File(output).readAsBytes(), orderedEquals(bytes));
+
+    final picker = FakeSaveFilePicker(
+      savePath: p.join(exportDirectory.path, 'copy.png'),
+    );
+    useFakeFilePicker(picker);
+    final copy = await FileExportService.saveFileFromPath(
+      sourcePath: output,
+      fileName: 'image.png',
+      dialogTitle: 'Save',
+      mimeType: 'image/png',
+      allowedExtensions: const ['png'],
+    );
+    expect(await File(copy!).readAsBytes(), orderedEquals(bytes));
+    await expectLater(
+      FileExportService.writeBytesToDirectory(
+        directory: output,
+        bytes: bytes,
+        fileName: 'image.png',
+        mimeType: 'image/png',
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await File(output).readAsBytes(), orderedEquals(bytes));
+  });
 
   test('path exports copy without modifying the source file', () async {
     final source = await File(
@@ -245,7 +281,7 @@ void main() {
   test('startup cleanup removes every leftover temporary output', () async {
     final workDirectory = await exportDirectory.createTemp();
     final staging = await Directory(
-      p.join(workDirectory.path, 'nai-launcher-diagnostics-1.zip.contents'),
+      p.join(workDirectory.path, 'lfn-launcher-diagnostics-1.zip.contents'),
     ).create();
     final legacyFile = await File(
       p.join(exportDirectory.path, '1_export.png'),

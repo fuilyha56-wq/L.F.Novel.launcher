@@ -7,14 +7,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/derivatives/derivative_registry.dart';
-import 'package:nai_launcher/core/derivatives/derivative_render.dart';
-import 'package:nai_launcher/data/models/mosaic/mosaic_settings.dart';
-import 'package:nai_launcher/core/mosaic/mosaic_render_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/mosaic_settings_provider.dart';
-import 'package:nai_launcher/presentation/screens/mosaic/mosaic_editor_canvas.dart';
-import 'package:nai_launcher/presentation/screens/mosaic/mosaic_editor_screen.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_registry.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_render.dart';
+import 'package:lfn_launcher/data/models/mosaic/mosaic_settings.dart';
+import 'package:lfn_launcher/core/mosaic/mosaic_render_service.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/mosaic_settings_provider.dart';
+import 'package:lfn_launcher/presentation/screens/mosaic/mosaic_editor_canvas.dart';
+import 'package:lfn_launcher/presentation/screens/mosaic/mosaic_editor_screen.dart';
 
 import '../../../helpers/derivative_copy_save_scenarios.dart';
 import '../../../helpers/labeled_rows_expectations.dart';
@@ -368,7 +369,10 @@ void main() {
       savedLabel: (l10n) => l10n.mosaic_saved,
       galleryIndexFailedLabel: (l10n) => l10n.mosaic_galleryRefreshFailed,
       systemGalleryFailedLabel: (l10n) => l10n.mosaic_systemGalleryExportFailed,
-      overrides: () => [mosaicSettingsProvider.overrideWith(() => settings)],
+      overrides: () => [
+        mosaicSettingsProvider.overrideWith(() => settings),
+        lfnSessionProvider.overrideWithValue(null),
+      ],
       renderResult: (bytes, fileName) => MosaicRenderResult(
         bytes: bytes,
         fileName: fileName,
@@ -413,7 +417,10 @@ Future<void> _mount(
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [mosaicSettingsProvider.overrideWith(_Settings.new)],
+      overrides: [
+        mosaicSettingsProvider.overrideWith(_Settings.new),
+        lfnSessionProvider.overrideWithValue(null),
+      ],
       child: MaterialApp(
         locale: Locale(locale),
         localizationsDelegates: AppLocalizations.localizationsDelegates,

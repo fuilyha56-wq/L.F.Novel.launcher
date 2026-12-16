@@ -4,25 +4,29 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/enums/generation_effort.dart';
-import 'package:nai_launcher/core/services/prompt_token_counter_service.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_history_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_state_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/widgets/prompt_assistant_overlay.dart';
-import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_params_notifier.dart';
-import 'package:nai_launcher/presentation/providers/prompt_token_counter_provider.dart';
-import 'package:nai_launcher/presentation/providers/reverse_prompt_provider.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/prompt_input.dart';
-import 'package:nai_launcher/presentation/widgets/character/inline_character_editor.dart';
-import 'package:nai_launcher/presentation/widgets/tag_library/tag_library_picker_dialog.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/enums/generation_effort.dart';
+import 'package:lfn_launcher/core/services/prompt_token_counter_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_history_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_state_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/widgets/prompt_assistant_overlay.dart';
+import 'package:lfn_launcher/presentation/providers/character_prompt_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_params_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_settings_notifiers.dart';
+import 'package:lfn_launcher/presentation/providers/prompt_editor_preferences_provider.dart';
+import 'package:lfn_launcher/presentation/providers/prompt_token_counter_provider.dart';
+import 'package:lfn_launcher/presentation/providers/reverse_prompt_provider.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/prompt_input.dart';
+import 'package:lfn_launcher/presentation/widgets/character/inline_character_editor.dart';
+import 'package:lfn_launcher/presentation/widgets/tag_library/tag_library_picker_dialog.dart';
 
 import '../../../helpers/controlled_prompt_assistant_service.dart';
 import '../../../helpers/memory_local_storage.dart';
@@ -54,7 +58,191 @@ class _Service extends Fake implements PromptAssistantService {
   }
 }
 
+class _GenerationService extends ControlledPromptAssistantService {
+  final captions = <String>[];
+
+  @override
+  Stream<StreamingChunk> translateTagLabels(
+    String input, {
+    required String sessionId,
+  }) {
+    captions.add(sessionId);
+    return stream.stream;
+  }
+}
+
+class _Auth extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(
+    status: AuthStatus.authenticated,
+    accountId: 'test',
+    subscriptionUnsupported: true,
+  );
+
+  void endSession() {
+    state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+}
+
 void main() {
+  const mainSession = PromptHistorySessionIds.generationPrompt;
+  for (final outcome in [
+    'done',
+    'captions',
+    'cancel',
+    'error',
+    'edit',
+    'composing',
+    'already composing',
+    'negative',
+    'tag switch',
+    'preference',
+    'disabled',
+    'logout',
+    'replaced',
+  ]) {
+    testWidgets('generation prompt assistant: $outcome', (tester) async {
+      const original = 'blue eyes';
+      final storage = MemoryLocalStorage()
+        ..values[StorageKeys.defaultModel] = ImageModels.animeDiffusionV5Full
+        ..values[StorageKeys.lastPrompt] = original
+        ..values[StorageKeys.lastNegativePrompt] = _negativePrompt
+        ..values[StorageKeys.enableAutocomplete] = false;
+      final service = _GenerationService();
+      addTearDown(service.dispose);
+      final auth = _Auth();
+      final container = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(storage),
+          promptAssistantServiceProvider.overrideWithValue(service),
+          authNotifierProvider.overrideWith(() => auth),
+          characterPromptNotifierProvider.overrideWith(
+            _RecordingCharacterNotifier.new,
+          ),
+          for (final target in PromptTokenCountTarget.values)
+            promptTokenUsageProvider(target).overrideWith(
+              (ref) async => const PromptTokenUsage(usedTokens: 0, limit: 512),
+            ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(authNotifierProvider);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: PromptInputWidget()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final assistant = find.byType(PromptAssistantOverlay);
+      final editor = tester.widget<PromptAssistantOverlay>(assistant);
+      final controller = editor.controller;
+      expect(editor.sessionId, mainSession);
+      expect(controller.text, original);
+      final notifier = container.read(promptAssistantStateProvider.notifier);
+      final history = container.read(promptAssistantHistoryProvider.notifier);
+      final initialHistory = history.stackOf(mainSession);
+      final mode = container.read(promptTagModeProvider(mainSession).notifier);
+      if (outcome == 'captions') await mode.setEnabled(true);
+      notifier.setExpanded(mainSession, true);
+      await tester.pumpAndSettle();
+      void compose() {
+        controller.value = controller.value.copyWith(
+          selection: const TextSelection.collapsed(offset: 2),
+          composing: const TextRange(start: 0, end: 2),
+        );
+      }
+
+      if (outcome == 'already composing') compose();
+      await tester.tap(
+        find.descendant(of: assistant, matching: find.byIcon(Icons.translate)),
+      );
+      await tester.pump();
+      if (outcome == 'already composing') {
+        expect(service.requests, isEmpty);
+        expect(controller.value.composing, const TextRange(start: 0, end: 2));
+        expect(notifier.getState(mainSession).processing, isFalse);
+        await tester.pumpWidget(const SizedBox.shrink());
+        return;
+      }
+      expect(service.requests, outcome == 'captions' ? [] : [mainSession]);
+      expect(service.captions, outcome == 'captions' ? [mainSession] : []);
+      expect(notifier.getState(mainSession).processing, isTrue);
+      service.stream.add(const StreamingChunk(delta: 'blue'));
+      await tester.pump();
+      expect(controller.text, original);
+      switch (outcome) {
+        case 'done':
+          controller.selection = const TextSelection.collapsed(offset: 2);
+        case 'cancel':
+          await tester.tap(find.byKey(const ValueKey('prompt_assistant_stop')));
+        case 'error':
+          service.stream.addError(const FormatException('missing marker'));
+        case 'edit':
+          controller.text = 'temporary';
+          controller.text = original;
+        case 'composing':
+          compose();
+          controller.clearComposing();
+        case 'negative':
+          await tester.tap(find.byKey(const ValueKey('generation_prompt_negative_mode')));
+          await tester.pump();
+          expect(tester.widget<PromptAssistantOverlay>(assistant).controller.text,
+              _negativePrompt);
+        case 'tag switch':
+          await mode.setEnabled(true);
+          await mode.setEnabled(false);
+        case 'preference':
+          container.read(protectPromptSegmentsOnTranslateSettingsProvider.notifier).toggle();
+        case 'disabled':
+          await container.read(promptAssistantConfigProvider.notifier).setEnabled(false);
+        case 'logout':
+          auth.endSession();
+        case 'replaced':
+          notifier.startProcessing(mainSession, 'new task');
+      }
+      service.stream.add(const StreamingChunk(delta: ' sky', done: true));
+      service.stream.add(const StreamingChunk(delta: 'late'));
+      unawaited(service.stream.close());
+      await tester.pump();
+      final state = notifier.getState(mainSession);
+      expect(state.processing, outcome == 'replaced');
+      if (outcome == 'replaced') expect(state.action, 'new task');
+      if (outcome == 'error') expect(state.error, contains('missing marker'));
+      final expected = outcome == 'done' ? 'blue sky' : original;
+      expect(controller.text, expected);
+      expect(container.read(generationParamsNotifierProvider).prompt, expected);
+      expect(storage.values[StorageKeys.lastPrompt], expected);
+      if (outcome == 'done') {
+        expect(history.undoExternal(mainSession, expected), original);
+        expect(controller.selection.baseOffset, expected.length);
+      } else {
+        expect(history.stackOf(mainSession), same(initialHistory));
+      }
+      const cancelled = {
+        'cancel',
+        'edit',
+        'composing',
+        'negative',
+        'tag switch',
+        'preference',
+        'disabled',
+        'logout',
+      };
+      expect(
+        service.cancellations,
+        cancelled.contains(outcome) ? [mainSession] : [],
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   for (final outcome in ['success', 'cancel', 'error', 'unmount']) {
     testWidgets('processing collapses and handles $outcome', (tester) async {
       final source = TextEditingController(text: 'original');
@@ -108,14 +296,20 @@ void main() {
       await tester.pump();
       expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      final finished = Completer<void>();
+      // Observe done while the iterator is still subscribed. Stopping can
+      // detach it before the fake transport calls close().
+      expect(service.stream.hasListener, isTrue);
+      var streamDone = false;
+      unawaited(
+        service.stream.done.then<void>((_) {
+          streamDone = true;
+        }),
+      );
+      var finished = false;
       final subscription = container.listen(
         promptAssistantStateProvider,
         (_, states) {
-          if (states['operation']?.processing == false &&
-              !finished.isCompleted) {
-            finished.complete();
-          }
+          if (states['operation']?.processing == false) finished = true;
         },
         fireImmediately: false,
       );
@@ -123,7 +317,7 @@ void main() {
       switch (outcome) {
         case 'success':
           service.stream.add(const StreamingChunk(delta: 'updated'));
-          await service.stream.close();
+          unawaited(service.stream.close());
         case 'cancel':
           await mouse.down(
             tester.getCenter(
@@ -131,15 +325,15 @@ void main() {
             ),
           );
           await mouse.up();
-          await service.stream.done;
         case 'error':
           service.stream.addError(StateError('test failure'));
-          await service.stream.close();
+          unawaited(service.stream.close());
         case 'unmount':
           await tester.pumpWidget(const SizedBox.shrink());
       }
-      await finished.future;
-      await tester.pumpAndSettle();
+      // Flush the fake transport and the overlay's finishProcessing microtask
+      // before settling animations, so a missed stop fails at the assertion.
+      await tester.pump();
       if (outcome == 'cancel') {
         expect(
           service.cancels,
@@ -147,6 +341,10 @@ void main() {
           reason: 'stop button must dispatch cancellation',
         );
       }
+      expect(service.stream.isClosed, isTrue);
+      expect(streamDone, isTrue, reason: 'stream must finish on $outcome');
+      expect(finished, isTrue, reason: 'must notify completion on $outcome');
+      await tester.pumpAndSettle();
       expect(notifier.getState('operation').processing, false);
       expect(notifier.getState('operation').action, isNull);
       expect(source.text, outcome == 'success' ? 'updated' : 'original');

@@ -3,16 +3,16 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/cloud_sync/online_favorites_cloud_sync_adapter.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
-import 'package:nai_launcher/data/models/online_gallery/online_gallery_favorite_record.dart';
-import 'package:nai_launcher/data/repositories/online_gallery_local_favorites_repository.dart';
-import 'package:nai_launcher/data/services/online_gallery/quick_tag_cloud_parser.dart';
-import 'package:nai_launcher/data/services/online_gallery/quick_tag_cloud_user_service.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/cloud_sync/online_favorites_cloud_sync_adapter.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/data/models/online_gallery/online_gallery_favorite_record.dart';
+import 'package:lfn_launcher/data/repositories/online_gallery_local_favorites_repository.dart';
+import 'package:lfn_launcher/data/services/online_gallery/quick_tag_cloud_parser.dart';
+import 'package:lfn_launcher/data/services/online_gallery/quick_tag_cloud_user_service.dart';
 
 void main() {
   late Directory hiveDirectory;

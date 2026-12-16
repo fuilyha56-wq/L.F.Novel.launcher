@@ -10,11 +10,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'drag_claim_notification.dart';
 import 'image_card_frame.dart';
 import 'image_viewport_surface.dart';
+import '../../../core/utils/byte_content.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
 import '../../adaptive/interaction_policy.dart';
 import '../../providers/image_comparison_preferences_provider.dart';
 import 'image_comparison_toolbar.dart';
+
+/// Keeps the last comparison across a temporary progress card, without keeping
+/// the original image alive after its generation history is cleared.
+class ImageComparisonViewport {
+  int? _sourceFingerprint;
+  double _divider = 0.5;
+  Matrix4 _transform = Matrix4.identity();
+}
 
 /// Synchronized before/after image comparison with a draggable divider.
 class ImageComparisonView extends ConsumerStatefulWidget {
@@ -25,6 +34,7 @@ class ImageComparisonView extends ConsumerStatefulWidget {
     this.fit = BoxFit.contain,
     this.showPixelScaleControls = false,
     this.viewportHeight,
+    this.viewport,
     this.imageBackdrop,
   });
 
@@ -33,6 +43,7 @@ class ImageComparisonView extends ConsumerStatefulWidget {
   final BoxFit fit;
   final bool showPixelScaleControls;
   final double? viewportHeight;
+  final ImageComparisonViewport? viewport;
 
   /// Painted exactly beneath the image pixels, e.g. the transparency backdrop.
   final Widget? imageBackdrop;
@@ -72,6 +83,13 @@ class _ImageComparisonViewState extends ConsumerState<ImageComparisonView> {
   @override
   void initState() {
     super.initState();
+    final saved = widget.viewport;
+    if (saved != null &&
+        saved._sourceFingerprint != null &&
+        saved._sourceFingerprint == ByteContent.fingerprint(widget.sourceImageBytes)) {
+      _dividerPosition.value = saved._divider;
+      _transformationController.value = saved._transform.clone();
+    }
     _dividerChanges = Listenable.merge([
       _dividerPosition,
       _transformationController,
@@ -94,19 +112,30 @@ class _ImageComparisonViewState extends ConsumerState<ImageComparisonView> {
   @override
   void didUpdateWidget(covariant ImageComparisonView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.sourceImageBytes, widget.sourceImageBytes) ||
-        !identical(oldWidget.generatedImageBytes, widget.generatedImageBytes)) {
-      // A new enhancement of the same source must not change the viewport.
-      if (!identical(oldWidget.sourceImageBytes, widget.sourceImageBytes)) {
-        _dividerPosition.value = 0.5;
-        _transformationController.value = Matrix4.identity();
-      }
+    if (!ByteContent.equals(oldWidget.sourceImageBytes, widget.sourceImageBytes)) {
+      // The source, not an output id or a fresh copy of the same bytes, owns
+      // the viewport. Clear hover first so the transform listener cannot move it.
+      _mousePosition = null;
+      _doubleTapDetails = null;
+      _dividerPosition.value = 0.5;
+      _transformationController.value = Matrix4.identity();
+    }
+    if (!identical(oldWidget.generatedImageBytes, widget.generatedImageBytes)) {
       _readGeneratedSize();
     }
   }
 
   @override
   void dispose() {
+    final saved = widget.viewport;
+    if (saved != null) {
+      saved._sourceFingerprint = _position == 0.5 &&
+              _transformationController.value.isIdentity()
+          ? null
+          : ByteContent.fingerprint(widget.sourceImageBytes);
+      saved._divider = _position;
+      saved._transform = _transformationController.value.clone();
+    }
     _transformationController.removeListener(_followMouseAfterTransform);
     _dividerPosition.dispose();
     _viewportChanges.dispose();
@@ -223,13 +252,10 @@ class _ImageComparisonViewState extends ConsumerState<ImageComparisonView> {
     final imageSize = _generatedSize;
     final viewport = _viewportSize;
     if (imageSize == null || viewport == null || viewport.isEmpty) return 1;
-    final destination = applyBoxFit(
-      widget.fit,
-      imageSize,
-      viewport,
-    ).destination;
+    final rect = _imageRect(viewport);
+    if (rect == null) return 1;
     return imageSize.width /
-        (destination.width * MediaQuery.devicePixelRatioOf(context));
+        (rect.width * MediaQuery.devicePixelRatioOf(context));
   }
 
   void _setScale(double scale) {
@@ -348,8 +374,14 @@ class _ImageComparisonViewState extends ConsumerState<ImageComparisonView> {
   Rect? _imageRect(Size viewport) {
     final imageSize = _generatedSize;
     if (imageSize == null || viewport.isEmpty) return null;
-    final fitted = applyBoxFit(widget.fit, imageSize, viewport).destination;
-    return Alignment.center.inscribe(fitted, Offset.zero & viewport);
+    final fitted = applyBoxFit(widget.fit, imageSize, viewport);
+    // With cover/fitWidth/fitHeight the destination describes only the visible
+    // crop. Position the full result, source and backdrop before clipping them.
+    final fullSize = Size(
+      imageSize.width * fitted.destination.width / fitted.source.width,
+      imageSize.height * fitted.destination.height / fitted.source.height,
+    );
+    return Alignment.center.inscribe(fullSize, Offset.zero & viewport);
   }
 
   Widget _buildDivider(BuildContext context, double width, double scale) {

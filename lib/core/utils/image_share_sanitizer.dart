@@ -8,9 +8,12 @@ import 'package:image/image.dart' as img;
 import 'package:nai_png_codec/nai_png_codec.dart';
 import 'package:path/path.dart' as p;
 
+import '../lfn/lfn_image_carrier.dart';
 import '../lfn/lfn_image_container.dart';
+import 'decoded_image_size.dart';
 import 'exif_orientation.dart';
 import 'file_name_sanitizer.dart';
+import 'image_file_signature.dart';
 import 'isolate_pool.dart';
 import 'png_share_source.dart';
 import 'share_temp_directories.dart';
@@ -62,6 +65,26 @@ class ShareImageTransform {
 String _shareVariantKey(bool stripMetadata, ShareImageTransform? transform) =>
     '${stripMetadata ? 'strip' : 'raw'}_${transform?.cacheKey ?? 'original'}';
 
+// Preheating deliberately has no strip callback. A cached memory image may be
+// a preview; prefer the actual source when preparing a file-backed variant.
+Future<SanitizedShareImage> _prepareLocalVariant(
+  Uint8List bytes, {
+  required File? sourceFile,
+  required String fileName,
+  required bool stripMetadata,
+  required ShareImageTransform? transform,
+  required ShareImagePrepareFunction prepareImage,
+}) async => ImageShareSanitizer._prepare(
+  sourceFile == null ? bytes : await sourceFile.readAsBytes(),
+  fileName: fileName,
+  stripMetadata: stripMetadata,
+  transform: transform,
+  prepareImage: prepareImage,
+);
+
+typedef _FileRevision = ({int size, DateTime modified});
+typedef _TempShareFile = ({File file, _FileRevision? revision});
+
 class ShareImageTransferCache {
   ShareImageTransferCache({
     required this.imageBytes,
@@ -70,7 +93,7 @@ class ShareImageTransferCache {
     ShareImagePrepareFunction? prepareImage,
     ShareImageWriteTempFileFunction? writeTempFile,
   }) : _prepareImage =
-           prepareImage ?? ImageShareSanitizer.prepareForCopyOrDragInBackground,
+           prepareImage ?? ImageShareSanitizer._prepareLocalInBackground,
        _writeTempFile = writeTempFile ?? ImageShareSanitizer.writeTempShareFile;
 
   final Uint8List imageBytes;
@@ -80,88 +103,57 @@ class ShareImageTransferCache {
   final ShareImageWriteTempFileFunction _writeTempFile;
 
   final Map<String, Future<SanitizedShareImage>> _preparedImages = {};
-  final Map<String, Future<File>> _preparedFiles = {};
-  final Map<String, File> _temporaryFiles = {};
+  final Map<String, Future<_TempShareFile>> _preparedFiles = {};
+  final List<Future<_TempShareFile>> _retiredFiles = [];
+  _FileRevision? _sourceRevision;
 
   Future<SanitizedShareImage> prepareImage({
     required bool stripMetadata,
     ShareImageTransform? transform,
   }) {
-    if (LfnImageContainer.blocksOutput(
-      imageBytes,
-      transform: transform != null,
-    )) {
-      return Future.error(const LfnProtectedImageException());
-    }
+    final source = _resolveSourceFile();
     final key = _shareVariantKey(stripMetadata, transform);
-    final cached = _preparedImages[key];
-    if (cached != null) {
-      return _checkCached(cached, transform: transform != null);
-    }
-    return _preparedImages.putIfAbsent(key, () async {
-      // The memory representation may be an unsigned thumbnail.
-      final source = _resolveSourceFile(stripMetadata: false);
-      if (source != null) {
-        await LfnImageContainer.guardFile(source, transform: transform != null);
-      }
-      final image = await _prepareImage(
+    return _preparedImages.putIfAbsent(
+      key,
+      () => _prepareLocalVariant(
         imageBytes,
+        sourceFile: source,
         fileName: fileName,
         stripMetadata: stripMetadata,
-      );
-      return transform == null
-          ? image
-          : transform.apply(image, stripMetadata: stripMetadata);
-    });
+        transform: transform,
+        prepareImage: _prepareImage,
+      ),
+    );
   }
 
   Future<File> prepareFile({
     required bool stripMetadata,
     ShareImageTransform? transform,
-  }) {
-    if (LfnImageContainer.blocksOutput(
-      imageBytes,
-      transform: transform != null,
-    )) {
-      return Future.error(const LfnProtectedImageException());
-    }
-    final sourceFile = transform == null
-        ? _resolveSourceFile(stripMetadata: stripMetadata)
-        : null;
-    if (sourceFile != null) {
-      return LfnImageContainer.guardFile(sourceFile).then((_) => sourceFile);
-    }
+  }) async {
+    final source = _resolveSourceFile();
+    if (!stripMetadata && transform == null && source != null) return source;
 
     final key = _shareVariantKey(stripMetadata, transform);
     final cached = _preparedFiles[key];
     if (cached != null) {
-      return _checkCached(cached, transform: transform != null);
+      final item = await cached;
+      if (item.revision != null && item.revision == _revision(item.file)) {
+        return item.file;
+      }
+      if (identical(_preparedFiles[key], cached)) {
+        _retiredFiles.add(cached);
+        _preparedFiles.remove(key);
+      }
     }
-    return _preparedFiles.putIfAbsent(key, () async {
+    final pending = _preparedFiles.putIfAbsent(key, () async {
       final prepared = await prepareImage(
         stripMetadata: stripMetadata,
         transform: transform,
       );
       final file = await _writeTempFile(prepared);
-      _temporaryFiles[key] = file;
-      return file;
+      return (file: file, revision: _revision(file));
     });
-  }
-
-  // A path can be rebound after hover preheating. Complete the shared work
-  // first, then re-check disk state before handing an existing variant out.
-  Future<T> _checkCached<T>(Future<T> cached, {required bool transform}) async {
-    final value = await cached;
-    final source = _resolveSourceFile(stripMetadata: false);
-    if (source != null) {
-      await LfnImageContainer.guardFile(source, transform: transform);
-    }
-    if (value is File) {
-      await LfnImageContainer.guardFile(value);
-    } else if (value is SanitizedShareImage) {
-      LfnImageContainer.guardLegacyOutput(value.bytes);
-    }
-    return value;
+    return (await pending).file;
   }
 
   void warmUp({required bool stripMetadata, ShareImageTransform? transform}) {
@@ -169,29 +161,42 @@ class ShareImageTransferCache {
   }
 
   Future<void> dispose() async {
-    for (final file in _temporaryFiles.values) {
-      if (await file.exists()) {
+    // Include unfinished hover preheats. Direct source files are never placed
+    // in _preparedFiles and therefore never participate in cleanup.
+    final pending = [..._retiredFiles, ..._preparedFiles.values];
+    _retiredFiles.clear();
+    _preparedFiles.clear();
+    _preparedImages.clear();
+    await Future.wait(
+      pending.map((future) async {
         try {
-          await file.delete();
+          final file = (await future).file;
+          if (await file.exists()) await file.delete();
         } catch (_) {
-          // ignore cleanup failures in temp directory
+          // A failed prepare or a locked temp file must not break disposal.
         }
-      }
-    }
-    _temporaryFiles.clear();
+      }),
+    );
   }
 
-  File? _resolveSourceFile({required bool stripMetadata}) {
-    if (stripMetadata) return null;
-    final normalizedSourceFilePath = sourceFilePath?.trim();
-    if (normalizedSourceFilePath == null || normalizedSourceFilePath.isEmpty) {
-      return null;
+  File? _resolveSourceFile() {
+    final path = sourceFilePath?.trim();
+    if (path == null || path.isEmpty) return null;
+    final source = File(path);
+    final revision = _revision(source);
+    if (revision != _sourceRevision) {
+      _sourceRevision = revision;
+      _preparedImages.clear();
+      _retiredFiles.addAll(_preparedFiles.values);
+      _preparedFiles.clear();
     }
-    final sourceFile = File(normalizedSourceFilePath);
-    if (!sourceFile.existsSync()) {
-      return null;
-    }
-    return sourceFile;
+    return revision == null ? null : source;
+  }
+
+  static _FileRevision? _revision(File file) {
+    final stat = file.statSync();
+    if (stat.type != FileSystemEntityType.file) return null;
+    return (size: stat.size, modified: stat.modified);
   }
 }
 
@@ -220,7 +225,8 @@ class ShareImagePreparationService extends ChangeNotifier {
     ShareImagePrepareFunction? prepareImage,
     ShareImageWritePreparedFileFunction? writePreparedFile,
     this.maxConcurrentPreparations = 1,
-  }) : _prepareImage = prepareImage ?? _defaultPrepareImage,
+  }) : _prepareImage =
+           prepareImage ?? ImageShareSanitizer._prepareLocalInBackground,
        _writePreparedFile =
            writePreparedFile ?? ImageShareSanitizer.writeCachedShareFile;
 
@@ -285,36 +291,22 @@ class ShareImagePreparationService extends ChangeNotifier {
     String? sourceFilePath,
     ShareImageTransform? transform,
   }) {
+    final previous = _entries[imageId];
+    if (previous != null &&
+        !previous.matches(imageBytes, fileName, sourceFilePath)) {
+      // A history ID can outlive its source. Detach old waiters and all its
+      // variants before the replacement starts, irrespective of any marker.
+      unawaited(_removeImage(imageId));
+    }
     final entry = _entries.putIfAbsent(
       imageId,
-      () => _SharePreparedImageEntry(imageId),
+      () => _SharePreparedImageEntry(imageBytes, fileName, sourceFilePath),
     );
     final variant = entry.variants.putIfAbsent(
       _shareVariantKey(stripMetadata, transform),
       _SharePreparedVariant.new,
     );
 
-    if (LfnImageContainer.blocksOutput(
-      imageBytes,
-      transform: transform != null,
-    )) {
-      if (variant.status == ShareImagePreparationStatus.failed &&
-          variant.error is LfnProtectedImageException) {
-        return;
-      }
-      // A stable history id may have been rebound to different source bytes.
-      // Invalidate even an in-flight or already prepared unprotected variant.
-      unawaited(_removeImage(imageId));
-      _entries[imageId] = _SharePreparedImageEntry(imageId)
-        ..variants[_shareVariantKey(
-          stripMetadata,
-          transform,
-        )] = (_SharePreparedVariant()
-          ..status = ShareImagePreparationStatus.failed
-          ..error = const LfnProtectedImageException());
-      notifyListeners();
-      return;
-    }
     if (variant.status == ShareImagePreparationStatus.ready ||
         variant.status == ShareImagePreparationStatus.preparing) {
       return;
@@ -455,36 +447,26 @@ class ShareImagePreparationService extends ChangeNotifier {
   Future<_PreparedShareFile> _prepareRequest(
     _SharePreparationRequest request,
   ) async {
-    LfnImageContainer.guardLegacyOutput(
-      request.imageBytes,
-      transform: request.transform != null,
-    );
-    final sourceFilePath = request.sourceFilePath?.trim();
-    if (sourceFilePath != null && sourceFilePath.isNotEmpty) {
-      final sourceFile = File(sourceFilePath);
-      if (await sourceFile.exists()) {
-        await LfnImageContainer.guardFile(
-          sourceFile,
-          transform: request.transform != null,
-        );
+    File? source;
+    final path = request.sourceFilePath?.trim();
+    if (path != null && path.isNotEmpty) {
+      final file = File(path);
+      if (await file.exists()) {
         if (!request.stripMetadata && request.transform == null) {
-          return _PreparedShareFile(file: sourceFile, ownsFile: false);
+          return _PreparedShareFile(file: file, ownsFile: false);
         }
+        source = file;
       }
     }
 
-    var prepared = await _prepareImage(
+    final prepared = await _prepareLocalVariant(
       request.imageBytes,
+      sourceFile: source,
       fileName: request.fileName,
       stripMetadata: request.stripMetadata,
+      transform: request.transform,
+      prepareImage: _prepareImage,
     );
-    final transform = request.transform;
-    if (transform != null) {
-      prepared = await transform.apply(
-        prepared,
-        stripMetadata: request.stripMetadata,
-      );
-    }
     final file = await _writePreparedFile(_cacheKeyFor(request), prepared);
     return _PreparedShareFile(file: file, ownsFile: true);
   }
@@ -528,18 +510,6 @@ class ShareImagePreparationService extends ChangeNotifier {
     }
   }
 
-  static Future<SanitizedShareImage> _defaultPrepareImage(
-    Uint8List bytes, {
-    required String fileName,
-    required bool stripMetadata,
-  }) {
-    return ImageShareSanitizer.prepareForCopyOrDragInBackground(
-      bytes,
-      fileName: fileName,
-      stripMetadata: stripMetadata,
-    );
-  }
-
   static String _variantKey(String imageId, String variantKey) {
     return '$imageId|$variantKey';
   }
@@ -549,18 +519,30 @@ class ShareImagePreparationService extends ChangeNotifier {
       RegExp(r'[^A-Za-z0-9_.-]+'),
       '_',
     );
-    return '${safeImageId}_${request.variantKey}';
+    // A discarded in-flight write must never replace or remove its successor.
+    return '${safeImageId}_${request.variantKey}_${request.owner.generation}';
   }
 }
 
 class _SharePreparedImageEntry {
-  _SharePreparedImageEntry(this.imageId);
+  _SharePreparedImageEntry(Uint8List bytes, this.fileName, this.sourceFilePath)
+    : _source = WeakReference(bytes);
 
-  final String imageId;
+  // Do not pin every full-size history image just to identify cache hits.
+  final WeakReference<Uint8List> _source;
+  final String fileName;
+  final String? sourceFilePath;
   final Map<String, _SharePreparedVariant> variants = {};
+
+  bool matches(Uint8List bytes, String name, String? path) =>
+      fileName == name &&
+      sourceFilePath == path &&
+      listEquals(_source.target, bytes);
 }
 
 class _SharePreparedVariant {
+  static int _nextGeneration = 0;
+  final int generation = _nextGeneration++;
   ShareImagePreparationStatus status = ShareImagePreparationStatus.notQueued;
   File? file;
   bool ownsFile = false;
@@ -597,8 +579,44 @@ class _PreparedShareFile {
   final bool ownsFile;
 }
 
+// The same transform and source can also be in use by an offline preheat.
+// Scope the exception to this render, never to the provider or a cache key.
+final class _PendingCarrierReplacement {
+  _PendingCarrierReplacement(this.source);
+
+  Uint8List? source;
+  (int, int)? renderedSize;
+
+  Future<SanitizedShareImage> render(
+    Future<SanitizedShareImage> Function() apply,
+  ) async {
+    try {
+      return await runZoned(
+        apply,
+        zoneValues: {_PendingCarrierReplacement: this},
+      );
+    } finally {
+      // A detached task may inherit the zone but not the exception.
+      source = null;
+    }
+  }
+}
+
 class ImageShareSanitizer {
   ImageShareSanitizer._();
+
+  /// Only a validated, ambiguous source in an explicit final strip may render
+  /// without its carrier. In that case the intermediate image is not an output.
+  static bool deferAmbiguousCarrier(Uint8List source, (int, int) size) {
+    final pending = Zone.current[_PendingCarrierReplacement];
+    if (pending is! _PendingCarrierReplacement ||
+        !identical(pending.source, source)) {
+      return false;
+    }
+    pending.source = null;
+    pending.renderedSize = size;
+    return true;
+  }
 
   static const Set<String> _clipboardFriendlyExtensions = {
     '.png',
@@ -612,34 +630,23 @@ class ImageShareSanitizer {
   static Future<SanitizedShareImage> sanitizeForShare(
     Uint8List bytes, {
     required String fileName,
+    Future<Uint8List> Function(Uint8List)? stripImage,
   }) async {
-    LfnImageContainer.guardLegacyOutput(bytes);
-    final extension = p.extension(fileName).toLowerCase();
-    if (extension == '.png') {
-      return SanitizedShareImage(
-        bytes: _sanitizePng(bytes),
-        fileName: p.basenameWithoutExtension(fileName).isEmpty
-            ? 'shared.png'
-            : p.basename(fileName),
-        mimeType: 'image/png',
-      );
+    if (stripImage != null) {
+      _requireStripSource(bytes);
+      return _stripFinalImage(bytes, fileName, stripImage);
     }
 
-    final img.Image? decoded;
     try {
-      decoded = ExifOrientation.decodeUpright(bytes);
+      final png = detectImageExtensionFromHeader(bytes) == '.png'
+          ? _sanitizePng(bytes)
+          : _sanitizeOther(bytes);
+      return _image(LfnImageCarrier.preserve(bytes, png), fileName, '.png');
+    } on FormatException catch (error) {
+      throw ImageSanitizeException(error.message.toString());
     } on Object {
       throw const ImageSanitizeException('Image bytes could not be decoded');
     }
-    if (decoded == null) {
-      throw const ImageSanitizeException('Image bytes could not be decoded');
-    }
-
-    return SanitizedShareImage(
-      bytes: _encodePng(_clearStealthAlphaLsb(decoded)),
-      fileName: p.setExtension(p.basename(fileName), '.png'),
-      mimeType: 'image/png',
-    );
   }
 
   static Future<SanitizedShareImage> prepareForCopyOrDrag(
@@ -647,66 +654,130 @@ class ImageShareSanitizer {
     required String fileName,
     required bool stripMetadata,
     ShareImageTransform? transform,
-  }) async {
-    LfnImageContainer.guardLegacyOutput(bytes, transform: transform != null);
-    if (transform != null) {
-      final image = await prepareForCopyOrDrag(
-        bytes,
-        fileName: fileName,
-        stripMetadata: stripMetadata,
-      );
-      return transform.apply(image, stripMetadata: stripMetadata);
-    }
-    final normalizedFileName = _normalizeShareFileName(fileName);
-    final extension = p.extension(normalizedFileName).toLowerCase();
-    if (stripMetadata) {
-      return sanitizeForShare(bytes, fileName: normalizedFileName);
-    }
-
-    if (!_isClipboardFriendly(normalizedFileName)) {
-      return _normalizeWithoutProtection(bytes, fileName: normalizedFileName);
-    }
-
-    return SanitizedShareImage(
-      bytes: bytes,
-      fileName: normalizedFileName,
-      mimeType: _mimeTypeForExtension(extension),
-    );
-  }
+    Future<Uint8List> Function(Uint8List)? stripImage,
+  }) => _prepare(
+    bytes,
+    fileName: fileName,
+    stripMetadata: stripMetadata,
+    transform: transform,
+    stripImage: stripImage,
+    prepareImage: _prepareLocal,
+  );
 
   static Future<SanitizedShareImage> prepareForCopyOrDragInBackground(
     Uint8List bytes, {
     required String fileName,
     required bool stripMetadata,
     ShareImageTransform? transform,
-  }) async {
-    LfnImageContainer.guardLegacyOutput(bytes, transform: transform != null);
-    // Watermark rendering uses dart:ui and must stay on the root isolate.
-    if (transform != null) {
-      final image = await prepareForCopyOrDragInBackground(
-        bytes,
-        fileName: fileName,
-        stripMetadata: stripMetadata,
-      );
-      return transform.apply(image, stripMetadata: stripMetadata);
-    }
-    if (preservesSourceBytes(fileName, stripMetadata: stripMetadata)) {
-      return prepareForCopyOrDrag(
-        bytes,
-        fileName: fileName,
-        stripMetadata: false,
-      );
-    }
+    Future<Uint8List> Function(Uint8List)? stripImage,
+  }) => _prepare(
+    bytes,
+    fileName: fileName,
+    stripMetadata: stripMetadata,
+    transform: transform,
+    stripImage: stripImage,
+    prepareImage: _prepareLocalInBackground,
+  );
 
-    final transferableBytes = TransferableTypedData.fromList([bytes]);
-    return ComputeGate().runIsolate(() {
-      final materializedBytes = transferableBytes.materialize().asUint8List();
-      return prepareForCopyOrDrag(
-        materializedBytes,
+  // Both the dart:ui transform and an explicit strip request belong to the
+  // caller's isolate. Only a local preparation function reaches ComputeGate.
+  static Future<SanitizedShareImage> _prepare(
+    Uint8List bytes, {
+    required String fileName,
+    required bool stripMetadata,
+    required ShareImageTransform? transform,
+    required ShareImagePrepareFunction prepareImage,
+    Future<Uint8List> Function(Uint8List)? stripImage,
+  }) async {
+    final stripFinal = stripMetadata ? stripImage : null;
+    if (transform == null) {
+      if (stripFinal != null) {
+        return sanitizeForShare(
+          bytes,
+          fileName: fileName,
+          stripImage: stripFinal,
+        );
+      }
+      return prepareImage(
+        bytes,
         fileName: fileName,
         stripMetadata: stripMetadata,
       );
-    });
+    }
+    _PendingCarrierReplacement? pending;
+    if (stripFinal != null) {
+      _requireStripSource(bytes);
+      if (LfnImageContainer.inspect(bytes) == LfnImageContainer.suspect) {
+        pending = _PendingCarrierReplacement(bytes);
+      }
+    } else {
+      _requireImage(bytes, allowOtherFormats: true);
+    }
+    final input = await prepareImage(
+      bytes,
+      fileName: fileName,
+      stripMetadata: stripMetadata && stripFinal == null,
+    );
+    Future<SanitizedShareImage> render() =>
+        transform.apply(input, stripMetadata: stripMetadata);
+    final result = await (pending?.render(render) ?? render());
+    if (stripFinal != null) {
+      final extension = _requireImage(result.bytes);
+      final size = pending?.renderedSize;
+      if (size != null &&
+          (extension != '.png' ||
+              DecodedImageSize.readHeader(result.bytes) != size)) {
+        throw const ImageSanitizeException('Invalid rendered PNG');
+      }
+      final stripped = await _stripFinalImage(
+        result.bytes,
+        result.fileName,
+        stripFinal,
+      );
+      if (size != null) {
+        await _requireCarrierReplacement(stripped.bytes, size);
+      }
+      return stripped;
+    }
+    if (detectImageExtensionFromHeader(result.bytes) != '.png') return result;
+    final output = LfnImageCarrier.preserve(bytes, result.bytes);
+    return identical(output, result.bytes)
+        ? result
+        : _image(output, result.fileName, '.png');
+  }
+
+  static Future<SanitizedShareImage> _prepareLocal(
+    Uint8List bytes, {
+    required String fileName,
+    required bool stripMetadata,
+  }) async {
+    if (stripMetadata) return sanitizeForShare(bytes, fileName: fileName);
+    final name = _normalizeShareFileName(fileName);
+    final extension = detectImageExtensionFromHeader(bytes);
+    if (extension == null && !_isClipboardFriendly(name)) {
+      return _normalizeWithoutProtection(bytes, fileName: name);
+    }
+    return _image(bytes, name, extension ?? p.extension(name).toLowerCase());
+  }
+
+  static Future<SanitizedShareImage> _prepareLocalInBackground(
+    Uint8List bytes, {
+    required String fileName,
+    required bool stripMetadata,
+  }) {
+    if (!stripMetadata &&
+        (_isClipboardFriendly(fileName) ||
+            detectImageExtensionFromHeader(bytes) != null)) {
+      return _prepareLocal(bytes, fileName: fileName, stripMetadata: false);
+    }
+    final data = TransferableTypedData.fromList([bytes]);
+    return ComputeGate().runIsolate(
+      () => _prepareLocal(
+        data.materialize().asUint8List(),
+        fileName: fileName,
+        stripMetadata: stripMetadata,
+      ),
+    );
   }
 
   /// Copy and drag hand back the source bytes untouched, so the source file
@@ -717,8 +788,9 @@ class ImageShareSanitizer {
     ShareImageTransform? transform,
   }) => transform == null && !stripMetadata && _isClipboardFriendly(fileName);
 
+  static int _nextTempId = 0;
+
   static Future<File> writeTempShareFile(SanitizedShareImage image) async {
-    LfnImageContainer.guardLegacyOutput(image.bytes);
     final shareDir = await ShareTempDirectories.resolve(
       ShareTempDirectories.share,
     );
@@ -726,8 +798,8 @@ class ImageShareSanitizer {
       await shareDir.create(recursive: true);
     }
 
-    final fileName =
-        '${DateTime.now().millisecondsSinceEpoch}_${image.fileName}';
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final fileName = '${stamp}_${_nextTempId++}_${p.basename(image.fileName)}';
     final file = File(p.join(shareDir.path, fileName));
     await file.writeAsBytes(image.bytes, flush: true);
     return file;
@@ -738,7 +810,6 @@ class ImageShareSanitizer {
     String cacheKey,
     SanitizedShareImage image,
   ) async {
-    LfnImageContainer.guardLegacyOutput(image.bytes);
     final shareDir = await ShareTempDirectories.resolve(
       ShareTempDirectories.shareCache,
     );
@@ -767,23 +838,104 @@ class ImageShareSanitizer {
     return temporary.rename(target.path);
   }
 
-  static Uint8List _sanitizePng(Uint8List bytes) {
-    try {
-      final source = PngShareSource.parse(bytes);
-      if (!source.isAnimated) return sanitizePngPixels(source.bytes);
-      // libspng handles still PNG. APNG keeps its full frame/timing model.
-      final decoded = img.decodePng(source.bytes);
-      if (decoded == null) {
-        throw const FormatException('APNG bytes could not be decoded');
-      }
-      // The Dart decoder does not restore acTL's loop count onto Image.
-      decoded.loopCount = source.animationLoopCount!;
-      return Uint8List.fromList(
-        img.encodePng(_clearStealthAlphaLsb(decoded), level: 1),
-      );
-    } on FormatException catch (error) {
-      throw ImageSanitizeException(error.message.toString());
+  // Only an explicit strip may accept an ambiguous carrier on the source.
+  // This neither verifies the carrier nor relaxes checks on generated images.
+  static void _requireStripSource(Uint8List bytes) {
+    if (!LfnImageContainer.canStripMetadata(bytes) ||
+        DecodedImageSize.readHeader(bytes) == null) {
+      throw const ImageSanitizeException('Invalid or unsupported strip source');
     }
+  }
+
+  // A local cleanup or an echo of the intermediate is not a replacement.
+  // Check framing and dimensions before decoding a returned raster.
+  static Future<void> _requireCarrierReplacement(
+    Uint8List bytes,
+    (int, int) size,
+  ) async {
+    const invalid = ImageSanitizeException('Invalid carrier replacement');
+    if (!LfnImageContainer.hasStripResponseCarrier(bytes) ||
+        DecodedImageSize.readHeader(bytes) != size) {
+      throw invalid;
+    }
+    try {
+      if (await DecodedImageSize.decode(bytes) == size) return;
+    } on Object {
+      throw invalid;
+    }
+    throw invalid;
+  }
+
+  static Future<SanitizedShareImage> _stripFinalImage(
+    Uint8List bytes,
+    String fileName,
+    Future<Uint8List> Function(Uint8List) stripImage,
+  ) async {
+    // Preserve the response byte for byte, including any newly issued carrier.
+    final output = await stripImage(bytes);
+    return _image(output, fileName, _requireImage(output));
+  }
+
+  static String _requireImage(
+    Uint8List bytes, {
+    bool allowOtherFormats = false,
+  }) {
+    final extension = detectImageExtensionFromHeader(bytes);
+    final supported = const {'.png', '.jpg', '.webp'}.contains(extension);
+    if (extension == null ||
+        (!supported && !allowOtherFormats) ||
+        (supported && DecodedImageSize.readHeader(bytes) == null)) {
+      throw const ImageSanitizeException('Invalid or unsupported image');
+    }
+    final container = LfnImageContainer.inspect(bytes);
+    if (container != LfnImageContainer.ordinary &&
+        container != LfnImageContainer.carrier) {
+      throw const ImageSanitizeException('Invalid image container');
+    }
+    return extension;
+  }
+
+  static SanitizedShareImage _image(
+    Uint8List bytes,
+    String fileName,
+    String extension,
+  ) {
+    final name = _normalizeShareFileName(fileName);
+    final current = p.extension(name).toLowerCase();
+    final matches =
+        current == extension || (current == '.jpeg' && extension == '.jpg');
+    return SanitizedShareImage(
+      bytes: bytes,
+      fileName: matches ? name : p.setExtension(name, extension),
+      mimeType: _mimeTypeForExtension(extension),
+    );
+  }
+
+  static Uint8List _sanitizePng(Uint8List bytes) {
+    final source = PngShareSource.parse(bytes);
+    if (!source.isAnimated) {
+      // Native cleanup handles alpha, including 16-bit and palette sources,
+      // and reuses IDAT when there is nothing to erase.
+      final clean = sanitizePngPixels(source.bytes);
+      if (!source.canCarryRgbStealth) return clean;
+      final decoded = img.decodePng(clean);
+      if (decoded == null) throw const FormatException('Invalid PNG pixels');
+      if (!PngShareSource.hasRgbStealth(decoded)) return clean;
+      return _encodePng(PngShareSource.scrubPixels(decoded, clearRgb: true));
+    }
+    final decoded = img.decodePng(source.bytes);
+    if (decoded == null) throw const FormatException('Invalid APNG pixels');
+    // The Dart decoder does not restore acTL's loop count onto Image.
+    decoded.loopCount = source.animationLoopCount!;
+    return _encodePng(PngShareSource.scrubPixels(decoded));
+  }
+
+  static Uint8List _sanitizeOther(Uint8List bytes) {
+    final extension = detectImageExtensionFromHeader(bytes);
+    if (extension == '.jpg' || extension == '.webp') _requireImage(bytes);
+    final decoded = ExifOrientation.decodeUpright(bytes);
+    if (decoded == null) throw const FormatException('Invalid image pixels');
+    return _encodePng(PngShareSource.scrubPixels(decoded));
   }
 
   static Future<SanitizedShareImage> _normalizeWithoutProtection(
@@ -841,38 +993,8 @@ class ImageShareSanitizer {
         image.height,
       );
     }
-    return Uint8List.fromList(img.encodePng(image, level: 1));
-  }
-
-  static img.Image _clearStealthAlphaLsb(img.Image image) {
-    for (final frame in image.frames) {
-      _clearFrameStealthAlphaLsb(frame);
-    }
-    return image;
-  }
-
-  static void _clearFrameStealthAlphaLsb(img.Image frame) {
-    frame.textData = null;
-    frame.iccProfile = null;
-    if (!frame.hasPalette) {
-      for (final pixel in frame) {
-        pixel.a =
-            pixel.a.toInt() & (frame.bitsPerChannel == 16 ? 0xFFFE : 0xFE);
-      }
-      return;
-    }
-    for (var y = 0; y < frame.height; y++) {
-      for (var x = 0; x < frame.width; x++) {
-        final pixel = frame.getPixel(x, y);
-        frame.setPixelRgba(
-          x,
-          y,
-          pixel.r.toInt(),
-          pixel.g.toInt(),
-          pixel.b.toInt(),
-          pixel.a.toInt() & 0xFE,
-        );
-      }
-    }
+    // The Dart encoder may copy EXIF from decoded animation frames. Keep only
+    // rendering and animation chunks before restoring a carrier.
+    return PngShareSource.parse(img.encodePng(image, level: 1)).bytes;
   }
 }

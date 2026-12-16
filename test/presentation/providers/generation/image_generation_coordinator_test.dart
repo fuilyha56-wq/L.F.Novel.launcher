@@ -4,14 +4,14 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/utils/focused_inpaint_input_exception.dart';
-import 'package:nai_launcher/core/utils/inpaint_mask_utils.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/core/network/request_builders/precise_reference_limit_exception.dart';
-import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_command.dart';
-import 'package:nai_launcher/presentation/providers/generation/image_generation_coordinator.dart';
+import 'package:lfn_launcher/core/utils/focused_inpaint_input_exception.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/core/network/request_builders/precise_reference_limit_exception.dart';
+import 'package:lfn_launcher/data/models/image/image_stream_chunk.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_command.dart';
+import 'package:lfn_launcher/presentation/providers/generation/image_generation_coordinator.dart';
 
 class _MockNAIImageGenerationApiService extends Mock
     implements NAIImageGenerationApiService {}

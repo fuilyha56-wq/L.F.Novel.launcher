@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_identifier.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference_validator.dart';
-import 'package:nai_launcher/data/models/online_gallery/quick_tag_cloud_codex.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_identifier.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference_validator.dart';
+import 'package:lfn_launcher/data/models/online_gallery/quick_tag_cloud_codex.dart';
 
 void main() {
   final pathLikeIds = [

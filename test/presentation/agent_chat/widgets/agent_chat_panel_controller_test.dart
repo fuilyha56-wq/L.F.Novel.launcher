@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel_controller.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_controller.dart';
 
 PendingAgentChatImage _image(int seed) => PendingAgentChatImage(
   name: 'image$seed.png',

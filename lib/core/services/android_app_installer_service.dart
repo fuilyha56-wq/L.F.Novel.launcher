@@ -21,7 +21,7 @@ class AndroidAppInstallerService {
   const AndroidAppInstallerService();
 
   static const _channel = MethodChannel(
-    'com.aaalice.nai_launcher/app_installer',
+    'com.lfn.launcher/app_installer',
   );
 
   Future<void> installApk(String apkPath) async {

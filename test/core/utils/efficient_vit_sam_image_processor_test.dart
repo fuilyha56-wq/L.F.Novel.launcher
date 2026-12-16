@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/efficient_vit_sam_image_processor.dart';
+import 'package:lfn_launcher/core/utils/efficient_vit_sam_image_processor.dart';
 
 void main() {
   group('EfficientVitSamImageProcessor', () {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/online_gallery/online_gallery_detail_loading_dialog.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/online_gallery/online_gallery_detail_loading_dialog.dart';
 
 void main() {
   for (final size in [const Size(320, 480), const Size(1600, 900)]) {

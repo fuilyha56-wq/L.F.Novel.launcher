@@ -19,7 +19,7 @@ enum AppInstallationType {
 /// 判断当前应用是安装版还是便携版。
 class AppInstallationService {
   static const uninstallRegistryPath =
-      r'Software\Microsoft\Windows\CurrentVersion\Uninstall\Aaalice NAI Launcher';
+      r'Software\Microsoft\Windows\CurrentVersion\Uninstall\Love for NAI';
 
   final AndroidSupportedAbisLoader? _androidSupportedAbisLoader;
   List<String>? _cachedAndroidAbis;

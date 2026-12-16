@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/network/nai_api_endpoint.dart';
-import 'package:nai_launcher/core/network/nai_api_endpoint_service.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_auth_api_service.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_user_info_api_service.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/network/nai_api_endpoint.dart';
+import 'package:lfn_launcher/core/network/nai_api_endpoint_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_auth_api_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_user_info_api_service.dart';
 
 void main() {
   group('NAI user endpoint routing', () {

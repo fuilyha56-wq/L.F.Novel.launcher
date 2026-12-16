@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_tool_groups.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/frame/editor_frame_commands.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/closed_region_fill_tool.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/frame_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_tool_groups.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/frame/editor_frame_commands.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/closed_region_fill_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/frame_tool.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 工具栏只看会话是否提供了取景框命令

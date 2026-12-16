@@ -55,7 +55,7 @@ function Invoke-Package([switch]$PortableOnly) {
 }
 
 $runtime = @(
-  'aaalice_dlss_probe.exe', 'aaalice_dlss_worker.exe', 'aaalice_nvngx.dll',
+  'lfn_dlss_probe.exe', 'lfn_dlss_worker.exe', 'lfn_nvngx.dll',
   'licenses/NVIDIA-DLSS.txt', 'licenses/dlss-com.txt', 'licenses/fonts/allura/OFL.txt',
   'flutter_windows.dll', 'onnxruntime.dll', 'sqlite3.dll', 'super_native_extensions.dll',
   'libmpv-2.dll', 'd3dcompiler_47.dll', 'libEGL.dll', 'libGLESv2.dll', 'vk_swiftshader.dll',
@@ -83,7 +83,7 @@ $excluded = @(
   "$assets/packages/flutter_driver/image.png", "$assets/packages/flutter_test/test_assets.json", 'flutter_driver.dll',
   "$assets/assets/data/service_account.json", "$assets/assets/data/client_secret.json", 'mocks.dll'
 )
-$extra = @('nai_launcher.exe', 'nai_launcher_mcp.exe', 'WebView2Loader.dll', 'app_files_manifest.json')
+$extra = @('lfn_launcher.exe', 'lfn_launcher_mcp.exe', 'WebView2Loader.dll', 'app_files_manifest.json')
 $expected = $runtime + $extra
 $failInstaller = $false
 New-Item -ItemType Directory -Path (Join-Path $fixture 'scripts') | Out-Null

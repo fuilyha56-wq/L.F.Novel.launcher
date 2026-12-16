@@ -3,18 +3,18 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_media_display_policy.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/audit/audit_sink.dart';
-import 'package:nai_launcher/core/agent/permissions/permissions.dart';
+import 'package:lfn_launcher/core/agent/agent_media_display_policy.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/audit/audit_sink.dart';
+import 'package:lfn_launcher/core/agent/permissions/permissions.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/services/tiled/local_tile_service.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_tool_permission_controller.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_tool_registry_builder.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/generation_workspace_path_resolver.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/tiled_upscale_toolbox.dart';
-import 'package:nai_launcher/presentation/mcp/services/mcp_external_tool_registry_factory.dart';
+import 'package:lfn_launcher/data/services/tiled/local_tile_service.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_tool_permission_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_tool_registry_builder.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/generation_workspace_path_resolver.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/tiled_upscale_toolbox.dart';
+import 'package:lfn_launcher/presentation/mcp/services/mcp_external_tool_registry_factory.dart';
 
 Matcher code(String value) =>
     isA<LocalTileException>().having((e) => e.code, 'code', value);

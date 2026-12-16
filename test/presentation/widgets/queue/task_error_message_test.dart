@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/inpaint_mask_utils.dart';
-import 'package:nai_launcher/data/models/queue/replication_task.dart';
-import 'package:nai_launcher/data/models/queue/replication_task_status.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/queue/task_list_item.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task_status.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/queue/task_list_item.dart';
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('zh'));

@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = Aaalice NAI Launcher
+PRODUCT_NAME = Love for NAI
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.aaalice.naiLauncher
+PRODUCT_BUNDLE_IDENTIFIER = com.lfn.launcher
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 Aaalice. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 LFN. All rights reserved.

@@ -16,6 +16,8 @@ import '../../../core/agent/harness/session/session.dart';
 import '../../../core/agent/harness/session/session_types.dart'
     as session_types;
 import '../../../core/agent/harness/skills.dart';
+import '../../../core/agent/memory/agent_memory.dart';
+import '../../../core/agent/memory/agent_memory_store.dart';
 import '../../../core/agent/resources/agent_chat_resource_draft_store.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/agent/skill_catalog.dart';
@@ -46,6 +48,7 @@ import '../services/agent_api_client.dart';
 import '../services/agent_chat_auto_retry.dart';
 import '../services/agent_chat_draft_controller.dart';
 import '../services/agent_chat_event_controller.dart';
+import '../services/agent_chat_memory.dart';
 import '../services/agent_chat_session_controller.dart';
 import '../services/agent_chat_session_recovery.dart';
 import '../../prompt_assistant/models/assistant_model_capability.dart';
@@ -59,6 +62,7 @@ import '../services/generation_preparation_runtime.dart';
 import '../services/image_upscale_toolbox.dart';
 import '../services/tiled_upscale_toolbox.dart';
 import '../services/manual_inpaint_toolbox.dart';
+import '../services/memory_toolbox.dart';
 import '../services/queue_toolbox.dart';
 import '../services/agent_tool_permission_controller.dart';
 import '../services/agent_tool_registry_builder.dart';
@@ -128,6 +132,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
   AgentUserQuestionController? _questionController;
   late AgentToolRegistryBuilder _toolRegistryBuilder;
   late ManualInpaintToolbox _manualInpaintToolbox;
+  late final AgentMemoryStore _memoryStore;
   late final ImageUpscaleToolbox _imageUpscaleToolbox = ImageUpscaleToolbox(
     ref,
   );
@@ -223,6 +228,12 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         '${Platform.pathSeparator}audit-v1.jsonl',
       ),
     );
+    _memoryStore = AgentMemoryStore(
+      File(
+        '${_supportDir.path}${Platform.pathSeparator}agent'
+        '${Platform.pathSeparator}memories-v1.json',
+      ),
+    );
     _workspaceDir = await resolveAgentWorkspaceDirectory(
       _supportDir,
       preferred: _providedWorkspaceDir,
@@ -305,6 +316,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       manualInpaintToolbox: _manualInpaintToolbox,
       imageUpscaleToolbox: _imageUpscaleToolbox,
       tiledUpscaleToolbox: tiled,
+      memoryStore: _memoryStore,
       messages: () =>
           _sessionControllerValue?.agent?.state.messages ?? const [],
       activeSessionId: () => state.activeSessionId,
@@ -381,7 +393,9 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         // 提示词工具（含 read_skill）+ 只读文件工具 + 生成/反推/队列工具
         // + 标签检索工具。
         initialTools: _buildTools(fullAccess: fullAccess),
-        convertToLlm: (messages) async => harnessConvertToLlm(messages),
+        convertToLlm: (messages) async => harnessConvertToLlm(
+          projectAgentChatMemory(messages, enabled: _memoryEnabledForRun),
+        ),
         transformContext: (messages, signal) async =>
             (await _compactContext(messages, signal)).messages,
         beforeToolCall: _beforeToolCall,
@@ -392,10 +406,26 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     return agent;
   }
 
+  // A live opt-out takes effect on the next model call, including retries.
+  // Opting in cannot expand the tools of a run that started without memory.
+  bool get _memoryEnabledForRun =>
+      ref.mounted &&
+      (_activeAgentSettings?.chat.memoryEnabled ?? true) &&
+      ref.read(agentSettingsProvider).settings.chat.memoryEnabled;
+
   Future<BeforeToolCallResult?> _beforeToolCall(
     BeforeToolCallContext context,
     AbortSignal? signal,
-  ) => _permissionController!.beforeToolCall(context, signal);
+  ) async {
+    if (MemoryToolbox.names.contains(context.toolCall.name) &&
+        !_memoryEnabledForRun) {
+      return const BeforeToolCallResult(
+        block: true,
+        reason: 'Memory is disabled.',
+      );
+    }
+    return _permissionController!.beforeToolCall(context, signal);
+  }
 
   bool resolveToolApproval(String toolCallId, bool approved) =>
       _permissionController?.resolveApproval(toolCallId, approved) ?? false;
@@ -572,14 +602,28 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         return skip(AgentChatCompactionSkipReason.nothingToCompact);
       }
 
+      bool sessionChanged() =>
+          !ref.mounted || !identical(session, _sessionController.session);
+      ({List<AgentMessage> messages, AgentChatCompactionOutcome outcome})
+      cancelled() => (
+        messages: messages,
+        outcome: const AgentChatCompactionCancelled(),
+      );
+
       state = state.copyWith(compacting: true);
       final entries = await session.findEntriesOnBranch(
         const session_types.EntryQuery(
           order: session_types.EntryOrder.oldestFirst,
         ),
       );
-      final prep = prepareCompaction(entries, settings);
-      final preparation = prep.valueOrNull;
+      if (signal?.aborted == true || sessionChanged()) {
+        if (ref.mounted) state = state.copyWith(compacting: false);
+        return cancelled();
+      }
+      final prepared = prepareCompaction(entries, settings).valueOrNull;
+      final preparation = prepared == null
+          ? null
+          : prepareAgentChatMemoryCompaction(prepared);
       // prepareCompaction 对「全部历史都在保留窗口内」仍返回一份空 preparation，
       // 而 compact 会拿空列表去请求摘要并用结果覆盖上下文，必须在此挡掉。
       if (preparation == null || !_hasSummarizableHistory(preparation)) {
@@ -602,14 +646,10 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         (error, _) => err(error),
       );
       final compactResult = result.valueOrNull;
-      state = state.copyWith(compacting: false);
-      // 摘要已返回也不写入：停止后不能再改动会话。
-      if (signal?.aborted == true) {
-        return (
-          messages: messages,
-          outcome: const AgentChatCompactionCancelled(),
-        );
-      }
+      if (ref.mounted) state = state.copyWith(compacting: false);
+      // Stopping or switching sessions while the summary is in flight must
+      // not replace the new session's context with the old one.
+      if (signal?.aborted == true || sessionChanged()) return cancelled();
       if (compactResult == null) {
         final error = result.errorOrNull;
         return (
@@ -633,7 +673,12 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
                 'main',
               )
               as session_types.CompactionEntry;
+      if (sessionChanged()) return cancelled();
+      final memoryBaselineAnchor = messages
+          .where(isAgentMemoryBaseline)
+          .firstOrNull;
       final compressed = <AgentMessage>[
+        if (memoryBaselineAnchor != null) memoryBaselineAnchor,
         createCompactionSummaryMessage(
           entry.summary,
           entry.tokensBefore,
@@ -655,7 +700,10 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         contextWindow: contextWindow,
       );
       state = state.copyWith(
-        messages: List.of(compressed),
+        messages: [
+          for (final message in compressed)
+            if (!isAgentMemoryBaseline(message)) message,
+        ],
         totalUsage: _sessionController.totalUsage,
         lastRequestUsage: compactResult.usage,
         clearLastRequestUsage: compactResult.usage == null,
@@ -700,6 +748,29 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
   bool _hasSummarizableHistory(CompactionPreparation preparation) =>
       preparation.messagesToSummarize.isNotEmpty ||
       (preparation.isSplitTurn && preparation.turnPrefixMessages.isNotEmpty);
+
+  Future<HarnessCustomMessage?> _buildFirstTurnMemoryBaseline(
+    List<AgentMessage> existingMessages,
+  ) async {
+    if (existingMessages.isNotEmpty || !_memoryEnabledForRun) return null;
+    try {
+      final rendered = await _memoryStore.renderBaseline();
+      if (rendered.isEmpty || !_memoryEnabledForRun) return null;
+      return HarnessCustomMessage(
+        customType: agentMemoryBaselineType,
+        display: false,
+        textContent: rendered,
+        details: {'digest': AgentMemory.computeContentDigest(rendered)},
+        timestamp: DateTime.now().millisecondsSinceEpoch,
+      );
+    } catch (error, stackTrace) {
+      AppLogger.w(
+        'Failed to render Agent memory baseline: $error\n$stackTrace',
+        'AgentChat',
+      );
+      return null;
+    }
+  }
 
   /// completeSimple：经 StreamFn 收敛的一次性调用。
   Future<AssistantMessage> _completeSimple(
@@ -764,13 +835,14 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         messages: List.unmodifiable(context.messages),
         tools: [
           for (final tool in context.tools ?? const <Tool>[])
-            Tool(
-              name: tool.name,
-              description: tool.description,
-              parameters: Map.unmodifiable(
-                Map<String, dynamic>.from(tool.parameters),
+            if (!MemoryToolbox.names.contains(tool.name) || _memoryEnabledForRun)
+              Tool(
+                name: tool.name,
+                description: tool.description,
+                parameters: Map.unmodifiable(
+                  Map<String, dynamic>.from(tool.parameters),
+                ),
               ),
-            ),
         ],
         apiKey: route.$3,
         maxOutputTokens: _clampMaxOutputTokens(
@@ -1486,9 +1558,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       _activeThinkingLevel = state.thinkingLevel;
       agent.state.model = _modelCapability(_activeRoute).model;
       agent.state.thinkingLevel = _activeThinkingLevel ?? ThinkingLevel.off;
-      releaseForeground = await ref
-          .read(androidForegroundTaskServiceProvider)
-          .acquire();
+      releaseForeground = await _acquireForegroundTask();
       agent.state.tools = _buildTools(
         fullAccess: permissionMode.grantsFullAccess,
       );
@@ -1497,6 +1567,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       );
       final resumeSuspendedRun = _sessionController.hasSuspendedRun;
       AgentChatSuspendedRecovery? recovery;
+      HarnessCustomMessage? firstTurnMemoryBaseline;
       if (resumeSuspendedRun) {
         recovery = await _sessionController.restoreSuspendedRun();
         agent.state.messages.addAll(
@@ -1508,11 +1579,20 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
           enqueue: () {},
         );
       } else {
-        _sessionController.prepareRunPrompt(promptMessage);
+        firstTurnMemoryBaseline = await _buildFirstTurnMemoryBaseline(
+          agent.state.messages,
+        );
+        _sessionController.prepareRunPrompt(
+          promptMessage,
+          memoryBaseline: firstTurnMemoryBaseline,
+        );
         await _sessionController.startTurn();
       }
       if (!resumeSuspendedRun) {
-        run = agent.prompt(promptMessage);
+        run = agent.prompt([
+          if (firstTurnMemoryBaseline != null) firstTurnMemoryBaseline,
+          promptMessage,
+        ]);
       } else if (agent.state.messages.isEmpty) {
         for (final queued in recovery!.followUpMessages) {
           agent.followUp(queued.message);
@@ -1637,6 +1717,20 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     ];
   }
 
+  Future<Future<void> Function()?> _acquireForegroundTask() async {
+    try {
+      return await ref.read(androidForegroundTaskServiceProvider).acquire();
+    } catch (error, stackTrace) {
+      AppLogger.e(
+        'Unable to start Android agent foreground service',
+        error,
+        stackTrace,
+        'AgentChat',
+      );
+      return null;
+    }
+  }
+
   Future<bool> _releaseForegroundTask(Future<void> Function()? release) async {
     try {
       await release?.call();
@@ -1754,10 +1848,6 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         controller.signal,
         force: true,
       );
-      if (result.outcome is AgentChatCompactionDone) {
-        agent.state.messages = List.of(result.messages);
-        state = state.copyWith(messages: List.of(result.messages));
-      }
       return result.outcome;
     } finally {
       _manualCompaction = null;

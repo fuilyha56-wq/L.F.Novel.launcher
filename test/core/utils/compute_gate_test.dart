@@ -3,7 +3,7 @@ import 'dart:isolate';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/isolate_pool.dart';
+import 'package:lfn_launcher/core/utils/isolate_pool.dart';
 
 void main() {
   group('ComputeGate', () {

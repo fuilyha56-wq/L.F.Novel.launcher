@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_sidebar.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_sidebar.dart';
 
 void main() {
   testWidgets('collection chrome keeps one full-width toolbar above regions', (

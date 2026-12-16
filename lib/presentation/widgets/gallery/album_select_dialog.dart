@@ -5,8 +5,8 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/gallery/gallery_album.dart';
 import '../../adaptive/adaptive_presenter.dart';
 import '../../providers/gallery_album_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input_dialog.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input_dialog.dart';
 
 /// 相簿选择结果
 class AlbumSelectResult {

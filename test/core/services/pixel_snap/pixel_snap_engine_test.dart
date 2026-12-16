@@ -2,9 +2,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/pixel_snap/internal/numeric_utils.dart';
-import 'package:nai_launcher/core/services/pixel_snap/pixel_snap_engine.dart';
-import 'package:nai_launcher/core/services/pixel_snap/pixel_snap_options.dart';
+import 'package:lfn_launcher/core/services/pixel_snap/internal/numeric_utils.dart';
+import 'package:lfn_launcher/core/services/pixel_snap/pixel_snap_engine.dart';
+import 'package:lfn_launcher/core/services/pixel_snap/pixel_snap_options.dart';
 
 /// 造一张"像素画被放大过"的图：blocks 个色块，每块放大 [scale] 倍。
 ///

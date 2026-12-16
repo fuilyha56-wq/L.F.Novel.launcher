@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_device_probe.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_environment_service.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_release.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_runtime_manager.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_worker.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_device_probe.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_environment_service.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_release.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_runtime_manager.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_worker.dart';
 
 void main() {
   late _Devices devices;

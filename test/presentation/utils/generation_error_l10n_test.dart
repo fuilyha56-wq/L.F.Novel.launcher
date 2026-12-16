@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/lfn/lfn_image_container.dart';
-import 'package:nai_launcher/core/network/request_builders/precise_reference_limit_exception.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_error_classifier.dart';
-import 'package:nai_launcher/core/utils/focused_inpaint_input_exception.dart';
-import 'package:nai_launcher/core/utils/inpaint_mask_utils.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/utils/generation_error_l10n.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/network/request_builders/precise_reference_limit_exception.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_error_classifier.dart';
+import 'package:lfn_launcher/core/utils/focused_inpaint_input_exception.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/utils/generation_error_l10n.dart';
 
 void main() {
   final emptyMaskMessage = const EmptyInpaintMaskException().toString();

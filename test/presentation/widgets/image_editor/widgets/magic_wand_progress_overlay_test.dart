@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/efficient_vit_sam_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/controllers/magic_wand_controller.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_types.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/magic_wand_progress_overlay.dart';
+import 'package:lfn_launcher/data/services/efficient_vit_sam_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/controllers/magic_wand_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_types.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/magic_wand_progress_overlay.dart';
 
 void main() {
   for (final width in [412.0, 320.0]) {

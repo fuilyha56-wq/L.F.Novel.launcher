@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/image_share_sanitizer.dart';
 import '../../data/services/discord_share_service.dart';
+import '../services/social_image_share.dart';
 
 class DiscordShareSubmission {
   DiscordShareSubmission({
@@ -54,12 +55,12 @@ class DiscordShareTaskNotifier extends Notifier<DiscordShareTaskState?> {
     DiscordShareService? service,
     ShareImagePrepareFunction? prepare,
   }) : _injectedService = service,
-       _prepare =
-           prepare ?? ImageShareSanitizer.prepareForCopyOrDragInBackground;
+       _prepare = prepare;
 
   final DiscordShareService? _injectedService;
   late DiscordShareService _service;
-  final ShareImagePrepareFunction _prepare;
+  final ShareImagePrepareFunction? _prepare;
+  ImageShareOperation? _operation;
   DiscordShareSubmission? _submission;
   SanitizedShareImage? _image;
   Set<String> _remaining = {};
@@ -82,6 +83,10 @@ class DiscordShareTaskNotifier extends Notifier<DiscordShareTaskState?> {
       );
     }
     _timer?.cancel();
+    _operation = ImageShareOperation.capture(
+      ref.container,
+      isCurrent: () => ref.mounted,
+    );
     _submission = submission;
     _image = null;
     _remaining = Set.of(submission.targetIds);
@@ -93,16 +98,44 @@ class DiscordShareTaskNotifier extends Notifier<DiscordShareTaskState?> {
     unawaited(_run());
   }
 
-  Future<void> _run() async {
-    final submission = _submission!;
-    state = const DiscordShareTaskState(running: true);
-    try {
-      final image = _image ??= await _prepare(
+  bool _active(ImageShareOperation operation) {
+    if (!ref.mounted || !identical(operation, _operation)) return false;
+    if (operation.isCurrent()) return true;
+    _timer?.cancel();
+    _releaseImage();
+    state = null;
+    return false;
+  }
+
+  Future<SanitizedShareImage> _prepareImage(
+    DiscordShareSubmission submission,
+    ImageShareOperation operation,
+  ) {
+    final prepare = _prepare;
+    if (prepare != null) {
+      return prepare(
         submission.bytes,
         fileName: submission.fileName,
         stripMetadata: submission.stripMetadata,
       );
-      if (!ref.mounted) return;
+    }
+    return ImageShareSanitizer.prepareForCopyOrDragInBackground(
+      submission.bytes,
+      fileName: submission.fileName,
+      stripMetadata: submission.stripMetadata,
+      stripImage: submission.stripMetadata ? operation.stripImage : null,
+    );
+  }
+
+  Future<void> _run() async {
+    final operation = _operation!;
+    if (!_active(operation)) return;
+    final submission = _submission!;
+    state = const DiscordShareTaskState(running: true);
+    try {
+      final image = _image ?? await _prepareImage(submission, operation);
+      if (!_active(operation)) return;
+      _image = image;
       final result = await _service.share(
         session: submission.session,
         image: image,
@@ -113,16 +146,16 @@ class DiscordShareTaskNotifier extends Notifier<DiscordShareTaskState?> {
         height: submission.height,
         longPromptAsFile: submission.longPromptAsFile,
       );
+      if (!_active(operation)) return;
       // Retry uses stable IDs from the relay, never presentation labels.
       _remaining = result.failedTargetIds.toSet();
-      if (!ref.mounted) return;
       state = DiscordShareTaskState(
         result: result,
         canRetry: _remaining.isNotEmpty,
       );
       if (!result.isPartial) _releaseImage();
     } catch (error) {
-      if (!ref.mounted) return;
+      if (!_active(operation)) return;
       final delay = error is DiscordShareException ? error.retryAfter : null;
       state = DiscordShareTaskState(
         error: error,
@@ -134,10 +167,11 @@ class DiscordShareTaskNotifier extends Notifier<DiscordShareTaskState?> {
   }
 
   void _startCooldown(Object error, Duration delay) {
+    final operation = _operation!;
     final elapsed = Stopwatch()..start();
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!ref.mounted) {
+      if (!_active(operation)) {
         timer.cancel();
         return;
       }
@@ -159,6 +193,7 @@ class DiscordShareTaskNotifier extends Notifier<DiscordShareTaskState?> {
   }
 
   void _releaseImage() {
+    _operation = null;
     _submission = null;
     _image = null;
     _remaining = {};

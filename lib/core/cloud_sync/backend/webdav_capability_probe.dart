@@ -86,7 +86,7 @@ class WebDavCapabilityProbe {
         final matchRejected = await http.request(
           'PUT',
           object,
-          headers: {...headers, 'If-Match': '"aaalice-invalid-etag"'},
+          headers: {...headers, 'If-Match': '"lfn-invalid-etag"'},
           data: Uint8List.fromList(const [2]),
         );
         final matched = await http.request(

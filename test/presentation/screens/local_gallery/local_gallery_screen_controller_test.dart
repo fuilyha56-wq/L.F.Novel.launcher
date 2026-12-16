@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/collection_provider.dart';
-import 'package:nai_launcher/presentation/providers/gallery_category_provider.dart';
-import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
-import 'package:nai_launcher/presentation/screens/local_gallery/local_gallery_action_coordinator.dart';
-import 'package:nai_launcher/presentation/screens/local_gallery/local_gallery_screen_controller.dart';
-import 'package:nai_launcher/presentation/widgets/grouped_grid_view.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/collection_provider.dart';
+import 'package:lfn_launcher/presentation/providers/gallery_category_provider.dart';
+import 'package:lfn_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/screens/local_gallery/local_gallery_action_coordinator.dart';
+import 'package:lfn_launcher/presentation/screens/local_gallery/local_gallery_screen_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/grouped_grid_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // 自动释放的 provider 每次读取都可能新建，计数放在实例之外

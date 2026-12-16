@@ -99,8 +99,9 @@ class DerivativeEditorLauncher {
     required String sourceFileName,
     String? sourcePath,
   }) async {
-    if (LfnImageContainer.inspect(sourceBytes).hasMarker) {
-      AppToast.warning(context, context.l10n.lfnArtifactsProtected);
+    if (!context.mounted || sourceBytes.isEmpty) return null;
+    if (LfnImageContainer.inspect(sourceBytes) == LfnImageContainer.suspect) {
+      AppToast.warning(context, context.l10n.lfnArtifactsUnsupported);
       return null;
     }
     return _present(

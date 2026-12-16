@@ -189,13 +189,42 @@ class LfnClient {
     LfnJson? query,
     Map<String, String>? headers,
     CancelToken? cancelToken,
-  }) => _request('GET', path, null, query, headers, cancelToken);
+  }) async => (await _request('GET', path, null, query, headers, cancelToken)).bytes;
 
   Future<Uint8List> postBytes(
     String path, {
     Object? data,
     CancelToken? cancelToken,
-  }) => _request('POST', path, data, null, null, cancelToken);
+  }) async => (await _request('POST', path, data, null, null, cancelToken)).bytes;
+
+  /// Raw image endpoints need both the response bytes and the declared type.
+  /// Keep transport headers, authentication and redirects inside this client.
+  Future<({Uint8List bytes, String mimeType})> postImage(
+    String path, {
+    required Uint8List data,
+    required String mimeType,
+    int maxBytes = _downloadLimit,
+    CancelToken? cancelToken,
+  }) async {
+    const types = {'image/png', 'image/jpeg', 'image/webp'};
+    if (!types.contains(mimeType)) throw const LfnException('invalid_image_type');
+    final response = await _request(
+      'POST',
+      path,
+      data,
+      null,
+      {Headers.contentTypeHeader: mimeType},
+      cancelToken,
+      maxBytes: maxBytes,
+    );
+    final values = response.headers[Headers.contentTypeHeader];
+    if (values == null || values.length != 1) {
+      throw const LfnException('invalid_response');
+    }
+    final type = values.single.split(';').first.trim().toLowerCase();
+    if (!types.contains(type)) throw const LfnException('invalid_response');
+    return (bytes: response.bytes, mimeType: type);
+  }
 
   Future<LfnJson> _json(
     String method,
@@ -205,7 +234,8 @@ class LfnClient {
     Map<String, String>? headers,
     CancelToken? cancelToken,
   ) async {
-    final raw = await _request(method, path, data, query, headers, cancelToken);
+    final response = await _request(method, path, data, query, headers, cancelToken);
+    final raw = response.bytes;
     if (raw.isEmpty) return {};
     final body = _decode(raw);
     if (body == null) throw const LfnException('invalid_response');
@@ -221,14 +251,15 @@ class LfnClient {
     }
   }
 
-  Future<Uint8List> _request(
+  Future<({Uint8List bytes, Headers headers})> _request(
     String method,
     String path,
     Object? data,
     LfnJson? query,
     Map<String, String>? headers,
-    CancelToken? cancelToken,
-  ) async {
+    CancelToken? cancelToken, {
+    int maxBytes = _downloadLimit,
+  }) async {
     _check();
     final uri = _resolve(path);
     final owner = _owner;
@@ -259,7 +290,7 @@ class LfnClient {
       final stream = response.data;
       if (stream == null) throw const LfnException('invalid_response');
       final out = BytesBuilder(copy: false);
-      final limit = ok ? _downloadLimit : 256 * 1024;
+      final limit = ok ? maxBytes.clamp(0, _downloadLimit) : 256 * 1024;
       await for (final chunk in stream.stream.timeout(_timeout)) {
         if (_closed) throw const LfnException('session_changed');
         if (chunk.length > limit - out.length) {
@@ -298,7 +329,7 @@ class LfnClient {
         throw error;
       }
       if (owner != null && uri.path != '/api/auth/logout') _check();
-      return payload;
+      return (bytes: payload, headers: response.headers);
     } on DioException catch (e) {
       if (_closed) throw const LfnException('session_changed');
       if (e.type == DioExceptionType.cancel) {

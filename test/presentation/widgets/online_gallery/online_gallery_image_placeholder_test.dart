@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/online_gallery/online_gallery_image_placeholder.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/online_gallery_image_placeholder.dart';
 
 void main() {
   testWidgets('loading placeholder stays empty and fills its reserved space', (

@@ -6,19 +6,19 @@ import 'package:hive_ce/hive_ce.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:nai_launcher/core/cache/gallery_cache_manager.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/database/connection_pool_holder.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_tables.dart';
-import 'package:nai_launcher/core/utils/app_logger.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/data/services/gallery/gallery_filter_service.dart';
-import 'package:nai_launcher/data/services/gallery/gallery_image_files.dart';
-import 'package:nai_launcher/data/repositories/gallery_category_repository.dart';
-import 'package:nai_launcher/presentation/providers/gallery_category_provider.dart';
-import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
-import 'package:nai_launcher/data/services/gallery/unified_gallery_service.dart';
+import 'package:lfn_launcher/core/cache/gallery_cache_manager.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/database/connection_pool_holder.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_tables.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/data/services/gallery/gallery_filter_service.dart';
+import 'package:lfn_launcher/data/services/gallery/gallery_image_files.dart';
+import 'package:lfn_launcher/data/repositories/gallery_category_repository.dart';
+import 'package:lfn_launcher/presentation/providers/gallery_category_provider.dart';
+import 'package:lfn_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:lfn_launcher/data/services/gallery/unified_gallery_service.dart';
 
 void main() {
   group('LocalGalleryService favorites', () {

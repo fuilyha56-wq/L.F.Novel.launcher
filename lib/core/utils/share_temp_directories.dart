@@ -12,7 +12,8 @@ class ShareTempDirectories {
   static const share = 'nai_launcher_share';
   static const shareCache = 'nai_launcher_share_cache';
   static const dragExport = 'nai_launcher_drag_export';
-  static const all = [share, shareCache, dragExport];
+  static const social = 'lfn_social_share';
+  static const all = [share, shareCache, dragExport, social];
 
   static final Set<String> _resolvedRoots = {};
 

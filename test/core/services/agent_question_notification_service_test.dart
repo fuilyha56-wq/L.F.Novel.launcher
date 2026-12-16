@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/agent_question_notification_service.dart';
+import 'package:lfn_launcher/core/services/agent_question_notification_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

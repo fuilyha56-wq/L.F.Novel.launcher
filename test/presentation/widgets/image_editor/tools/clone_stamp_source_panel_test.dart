@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/compact_icon_button.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/canvas/clone_source_marker_painter.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/canvas/editor_canvas.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_workspace.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/clone_stamp_tool.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/compact_icon_button.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/canvas/clone_source_marker_painter.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/canvas/editor_canvas.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_workspace.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/clone_stamp_tool.dart';
 
 import '../../../../helpers/text_layout_expectations.dart';
 import '../image_editor_workspace_harness.dart';

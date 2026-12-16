@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_category.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_categories.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_protocol.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_category.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_categories.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_protocol.dart';
 
 class _Repository extends Mock implements VibeLibraryRepositoryProtocol {}
 

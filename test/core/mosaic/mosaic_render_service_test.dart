@@ -6,14 +6,15 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/derivatives/derivative_render.dart';
-import 'package:nai_launcher/core/mosaic/mosaic_render_service.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
-import 'package:nai_launcher/data/models/mosaic/mosaic_settings.dart';
-import 'package:nai_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_render.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/mosaic/mosaic_render_service.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
+import 'package:lfn_launcher/data/models/mosaic/mosaic_settings.dart';
+import 'package:lfn_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../helpers/content_hash.dart';
 import '../../helpers/exif_orientation_fixture.dart';
@@ -173,6 +174,86 @@ void main() {
       }
       expect(result.metadataPreserved, preserve);
     }
+  });
+
+  test('marked images preview and redact locally in either metadata mode', () async {
+    final source = UnifiedMetadataParser.embedTextChunkOnly(
+      UnifiedMetadataParser.embedTextChunkOnly(
+        _source(),
+        'Comment',
+        '{"prompt":"private prompt","seed":42}',
+      ),
+      'LFN-Watermark',
+      'source-only',
+    );
+    final snapshot = Uint8List.fromList(source);
+    final preview = await MosaicRenderService.decodePreview(source);
+    addTearDown(preview.dispose);
+    expect((preview.width, preview.height), (80, 60));
+
+    for (final preserve in [false, true]) {
+      final result = await MosaicRenderService.render(
+        MosaicRenderRequest(
+          sourceBytes: source,
+          settings: solid,
+          regions: const [full],
+          preserveMetadata: preserve,
+        ),
+      );
+      expect(LfnImageContainer.inspect(result.bytes), LfnImageContainer.carrier);
+      final text = UnifiedMetadataParser.extractPngTextData(result.bytes);
+      expect(text['LFN-Watermark'], 'source-only');
+      expect(text.containsKey('Comment'), preserve);
+      expect(img.decodePng(result.bytes)!.getPixel(40, 30).r, 0);
+    }
+    expect(source, orderedEquals(snapshot));
+  });
+
+  test('cleanup receives only the redacted PNG and is never retried', () async {
+    final source = UnifiedMetadataParser.embedTextChunkOnly(
+      _source(),
+      'LFN-Watermark',
+      'source-only',
+    );
+    var calls = 0;
+    final request = MosaicRenderRequest(
+      sourceBytes: source,
+      settings: solid,
+      regions: const [full],
+      preserveMetadata: false,
+      stripImage: (png) async {
+        calls++;
+        expect(UnifiedMetadataParser.extractPngTextData(png), {
+          'LFN-Watermark': 'source-only',
+        });
+        expect(img.decodePng(png)!.every((p) => p.r == 0 && p.g == 0 && p.b == 0), isTrue);
+        throw StateError('cleanup failed');
+      },
+    );
+    await expectLater(
+      MosaicRenderService.render(request),
+      throwsA(isA<MosaicRenderException>().having(
+        (e) => e.cause,
+        'cause',
+        isA<StateError>(),
+      )),
+    );
+    expect(calls, 1);
+  });
+
+  test('a differently sized cleanup result is not a redacted copy', () async {
+    await expectLater(
+      MosaicRenderService.render(
+        MosaicRenderRequest(
+          sourceBytes: _source(),
+          settings: solid,
+          regions: const [full],
+          preserveMetadata: false,
+          stripImage: (_) async => img.encodePng(img.Image(width: 1, height: 1)),
+        ),
+      ),
+      throwsA(isA<MosaicRenderException>()),
+    );
   });
 
   test('stealth-only metadata is preserved as text on request', () async {
@@ -364,7 +445,7 @@ void main() {
     expect((output.width, output.height), (40, 60));
     final ifd = readImageIfd(pngExifPayload(result.bytes)!);
     expect(ifd.orientation, 1);
-    expect(ifd.make, 'Aaalice Camera');
+    expect(ifd.make, 'LFN Camera');
   });
 }
 

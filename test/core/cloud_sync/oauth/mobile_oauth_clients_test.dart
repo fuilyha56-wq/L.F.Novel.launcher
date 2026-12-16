@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:nai_launcher/core/cloud_sync/oauth/cloud_drive_oauth_config.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/cloud_drive_oauth_models.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/mobile_oauth_clients.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/cloud_drive_oauth_config.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/cloud_drive_oauth_models.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/mobile_oauth_clients.dart';
 import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,7 +15,7 @@ void main() {
     clientId: clientId,
     clientSecret: null,
     redirectUri: Uri.parse(
-      'com.aaalice.nailauncher.oauth://oauth2redirect/microsoft',
+      'com.lfn.launcher.oauth://oauth2redirect/microsoft',
     ),
     authorizationEndpoint: Uri.parse(
       'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',

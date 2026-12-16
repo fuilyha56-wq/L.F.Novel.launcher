@@ -10,55 +10,55 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/app.dart';
-import 'package:nai_launcher/core/comfyui/builtin_workflows.dart';
-import 'package:nai_launcher/core/comfyui/comfyui_url_utils.dart';
-import 'package:nai_launcher/core/comfyui/seedvr2_support.dart';
-import 'package:nai_launcher/core/comfyui/workflow_node_validator.dart';
-import 'package:nai_launcher/core/autocomplete/autocomplete_providers.dart';
-import 'package:nai_launcher/core/autocomplete/completion_models.dart';
-import 'package:nai_launcher/core/comfyui/workflow_template_manager.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/shortcuts/default_shortcuts.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
-import 'package:nai_launcher/core/utils/file_explorer_utils.dart';
-import 'package:nai_launcher/core/utils/nai_resolution_adapter.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_statistics.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/models/tag/local_tag.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/fixed_tags_provider.dart';
-import 'package:nai_launcher/presentation/providers/generation/image_workflow_controller.dart';
-import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_provider.dart';
-import 'package:nai_launcher/presentation/providers/selection_mode_provider.dart';
-import 'package:nai_launcher/presentation/providers/share_image_settings_provider.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_page_provider.dart';
-import 'package:nai_launcher/presentation/screens/online_gallery/online_gallery_screen.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/assistant_model_capability.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_history_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_api_client.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
-import 'package:nai_launcher/presentation/screens/statistics/widgets/dashboard/aspect_ratio_card.dart';
-import 'package:nai_launcher/presentation/screens/tag_library_page/widgets/tag_library_toolbar.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_export_dialog.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_export_dialog_advanced.dart';
-import 'package:nai_launcher/presentation/utils/dropped_file_reader.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_category_tree_view.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/local_gallery_toolbar.dart';
-import 'package:nai_launcher/presentation/widgets/autocomplete/autocomplete_config.dart';
-import 'package:nai_launcher/presentation/widgets/autocomplete/autocomplete_utils.dart';
-import 'package:nai_launcher/presentation/widgets/metadata/metadata_import_dialog.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_input.dart';
-import 'package:nai_launcher/presentation/widgets/shortcuts/shortcut_aware_widget.dart';
+import 'package:lfn_launcher/app.dart';
+import 'package:lfn_launcher/core/comfyui/builtin_workflows.dart';
+import 'package:lfn_launcher/core/comfyui/comfyui_url_utils.dart';
+import 'package:lfn_launcher/core/comfyui/seedvr2_support.dart';
+import 'package:lfn_launcher/core/comfyui/workflow_node_validator.dart';
+import 'package:lfn_launcher/core/autocomplete/autocomplete_providers.dart';
+import 'package:lfn_launcher/core/autocomplete/completion_models.dart';
+import 'package:lfn_launcher/core/comfyui/workflow_template_manager.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/shortcuts/default_shortcuts.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/core/utils/file_explorer_utils.dart';
+import 'package:lfn_launcher/core/utils/nai_resolution_adapter.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_statistics.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/models/tag/local_tag.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/fixed_tags_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/image_workflow_controller.dart';
+import 'package:lfn_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/providers/selection_mode_provider.dart';
+import 'package:lfn_launcher/presentation/providers/share_image_settings_provider.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
+import 'package:lfn_launcher/presentation/screens/online_gallery/online_gallery_screen.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/models/assistant_model_capability.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_history_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/prompt_assistant_api_client.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
+import 'package:lfn_launcher/presentation/screens/statistics/widgets/dashboard/aspect_ratio_card.dart';
+import 'package:lfn_launcher/presentation/screens/tag_library_page/widgets/tag_library_toolbar.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_export_dialog.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_export_dialog_advanced.dart';
+import 'package:lfn_launcher/presentation/utils/dropped_file_reader.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_category_tree_view.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/local_gallery_toolbar.dart';
+import 'package:lfn_launcher/presentation/widgets/autocomplete/autocomplete_config.dart';
+import 'package:lfn_launcher/presentation/widgets/autocomplete/autocomplete_utils.dart';
+import 'package:lfn_launcher/presentation/widgets/metadata/metadata_import_dialog.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/unified/unified_prompt_input.dart';
+import 'package:lfn_launcher/presentation/widgets/shortcuts/shortcut_aware_widget.dart';
 
 import 'helpers/app_bootstrap_effects_harness.dart';
 import 'helpers/grayscale_png_fixture.dart';
@@ -731,7 +731,7 @@ void main() {
 
   group('File explorer helpers', () {
     test('keeps a split Explorer select fallback for paths with spaces', () {
-      const filePath = r'C:\Users\alice\NAI Launcher\history image.png';
+      const filePath = r'C:\Users\alice\LFN Launcher\history image.png';
 
       expect(FileExplorerUtils.windowsRevealFileArguments(filePath), [
         '/select,',
@@ -742,9 +742,9 @@ void main() {
     test('normalizes extended-length drive paths for Windows Explorer', () {
       expect(
         FileExplorerUtils.normalizeWindowsExplorerPath(
-          r'\\?\C:\Users\alice\NAI Launcher\history image.png',
+          r'\\?\C:\Users\alice\LFN Launcher\history image.png',
         ),
-        r'C:\Users\alice\NAI Launcher\history image.png',
+        r'C:\Users\alice\LFN Launcher\history image.png',
       );
     });
 

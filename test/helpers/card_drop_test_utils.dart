@@ -3,8 +3,8 @@ import 'dart:ui';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
-import 'package:nai_launcher/presentation/widgets/common/card_drag_resource.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/presentation/widgets/common/card_drag_resource.dart';
 
 class TestCardDropItem extends Fake with Diagnosticable implements DropItem {
   TestCardDropItem({this.localData, this.formats = const []});

@@ -4,9 +4,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/contiguous_region_selector.dart';
-import 'package:nai_launcher/data/services/efficient_vit_sam_model_manager.dart';
-import 'package:nai_launcher/data/services/efficient_vit_sam_service.dart';
+import 'package:lfn_launcher/core/utils/contiguous_region_selector.dart';
+import 'package:lfn_launcher/data/services/efficient_vit_sam_model_manager.dart';
+import 'package:lfn_launcher/data/services/efficient_vit_sam_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

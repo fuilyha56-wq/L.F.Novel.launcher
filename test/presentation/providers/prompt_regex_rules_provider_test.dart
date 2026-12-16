@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/prompt/prompt_regex_rule.dart';
-import 'package:nai_launcher/presentation/providers/prompt_regex_rules_provider.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/prompt/prompt_regex_rule.dart';
+import 'package:lfn_launcher/presentation/providers/prompt_regex_rules_provider.dart';
 
 String _encodeRule({
   required String id,

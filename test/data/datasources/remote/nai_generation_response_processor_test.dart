@@ -6,10 +6,10 @@ import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
-import 'package:nai_launcher/core/network/request_builders/nai_image_request_builder.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_generation_response_processor.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
+import 'package:lfn_launcher/core/network/request_builders/nai_image_request_builder.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_generation_response_processor.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/image/image_stream_chunk.dart';
 
 import '../../../helpers/shared_compute_gate.dart';
 

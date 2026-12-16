@@ -5,12 +5,12 @@ import 'dart:typed_data';
 import 'package:dart_mcp/server.dart' as mcp;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/mcp/mcp_image_http_endpoint.dart';
-import 'package:nai_launcher/core/mcp/mcp_tool_adapter.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/defined_agent_tool.dart';
-import 'package:nai_launcher/presentation/mcp/services/mcp_image_response_service.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/mcp/mcp_image_http_endpoint.dart';
+import 'package:lfn_launcher/core/mcp/mcp_tool_adapter.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/defined_agent_tool.dart';
+import 'package:lfn_launcher/presentation/mcp/services/mcp_image_response_service.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

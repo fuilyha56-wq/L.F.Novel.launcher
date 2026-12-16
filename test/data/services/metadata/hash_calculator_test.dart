@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/isolate_pool.dart';
-import 'package:nai_launcher/data/services/metadata/hash_calculator.dart';
+import 'package:lfn_launcher/core/utils/isolate_pool.dart';
+import 'package:lfn_launcher/data/services/metadata/hash_calculator.dart';
 
 import '../../../helpers/content_hash.dart';
 import '../../../helpers/shared_compute_gate.dart';

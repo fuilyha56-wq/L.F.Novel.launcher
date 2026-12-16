@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/desktop_app_shutdown_service.dart';
-import 'package:nai_launcher/main.dart' show AppTrayListener;
+import 'package:lfn_launcher/core/services/desktop_app_shutdown_service.dart';
+import 'package:lfn_launcher/main.dart' show AppTrayListener;
 import 'package:tray_manager/tray_manager.dart';
 
 void main() {

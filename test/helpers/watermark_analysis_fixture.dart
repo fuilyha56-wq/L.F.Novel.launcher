@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:nai_launcher/core/watermark/watermark_analysis_raster.dart';
-import 'package:nai_launcher/core/watermark/watermark_source_analysis.dart';
+import 'package:lfn_launcher/core/watermark/watermark_analysis_raster.dart';
+import 'package:lfn_launcher/core/watermark/watermark_source_analysis.dart';
 
 /// 按逐像素 RGBA 直接构造分析结果，原图尺寸等于分析尺寸。
 WatermarkSourceAnalysis watermarkAnalysisOf(

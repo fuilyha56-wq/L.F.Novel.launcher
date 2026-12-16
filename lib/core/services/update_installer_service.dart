@@ -152,7 +152,7 @@ class UpdateInstallerService {
   final Directory? _updateDirectoryOverride;
 
   static const Duration _staleFileAge = Duration(days: 14);
-  static const String _updateDirectoryName = 'nai_launcher_updates';
+  static const String _updateDirectoryName = 'lfn_launcher_updates';
   static const String _pendingMetadataName = 'pending_update.json';
   static const String _resultMetadataName = 'update_result.json';
   static const String _startedMarkerName = 'update_started.json';
@@ -586,7 +586,7 @@ class UpdateInstallerService {
   Future<File> _writeUpdateScript(DownloadedUpdate update) async {
     final updateDir = await _ensureUpdateDir();
     final scriptFile = File(
-      p.join(updateDir.path, 'nai_launcher_update_${update.version}.ps1'),
+      p.join(updateDir.path, 'lfn_launcher_update_${update.version}.ps1'),
     );
     final resultFile = await _resultMetadataFile();
     final pendingFile = await _pendingMetadataFile();

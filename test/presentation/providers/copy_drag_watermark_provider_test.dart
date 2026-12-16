@@ -6,15 +6,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:nai_launcher/core/watermark/watermark_render_service.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
-import 'package:nai_launcher/presentation/providers/copy_drag_watermark_provider.dart';
-import 'package:nai_launcher/presentation/providers/share_image_settings_provider.dart';
-import 'package:nai_launcher/presentation/providers/watermark_settings_provider.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/core/watermark/watermark_render_service.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/data/services/lfn/artifacts/lfn_clean_copy.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/presentation/providers/copy_drag_watermark_provider.dart';
+import 'package:lfn_launcher/presentation/providers/share_image_settings_provider.dart';
+import 'package:lfn_launcher/presentation/providers/watermark_settings_provider.dart';
+
+import '../../helpers/exif_orientation_fixture.dart' show orientedMarkedWebp;
+import '../../helpers/riff_webp_builder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -165,6 +171,246 @@ void main() {
     },
   );
 
+  test('marked copy/drag preheats offline and strips the final PNG once', () async {
+    final c = ProviderContainer(
+      overrides: [
+        localStorageServiceProvider.overrideWithValue(storage),
+        lfnSessionProvider.overrideWith((_) => fail('Unexpected session read')),
+      ],
+    );
+    addTearDown(c.dispose);
+    await c
+        .read(shareImageSettingsProvider.notifier)
+        .setWatermarkForCopyAndDrag(true);
+    final transform = c.read(copyDragWatermarkProvider)!;
+    final source = UnifiedMetadataParser.embedTextChunkOnly(
+      _sourcePng(),
+      'LFN-Watermark',
+      'source-mark',
+    );
+    final cache = ShareImageTransferCache(
+      imageBytes: source,
+      fileName: 'source.png',
+    );
+    addTearDown(cache.dispose);
+    for (final strip in [true, false]) {
+      final local = await cache.prepareImage(
+        stripMetadata: strip,
+        transform: transform,
+      );
+      expect(LfnImageContainer.inspect(local.bytes), LfnImageContainer.carrier);
+      final text = UnifiedMetadataParser.extractPngTextData(local.bytes);
+      expect(text['LFN-Watermark'], 'source-mark');
+      expect(text.containsKey('Comment'), !strip);
+      expect(text.containsKey('XML:com.adobe.xmp'), !strip);
+      expect(local.fileName, 'source_watermarked.png');
+    }
+
+    var calls = 0;
+    final result = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+      source,
+      fileName: 'source.png',
+      stripMetadata: true,
+      transform: transform,
+      stripImage: (png) async {
+        calls++;
+        expect(UnifiedMetadataParser.extractPngTextData(png), {
+          'LFN-Watermark': 'source-mark',
+        });
+        expect(img.decodePng(png)!.any((pixel) => pixel.r != 32), isTrue);
+        return LfnCleanCopy.create(png);
+      },
+    );
+    expect(calls, 1);
+    expect(result.fileName, 'source_watermarked.png');
+    expect(LfnImageContainer.inspect(result.bytes), LfnImageContainer.carrier);
+    expect(UnifiedMetadataParser.extractPngTextData(result.bytes), {
+      'LFN-Watermark': 'source-mark',
+    });
+  });
+
+  test('real watermark: only a final strip replaces suspect carriers', () async {
+    final c = ProviderContainer(
+      overrides: [
+        localStorageServiceProvider.overrideWithValue(storage),
+        lfnSessionProvider.overrideWith((_) => fail('Unexpected session read')),
+      ],
+    );
+    addTearDown(c.dispose);
+    final settings = c.read(shareImageSettingsProvider.notifier);
+    await settings.setProtectionMode(true);
+    await settings.setStripMetadataForCopyAndDrag(true);
+    await settings.setWatermarkForCopyAndDrag(true);
+    await c
+        .read(watermarkSettingsProvider.notifier)
+        .saveDefaults(
+          const WatermarkSettings(
+            preserveMetadata: true,
+            textStyle: WatermarkTextStyle(text: 'MY ART'),
+          ),
+        );
+    final transform = c.read(copyDragWatermarkProvider)!;
+    final strip = c
+        .read(shareImageSettingsProvider)
+        .effectiveStripMetadataForCopyAndDrag;
+    expect(strip, isTrue);
+    for (final (name, source) in _ambiguousImages()) {
+      final before = Uint8List.fromList(source);
+      expect(LfnImageContainer.inspect(source), LfnImageContainer.suspect);
+      expect(LfnImageContainer.canStripMetadata(source), isTrue);
+      final preview = await WatermarkRenderService.decodePreview(
+        source,
+        requireStatic: true,
+      );
+      addTearDown(preview.dispose);
+      expect((preview.width, preview.height), (160, 100));
+      final original = (await preview.toByteData())!;
+      final cache = ShareImageTransferCache(imageBytes: source, fileName: name);
+      addTearDown(cache.dispose);
+      await expectLater(
+        cache.prepareImage(stripMetadata: strip, transform: transform),
+        throwsA(isA<ImageSanitizeException>()),
+      );
+      await expectLater(
+        ImageShareSanitizer.prepareForCopyOrDrag(
+          source,
+          fileName: name,
+          stripMetadata: false,
+          transform: transform,
+          stripImage: (_) => fail('Unexpected strip with privacy disabled'),
+        ),
+        throwsA(isA<ImageSanitizeException>()),
+      );
+
+      var calls = 0;
+      late Uint8List issued;
+      final result = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+        source,
+        fileName: name,
+        stripMetadata: strip,
+        transform: transform,
+        stripImage: (png) async {
+          calls++;
+          expect(LfnImageContainer.inspect(png), LfnImageContainer.ordinary);
+          expect(UnifiedMetadataParser.extractPngTextData(png), isEmpty);
+          final rendered = img.decodePng(png)!;
+          expect((rendered.width, rendered.height), (160, 100));
+          final changed = rendered.where((p) {
+            final offset = (p.y * rendered.width + p.x) * 4;
+            return p.r != original.getUint8(offset) ||
+                p.g != original.getUint8(offset + 1) ||
+                p.b != original.getUint8(offset + 2);
+          });
+          expect(changed.length, greaterThan(20), reason: name);
+          issued = UnifiedMetadataParser.embedTextChunkOnly(
+            png,
+            'LFN-Watermark',
+            'renewed',
+          );
+          return issued;
+        },
+      );
+      expect(calls, 1, reason: name);
+      expect(result.bytes, same(issued));
+      expect(result.mimeType, 'image/png');
+      expect(result.fileName, 'source_watermarked.png');
+      expect(UnifiedMetadataParser.extractPngTextData(result.bytes), {
+        'LFN-Watermark': 'renewed',
+      });
+      expect(source, orderedEquals(before));
+    }
+  });
+
+  test('real watermark never falls back to an unmarked intermediate', () async {
+    final c = container();
+    await c
+        .read(shareImageSettingsProvider.notifier)
+        .setWatermarkForCopyAndDrag(true);
+    final transform = c.read(copyDragWatermarkProvider)!;
+    final (name, source) = _ambiguousImages().first;
+    final before = Uint8List.fromList(source);
+    final wrongSize = UnifiedMetadataParser.embedTextChunkOnly(
+      img.encodePng(img.Image(width: 1, height: 1)),
+      'LFN-Watermark',
+      'wrong-size',
+    );
+    var calls = 0;
+    Future<SanitizedShareImage> prepare(Uint8List input, Uint8List? response) =>
+        ImageShareSanitizer.prepareForCopyOrDrag(
+          input,
+          fileName: name,
+          stripMetadata: true,
+          transform: transform,
+          stripImage: (png) async {
+            calls++;
+            return response ?? png;
+          },
+        );
+    for (final invalid in [
+      source.sublist(0, source.length - 1),
+      Uint8List.fromList([...source, 42]),
+    ]) {
+      await expectLater(
+        prepare(invalid, null),
+        throwsA(isA<ImageSanitizeException>()),
+      );
+      expect(calls, 0);
+    }
+    // Complete PNG framing and readable dimensions, but no decodable raster.
+    final damaged = Uint8List.fromList(source)..[25] = 7; // Invalid color type.
+    expect(LfnImageContainer.canStripMetadata(damaged), isTrue);
+    await expectLater(
+      prepare(damaged, null),
+      throwsA(isA<WatermarkRenderException>()),
+    );
+    expect(calls, 0);
+    final marked = UnifiedMetadataParser.embedTextChunkOnly(
+      _sourcePng(),
+      'LFN-Watermark',
+      'issued',
+    );
+    for (final response in [
+      null,
+      source,
+      Uint8List(0),
+      wrongSize,
+      Uint8List.fromList(marked)..[25] = 7, // Valid carrier, invalid pixels.
+      Uint8List.fromList([...marked, 42]),
+    ]) {
+      calls = 0;
+      await expectLater(
+        prepare(source, response),
+        throwsA(isA<ImageSanitizeException>()),
+      );
+      expect(calls, 1);
+    }
+    calls = 0;
+    final failure = StateError('strip failed');
+    await expectLater(
+      ImageShareSanitizer.prepareForCopyOrDragInBackground(
+        source,
+        fileName: name,
+        stripMetadata: true,
+        transform: transform,
+        stripImage: (_) async {
+          calls++;
+          throw failure;
+        },
+      ),
+      throwsA(same(failure)),
+    );
+    expect(calls, 1);
+    // A standalone transform has the same settings but no final strip.
+    await expectLater(
+      transform.apply(
+        SanitizedShareImage(bytes: source, fileName: name, mimeType: 'image/png'),
+        stripMetadata: true,
+      ),
+      throwsA(isA<WatermarkRenderException>()),
+    );
+    expect(source, orderedEquals(before));
+  });
+
   test('saved default changes produce a different cache variant', () async {
     final c = container();
     await c
@@ -220,6 +466,33 @@ void main() {
         throwsException,
       );
     },
+  );
+}
+
+Iterable<(String, Uint8List)> _ambiguousImages() sync* {
+  yield (
+    'source.png',
+    UnifiedMetadataParser.embedTextChunkOnly(_sourcePng(), 'LFN-Watermark', ''),
+  );
+  final jpeg = img.encodeJpg(img.decodePng(_sourcePng())!);
+  final payload = ascii.encode('LFN-Watermark\x00proof');
+  yield (
+    'source.jpg',
+    Uint8List.fromList([
+      ...jpeg.take(2),
+      for (var i = 0; i < 2; i++) ...[
+        0xff, 0xef, 0, payload.length + 2, ...payload,
+      ],
+      ...jpeg.skip(2),
+    ]),
+  );
+  final webp = orientedMarkedWebp(width: 160, height: 100, orientation: 1);
+  yield (
+    'source.webp',
+    riffWebp([
+      ...webp.skip(12),
+      ...riffChunk('LFNW', ascii.encode('damaged')),
+    ]),
   );
 }
 

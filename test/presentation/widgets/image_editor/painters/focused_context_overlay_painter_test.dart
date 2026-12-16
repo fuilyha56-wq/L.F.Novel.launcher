@@ -2,8 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/painters/focused_context_overlay_painter.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/painters/focused_context_overlay_painter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _focus = Rect.fromLTWH(8, 12, 20, 16);

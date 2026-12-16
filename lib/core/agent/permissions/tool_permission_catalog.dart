@@ -173,6 +173,7 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     'search_tags',
     'web_read',
     'web_search',
+    'memory_search',
     'read',
     'interrogate_image',
   };
@@ -198,6 +199,7 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     'delete_generation_queue_task',
     'clear_failed_generation_queue_tasks',
     'clear_completed_generation_queue_tasks',
+    'memory_delete',
   };
   // Completed queue records live only in memory, so clearing them stays direct.
   const storedDataDeletions = {
@@ -208,6 +210,7 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     'delete_vibe_library_entry',
     'delete_generation_queue_task',
     'clear_failed_generation_queue_tasks',
+    'memory_delete',
   };
 
   final domain = switch (toolName) {
@@ -259,6 +262,9 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     'reload_skills' ||
     'get_skill_diagnostics' => AgentPermissionDomain.skills,
     'web_read' || 'web_search' => AgentPermissionDomain.web,
+    'memory_save' ||
+    'memory_search' ||
+    'memory_delete' => AgentPermissionDomain.memory,
     'read' || 'interrogate_image' => AgentPermissionDomain.file,
     'search_tags' => AgentPermissionDomain.tagAndFixedTags,
     _ => throw StateError('Tool "$toolName" has no permission domain.'),
@@ -307,6 +313,7 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
 AgentPermissionPolicy agentPermissionPolicy({
   required bool safeMode,
   required bool fullAccess,
+  bool memoryEnabled = false,
   AgentChargeApproval chargeApproval = AgentChargeApproval.confirmEach,
 }) {
   assert(
@@ -320,5 +327,7 @@ AgentPermissionPolicy agentPermissionPolicy({
       : AgentAccessMode.askBeforeWrite;
   return AgentPermissionPolicy({
     for (final domain in AgentPermissionDomain.values) domain: mode,
+    // Full access to ordinary tools does not opt into cross-session memory.
+    if (!memoryEnabled) AgentPermissionDomain.memory: AgentAccessMode.blocked,
   }, chargeApproval: chargeApproval);
 }

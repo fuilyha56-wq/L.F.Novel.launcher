@@ -5,10 +5,10 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/webdav_cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/webdav_backend_config.dart';
-import 'package:nai_launcher/core/cloud_sync/telemetry.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/webdav_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/webdav_backend_config.dart';
+import 'package:lfn_launcher/core/cloud_sync/telemetry.dart';
 
 import 'backend_test_support.dart';
 import 'cloud_sync_backend_contract.dart';
@@ -67,7 +67,7 @@ void main() {
 
   test('default backend reads only the isolated v3 namespace', () async {
     final adapter = RecordingAdapter((request) {
-      expect(request.uri.path, '/sync/aaalice-sync-v3/HEAD.json');
+      expect(request.uri.path, '/sync/lfn-sync-v3/HEAD.json');
       return const TestHttpResponse(404);
     });
     final backend = WebDavCloudSyncBackend(
@@ -80,7 +80,7 @@ void main() {
     expect(await backend.readHead(), isNull);
     expect(
       adapter.requests.any(
-        (request) => request.uri.path.startsWith('/sync/aaalice-sync/'),
+        (request) => request.uri.path.startsWith('/sync/lfn-sync/'),
       ),
       isFalse,
     );
@@ -89,7 +89,7 @@ void main() {
   test('treats missing-parent GET conflict as an empty namespace', () async {
     final adapter = RecordingAdapter((request) {
       expect(request.method, 'GET');
-      expect(request.uri.path, '/sync/aaalice-sync/HEAD.json');
+      expect(request.uri.path, '/sync/lfn-sync/HEAD.json');
       return const TestHttpResponse(409);
     });
 
@@ -453,7 +453,7 @@ void main() {
         expect(body, isNot(contains('allprop')));
         expect(body, isNot(contains('resourcetype')));
         return _davResponse([
-          _davFile('/sync/aaalice-sync/HEAD.json', etagValue: 'nutstore-v1'),
+          _davFile('/sync/lfn-sync/HEAD.json', etagValue: 'nutstore-v1'),
         ]);
       }
       fail('Unexpected ${request.method} ${request.uri}');
@@ -505,12 +505,16 @@ void main() {
   });
 
   test('coalesces concurrent collection creation', () async {
+    final firstMkcolEntered = Completer<void>();
     final firstMkcol = Completer<void>();
     var mkcols = 0;
     final adapter = RecordingAdapter((request) async {
       if (request.method == 'MKCOL') {
         mkcols++;
-        if (mkcols == 1) await firstMkcol.future;
+        if (mkcols == 1) {
+          firstMkcolEntered.complete();
+          await firstMkcol.future;
+        }
         return const TestHttpResponse(201);
       }
       if (request.method == 'PUT') {
@@ -528,13 +532,20 @@ void main() {
       backend.putObject('concurrent-a', bytes, sha256: hash),
       backend.putObject('concurrent-b', bytes, sha256: hash),
     ];
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-    expect(mkcols, 1);
-    firstMkcol.complete();
-    await Future.wait(uploads);
+    try {
+      await firstMkcolEntered.future.timeout(const Duration(seconds: 5));
+      expect(mkcols, 1);
+    } finally {
+      firstMkcol.complete();
+      await Future.wait(uploads);
+    }
 
     expect(
       adapter.requests.where((request) => request.method == 'MKCOL'),
+      hasLength(2),
+    );
+    expect(
+      adapter.requests.where((request) => request.method == 'PUT'),
       hasLength(2),
     );
   });
@@ -604,14 +615,14 @@ void main() {
     }
 
     await expectRejected([
-      _davFile('/sync/aaalice-sync/objects/same', contentLength: 3),
-      _davFile('/sync/aaalice-sync/objects/same', contentLength: 3),
+      _davFile('/sync/lfn-sync/objects/same', contentLength: 3),
+      _davFile('/sync/lfn-sync/objects/same', contentLength: 3),
     ]);
     await expectRejected([
-      _davFile('/sync/aaalice-sync/objects/same', contentLength: 4),
+      _davFile('/sync/lfn-sync/objects/same', contentLength: 4),
     ]);
     await expectRejected([
-      _davFile('/sync/aaalice-sync/objects/nested/same', contentLength: 3),
+      _davFile('/sync/lfn-sync/objects/nested/same', contentLength: 3),
     ]);
   });
 
@@ -846,16 +857,16 @@ void main() {
         );
         expect(body, isNot(contains('allprop')));
         expect(body, isNot(contains('getcontentlength')));
-        if (request.uri.path.endsWith('/aaalice-sync/')) {
+        if (request.uri.path.endsWith('/lfn-sync/')) {
           return _davResponse([
-            _davFile('/sync/aaalice-sync', collection: true, etag: false),
+            _davFile('/sync/lfn-sync', collection: true, etag: false),
             _davFile(
-              '/sync/aaalice-sync/objects',
+              '/sync/lfn-sync/objects',
               collection: true,
               etag: false,
             ),
             _davFile(
-              '/sync/aaalice-sync/snapshots',
+              '/sync/lfn-sync/snapshots',
               collection: true,
               etag: false,
             ),
@@ -918,7 +929,7 @@ WebDavCloudSyncBackend _backend(RecordingAdapter adapter) =>
       baseUri: Uri.parse('https://dav.example/sync/'),
       username: 'alice',
       password: 'secret',
-      namespace: 'aaalice-sync',
+      namespace: 'lfn-sync',
       dio: Dio()..httpClientAdapter = adapter,
     );
 

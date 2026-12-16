@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/autocomplete/fast_tag_service_provider.dart';
-import 'package:nai_launcher/core/autocomplete/tag_catalog_repository.dart';
-import 'package:nai_launcher/core/database/services/service_providers.dart';
-import 'package:nai_launcher/core/services/smart_tag_recommendation_service.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/tag_toolbox.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/autocomplete/fast_tag_service_provider.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_catalog_repository.dart';
+import 'package:lfn_launcher/core/database/services/service_providers.dart';
+import 'package:lfn_launcher/core/services/smart_tag_recommendation_service.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/tag_toolbox.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../helpers/database_error_probe.dart';

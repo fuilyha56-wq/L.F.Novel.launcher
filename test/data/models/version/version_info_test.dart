@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/version/version_info.dart';
+import 'package:lfn_launcher/data/models/version/version_info.dart';
 
 void main() {
   test('display versions omit internal build metadata', () {

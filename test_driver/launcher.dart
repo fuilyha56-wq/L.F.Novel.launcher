@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_driver/driver_extension.dart';
-import 'package:nai_launcher/main.dart' as app;
+import 'package:lfn_launcher/main.dart' as app;
 
 /// Entry point for local MCP sessions only. Keep the production import graph
 /// independent of Flutter Driver, even when a stray dart-define is present.

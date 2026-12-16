@@ -255,7 +255,7 @@ String _generateRandomMetadata(int index, int width, int height, Random random) 
     'height': height,
     'model': models[random.nextInt(models.length)],
     'comment': 'Test image $index generated for performance testing',
-    'software': 'NAI Launcher Test Generator',
+    'software': 'LFN Launcher Test Generator',
   };
 
   return jsonEncode(metadata);

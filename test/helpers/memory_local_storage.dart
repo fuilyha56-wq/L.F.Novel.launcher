@@ -1,4 +1,4 @@
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 
 class MemoryLocalStorage extends LocalStorageService {
   final values = <String, Object?>{};

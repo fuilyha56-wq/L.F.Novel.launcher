@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/cache/data_source_cache_meta.dart';
+import 'package:lfn_launcher/data/models/cache/data_source_cache_meta.dart';
 
 void main() {
   test('AutoRefreshInterval 按持久化天数恢复，未知值使用默认档位', () {

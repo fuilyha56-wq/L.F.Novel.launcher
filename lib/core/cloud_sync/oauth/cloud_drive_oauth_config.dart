@@ -110,7 +110,7 @@ final class CloudDriveOAuthConfig {
   static const googleDriveScope =
       'https://www.googleapis.com/auth/drive.appdata';
   static const oneDriveAppFolderScope = 'Files.ReadWrite.AppFolder';
-  static const mobileCallbackScheme = 'com.aaalice.nailauncher.oauth';
+  static const mobileCallbackScheme = 'com.lfn.launcher.oauth';
   static const oneDriveMobileCallbackUri =
       '$mobileCallbackScheme://oauth2redirect/microsoft';
 

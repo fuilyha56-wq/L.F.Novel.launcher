@@ -7,14 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/derivatives/derivative_editor_launcher.dart';
-import 'package:nai_launcher/presentation/screens/mosaic/mosaic_editor_launcher.dart';
-import 'package:nai_launcher/presentation/screens/mosaic/mosaic_editor_screen.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_editor_launcher.dart';
-import 'package:nai_launcher/presentation/screens/watermark/watermark_editor_screen.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_launcher.dart';
+import 'package:lfn_launcher/presentation/screens/mosaic/mosaic_editor_launcher.dart';
+import 'package:lfn_launcher/presentation/screens/mosaic/mosaic_editor_screen.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_editor_launcher.dart';
+import 'package:lfn_launcher/presentation/screens/watermark/watermark_editor_screen.dart';
 import 'package:path/path.dart' as p;
 
 typedef _Variant = ({
@@ -84,6 +85,42 @@ void main() {
   });
 
   for (final variant in _variants) {
+    testWidgets('${variant.name} opens an existing carrier without a prompt', (
+      tester,
+    ) async {
+      final source = img.encodePng(
+        img.Image(width: 16, height: 16)
+          ..textData = {'LFN-Watermark': 'synthetic-proof'},
+      );
+      expect(LfnImageContainer.inspect(source), LfnImageContainer.carrier);
+      var bytes = Uint8List(0);
+      await tester.pumpWidget(
+        _host(
+          storage: storage,
+          onPressed: (context) async {
+            await variant.open(context, bytes);
+          },
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      expect(find.byType(variant.screen), findsNothing);
+
+      bytes = source;
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(variant.screen), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle(
+        const Duration(milliseconds: 100),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 5),
+      );
+    });
+
     testWidgets('${variant.name} editor uses the shared adaptive surfaces', (
       tester,
     ) async {

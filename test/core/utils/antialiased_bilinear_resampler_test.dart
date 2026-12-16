@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/antialiased_bilinear_resampler.dart';
+import 'package:lfn_launcher/core/utils/antialiased_bilinear_resampler.dart';
 
 // 期望值来自 torch 2.8 的
 // F.interpolate(mode='bilinear', align_corners=False, antialias=True)

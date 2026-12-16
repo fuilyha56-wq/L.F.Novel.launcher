@@ -4,8 +4,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cache/gallery_image_request.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/core/cache/gallery_image_request.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/tag_group_sync_provider.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/random_manager/preset_selector_bar.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/tag_group_sync_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/random_manager/preset_selector_bar.dart';
 
 import '../../../../helpers/random_preset_test_harness.dart';
 import '../../../../helpers/reachability_expectations.dart';

@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/services/local_onnx_model_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_panel_expansion_provider.dart';
-import 'package:nai_launcher/presentation/providers/reverse_prompt_provider.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/reverse_prompt_panel.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/services/local_onnx_model_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_panel_expansion_provider.dart';
+import 'package:lfn_launcher/presentation/providers/reverse_prompt_provider.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/reverse_prompt_panel.dart';
 
 import '../../../../helpers/labeled_rows_expectations.dart';
 import '../../../../helpers/light_theme_contrast.dart';

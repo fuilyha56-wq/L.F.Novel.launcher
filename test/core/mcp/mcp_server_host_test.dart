@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/mcp/mcp_discovery_file.dart';
-import 'package:nai_launcher/core/mcp/mcp_server_constants.dart';
-import 'package:nai_launcher/core/mcp/mcp_server_host.dart';
-import 'package:nai_launcher/core/mcp/mcp_session_registry.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/mcp/mcp_discovery_file.dart';
+import 'package:lfn_launcher/core/mcp/mcp_server_constants.dart';
+import 'package:lfn_launcher/core/mcp/mcp_server_host.dart';
+import 'package:lfn_launcher/core/mcp/mcp_session_registry.dart';
 
 import 'fake_mcp_tool_executor.dart';
 import 'mcp_http_test_client.dart';

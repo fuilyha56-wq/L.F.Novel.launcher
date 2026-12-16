@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/services/file_export_service.dart';
 import '../../../core/utils/file_name_sanitizer.dart';
 import '../../../core/utils/image_share_sanitizer.dart';
@@ -36,6 +35,7 @@ final class LfnImageOutputs {
     required this.loadBytes,
     required this.isCurrent,
     this.onCopy,
+    this.writeClipboard = writeImageBytesToClipboardAsPng,
     this.fileName = 'image.png',
     this.allowPublish = true,
   }) : _container = ProviderScope.containerOf(ref.context, listen: false) {
@@ -47,6 +47,8 @@ final class LfnImageOutputs {
   final Future<Uint8List> Function() loadBytes;
   final bool Function() isCurrent;
   final Future<void> Function()? onCopy;
+  final Future<void> Function(Uint8List bytes, {bool Function()? isCurrent})
+  writeClipboard;
   final String fileName;
   final bool allowPublish;
   final ProviderContainer _container;
@@ -166,6 +168,59 @@ final class LfnImageOutputs {
       ),
   ];
 
+  Future<Uint8List> _strip(Uint8List source) async {
+    if (!_live()) throw const LfnException('session_changed');
+    final clean = await LfnCleanCopy.create(source, session: _session);
+    if (!_live()) throw const LfnException('session_changed');
+    return clean;
+  }
+
+  Future<void> _saveClean(Uint8List source) async {
+    final l10n = context.l10n;
+    final clean = await _strip(source);
+    if (!_live()) return;
+    final format = LfnCleanCopy.formatOf(clean);
+    final suffix = '.clean.${format.extension}';
+    final location = await FileExportService.saveBytes(
+      bytes: clean,
+      fileName: FileNameSanitizer.segment(
+        '${p.basenameWithoutExtension(fileName)}$suffix',
+        fallback: 'image',
+        protectedSuffix: suffix,
+      ),
+      dialogTitle: l10n.detail_exportCleanCopy,
+      mimeType: format.mimeType,
+      allowedExtensions: [format.extension],
+      preventOverwrite: true,
+      isCurrent: _live,
+    );
+    if (location != null && context.mounted && _live()) {
+      AppToast.success(context, l10n.image_savedAsToChosenLocation);
+    }
+  }
+
+  Future<void> _copy(Uint8List source) async {
+    if (onCopy case final callback?) {
+      await callback();
+      return;
+    }
+    final strip = _container
+        .read(shareImageSettingsProvider)
+        .effectiveStripMetadataForCopyAndDrag;
+    final prepared = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+      source,
+      fileName: fileName,
+      stripMetadata: strip,
+      stripImage: strip ? _strip : null,
+      transform: _container.read(copyDragWatermarkProvider),
+    );
+    if (!_live()) return;
+    await writeClipboard(prepared.bytes, isCurrent: _live);
+    if (context.mounted && _live()) {
+      AppToast.success(context, context.l10n.image_copiedToClipboard);
+    }
+  }
+
   Future<void> _run(_Action action) async {
     if (!_live()) return;
     final l10n = context.l10n;
@@ -183,24 +238,7 @@ final class LfnImageOutputs {
       if (!context.mounted || !_live()) return;
       switch (action) {
         case _Action.clean:
-          final clean = await LfnCleanCopy.create(source);
-          if (!_live()) return;
-          final location = await FileExportService.saveBytes(
-            bytes: clean,
-            fileName: FileNameSanitizer.segment(
-              '${p.basenameWithoutExtension(fileName)}.clean.png',
-              fallback: 'image',
-              protectedSuffix: '.clean.png',
-            ),
-            dialogTitle: l10n.detail_exportCleanCopy,
-            mimeType: 'image/png',
-            allowedExtensions: const ['png'],
-            preventOverwrite: true,
-            isCurrent: _live,
-          );
-          if (location != null && context.mounted && _live()) {
-            AppToast.success(context, l10n.image_savedAsToChosenLocation);
-          }
+          await _saveClean(source);
         case _Action.publish:
           if (!allowPublish || _session == null) return;
           await showLfnPublishSheet(
@@ -208,34 +246,7 @@ final class LfnImageOutputs {
             bytes: Uint8List.fromList(source).asUnmodifiableView(),
           );
         case _Action.copy:
-          LfnImageContainer.guardLegacyOutput(source);
-          if (onCopy case final callback?) {
-            await callback();
-            return;
-          }
-          final prepared =
-              await ImageShareSanitizer.prepareForCopyOrDragInBackground(
-                source,
-                fileName: fileName,
-                stripMetadata: _container
-                    .read(shareImageSettingsProvider)
-                    .effectiveStripMetadataForCopyAndDrag,
-                transform: _container.read(copyDragWatermarkProvider),
-              );
-          if (!_live()) return;
-          await writeImageBytesToClipboardAsPng(prepared.bytes);
-          if (context.mounted && _live()) {
-            AppToast.success(context, l10n.image_copiedToClipboard);
-          }
-      }
-    } on LfnProtectedImageException {
-      if (context.mounted && _live()) {
-        AppToast.warning(
-          context,
-          action == _Action.clean
-              ? l10n.lfnArtifactsNoDerivative
-              : l10n.lfnArtifactsProtected,
-        );
+          await _copy(source);
       }
     } on FormatException {
       if (context.mounted && _live()) {

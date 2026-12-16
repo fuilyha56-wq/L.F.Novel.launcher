@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_page_provider.dart';
-import 'package:nai_launcher/presentation/screens/tag_library_page/widgets/tag_library_toolbar.dart';
-import 'package:nai_launcher/presentation/widgets/common/icon_dropdown_selector.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_library_toolbar.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
+import 'package:lfn_launcher/presentation/screens/tag_library_page/widgets/tag_library_toolbar.dart';
+import 'package:lfn_launcher/presentation/widgets/common/icon_dropdown_selector.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_library_toolbar.dart';
 
 class _FakeTagLibraryPageNotifier extends TagLibraryPageNotifier {
   @override

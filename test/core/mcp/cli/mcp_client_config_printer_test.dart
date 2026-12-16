@@ -1,15 +1,15 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/mcp/cli/mcp_client_config_printer.dart';
-import 'package:nai_launcher/core/mcp/mcp_server_constants.dart';
+import 'package:lfn_launcher/core/mcp/cli/mcp_client_config_printer.dart';
+import 'package:lfn_launcher/core/mcp/mcp_server_constants.dart';
 
 void main() {
   final endpoint = Uri.parse('http://127.0.0.1:20624/mcp');
   const token = 'tok_abcdef0123456789';
   const windowsCliPath =
-      r'C:\Users\alice\AppData\Local\Programs\Aaalice NAI Launcher'
-      r'\nai_launcher_mcp.exe';
+      r'C:\Users\alice\AppData\Local\Programs\Love for NAI'
+      r'\lfn_launcher_mcp.exe';
 
   String render(McpClientKind kind, {String cliPath = windowsCliPath}) =>
       renderMcpClientConfig(
@@ -72,7 +72,7 @@ void main() {
     test('claude-code prints an http transport add command', () {
       expect(
         render(McpClientKind.claudeCode),
-        'claude mcp add --transport http nai-launcher '
+        'claude mcp add --transport http lfn-launcher '
         'http://127.0.0.1:20624/mcp '
         '--header "Authorization: Bearer tok_abcdef0123456789"',
       );
@@ -81,7 +81,7 @@ void main() {
     test('codex prints the add command plus the token variable', () {
       expect(
         render(McpClientKind.codex),
-        'codex mcp add nai-launcher --url http://127.0.0.1:20624/mcp '
+        'codex mcp add lfn-launcher --url http://127.0.0.1:20624/mcp '
         '--bearer-token-env-var NAI_LAUNCHER_MCP_TOKEN\n'
         'NAI_LAUNCHER_MCP_TOKEN=tok_abcdef0123456789',
       );
@@ -91,7 +91,7 @@ void main() {
       expect(render(McpClientKind.cursor), '''
 {
   "mcpServers": {
-    "nai-launcher": {
+    "lfn-launcher": {
       "url": "http://127.0.0.1:20624/mcp",
       "headers": {
         "Authorization": "Bearer tok_abcdef0123456789"
@@ -105,8 +105,8 @@ void main() {
       expect(render(McpClientKind.cherryStudio), '''
 {
   "mcpServers": {
-    "nai-launcher": {
-      "name": "NAI Launcher",
+    "lfn-launcher": {
+      "name": "LFN Launcher",
       "type": "streamableHttp",
       "baseUrl": "http://127.0.0.1:20624/mcp",
       "headers": {
@@ -122,7 +122,7 @@ void main() {
       expect(render(McpClientKind.pi), '''
 {
   "mcpServers": {
-    "nai-launcher": {
+    "lfn-launcher": {
       "url": "http://127.0.0.1:20624/mcp",
       "auth": "bearer",
       "bearerToken": "tok_abcdef0123456789",
@@ -136,7 +136,7 @@ void main() {
       expect(render(McpClientKind.antigravity), '''
 {
   "mcpServers": {
-    "nai-launcher": {
+    "lfn-launcher": {
       "serverUrl": "http://127.0.0.1:20624/mcp",
       "headers": {
         "Authorization": "Bearer tok_abcdef0123456789"
@@ -182,8 +182,8 @@ void main() {
       expect(render(McpClientKind.claudeDesktop), '''
 {
   "mcpServers": {
-    "nai-launcher": {
-      "command": "C:\\\\Users\\\\alice\\\\AppData\\\\Local\\\\Programs\\\\Aaalice NAI Launcher\\\\nai_launcher_mcp.exe"
+    "lfn-launcher": {
+      "command": "C:\\\\Users\\\\alice\\\\AppData\\\\Local\\\\Programs\\\\Love for NAI\\\\lfn_launcher_mcp.exe"
     }
   }
 }''');
@@ -194,14 +194,14 @@ void main() {
         render(
           McpClientKind.claudeDesktop,
           cliPath:
-              '/Applications/Aaalice NAI Launcher.app/Contents/MacOS/'
-              'nai_launcher_mcp',
+              '/Applications/Love for NAI.app/Contents/MacOS/'
+              'lfn_launcher_mcp',
         ),
         '''
 {
   "mcpServers": {
-    "nai-launcher": {
-      "command": "/Applications/Aaalice NAI Launcher.app/Contents/MacOS/nai_launcher_mcp"
+    "lfn-launcher": {
+      "command": "/Applications/Love for NAI.app/Contents/MacOS/lfn_launcher_mcp"
     }
   }
 }''',

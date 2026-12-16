@@ -300,10 +300,6 @@ class AppLocalizationsJa extends AppLocalizations {
       'この操作で LFN 署名が失われる可能性があります。検証済みの原本は「名前を付けて保存」をご利用ください。';
 
   @override
-  String get lfnArtifactsNoDerivative =>
-      'この LFN 画像の派生証明がないため、メタデータを除去したコピーは作成されませんでした。';
-
-  @override
   String get lfnArtifactsUnsupported =>
       '各チャンネル 8 ビット以下の静止画（PNG、JPEG、WebP、最大 32 MiB・16,777,216 画素）を選択してください。';
 
@@ -313,13 +309,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lfnArtifactsFailed => '画像の処理に失敗しました。元のファイルを確認して再試行してください。';
-
-  @override
-  String get lfnArtifactsVerify => 'LFN で原本を検証しますか？';
-
-  @override
-  String get lfnArtifactsSendOriginal =>
-      '署名検証のため、プロンプトとメタデータを含む元画像全体を下記サイトへ送信します。検証に成功した原本のみ保存します。';
 
   @override
   String get lfnArtifactsUnverified =>
@@ -768,10 +757,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnPresetsResetLast => '最後のプリセットをリセットしてレイヤーを削除しますか？';
 
   @override
-  String get lfnPresetsProtected =>
-      '保護された画像、または出所不明の画像です。別のサンプル画像で透かしを確認してください。';
-
-  @override
   String get lfnPresetsLayers => 'レイヤー（背面から前面）';
 
   @override
@@ -875,7 +860,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get generation_enhancementFinalizing => '画像を合成・エンコード中…';
 
   @override
-  String get app_title => 'Love for nai ランチャー';
+  String get app_title => 'Love for NAI ランチャー';
 
   @override
   String get settings_lfnRoadmap => 'LFN 画像生成・ギャラリー・クリエイタースタジオ';
@@ -1147,13 +1132,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nav_dictionary => '辞書';
 
   @override
-  String get nav_discordCommunity => 'Discord コミュニティ';
+  String get nav_lfnWebsite => 'LFN 公式サイト';
 
   @override
   String get nav_githubRepo => 'GitHub リポジトリ';
-
-  @override
-  String get nav_joinDiscord => 'Discord に参加';
 
   @override
   String get nav_projectRepository => 'プロジェクトリポジトリ';
@@ -2979,6 +2961,20 @@ class AppLocalizationsJa extends AppLocalizations {
       'コピーまたは切り取り時に <ライブラリ名> をその内容に置き換えます';
 
   @override
+  String get prompt_zhToEnLocalTranslation => '中英翻訳でローカル辞書を優先';
+
+  @override
+  String get prompt_zhToEnLocalTranslationSubtitle =>
+      '中国語タグをローカル辞書で検索し、一致しなかったタグだけを翻訳モデルに送ります';
+
+  @override
+  String get prompt_protectPromptSegmentsOnTranslate => '翻訳時にリテラル区間を保護';
+
+  @override
+  String get prompt_protectPromptSegmentsOnTranslateSubtitle =>
+      '引用文、text: 区間、<エイリアス>、顔文字をそのまま保持します';
+
+  @override
   String get prompt_detectMultiCharacterOnPaste => '貼り付け時に複数キャラクターを検出';
 
   @override
@@ -3676,6 +3672,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get editor_brushPresets => 'ブラシ プリセット';
+
+  @override
+  String get editor_brushShape => '形状';
+
+  @override
+  String get editor_brushShapeRound => '円形';
+
+  @override
+  String get editor_brushShapeSquare => '四角';
 
   @override
   String get editor_size => 'サイズ';
@@ -5340,6 +5345,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onlineGallery_copyArtistChain => '絵師タグ列をコピー';
+
+  @override
+  String get onlineGallery_saveArtistChainToLibrary => '絵師タグ列をライブラリに保存';
 
   @override
   String get onlineGallery_copyPrompt => 'プロンプトをコピー';
@@ -8684,6 +8692,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tagLibrary_copyContent => 'コンテンツをコピー';
 
   @override
+  String get tagLibrary_insertFromLibrary => 'ライブラリから本文を挿入';
+
+  @override
   String get tagLibrary_moveToCategoryTitle => 'カテゴリに移動';
 
   @override
@@ -11475,13 +11486,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get image_viewDetail => '詳細を表示';
 
   @override
+  String get socialShare_x => 'X（旧 Twitter）に共有';
+
+  @override
+  String get socialShare_copied => '画像をコピーしました。投稿画面に貼り付けて、送信前に確認してください。';
+
+  @override
+  String get socialShare_openManually => '画像をコピーしました。サイトを手動で開いて画像を貼り付けてください。';
+
+  @override
+  String get socialShare_failed => '画像を共有できません。画像を確認してもう一度お試しください。';
+
+  @override
   String get discordShare_action => 'Discord に共有';
 
   @override
   String get discordShare_title => 'Discord に共有';
 
   @override
-  String get discordShare_subtitle => '画像を Aaalice コミュニティチャンネルに投稿します';
+  String get discordShare_subtitle => '画像を LFN コミュニティチャンネルに投稿します';
 
   @override
   String get discordShare_verifyTitle => 'Discord メンバーシップを確認';
@@ -11500,7 +11523,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get discordShare_verifyingHint => 'ブラウザで認証を完了してからアプリに戻ってください。';
 
   @override
-  String get discordShare_joinRequired => '先に Aaalice Discord サーバーへ参加してください';
+  String get discordShare_joinRequired => '先に LFN Discord サーバーへ参加してください';
 
   @override
   String get discordShare_joinDescription =>
@@ -15479,7 +15502,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get cloudSync_deleteRemoteNamespaceDescription =>
-      'このサービスに Aaalice が保存したすべてのバックアップを削除します。このデバイスのデータは削除されません。';
+      'このサービスに LFN が保存したすべてのバックアップを削除します。このデバイスのデータは削除されません。';
 
   @override
   String get cloudSync_deleteRemoteConfirm =>
@@ -15817,6 +15840,48 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get agentSettings_skillsTitle => 'Skills';
+
+  @override
+  String get agentSettings_memoryTitle => 'メモリ';
+
+  @override
+  String get agentSettings_memoryEnabled => 'セッション間メモリを有効化';
+
+  @override
+  String get agentSettings_memorySearchHint => 'メモリを検索';
+
+  @override
+  String get agentSettings_memoryEmpty => 'メモリはありません';
+
+  @override
+  String get agentSettings_memoryAdd => 'メモリを追加';
+
+  @override
+  String get agentSettings_memoryEdit => 'メモリを編集';
+
+  @override
+  String get agentSettings_memoryKey => 'キー';
+
+  @override
+  String get agentSettings_memoryContent => '内容';
+
+  @override
+  String get agentSettings_memoryPin => 'ピン留め';
+
+  @override
+  String get agentSettings_memoryKindPreference => '好み';
+
+  @override
+  String get agentSettings_memoryKindCharacter => 'キャラクター';
+
+  @override
+  String get agentSettings_memoryKindStyle => 'スタイル';
+
+  @override
+  String get agentSettings_memoryKindWorkflow => 'ワークフロー';
+
+  @override
+  String get agentSettings_memoryKindFact => '事実';
 
   @override
   String get agentSettings_skillsSourceHint =>

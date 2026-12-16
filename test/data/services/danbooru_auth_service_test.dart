@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/models/danbooru/danbooru_user.dart';
-import 'package:nai_launcher/data/services/danbooru_auth_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/data/models/danbooru/danbooru_user.dart';
+import 'package:lfn_launcher/data/services/danbooru_auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

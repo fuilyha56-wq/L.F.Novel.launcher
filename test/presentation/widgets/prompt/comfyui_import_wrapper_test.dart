@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
-import 'package:nai_launcher/data/models/metadata/metadata_import_options.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/comfyui_import_dialog.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/comfyui_import_wrapper.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart';
+import 'package:lfn_launcher/data/models/metadata/metadata_import_options.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/comfyui_import_dialog.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/comfyui_import_wrapper.dart';
 
 void main() {
   testWidgets('asks before importing NovelAI pipe chunks after paste', (

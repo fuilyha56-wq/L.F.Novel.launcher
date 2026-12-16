@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nai_launcher/data/models/gallery/gallery_album.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_album.dart';
 
 GalleryAlbum album(
   String id, {

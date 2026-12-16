@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/model3d_editor/model3d_bridge.dart';
+import 'package:lfn_launcher/presentation/widgets/model3d_editor/model3d_bridge.dart';
 
 void main() {
   late List<String> evaluated;

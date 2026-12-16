@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/modules/motion/motion_module.dart';
+import 'package:lfn_launcher/presentation/themes/modules/motion/motion_module.dart';
 
 class MaterialMotion extends BaseMotionModule {
   const MaterialMotion();

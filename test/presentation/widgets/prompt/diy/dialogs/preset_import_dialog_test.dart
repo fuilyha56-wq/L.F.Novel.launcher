@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/dialogs/preset_import_dialog.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/dialogs/preset_import_dialog.dart';
 
 void main() {
   testWidgets('导入面板在 Compact 3x 文本、IME 和 SafeArea 下动作可达', (tester) async {

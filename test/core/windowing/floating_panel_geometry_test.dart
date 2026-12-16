@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/windowing/floating_panel_geometry.dart';
+import 'package:lfn_launcher/core/windowing/floating_panel_geometry.dart';
 
 void main() {
   const bounds = Size(1200, 800);

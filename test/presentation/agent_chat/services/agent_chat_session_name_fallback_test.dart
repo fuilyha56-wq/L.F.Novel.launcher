@@ -1,18 +1,18 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/harness/harness_messages.dart';
-import 'package:nai_launcher/core/agent/harness/session/session.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_jsonl.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_draft_store.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/presentation/agent_chat/models/agent_chat_prompt_envelope.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_draft_controller.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_session_controller.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_session_naming.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_session_summary_cache.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_messages.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_jsonl.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_draft_store.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/presentation/agent_chat/models/agent_chat_prompt_envelope.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_draft_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_session_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_session_naming.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_session_summary_cache.dart';
 
 AssistantMessage _assistant(String text) => AssistantMessage(
   content: [AssistantTextContent(text)],

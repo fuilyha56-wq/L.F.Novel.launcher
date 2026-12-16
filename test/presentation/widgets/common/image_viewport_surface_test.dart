@@ -3,10 +3,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/presentation/screens/generation/widgets/img2img_source_preview.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_viewport_surface.dart';
-import 'package:nai_launcher/presentation/widgets/common/transparency_background.dart';
-import 'package:nai_launcher/presentation/widgets/online_gallery/online_gallery_image_placeholder.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/img2img_source_preview.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_viewport_surface.dart';
+import 'package:lfn_launcher/presentation/widgets/common/transparency_background.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/online_gallery_image_placeholder.dart';
 
 void main() {
   final source = Uint8List.fromList(

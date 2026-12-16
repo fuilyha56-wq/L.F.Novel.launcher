@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/utils/vibe_image_embedder.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/utils/vibe_image_embedder.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
 
 import '../../helpers/shared_compute_gate.dart';
 

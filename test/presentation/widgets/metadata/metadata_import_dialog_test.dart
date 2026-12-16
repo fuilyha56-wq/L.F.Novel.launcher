@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/models/metadata/metadata_import_options.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/utils/fixed_tag_import_resolution.dart';
-import 'package:nai_launcher/presentation/widgets/common/translated_tag_text.dart';
-import 'package:nai_launcher/presentation/widgets/metadata/metadata_import_dialog.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/models/metadata/metadata_import_options.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/utils/fixed_tag_import_resolution.dart';
+import 'package:lfn_launcher/presentation/widgets/common/translated_tag_text.dart';
+import 'package:lfn_launcher/presentation/widgets/metadata/metadata_import_dialog.dart';
 
 void main() {
   Future<void> pumpAndOpenDialog(

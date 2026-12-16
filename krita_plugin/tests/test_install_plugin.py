@@ -205,7 +205,7 @@ class InstallPluginTests(unittest.TestCase):
             (pykrita_dir / "nai_launcher_bridge.desktop").write_text(
                 "ServiceTypes=Krita/PythonPlugin\n"
                 "X-KDE-Library=nai_launcher_bridge\n"
-                "Name=NAI Launcher Bridge\n",
+                "Name=LFN Launcher Bridge\n",
                 encoding="utf-8",
             )
             (plugin_dir / "nai_launcher_bridge.py").write_text("", encoding="utf-8")

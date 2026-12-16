@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/cache/local_gallery_thumbnail_provider.dart';
+import 'package:lfn_launcher/core/cache/local_gallery_thumbnail_provider.dart';
 
 import '../../helpers/image_stream_resolution.dart';
 import '../../helpers/webp_metadata_fixture.dart';

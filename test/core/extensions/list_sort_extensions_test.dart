@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/extensions/list_sort_extensions.dart';
+import 'package:lfn_launcher/core/extensions/list_sort_extensions.dart';
 
 void main() {
   group('sortByKey', () {

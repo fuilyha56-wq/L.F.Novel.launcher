@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/dependency_config.dart';
-import 'package:nai_launcher/data/models/prompt/post_process_rule.dart';
-import 'package:nai_launcher/data/models/prompt/rule_tag_match.dart';
-import 'package:nai_launcher/data/models/prompt/visibility_rule.dart';
+import 'package:lfn_launcher/data/models/prompt/dependency_config.dart';
+import 'package:lfn_launcher/data/models/prompt/post_process_rule.dart';
+import 'package:lfn_launcher/data/models/prompt/rule_tag_match.dart';
+import 'package:lfn_launcher/data/models/prompt/visibility_rule.dart';
 
 void main() {
   test('比较键忽略权重写法、大小写，下划线与空格等价', () {

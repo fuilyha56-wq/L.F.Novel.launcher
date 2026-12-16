@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/lfn/generation/lfn_generation_response.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_client.dart';
+import 'package:lfn_launcher/data/services/lfn/generation/lfn_generation_response.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
 
 import '../artifacts/artifact_fixtures.dart';
 

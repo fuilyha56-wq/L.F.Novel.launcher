@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/ticker_mode_indexed_stack.dart';
+import 'package:lfn_launcher/presentation/widgets/common/ticker_mode_indexed_stack.dart';
 
 void main() {
   testWidgets('只启用当前子项的 Ticker，切换后保留子项状态并翻转模式', (tester) async {

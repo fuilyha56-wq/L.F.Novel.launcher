@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/agent/agent_settings.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_system_prompt.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_system_prompt.dart';
 
 void main() {
   test('plain-language replacement retains current execution context', () {
@@ -12,7 +12,7 @@ void main() {
       mode: AgentSystemPromptMode.override,
     );
     expect(prompt, startsWith('请用中文回答，先给结论。\n\n'));
-    expect(prompt, isNot(contains('You are the AI agent inside Aaalice')));
+    expect(prompt, isNot(contains('You are the AI agent inside LFN')));
     expect(
       prompt,
       isNot(contains('Character identity and appearance research:')),

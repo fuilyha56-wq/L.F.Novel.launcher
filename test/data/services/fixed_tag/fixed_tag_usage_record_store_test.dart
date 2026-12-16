@@ -3,11 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
-import 'package:nai_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
-import 'package:nai_launcher/data/services/metadata/hash_calculator.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
+import 'package:lfn_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
+import 'package:lfn_launcher/data/services/metadata/hash_calculator.dart';
 
 import '../../../helpers/content_hash.dart';
 import '../../../helpers/shared_compute_gate.dart';

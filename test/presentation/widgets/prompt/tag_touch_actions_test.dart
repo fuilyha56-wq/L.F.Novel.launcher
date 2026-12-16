@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_editor_capsule.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/tag_editor_view.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_editor_capsule.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_editor_view.dart';
 
 import 'tag_mode_prompt_field_test.dart' show pumpEditor;
 

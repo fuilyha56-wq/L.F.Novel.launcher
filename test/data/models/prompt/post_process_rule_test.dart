@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/post_process_rule.dart';
+import 'package:lfn_launcher/data/models/prompt/post_process_rule.dart';
 
 void main() {
   test('移除类别时保留触发规则的标签，标签带权重写法时同样识别', () {

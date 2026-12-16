@@ -7,6 +7,7 @@ import '../../../core/agent/harness/session/session_types.dart'
 import '../models/agent_chat_prompt_envelope.dart';
 import '../providers/agent_chat_state.dart';
 import 'agent_chat_auto_retry.dart';
+import 'agent_chat_memory.dart';
 import 'agent_chat_session_controller.dart';
 import 'agent_tool_permission_controller.dart';
 
@@ -97,7 +98,9 @@ class AgentChatEventController {
                       content.name.trim().isNotEmpty,
               },
             );
-        if (!shouldPersist) {
+        if (isAgentMemoryBaseline(message)) {
+          await _sessionController.persistMessage(message);
+        } else if (!shouldPersist) {
           _writeState(_readState().copyWith(clearStreamingMessage: true));
         } else {
           _writeState(

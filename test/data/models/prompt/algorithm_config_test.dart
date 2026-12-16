@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/algorithm_config.dart';
+import 'package:lfn_launcher/data/models/prompt/algorithm_config.dart';
 
 void main() {
   test('effectiveCharacterCountConfig uses explicit characterCountConfig', () {

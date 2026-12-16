@@ -2,7 +2,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/watermark/watermark_logo_service.dart';
+import 'package:lfn_launcher/core/watermark/watermark_logo_service.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 void main() {
   test(
@@ -17,6 +18,24 @@ void main() {
       );
     },
   );
+
+  test('a marked logo still needs a matching extension and valid size', () async {
+    const service = WatermarkLogoService();
+    final logo = UnifiedMetadataParser.embedTextChunkOnly(
+      await _pngBytes(),
+      'LFN-Watermark',
+      'logo-only',
+    );
+    await expectLater(service.validate(logo, expectedExtension: 'png'), completes);
+    await expectLater(
+      service.validate(logo, expectedExtension: 'webp'),
+      throwsA(isA<WatermarkLogoException>()),
+    );
+    await expectLater(
+      service.validate(Uint8List(0)),
+      throwsA(isA<WatermarkLogoException>()),
+    );
+  });
 
   test('rejects damaged data and extension spoofing', () async {
     const service = WatermarkLogoService();

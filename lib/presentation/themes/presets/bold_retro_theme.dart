@@ -5,11 +5,11 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/core/theme_composer.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/palettes/retro_palette.dart';
-import 'package:nai_launcher/presentation/themes/modules/typography/presets/retro_typography.dart';
-import 'package:nai_launcher/presentation/themes/modules/shape/presets/standard_shapes.dart';
-import 'package:nai_launcher/presentation/themes/modules/motion/presets/snappy_motion.dart';
+import 'package:lfn_launcher/presentation/themes/core/theme_composer.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/palettes/retro_palette.dart';
+import 'package:lfn_launcher/presentation/themes/modules/typography/presets/retro_typography.dart';
+import 'package:lfn_launcher/presentation/themes/modules/shape/presets/standard_shapes.dart';
+import 'package:lfn_launcher/presentation/themes/modules/motion/presets/snappy_motion.dart';
 
 /// Bold Retro theme configuration.
 ///

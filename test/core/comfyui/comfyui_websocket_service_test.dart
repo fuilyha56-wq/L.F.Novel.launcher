@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/comfyui/comfyui_websocket_service.dart';
+import 'package:lfn_launcher/core/comfyui/comfyui_websocket_service.dart';
 
 void main() {
   group('ComfyUIBinaryFrameDecoder', () {

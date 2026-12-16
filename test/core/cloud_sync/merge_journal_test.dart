@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:nai_launcher/core/cloud_sync/journal.dart';
-import 'package:nai_launcher/core/cloud_sync/merge.dart';
-import 'package:nai_launcher/core/cloud_sync/models.dart';
+import 'package:lfn_launcher/core/cloud_sync/journal.dart';
+import 'package:lfn_launcher/core/cloud_sync/merge.dart';
+import 'package:lfn_launcher/core/cloud_sync/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

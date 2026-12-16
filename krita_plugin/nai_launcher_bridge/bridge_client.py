@@ -74,19 +74,19 @@ class BridgeClient(QObject):
         self._socket.disconnected.connect(self._on_disconnected)
         self._socket.textMessageReceived.connect(self._on_text_message)
         self._socket.error.connect(self._on_socket_error)
-        self.status_changed.emit("正在连接 NAI Launcher...")
+        self.status_changed.emit("正在连接 LFN Launcher...")
         self._socket.open(QUrl(self._discovery.url))
 
     def send_text(self, text: str) -> bool:
         if not self._authenticated:
-            self.status_changed.emit("尚未连接 NAI Launcher")
+            self.status_changed.emit("尚未连接 LFN Launcher")
             return False
         if self._socket is not None:
             self._socket.sendTextMessage(text)
             return True
         if self._fallback_socket is not None:
             return self._fallback_socket.send_text(text)
-        self.status_changed.emit("尚未连接 NAI Launcher")
+        self.status_changed.emit("尚未连接 LFN Launcher")
         return False
 
     def _connect_with_fallback(self) -> None:
@@ -125,7 +125,7 @@ class BridgeClient(QObject):
         elif self._suppress_next_disconnect_status:
             self._suppress_next_disconnect_status = False
             return
-        self.status_changed.emit("已断开与 NAI Launcher 的连接")
+        self.status_changed.emit("已断开与 LFN Launcher 的连接")
 
     def _on_text_message(self, text: str) -> None:
         try:
@@ -144,7 +144,7 @@ class BridgeClient(QObject):
 
             self._authenticated = True
             self.connected_changed.emit(True)
-            self.status_changed.emit("已连接 NAI Launcher")
+            self.status_changed.emit("已连接 LFN Launcher")
             return
 
         if not self._authenticated and message.get("type") == "error":

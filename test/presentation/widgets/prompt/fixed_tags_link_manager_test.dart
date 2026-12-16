@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_link.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/fixed_tags_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/adaptive_dialog_frame.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/fixed_tags_link_manager.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_link.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/fixed_tags_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/adaptive_dialog_frame.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/fixed_tags_link_manager.dart';
 
 void main() {
   testWidgets('Expanded 短高度下联动列表可滚动并保留删除语义', (tester) async {

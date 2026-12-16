@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/platform/directory_picker.dart';
 import '../../../core/platform/image_file_picker.dart';
 import '../../../core/platform/platform_capabilities.dart';
+import '../../../core/services/android_foreground_task_service.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/repositories/gallery_folder_repository.dart';
 import '../../../data/services/tiled/local_redraw_options.dart';
@@ -201,23 +202,40 @@ class _TiledUpscaleScreenState extends ConsumerState<TiledUpscaleScreen> {
     if (root == null || root.isEmpty) {
       throw const LocalTileException('tiled_save');
     }
-    final path = await LocalTileService.run(
-      source: source,
-      scale: scale,
-      strength: strength,
-      root: root,
-      modelPath: model,
-      redraw: redraw,
-      cancelled: () => _cancelled || !mounted,
-      onProgress: (done, total) {
-        if (mounted && !_cancelled) _progress.value = (done, total);
-      },
+    final foreground = ref.read(androidForegroundTaskServiceProvider);
+    final releaseForeground = await foreground.tryAcquire(
+      context: 'TiledUpscale',
     );
-    if (mounted) {
-      _saved = path;
-      _savedSeed = redraw?.seed;
-      // A committed PNG remains a success if cancel arrived during indexing.
-      _cancelled = false;
+    try {
+      if (!mounted || _cancelled) return;
+      final path = await LocalTileService.run(
+        source: source,
+        scale: scale,
+        strength: strength,
+        root: root,
+        modelPath: model,
+        redraw: redraw,
+        cancelled: () => _cancelled || !mounted,
+        onProgress: (done, total) {
+          if (!mounted || _cancelled) return;
+          _progress.value = (done, total);
+          unawaited(
+            foreground.updateProgress(
+              progress: done,
+              max: total,
+              text: '$done / $total',
+            ),
+          );
+        },
+      );
+      if (mounted) {
+        _saved = path;
+        _savedSeed = redraw?.seed;
+        // A committed PNG remains a success if cancel arrived during indexing.
+        _cancelled = false;
+      }
+    } finally {
+      await releaseForeground();
     }
   }, failure: 'tiled_failed');
 

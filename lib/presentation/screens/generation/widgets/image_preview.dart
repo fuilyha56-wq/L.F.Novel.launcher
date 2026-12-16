@@ -7,7 +7,7 @@ import '../services/generation_image_batch_actions.dart';
 import '../services/generation_image_deletion.dart';
 import '../services/generation_detail_data.dart';
 import '../services/generation_save_service.dart';
-import 'package:nai_launcher/data/models/image/image_postprocess_phase.dart';
+import 'package:lfn_launcher/data/models/image/image_postprocess_phase.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -50,6 +50,8 @@ import '../../../widgets/common/draggable_memory_image.dart';
 import '../../../widgets/common/image_detail/image_detail_viewer.dart';
 import '../../../widgets/common/selectable_image_card.dart';
 import '../../../widgets/common/transparency_background.dart';
+import '../../../../core/constants/community_links.dart';
+import '../../../services/social_image_share.dart';
 import '../../../widgets/discord_share/discord_share_dialog.dart';
 import '../../../widgets/image_editor/image_editor_screen.dart';
 import '../../../utils/fixed_tag_metadata_matcher.dart';
@@ -160,6 +162,8 @@ class ImagePreviewWidget extends ConsumerStatefulWidget {
 }
 
 class _ImagePreviewWidgetState extends ConsumerState<ImagePreviewWidget> {
+  final _comparisonViewport = ImageComparisonViewport();
+
   @override
   Widget build(BuildContext context) {
     // 外壳只随图像集合变化重建；流式预览帧由内层 Consumer 单独承担。
@@ -690,7 +694,7 @@ class _ImagePreviewWidgetState extends ConsumerState<ImagePreviewWidget> {
       ),
       imageContent: comparisonEnabled
           ? ImageComparisonView(
-              key: ValueKey('generation-image-comparison-${image.id}'),
+              viewport: _comparisonViewport,
               sourceImageBytes: image.comparisonSource!.bytes,
               generatedImageBytes: imageBytes,
               fit: BoxFit.contain,
@@ -800,7 +804,10 @@ class _ImagePreviewWidgetState extends ConsumerState<ImagePreviewWidget> {
             )
           : null,
       onShareToDiscord: image.canSave
-          ? () => unawaited(_sharePreviewImageToDiscord(context, image))
+          ? () => _sharePreviewImage(context, image, SocialShareTarget.discord)
+          : null,
+      onShareToX: image.canSave
+          ? () => _sharePreviewImage(context, image, SocialShareTarget.x)
           : null,
       onOpenInExplorer:
           image.canSave && PlatformCapabilities.current.supportsOpenFolder
@@ -837,10 +844,21 @@ class _ImagePreviewWidgetState extends ConsumerState<ImagePreviewWidget> {
     return 'generation_${image.id}.png';
   }
 
-  Future<void> _sharePreviewImageToDiscord(
+  Future<void> _sharePreviewImage(
     BuildContext context,
     GeneratedImage image,
+    SocialShareTarget target,
   ) async {
+    if (target != SocialShareTarget.discord ||
+        !CommunityLinks.discordSharingEnabled) {
+      return SocialImageShare.share(
+        context,
+        target: target,
+        bytes: image.bytes,
+        fileName: _previewImageFileName(image),
+        sourceFilePath: image.filePath,
+      );
+    }
     NaiImageMetadata? metadata = image.metadata;
     final metadataService = ref.read(imageMetadataServiceProvider);
     final fixedTags = ref.read(fixedTagsNotifierProvider);

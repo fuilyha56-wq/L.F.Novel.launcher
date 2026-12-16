@@ -1,5 +1,5 @@
 name: nai_png_codec
-description: Local native PNG sanitization for Aaalice NAI Launcher.
+description: Local native PNG sanitization for Love for NAI.
 version: 0.1.0
 publish_to: none
 environment:

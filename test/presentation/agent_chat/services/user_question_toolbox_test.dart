@@ -1,11 +1,11 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/permissions/permissions.dart';
-import 'package:nai_launcher/data/models/interaction/user_question.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_user_question_controller.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/user_question_toolbox.dart';
-import 'package:nai_launcher/presentation/agent_chat/models/agent_user_question_request.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/permissions/permissions.dart';
+import 'package:lfn_launcher/data/models/interaction/user_question.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_user_question_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/user_question_toolbox.dart';
+import 'package:lfn_launcher/presentation/agent_chat/models/agent_user_question_request.dart';
 
 import '../../../fixtures/user_questions.dart';
 

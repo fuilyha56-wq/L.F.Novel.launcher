@@ -4,16 +4,33 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
-import 'package:nai_launcher/presentation/providers/generation/batch_generation_notifier.dart';
-import 'package:nai_launcher/presentation/providers/generation/stream_preview_decode.dart';
+import 'package:lfn_launcher/core/services/android_foreground_task_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/image/image_stream_chunk.dart';
+import 'package:lfn_launcher/presentation/providers/generation/batch_generation_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/generation/stream_preview_decode.dart';
 
 import '../../../helpers/controlled_preview_images.dart';
 
 class MockNAIImageGenerationApiService extends Mock
     implements NAIImageGenerationApiService {}
+
+class _Foreground extends AndroidForegroundTaskService {
+  final events = <String>[];
+  Completer<void>? gate;
+
+  @override
+  Future<Future<void> Function()> tryAcquire({String? context}) async {
+    events.add('acquire:$context');
+    final pending = gate;
+    if (pending != null) await pending.future;
+    events.add('ready');
+    return () async {
+      events.add('release');
+    };
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,11 +41,14 @@ void main() {
   group('BatchGenerationNotifier', () {
     late MockNAIImageGenerationApiService mockApiService;
     late ProviderContainer container;
+    late _Foreground foreground;
 
     setUp(() {
       mockApiService = MockNAIImageGenerationApiService();
+      foreground = _Foreground();
       container = ProviderContainer(
         overrides: [
+          androidForegroundTaskServiceProvider.overrideWithValue(foreground),
           streamPreviewImageResolverProvider.overrideWithValue(
             resolvedPreviewImage,
           ),
@@ -57,6 +77,167 @@ void main() {
         expect(notifier.state.overallProgress, 0.0);
         expect(notifier.state.completedCount, 0);
         expect(notifier.state.failedCount, 0);
+      });
+    });
+
+    group('foreground lifecycle', () {
+      const params = ImageParams(prompt: 'foreground', seed: 41);
+      final bytes = Uint8List.fromList([1, 2, 3]);
+
+      test('first run waits for one lease and holds it through all images', () async {
+        final gate = foreground.gate = Completer<void>();
+        final notifier = createNotifier();
+        final pending = StreamController<ImageStreamChunk>();
+        when(() => mockApiService.generateImageStream(any())).thenAnswer((call) {
+          final seed = (call.positionalArguments.first as ImageParams).seed;
+          foreground.events.add('request:$seed');
+          return seed == 41
+              ? pending.stream
+              : Stream.value(ImageStreamChunk.complete(bytes));
+        });
+
+        final run = notifier.generateBatch(params, count: 2, concurrency: 2);
+        await pumpEventQueue();
+        expect(foreground.events, ['acquire:BatchGeneration']);
+        expect(notifier.state.items.every((item) => item.startTime == null), isTrue);
+        gate.complete();
+        await pumpEventQueue();
+        expect(foreground.events, [
+          'acquire:BatchGeneration', 'ready', 'request:41', 'request:42',
+        ]);
+        expect(notifier.state.completedCount, 1);
+        pending.add(ImageStreamChunk.complete(bytes));
+        await pending.close();
+        await run;
+        expect(notifier.state.completedCount, 2);
+        expect(foreground.events.last, 'release');
+        expect(foreground.events.where((event) => event == 'release'), hasLength(1));
+      });
+
+      test('retry waits for a fresh lease and only submits failed indices', () async {
+        final notifier = createNotifier();
+        var retry = false;
+        when(() => mockApiService.generateImageStream(any())).thenAnswer((call) {
+          final seed = (call.positionalArguments.first as ImageParams).seed;
+          foreground.events.add('request:$seed');
+          return Stream.value(
+            !retry && seed == 42
+                ? ImageStreamChunk.error('API error')
+                : ImageStreamChunk.complete(bytes),
+          );
+        });
+        await notifier.generateBatch(params, count: 2);
+        expect(notifier.state.failedCount, 1);
+        expect(foreground.events.last, 'release');
+        foreground.events.clear();
+        final gate = foreground.gate = Completer<void>();
+        retry = true;
+        final run = notifier.retryFailed(params);
+        await pumpEventQueue();
+        expect(foreground.events, ['acquire:BatchGeneration.retryFailed']);
+        gate.complete();
+        await run;
+        expect(notifier.state.completedCount, 2);
+        await notifier.retryFailed(params);
+        expect(foreground.events, [
+          'acquire:BatchGeneration.retryFailed', 'ready', 'request:42', 'release',
+        ]);
+      });
+
+      test('a superseded batch releases its late lease without submitting', () async {
+        final notifier = createNotifier();
+        final gate = foreground.gate = Completer<void>();
+        when(() => mockApiService.generateImageStream(any())).thenAnswer((call) {
+          final seed = (call.positionalArguments.first as ImageParams).seed;
+          foreground.events.add('request:$seed');
+          return Stream.value(ImageStreamChunk.complete(bytes));
+        });
+
+        final previous = notifier.generateBatch(params, count: 2);
+        foreground.gate = null;
+        await notifier.generateBatch(params.copyWith(seed: 99), count: 1);
+        final latest = notifier.state;
+        gate.complete();
+        await previous;
+
+        expect(notifier.state, same(latest));
+        expect(latest.completedCount, 1);
+        expect(foreground.events, [
+          'acquire:BatchGeneration',
+          'acquire:BatchGeneration',
+          'ready',
+          'request:99',
+          'release',
+          'ready',
+          'release',
+        ]);
+      });
+
+      for (final retry in [false, true]) {
+        test('cancel while acquiring skips requests (retry=$retry)', () async {
+          final notifier = createNotifier();
+          when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
+            foreground.events.add('unexpected request');
+            return Stream.value(ImageStreamChunk.error('API error'));
+          });
+          if (retry) {
+            await notifier.generateBatch(params, count: 1);
+            expect(notifier.state.failedCount, 1);
+            foreground.events.clear();
+          }
+          final gate = foreground.gate = Completer<void>();
+          final run = retry
+              ? notifier.retryFailed(params)
+              : notifier.generateBatch(params, count: 1);
+          notifier.cancel();
+          gate.complete();
+          await run;
+          expect(notifier.state.status, BatchGenerationStatus.cancelled);
+          expect(foreground.events, [
+            retry ? 'acquire:BatchGeneration.retryFailed' : 'acquire:BatchGeneration',
+            'ready',
+            'release',
+          ]);
+        });
+      }
+
+      test('throwing cancel and silent streams do not hold the batch open', () async {
+        final notifier = createNotifier();
+        final controllers = <StreamController<ImageStreamChunk>>[];
+        when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
+          final controller = StreamController<ImageStreamChunk>();
+          controllers.add(controller);
+          return controller.stream;
+        });
+        when(() => mockApiService.cancelGeneration(any()))
+            .thenThrow(StateError('transport closed'));
+        final run = notifier.generateBatch(params, count: 3, concurrency: 2);
+        await pumpEventQueue();
+        expect(controllers, hasLength(2));
+        try {
+          notifier.cancel();
+          await run.timeout(const Duration(seconds: 1));
+          verify(() => mockApiService.cancelGeneration(any())).called(2);
+          expect(controllers, hasLength(2));
+          expect(notifier.state.status, BatchGenerationStatus.cancelled);
+          expect(foreground.events, ['acquire:BatchGeneration', 'ready', 'release']);
+        } finally {
+          for (final controller in controllers) {
+            await controller.close();
+          }
+        }
+      });
+
+      test('non-positive concurrency still drains and releases', () async {
+        final notifier = createNotifier();
+        when(() => mockApiService.generateImageStream(any())).thenAnswer(
+          (_) => Stream.value(ImageStreamChunk.error('API error')),
+        );
+        await notifier
+            .generateBatch(params, count: 1, concurrency: 0)
+            .timeout(const Duration(seconds: 1));
+        expect(notifier.state.failedCount, 1);
+        expect(foreground.events, ['acquire:BatchGeneration', 'ready', 'release']);
       });
     });
 

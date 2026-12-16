@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/constants/model_capabilities.dart';
-import 'package:nai_launcher/core/enums/generation_effort.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/constants/model_capabilities.dart';
+import 'package:lfn_launcher/core/enums/generation_effort.dart';
 
 void main() {
   group('ModelCapabilityRegistry.of', () {

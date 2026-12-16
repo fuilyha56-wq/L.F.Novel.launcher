@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../../../core/lfn/lfn_image_container.dart';
@@ -9,6 +10,8 @@ import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../adaptive/interaction_policy.dart';
+import '../../services/social_image_share.dart';
+import '../../utils/card_image_drag_factory.dart';
 import '../gallery/gallery_drag_session.dart';
 import 'card_drag_exit_watcher.dart';
 import 'card_drag_item.dart';
@@ -109,13 +112,22 @@ class _CardDragSourceState extends State<CardDragSource> {
     final view = View.of(context);
     final exportMode = PlatformCapabilities.current.dragFileExportMode;
     final source = widget.resource();
+    final operation = source is ImageDragResource
+        ? ImageShareOperation.capture(
+            ProviderScope.containerOf(context, listen: false),
+            isCurrent: () => mounted,
+          )
+        : null;
     final scope = CardDragScope.maybeOf(context);
     final snapshot = List<CardDragResource>.unmodifiable(
       await (scope?.snapshot(source) ??
           widget.snapshot?.call(source) ??
           [source]),
     );
-    if (snapshot.isEmpty) return null;
+    if (snapshot.isEmpty || operation?.isCurrent() == false) return null;
+    final stripImage = operation?.stripImage;
+    final requiresRemoteStrip = stripImage != null &&
+        snapshot.whereType<ImageDragResource>().any((r) => r.stripMetadata);
     if (snapshot.map((resource) => resource.id).toSet().length !=
         snapshot.length) {
       throw StateError('Duplicate resource identities in drag snapshot');
@@ -124,15 +136,21 @@ class _CardDragSourceState extends State<CardDragSource> {
       for (final resource in snapshot)
         resource.readyFile?.call() ?? Future<File?>.value(),
     ]);
+    if (operation?.isCurrent() == false) return null;
+    final exports = <CardDragResource>[];
     final exportSlots = <int, int>{};
     for (var index = 0; index < snapshot.length; index++) {
-      if (cardDragNeedsExport(snapshot[index], readyFiles[index])) {
-        exportSlots[index] = exportSlots.length;
+      final resource = snapshot[index];
+      if (cardDragNeedsExport(resource, readyFiles[index])) {
+        exportSlots[index] = exports.length;
+        exports.add(
+          resource is ImageDragResource ? resource.forExport(stripImage) : resource,
+        );
       }
     }
     ToastController? preparationToast;
     final preparation = CardDragPreparation(
-      [for (final index in exportSlots.keys) snapshot[index]],
+      exports,
       onStarted: () {
         if (overlay?.mounted == true) {
           preparationToast = AppToast.showProgressOnOverlay(
@@ -145,7 +163,7 @@ class _CardDragSourceState extends State<CardDragSource> {
     );
     var reportedFailure = false;
     void reportFailure(Object error, StackTrace stack) {
-      if (reportedFailure) return;
+      if (reportedFailure || operation?.isCurrent() == false) return;
       reportedFailure = true;
       if (error is LfnProtectedImageException) {
         AppToast.warningOnOverlay(overlay, l10n.lfnArtifactsProtected);
@@ -162,15 +180,24 @@ class _CardDragSourceState extends State<CardDragSource> {
         await buildCardDragItem(
           snapshot[index],
           readyFile: readyFiles[index],
-          bytes: slot == null ? null : () => preparation.bytesAt(slot),
+          bytes: slot == null
+              ? null
+              : () async {
+                  operation?.checkCurrent();
+                  final bytes = await preparation.bytesAt(slot);
+                  operation?.checkCurrent();
+                  return bytes;
+                },
           reportFailure: reportFailure,
           exportMode: exportMode,
         ),
       );
     }
+    if (operation?.isCurrent() == false) return null;
     if (exportMode == DragFileExportMode.onDemandFile &&
-        exportSlots.isNotEmpty) {
-      // In-app drops never need the files; start once the cursor leaves.
+        exportSlots.isNotEmpty &&
+        !requiresRemoteStrip) {
+      // Only local work may run speculatively when the cursor leaves.
       CardDragExitWatcher(
         session: request.session,
         startLocation: request.location,

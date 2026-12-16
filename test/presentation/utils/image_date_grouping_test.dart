@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/presentation/utils/image_date_grouping.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/presentation/utils/image_date_grouping.dart';
 
 void main() {
   Map<ImageDateGroup, List<String>> grouped(

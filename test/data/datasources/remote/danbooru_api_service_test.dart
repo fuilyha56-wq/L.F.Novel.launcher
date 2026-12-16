@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/datasources/remote/danbooru_api_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/danbooru_api_service.dart';
 
 void main() {
   test(

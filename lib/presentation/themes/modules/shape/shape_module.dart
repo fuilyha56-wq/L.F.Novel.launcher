@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/core/theme_modules.dart';
+import 'package:lfn_launcher/presentation/themes/core/theme_modules.dart';
 
 export 'presets/standard_shapes.dart';
 export 'presets/pill_shapes.dart';

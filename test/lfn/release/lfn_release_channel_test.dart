@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/app_installation_service.dart';
-import 'package:nai_launcher/core/services/update_check_service.dart';
-import 'package:nai_launcher/data/datasources/remote/github_api_service.dart';
+import 'package:lfn_launcher/core/services/app_installation_service.dart';
+import 'package:lfn_launcher/core/services/update_check_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/github_api_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 const _repo = 'fuilyha56-wq/L.F.Novel.launcher';
@@ -96,7 +96,7 @@ UpdateCheckService _service(
     ),
     packageInfo: PackageInfo(
       appName: 'Love for NAI',
-      packageName: 'nai_launcher',
+      packageName: 'lfn_launcher',
       version: '4.4.1',
       buildNumber: '48',
     ),

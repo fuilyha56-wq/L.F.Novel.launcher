@@ -93,6 +93,8 @@ class TranslationDataSource {
       );
       if (rows.isEmpty) return null;
       final value = (rows.first['cn_name'] as String).trim();
+      // SQLite TRIM without a character set only removes ASCII spaces.
+      if (value.isEmpty) return null;
       _cache.put(normalized, value);
       return value;
     });
@@ -128,11 +130,49 @@ class TranslationDataSource {
       for (final row in rows) {
         final tag = row['name'] as String;
         final value = (row['cn_name'] as String).trim();
+        if (value.isEmpty) continue;
         result[tag] = value;
         _cache.put(tag, value);
       }
     }
     return result;
+  }
+
+  /// Resolves exact Chinese tag labels to their highest-post-count English tags.
+  Future<Map<String, String>> queryChineseToEnglishBatch(
+    List<String> zhLabels,
+  ) async {
+    final normalized = zhLabels
+        .map((label) => label.trim())
+        .where((label) => label.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (normalized.isEmpty) return const {};
+    return read(const {}, (database) async {
+      final result = <String, String>{};
+      for (var offset = 0; offset < normalized.length; offset += 400) {
+        final chunk = normalized.skip(offset).take(400).toList(growable: false);
+        final placeholders = List.filled(chunk.length, '?').join(',');
+        final rows = await database.rawQuery(
+          '''
+          SELECT name, cn_name, post_count
+          FROM tags
+          WHERE cn_name IN ($placeholders)
+            AND name IS NOT NULL
+            AND TRIM(name) <> ''
+          ORDER BY post_count DESC, name ASC
+          ''',
+          chunk,
+        );
+        for (final row in rows) {
+          final cnName = (row['cn_name'] as String).trim();
+          final tag = (row['name'] as String).trim();
+          if (cnName.isEmpty || tag.isEmpty) continue;
+          result.putIfAbsent(cnName, () => tag);
+        }
+      }
+      return result;
+    });
   }
 
   Future<List<TranslationMatch>> search(

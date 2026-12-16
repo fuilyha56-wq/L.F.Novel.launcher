@@ -16,37 +16,37 @@ class WatermarkFontCatalog {
   static const options = <WatermarkFontOption>[
     WatermarkFontOption(
       family: 'LXGW ZhenKai GB',
-      sample: 'Aaalice 水印',
+      sample: 'LFN 水印',
       supportsCjk: true,
     ),
     WatermarkFontOption(
       family: 'Ma Shan Zheng',
-      sample: 'Aaalice 山水',
+      sample: 'LFN 山水',
       supportsCjk: true,
     ),
     WatermarkFontOption(
       family: 'Zhi Mang Xing',
-      sample: 'Aaalice 行书',
+      sample: 'LFN 行书',
       supportsCjk: true,
     ),
     WatermarkFontOption(
       family: 'Long Cang',
-      sample: 'Aaalice 墨迹',
+      sample: 'LFN 墨迹',
       supportsCjk: true,
     ),
     WatermarkFontOption(
       family: 'Great Vibes',
-      sample: 'Aaalice Signature',
+      sample: 'LFN Signature',
       supportsCjk: false,
     ),
     WatermarkFontOption(
       family: 'Caveat',
-      sample: 'Aaalice Studio',
+      sample: 'LFN Studio',
       supportsCjk: false,
     ),
     WatermarkFontOption(
       family: 'Allura',
-      sample: 'Aaalice Art',
+      sample: 'LFN Art',
       supportsCjk: false,
     ),
   ];

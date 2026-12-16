@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/comfyui/comfyui.dart';
 import '../../../core/comfyui/object_info_parser.dart';
+import '../../../core/services/android_foreground_task_service.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../l10n/app_localizations.dart';
@@ -90,17 +91,19 @@ class ComfyUIConnection extends _$ComfyUIConnection {
   Future<bool> connect() async {
     final settings = ref.read(comfyUISettingsProvider);
     _manager?.dispose();
-    _manager = ComfyUIConnectionManager(serverUrl: settings.serverUrl);
+    final connection = ComfyUIConnectionManager(serverUrl: settings.serverUrl);
+    _manager = connection;
 
     state = ComfyUIConnectionStatus.connecting;
-    final ok = await _manager!.connect();
+    final ok = await connection.connect();
+    if (!ref.mounted || !identical(_manager, connection)) return false;
     state = ok
         ? ComfyUIConnectionStatus.connected
         : ComfyUIConnectionStatus.error;
 
     if (ok) {
-      _manager!.statusStream.listen((s) {
-        state = s;
+      connection.statusStream.listen((s) {
+        if (ref.mounted && identical(_manager, connection)) state = s;
       });
     }
     return ok;
@@ -163,12 +166,43 @@ class ComfyUIWorkflows extends _$ComfyUIWorkflows {
 
 // ==================== 任务执行 ====================
 
+class _ComfyRunCancelled implements Exception {
+  const _ComfyRunCancelled();
+}
+
+class _ComfyRun {
+  final _cancelled = Completer<void>();
+
+  bool get isCancelled => _cancelled.isCompleted;
+
+  void cancel() {
+    if (!isCancelled) _cancelled.complete();
+  }
+
+  // An interrupt is best effort. A silent socket or a pending HTTP response
+  // must not keep the foreground lease alive after local cancellation.
+  ComfyUIApiService? api;
+
+  Future<T> wait<T>(Future<T> operation) async {
+    final result = await Future.any<T>([
+      operation,
+      _cancelled.future.then<T>((_) => throw const _ComfyRunCancelled()),
+    ]);
+    if (isCancelled) throw const _ComfyRunCancelled();
+    return result;
+  }
+}
+
 @riverpod
 class ComfyUITask extends _$ComfyUITask {
   static const String _tag = 'ComfyUI-Task';
   late StreamPreviewPublication _previewPublication;
 
-  int _cancellationGeneration = 0;
+  final _runs = <_ComfyRun>{};
+  _ComfyRun? _latest;
+
+  bool _isCurrent(_ComfyRun run) =>
+      identical(_latest, run) && !run.isCancelled && ref.mounted;
 
   static String _summarizeInputImages(Map<String, Uint8List> images) {
     return images.entries
@@ -186,7 +220,13 @@ class ComfyUITask extends _$ComfyUITask {
       resolve: ref.read(streamPreviewImageResolverProvider),
       lifecycle: ref.read(streamPreviewLifecycleReaderProvider),
     );
-    ref.onDispose(_previewPublication.clear);
+    ref.onDispose(() {
+      _latest = null;
+      for (final run in _runs) {
+        run.cancel();
+      }
+      _previewPublication.clear();
+    });
     return const ComfyUITaskState();
   }
 
@@ -202,24 +242,53 @@ class ComfyUITask extends _$ComfyUITask {
   }) async {
     // 发起界面可在执行中关闭；任务期间自行保活，结束后再交回 autoDispose 回收
     final keepAliveLink = ref.keepAlive();
+    final run = _ComfyRun();
+    _runs.add(run);
+    _latest = run;
     try {
-      return await _runWorkflow(
-        templateId: templateId,
-        inputImages: inputImages,
-        paramValues: paramValues,
+      _previewPublication.clear();
+      state = const ComfyUITaskState(status: ComfyUITaskStatus.uploading);
+      final foreground = ref.read(androidForegroundTaskServiceProvider);
+      return await foreground.run<List<Uint8List>?>(() async {
+        if (run.isCancelled) return null;
+        final result = await _runWorkflow(
+          run: run,
+          templateId: templateId,
+          inputImages: inputImages,
+          paramValues: paramValues,
+        );
+        return run.isCancelled ? null : result;
+      }, context: 'ComfyUI');
+    } on _ComfyRunCancelled {
+      return null;
+    } catch (error, stackTrace) {
+      if (!_isCurrent(run)) return null;
+      AppLogger.e(
+        'Task execution failed: template=$templateId',
+        error,
+        stackTrace,
+        _tag,
       );
+      final localized = error is _ComfyUITaskLocalizedException ? error : null;
+      state = state.copyWith(
+        status: ComfyUITaskStatus.failed,
+        errorCode: localized?.code ?? ComfyUITaskErrorCode.executionFailed,
+        errorDetails: localized == null ? error.toString() : localized.details,
+      );
+      return null;
     } finally {
+      _runs.remove(run);
+      if (identical(_latest, run)) _latest = null;
       keepAliveLink.close();
     }
   }
 
   Future<List<Uint8List>?> _runWorkflow({
+    required _ComfyRun run,
     required String templateId,
     required Map<String, Uint8List> inputImages,
     required Map<String, dynamic> paramValues,
   }) async {
-    final cancellationGeneration = _cancellationGeneration;
-    _previewPublication.clear();
     final connNotifier = ref.read(comfyUIConnectionProvider.notifier);
     final connStatus = ref.read(comfyUIConnectionProvider);
     final workflows = ref.read(comfyUIWorkflowsProvider.notifier);
@@ -238,79 +307,38 @@ class ComfyUITask extends _$ComfyUITask {
         'Connection not ready ($connStatus); connecting before execute',
         _tag,
       );
-      final ok = await connNotifier.connect();
+      final ok = await run.wait(connNotifier.connect());
       if (!ok) {
-        AppLogger.w('Connection attempt failed before execute', _tag);
-        state = state.copyWith(
-          status: ComfyUITaskStatus.failed,
-          errorCode: ComfyUITaskErrorCode.connectionFailed,
+        throw const _ComfyUITaskLocalizedException(
+          ComfyUITaskErrorCode.connectionFailed,
         );
-        return null;
       }
     }
 
     final conn = connNotifier.manager;
-    if (conn?.api == null || conn?.ws == null) {
-      AppLogger.w(
-        'Connection manager unavailable: hasApi=${conn?.api != null}, '
-        'hasWs=${conn?.ws != null}',
-        _tag,
+    if (conn == null || conn.api == null || conn.ws == null) {
+      throw const _ComfyUITaskLocalizedException(
+        ComfyUITaskErrorCode.connectionUnavailable,
       );
-      state = state.copyWith(
-        status: ComfyUITaskStatus.failed,
-        errorCode: ComfyUITaskErrorCode.connectionUnavailable,
-      );
-      return null;
     }
 
     final template = manager.getById(templateId);
     if (template == null) {
-      AppLogger.w('Workflow template not found: $templateId', _tag);
-      state = state.copyWith(
-        status: ComfyUITaskStatus.failed,
-        errorCode: ComfyUITaskErrorCode.workflowNotFound,
-        errorDetails: templateId,
+      throw _ComfyUITaskLocalizedException(
+        ComfyUITaskErrorCode.workflowNotFound,
+        details: templateId,
       );
-      return null;
     }
 
-    try {
-      return await _runConnectedWorkflow(
-        conn: conn!,
-        manager: manager,
-        template: template,
-        inputImages: inputImages,
-        paramValues: paramValues,
-        cancellationGeneration: cancellationGeneration,
-      );
-    } on _ComfyUITaskLocalizedException catch (e, stackTrace) {
-      AppLogger.e(
-        'Task execution failed: template=$templateId',
-        e,
-        stackTrace,
-        _tag,
-      );
-      state = state.copyWith(
-        status: ComfyUITaskStatus.failed,
-        errorCode: e.code,
-        errorDetails: e.details,
-      );
-      return null;
-    } catch (e, stackTrace) {
-      if (cancellationGeneration != _cancellationGeneration) return null;
-      AppLogger.e(
-        'Task execution failed: template=$templateId',
-        e,
-        stackTrace,
-        _tag,
-      );
-      state = state.copyWith(
-        status: ComfyUITaskStatus.failed,
-        errorCode: ComfyUITaskErrorCode.executionFailed,
-        errorDetails: e.toString(),
-      );
-      return null;
-    }
+    run.api = conn.api;
+    return _runConnectedWorkflow(
+      conn: conn,
+      manager: manager,
+      template: template,
+      inputImages: inputImages,
+      paramValues: paramValues,
+      run: run,
+    );
   }
 
   Future<List<Uint8List>?> _runConnectedWorkflow({
@@ -319,7 +347,7 @@ class ComfyUITask extends _$ComfyUITask {
     required WorkflowTemplate template,
     required Map<String, Uint8List> inputImages,
     required Map<String, dynamic> paramValues,
-    required int cancellationGeneration,
+    required _ComfyRun run,
   }) async {
     final templateId = template.id;
     final outputNodeIds = template.outputSlots
@@ -327,14 +355,15 @@ class ComfyUITask extends _$ComfyUITask {
         .toSet();
 
     // 1. 上传图像
-    state = state.copyWith(status: ComfyUITaskStatus.uploading, progress: 0);
     AppLogger.d('Uploading inputs for template=$templateId', _tag);
-    final uploadedFiles = await manager.uploadInputImages(
-      api: conn.api!,
-      template: template,
-      imageData: inputImages,
+    final uploadedFiles = await run.wait(
+      manager.uploadInputImages(
+        api: conn.api!,
+        template: template,
+        imageData: inputImages,
+      ),
     );
-    if (cancellationGeneration != _cancellationGeneration) return null;
+    if (run.isCancelled) return null;
     AppLogger.d(
       'Inputs uploaded for template=$templateId: $uploadedFiles',
       _tag,
@@ -361,21 +390,25 @@ class ComfyUITask extends _$ComfyUITask {
       'Validating workflow node types for template=$templateId',
       _tag,
     );
-    await manager.validateWorkflowNodeTypes(api: conn.api!, workflow: workflow);
-    if (cancellationGeneration != _cancellationGeneration) return null;
+    await run.wait(
+      manager.validateWorkflowNodeTypes(api: conn.api!, workflow: workflow),
+    );
+    if (run.isCancelled) return null;
     AppLogger.d('Workflow node validation passed: template=$templateId', _tag);
 
     // 4. 提交工作流
-    state = state.copyWith(status: ComfyUITaskStatus.queued);
+    if (_isCurrent(run)) {
+      state = state.copyWith(status: ComfyUITaskStatus.queued);
+    }
+    if (run.isCancelled) return null;
     AppLogger.i(
       'Queue prompt start: template=$templateId, clientId=${conn.clientId}',
       _tag,
     );
-    final result = await conn.api!.queuePrompt(
-      workflow: workflow,
-      clientId: conn.clientId,
+    final result = await run.wait(
+      conn.api!.queuePrompt(workflow: workflow, clientId: conn.clientId),
     );
-    state = state.copyWith(promptId: result.promptId);
+    if (run.isCancelled) return null;
     conn.ws!.trackPrompt(result.promptId);
     AppLogger.i(
       'Queue prompt returned: template=$templateId, '
@@ -385,11 +418,24 @@ class ComfyUITask extends _$ComfyUITask {
     );
 
     // 5. 等待完成
-    state = state.copyWith(status: ComfyUITaskStatus.running);
-
-    final images = template.usesWebSocketOutput
-        ? await _waitForWebSocketResult(conn, result.promptId, outputNodeIds)
-        : await _waitForHttpResult(conn, result.promptId, outputNodeIds);
+    if (_isCurrent(run)) {
+      state = state.copyWith(
+        status: ComfyUITaskStatus.running,
+        promptId: result.promptId,
+      );
+    }
+    if (run.isCancelled) return null;
+    final images = await _waitForResult(
+      conn,
+      result.promptId,
+      outputNodeIds,
+      run: run,
+      websocket: template.usesWebSocketOutput,
+    );
+    if (run.isCancelled) return null;
+    if (_isCurrent(run)) {
+      state = state.copyWith(status: ComfyUITaskStatus.completed, progress: 1);
+    }
     AppLogger.i(
       'Workflow result collected: template=$templateId, '
       'promptId=${result.promptId}, ${_summarizeOutputImages(images)}',
@@ -398,154 +444,105 @@ class ComfyUITask extends _$ComfyUITask {
     return images;
   }
 
-  Future<List<Uint8List>> _waitForWebSocketResult(
+  Future<List<Uint8List>> _waitForResult(
     ComfyUIConnectionManager conn,
     String promptId,
-    Set<String> outputNodeIds,
-  ) async {
+    Set<String> outputNodeIds, {
+    required _ComfyRun run,
+    required bool websocket,
+  }) async {
     final images = <Uint8List>[];
-    final completer = Completer<List<Uint8List>>();
+    final done = Completer<void>();
+    final socket = conn.ws!;
+    StreamSubscription<ComfyUIImageFrame>? imageSub;
+    StreamSubscription<ComfyUIProgress>? progressSub;
+    Timer? settle;
 
-    final imageSub = conn.ws!.imageStream.listen((ComfyUIImageFrame frame) {
-      if (frame.isPreview) {
-        _publishPreview(frame.data, promptId);
-      } else {
-        images.add(frame.data);
-        AppLogger.d(
-          'Received final WS image: ${frame.data.length} bytes',
-          _tag,
+    void fail(Object error) {
+      if (!done.isCompleted && !run.isCancelled) done.completeError(error);
+    }
+
+    void onProgress(ComfyUIProgress progress) {
+      if (run.isCancelled || done.isCompleted || progress.promptId != promptId) {
+        return;
+      }
+      if (_isCurrent(run)) {
+        state = state.copyWith(
+          progress: progress.progressFraction,
+          currentStep: progress.currentStep,
+          totalSteps: progress.totalSteps,
         );
       }
-    });
-
-    final progressSub = conn.ws!.progressStream.listen((progress) {
-      if (progress.promptId != promptId) return;
-
-      state = state.copyWith(
-        progress: progress.progressFraction,
-        currentStep: progress.currentStep,
-        totalSteps: progress.totalSteps,
-      );
-
       if (progress.status == ComfyUITaskStatus.completed) {
         _previewPublication.closeSlot(promptId);
-        if (!completer.isCompleted) {
-          Future.delayed(const Duration(milliseconds: 500), () {
-            if (!completer.isCompleted) {
-              completer.complete(images);
-            }
-          });
+        done.complete();
+      } else if (progress.status == ComfyUITaskStatus.cancelled) {
+        if (_isCurrent(run)) {
+          state = state.copyWith(status: ComfyUITaskStatus.cancelled);
         }
+        run.cancel();
       } else if (progress.status == ComfyUITaskStatus.failed) {
-        _previewPublication.closeSlot(promptId);
-        if (!completer.isCompleted) {
-          completer.completeError(
-            _ComfyUITaskLocalizedException(
-              ComfyUITaskErrorCode.executionFailed,
-              details: progress.errorMessage,
-            ),
-          );
-        }
+        fail(_ComfyUITaskLocalizedException(
+          ComfyUITaskErrorCode.executionFailed,
+          details: progress.errorMessage,
+        ));
       }
-    });
+    }
 
     try {
-      var result = await completer.future.timeout(
+      imageSub = socket.imageStream.listen((frame) {
+        if (run.isCancelled) return;
+        if (frame.isPreview) {
+          if (_isCurrent(run)) _publishPreview(frame.data, promptId);
+        } else if (websocket) {
+          images.add(frame.data);
+        }
+      }, onError: fail);
+      progressSub = socket.progressStream.listen(
+        onProgress,
+        onError: fail,
+        onDone: () => fail(const _ComfyUITaskLocalizedException(
+          ComfyUITaskErrorCode.connectionUnavailable,
+        )),
+      );
+      await run.wait(done.future).timeout(
         const Duration(minutes: 10),
         onTimeout: () => throw const _ComfyUITaskLocalizedException(
           ComfyUITaskErrorCode.timeout,
         ),
       );
-      // SaveImageWebsocket 在部分版本/节点下可能未推送二进制帧，改从 history+view 拉取
-      if (result.isEmpty) {
-        try {
-          result = await conn.api!.getOutputImages(
-            promptId,
-            allowedNodeIds: outputNodeIds,
-          );
-        } catch (e) {
-          AppLogger.w('WS 无图像且 history 拉取失败: $e', _tag);
-        }
+      if (websocket) {
+        // Some nodes deliver the final image just after the completion event.
+        final settled = Completer<void>();
+        settle = Timer(const Duration(milliseconds: 500), () => settled.complete());
+        await run.wait(settled.future);
+        if (images.isNotEmpty) return images;
       }
-      state = state.copyWith(
-        status: ComfyUITaskStatus.completed,
-        progress: 1.0,
-      );
-      return result;
+      if (run.isCancelled) throw const _ComfyRunCancelled();
+      try {
+        return await run.wait(
+          conn.api!.getOutputImages(promptId, allowedNodeIds: outputNodeIds),
+        );
+      } catch (error) {
+        if (!websocket || run.isCancelled) rethrow;
+        AppLogger.w('WS 无图像且 history 拉取失败: $error', _tag);
+        return images;
+      }
     } finally {
+      settle?.cancel();
       _previewPublication.closeSlot(promptId);
-      await imageSub.cancel();
-      await progressSub.cancel();
+      await Future.wait([
+        if (imageSub != null) _cancelSubscription(imageSub),
+        if (progressSub != null) _cancelSubscription(progressSub),
+      ]);
     }
   }
 
-  Future<List<Uint8List>> _waitForHttpResult(
-    ComfyUIConnectionManager conn,
-    String promptId,
-    Set<String> outputNodeIds,
-  ) async {
-    final completer = Completer<void>();
-
-    final imageSub = conn.ws!.imageStream.listen((ComfyUIImageFrame frame) {
-      if (frame.isPreview) {
-        _publishPreview(frame.data, promptId);
-      }
-    });
-
-    final progressSub = conn.ws!.progressStream.listen((progress) {
-      if (progress.promptId != promptId) return;
-
-      state = state.copyWith(
-        progress: progress.progressFraction,
-        currentStep: progress.currentStep,
-        totalSteps: progress.totalSteps,
-      );
-
-      if (progress.status == ComfyUITaskStatus.completed) {
-        _previewPublication.closeSlot(promptId);
-        if (!completer.isCompleted) completer.complete();
-      } else if (progress.status == ComfyUITaskStatus.failed) {
-        _previewPublication.closeSlot(promptId);
-        if (!completer.isCompleted) {
-          completer.completeError(
-            _ComfyUITaskLocalizedException(
-              ComfyUITaskErrorCode.executionFailed,
-              details: progress.errorMessage,
-            ),
-          );
-        }
-      }
-    });
-
+  Future<void> _cancelSubscription(StreamSubscription<Object?> sub) async {
     try {
-      await completer.future.timeout(
-        const Duration(minutes: 10),
-        onTimeout: () => throw const _ComfyUITaskLocalizedException(
-          ComfyUITaskErrorCode.timeout,
-        ),
-      );
-
-      AppLogger.d(
-        'Task $promptId completed, fetching output images via HTTP...',
-        _tag,
-      );
-      final images = await conn.api!.getOutputImages(
-        promptId,
-        allowedNodeIds: outputNodeIds,
-      );
-      AppLogger.i(
-        'Got ${images.length} images from history (sizes: ${images.map((i) => i.length).toList()})',
-        _tag,
-      );
-      state = state.copyWith(
-        status: ComfyUITaskStatus.completed,
-        progress: 1.0,
-      );
-      return images;
-    } finally {
-      _previewPublication.closeSlot(promptId);
-      await imageSub.cancel();
-      await progressSub.cancel();
+      await sub.cancel().timeout(const Duration(seconds: 2));
+    } catch (error) {
+      AppLogger.w('Failed to close task subscription: $error', _tag);
     }
   }
 
@@ -562,11 +559,25 @@ class ComfyUITask extends _$ComfyUITask {
   }
 
   void cancel() {
-    _cancellationGeneration++;
+    final apis = <ComfyUIApiService>{};
+    for (final run in _runs) {
+      if (run.isCancelled) continue;
+      run.cancel();
+      if (run.api case final api?) apis.add(api);
+    }
     _previewPublication.clear();
-    final conn = ref.read(comfyUIConnectionProvider.notifier).manager;
-    conn?.api?.interrupt();
     state = state.copyWith(status: ComfyUITaskStatus.cancelled);
+    for (final api in apis) {
+      unawaited(_interrupt(api));
+    }
+  }
+
+  Future<void> _interrupt(ComfyUIApiService api) async {
+    try {
+      await api.interrupt();
+    } catch (error) {
+      AppLogger.w('Failed to interrupt ComfyUI task: $error', _tag);
+    }
   }
 }
 

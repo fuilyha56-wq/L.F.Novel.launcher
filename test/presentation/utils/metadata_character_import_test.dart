@@ -3,27 +3,27 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/core/network/request_builders/nai_image_request_builder.dart';
-import 'package:nai_launcher/core/services/character_conversion_service.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart'
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/core/network/request_builders/nai_image_request_builder.dart';
+import 'package:lfn_launcher/core/services/character_conversion_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart'
     show ImageParams, PreciseReference;
-import 'package:nai_launcher/data/models/metadata/metadata_import_options.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/l10n/app_localizations_en.dart';
-import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
-import 'package:nai_launcher/presentation/providers/fixed_tags_provider.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_params_notifier.dart';
-import 'package:nai_launcher/presentation/providers/uc_preset_provider.dart';
-import 'package:nai_launcher/presentation/services/image_metadata_import_workflow.dart';
-import 'package:nai_launcher/presentation/utils/metadata_import_coordinator.dart';
+import 'package:lfn_launcher/data/models/metadata/metadata_import_options.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/data/repositories/character_prompt_repository.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations_en.dart';
+import 'package:lfn_launcher/presentation/providers/character_prompt_provider.dart';
+import 'package:lfn_launcher/presentation/providers/fixed_tags_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_params_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/uc_preset_provider.dart';
+import 'package:lfn_launcher/presentation/services/image_metadata_import_workflow.dart';
+import 'package:lfn_launcher/presentation/utils/metadata_import_coordinator.dart';
 
 import '../../helpers/memory_local_storage.dart';
 

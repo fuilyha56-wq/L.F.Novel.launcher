@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_types.dart';
-import 'package:nai_launcher/presentation/agent_chat/models/agent_chat_turn_timeline.dart';
+import 'package:lfn_launcher/core/agent/agent.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_types.dart';
+import 'package:lfn_launcher/presentation/agent_chat/models/agent_chat_turn_timeline.dart';
 
 void main() {
   test('start, tool call, result, and end rebuild one durable turn', () {

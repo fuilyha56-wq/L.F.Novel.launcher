@@ -18,10 +18,15 @@ class LfnGalleryImage extends ConsumerWidget {
     required this.item,
     this.large = false,
     this.decodeWidth,
+    this.onDecodedSize,
   });
   final GalleryItem item;
   final bool large;
   final int? decodeWidth;
+
+  /// Intrinsic pixels, before the thumbnail decode budget is applied. Only a
+  /// successfully decoded frame in the current access scope may report them.
+  final ValueChanged<Size>? onDecodedSize;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,11 +41,19 @@ class LfnGalleryImage extends ConsumerWidget {
       );
     }
     return _Frame(
-      key: ValueKey((item.detailStableKey, large, decodeWidth)),
+      key: ValueKey((
+        access,
+        scope,
+        item.detailStableKey,
+        item.cover.id,
+        large,
+        decodeWidth,
+      )),
       access: access,
       item: item,
       large: large,
       width: decodeWidth,
+      onDecodedSize: onDecodedSize,
     );
   }
 }
@@ -65,11 +78,13 @@ class _Frame extends StatefulWidget {
     required this.item,
     required this.large,
     required this.width,
+    required this.onDecodedSize,
   });
   final LfnGalleryAccess access;
   final GalleryItem item;
   final bool large;
   final int? width;
+  final ValueChanged<Size>? onDecodedSize;
   @override
   State<_Frame> createState() => _FrameState();
 }
@@ -89,6 +104,7 @@ class _FrameState extends State<_Frame> {
 
   Future<void> _read() async {
     ui.Codec? codec;
+    Size? intrinsicSize;
     try {
       final lease = _lease = widget.access.acquire(
         widget.item,
@@ -104,6 +120,7 @@ class _FrameState extends State<_Frame> {
       codec = await ui.instantiateImageCodecWithSize(
         buffer,
         getTargetSize: (w, h) {
+          intrinsicSize = Size(w.toDouble(), h.toDouble());
           final scale = math.min(1.0, maxEdge / math.max(w, h));
           return ui.TargetImageSize(
             width: math.max(1, (w * scale).round()),
@@ -119,11 +136,18 @@ class _FrameState extends State<_Frame> {
       }
       setState(() => _image = frame.image);
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (_current) setState(() => _failed = true);
+      return;
     } finally {
       codec?.dispose();
       _lease?.release();
       _lease = null;
+    }
+    if (_current && !widget.item.cover.hasKnownDimensions) {
+      final image = _image!;
+      widget.onDecodedSize?.call(
+        intrinsicSize ?? Size(image.width.toDouble(), image.height.toDouble()),
+      );
     }
   }
 

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_dock_provider.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/agent/agent_chat_placement_card.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/settings_card.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_dock_provider.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/agent/agent_chat_placement_card.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/settings_card.dart';
 
 void main() {
   Future<(ProviderContainer, _MemoryLocalStorage)> pumpCard(

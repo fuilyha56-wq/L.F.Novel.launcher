@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/category/vibe_category_item.dart';
-import 'package:nai_launcher/presentation/widgets/common/draggable_number_input.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_library_toolbar.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/category/vibe_category_item.dart';
+import 'package:lfn_launcher/presentation/widgets/common/draggable_number_input.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_library_toolbar.dart';
 
 void main() {
   testWidgets(

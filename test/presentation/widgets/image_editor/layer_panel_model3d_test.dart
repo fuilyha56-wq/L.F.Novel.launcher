@@ -8,12 +8,12 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart'
         PlatformInAppWebViewWidget,
         PlatformInAppWebViewWidgetCreationParams;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/model3d_layer_data.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/panels/layer_panel.dart';
-import 'package:nai_launcher/presentation/widgets/model3d_editor/model3d_editor_screen.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/model3d_layer_data.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/panels/layer_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/model3d_editor/model3d_editor_screen.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/localization_extension.dart';
 import '../../../adaptive/interaction_policy.dart';
+import '../../../widgets/common/horizontal_segmented_control.dart';
 import '../../../widgets/common/labeled_control_rows.dart';
 import '../../../widgets/common/themed_input.dart';
 import '../../../widgets/common/themed_slider.dart';
+import 'tool_base.dart' show BrushShape;
 
 /// 工具设置行：标签、控件与可选的尾随数值
 class ToolSettingRow extends LabeledControlRow {
@@ -12,6 +15,39 @@ class ToolSettingRow extends LabeledControlRow {
     required super.control,
     super.trailing,
   });
+
+  factory ToolSettingRow.brushShape(
+    BuildContext context, {
+    required BrushShape shape,
+    required ValueChanged<BrushShape> onChanged,
+  }) {
+    return ToolSettingRow(
+      label: context.l10n.editor_brushShape,
+      control: HorizontalSegmentedControl(
+        child: SegmentedButton<BrushShape>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment<BrushShape>(
+              value: BrushShape.round,
+              icon: const Icon(Icons.circle_outlined, size: 16),
+              label: Text(context.l10n.editor_brushShapeRound),
+            ),
+            ButtonSegment<BrushShape>(
+              value: BrushShape.square,
+              icon: const Icon(Icons.square_outlined, size: 16),
+              label: Text(context.l10n.editor_brushShapeSquare),
+            ),
+          ],
+          selected: {shape},
+          onSelectionChanged: (selected) => onChanged(selected.first),
+          style: ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            textStyle: WidgetStatePropertyAll(Theme.of(context).textTheme.bodySmall),
+          ),
+        ),
+      ),
+    );
+  }
 
   /// 紧凑滑块行；传入 [controller] 时尾随为数值输入框，否则为只读数值
   ToolSettingRow.slider({

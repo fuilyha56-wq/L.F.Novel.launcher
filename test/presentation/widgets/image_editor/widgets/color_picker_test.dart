@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/color_picker.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/color_picker.dart';
 
 void main() {
   testWidgets('颜色选择器在 150 高度内压缩 SV 面板且不溢出', (tester) async {

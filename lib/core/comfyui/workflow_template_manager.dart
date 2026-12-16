@@ -152,14 +152,16 @@ class WorkflowTemplateManager {
         }
         continue;
       }
-      LfnImageContainer.guardLegacyOutput(data);
+      if (LfnImageContainer.inspect(data) == LfnImageContainer.suspect) {
+        throw const LfnProtectedImageException();
+      }
       inputs[slot.id] = Uint8List.fromList(data).asUnmodifiableView();
     }
 
     final results = <String, String>{};
     for (final MapEntry(key: id, value: data) in inputs.entries) {
       final filename =
-          'nai_launcher_${id}_${DateTime.now().millisecondsSinceEpoch}.png';
+          'lfn_launcher_${id}_${DateTime.now().millisecondsSinceEpoch}.png';
       AppLogger.d(
         'Uploading $id: bytes=${data.length}, filename=$filename',
         _tag,

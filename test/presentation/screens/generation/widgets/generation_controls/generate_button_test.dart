@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/cost_estimate_provider.dart';
-import 'package:nai_launcher/presentation/providers/generation/image_generation_selectors.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/generation_controls/generate_button.dart';
-import 'package:nai_launcher/presentation/widgets/common/anlas_cost_badge.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/cost_estimate_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/image_generation_selectors.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/generation_controls/generate_button.dart';
+import 'package:lfn_launcher/presentation/widgets/common/anlas_cost_badge.dart';
 
 const GenerationButtonViewData _idleBatchStatus = (
   isGenerating: false,

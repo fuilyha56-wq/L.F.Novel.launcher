@@ -11,7 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/color_module.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/color_module.dart';
 
 /// Zen Minimalist color palette - calm, understated.
 class ZenPalette extends BaseColorModule {

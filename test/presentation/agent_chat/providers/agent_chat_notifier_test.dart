@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart'
@@ -7,30 +8,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_jsonl.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart' show ThinkingLevel;
-import 'package:nai_launcher/core/agent/harness/harness_types.dart';
-import 'package:nai_launcher/core/agent/harness/llm_helpers.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_types.dart';
-import 'package:nai_launcher/core/agent/llm_types.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/services/android_foreground_task_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/models/agent/agent_settings.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
-import 'package:nai_launcher/data/models/interaction/user_question.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_jsonl.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart' show ThinkingLevel;
+import 'package:lfn_launcher/core/agent/harness/harness_messages.dart'
+    show HarnessCustomMessage;
+import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
+import 'package:lfn_launcher/core/agent/memory/agent_memory.dart';
+import 'package:lfn_launcher/core/agent/memory/agent_memory_store.dart';
+import 'package:lfn_launcher/core/agent/harness/llm_helpers.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_types.dart';
+import 'package:lfn_launcher/core/agent/llm_types.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/services/android_foreground_task_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
+import 'package:lfn_launcher/data/models/interaction/user_question.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 import '../../../fixtures/user_questions.dart';
-import 'package:nai_launcher/presentation/agent_chat/models/agent_chat_compaction_outcome.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_model_picker.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/agent_protocol.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/agent_wire_helpers.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/reasoning_rejection.dart';
+import 'package:lfn_launcher/presentation/agent_chat/models/agent_chat_compaction_outcome.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_model_picker.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/models/agent_protocol.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/agent_wire_helpers.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/reasoning_rejection.dart';
 
 const _testSkill = HarnessSkill(
   name: 'test-skill',
@@ -485,12 +490,20 @@ User instructions.
                 });
             await container.read(provider.notifier).send('start task');
             expect(foregroundCalls, ['start']);
-            expect(requests, isEmpty);
-            expect(
-              container.read(provider).error,
-              contains('foreground_start_failed'),
-            );
+            expect(requests, hasLength(1));
+            expect(container.read(provider).error, isEmpty);
             expect(container.read(provider).status, AgentChatRunStatus.idle);
+            final messages = container
+                .read(provider)
+                .messages
+                .whereType<AssistantMessage>();
+            expect(
+              messages.last.content
+                  .whereType<AssistantTextContent>()
+                  .single
+                  .text,
+              'done',
+            );
             return;
           }
           final entered = Completer<void>();
@@ -1714,13 +1727,13 @@ User instructions.
         for (final request in requests) {
           expect(
             request.systemPrompt,
-            startsWith('EXACT_OVERRIDE\n\n<aaalice_runtime_context>'),
+            startsWith('EXACT_OVERRIDE\n\n<lfn_runtime_context>'),
           );
           expect(request.systemPrompt, contains(tempDir.path));
           expect(request.systemPrompt, contains('Web access is disabled.'));
           expect(
             request.systemPrompt,
-            isNot(contains('You are the AI agent inside Aaalice')),
+            isNot(contains('You are the AI agent inside LFN')),
           );
           expect(request.systemPrompt, isNot(contains('<skills>')));
           expect(request.tools, isNotEmpty);
@@ -1927,6 +1940,172 @@ User instructions.
       expect(sent.text, isNot(contains('SKILL BODY')));
     });
 
+    Iterable<String> memoryTools(AgentChatRequest request) => request.tools
+        .map((tool) => tool.name)
+        .where((name) => name.startsWith('memory_'));
+
+    Iterable<String> userTexts(AgentChatRequest request) =>
+        request.messages.whereType<UserMessage>().map((message) => message.text);
+
+    test('disabled memory never opens the store; safe mode only searches', () async {
+      await _selectChatModel(container);
+      final notifier = container.read(provider.notifier);
+      final settings = container.read(agentSettingsProvider.notifier);
+      final store = await settings.resolveMemoryStore();
+      for (var i = 0; i < 6; i++) {
+        await store.upsert(
+          kind: AgentMemoryKind.style,
+          key: 'style-$i',
+          content: '$i ${List.filled(330, '蓝').join()}',
+          pinned: i == 0,
+        );
+      }
+      final expected = await store.renderBaseline();
+      expect(utf8.encode(expected).length, lessThanOrEqualTo(
+        AgentMemoryStore.defaultBaselineMaxBytes,
+      ));
+      expect(expected, contains('style-0'));
+      expect(expected, contains('omitted'));
+      // Even a list() would recover this backup. Absence of a baseline alone
+      // would not prove that disabled chat did not read the store.
+      final backup = await store.file.rename('${store.file.path}.bak');
+      await notifier.setPermissionMode(AgentPermissionMode.fullAccess);
+      await notifier.send('without memory');
+      expect(memoryTools(requests.single), isEmpty);
+      expect(requests.single.systemPrompt, isNot(contains('memory_save')));
+      expect(userTexts(requests.single), ['without memory']);
+      expect(await store.file.exists(), isFalse);
+      expect(await backup.exists(), isTrue);
+
+      await settings.setMemoryEnabled(true);
+      await notifier.setPermissionMode(AgentPermissionMode.safe);
+      await notifier.newSession();
+      await notifier.send('with memory');
+      expect(memoryTools(requests.last), ['memory_search']);
+      expect(userTexts(requests.last), [expected, 'with memory']);
+      expect(await store.file.exists(), isTrue);
+      expect(container.read(provider).messages.whereType<HarnessCustomMessage>(), isEmpty);
+      await notifier.send('again');
+      expect(userTexts(requests.last), [expected, 'with memory', 'again']);
+
+      await settings.setMemoryEnabled(false);
+      await notifier.send('disabled again');
+      expect(memoryTools(requests.last), isEmpty);
+      expect(userTexts(requests.last), ['with memory', 'again', 'disabled again']);
+    });
+
+    test('memory tools save and search; deletion still requires approval', () async {
+      await _selectChatModel(container);
+      final notifier = container.read(provider.notifier);
+      final settings = container.read(agentSettingsProvider.notifier);
+      await settings.setMemoryEnabled(true);
+      await notifier.setPermissionMode(AgentPermissionMode.fullAccess);
+      final store = await settings.resolveMemoryStore();
+      wireCompletion = (request) async* {
+        requests.add(request);
+        switch (requests.length) {
+          case 1:
+            yield const AgentWireToolCallDone(
+              id: 'save',
+              name: 'memory_save',
+              arguments: {'key': 'palette', 'kind': 'style', 'content': 'teal'},
+            );
+          case 2:
+            yield const AgentWireToolCallDone(
+              id: 'search',
+              name: 'memory_search',
+              arguments: {'query': 'teal', 'kind': 'style', 'limit': 1},
+            );
+            yield const AgentWireToolCallDone(
+              id: 'skill',
+              name: 'read_skill',
+              arguments: {'name': 'test-skill'},
+            );
+          case 3:
+            yield const AgentWireToolCallDone(
+              id: 'delete',
+              name: 'memory_delete',
+              arguments: {'key': 'palette'},
+            );
+          default:
+            yield const AgentWireTextDelta('done');
+            yield const AgentWireFinish(stopReason: StopReason.stop);
+            return;
+        }
+        yield const AgentWireFinish(stopReason: StopReason.toolUse);
+      };
+      final run = notifier.send('manage memory');
+      await _waitForProviderState<AgentChatState>(
+        container,
+        provider,
+        (state) => state.approvalRequest?.toolCallId == 'delete',
+        'Memory deletion did not request approval',
+      );
+      expect(memoryTools(requests.first), unorderedEquals([
+        'memory_save', 'memory_search', 'memory_delete',
+      ]));
+      expect(userTexts(requests.first), ['manage memory']);
+      expect((await store.list()).single.content, 'teal');
+      final results = requests.last.messages.whereType<ToolResultMessage>();
+      expect(results.first.text, contains('created'));
+      final search = results.singleWhere((result) => result.toolCallId == 'search');
+      expect(search.text, contains('teal'));
+      expect(search.isError, isFalse);
+      expect(notifier.resolveToolApproval('delete', true), isTrue);
+      await run;
+      expect(await store.list(), isEmpty);
+      expect(requests.last.messages.whereType<ToolResultMessage>().last.isError, isFalse);
+
+      await settings.setMemoryEnabled(false);
+      await notifier.send('continue');
+      final replay = requests.last.messages;
+      expect(memoryTools(requests.last), isEmpty);
+      expect(replay.whereType<ToolResultMessage>().single.toolCallId, 'skill');
+      expect(
+        replay.whereType<AssistantMessage>().expand((m) => m.toolCalls).single.name,
+        'read_skill',
+      );
+      // Filtering the model's copy must not erase the user's tool history.
+      expect(container.read(provider).messages.whereType<ToolResultMessage>(), hasLength(4));
+    });
+
+    test('turning off memory while a save awaits approval revokes it', () async {
+      await _selectChatModel(container);
+      final notifier = container.read(provider.notifier);
+      final settings = container.read(agentSettingsProvider.notifier);
+      await settings.setMemoryEnabled(true);
+      final store = await settings.resolveMemoryStore();
+      await store.upsert(kind: AgentMemoryKind.fact, key: 'topic', content: 'old');
+      wireCompletion = (request) async* {
+        requests.add(request);
+        if (requests.length == 1) {
+          yield const AgentWireToolCallDone(
+            id: 'pending-save',
+            name: 'memory_save',
+            arguments: {'key': 'topic', 'content': 'new'},
+          );
+          yield const AgentWireFinish(stopReason: StopReason.toolUse);
+        } else {
+          yield const AgentWireTextDelta('done');
+          yield const AgentWireFinish(stopReason: StopReason.stop);
+        }
+      };
+      final run = notifier.send('update');
+      await _waitForProviderState<AgentChatState>(
+        container,
+        provider,
+        (state) => state.approvalRequest?.toolCallId == 'pending-save',
+        'Memory write did not request approval',
+      );
+      await settings.setMemoryEnabled(false);
+      expect(notifier.resolveToolApproval('pending-save', true), isTrue);
+      await run;
+      expect(requests, hasLength(2));
+      expect(memoryTools(requests.last), isEmpty);
+      expect(userTexts(requests.last), ['update']);
+      expect((await store.list()).single.content, 'old');
+    });
+
     test(
       'manual compaction reports that a short session has nothing to fold',
       () async {
@@ -1963,6 +2142,119 @@ User instructions.
       await notifier.send('second');
       requests.clear();
     }
+
+    test('compaction and restore keep exactly one hidden session baseline', () async {
+      final notifier = container.read(provider.notifier);
+      final settings = container.read(agentSettingsProvider.notifier);
+      await settings.setMemoryEnabled(true);
+      final store = await settings.resolveMemoryStore();
+      await store.upsert(
+        kind: AgentMemoryKind.preference,
+        key: 'palette',
+        content: 'original-palette',
+      );
+      final original = await store.renderBaseline();
+      final originalId = container.read(provider).activeSessionId;
+      await seedCompactableSession(notifier);
+      wireCompletion = (request) {
+        requests.add(request);
+        return Stream<AgentWireEvent>.fromIterable(const [
+          AgentWireTextDelta('checkpoint'),
+          AgentWireFinish(stopReason: StopReason.stop),
+        ]);
+      };
+      expect(await notifier.compactNow(), isA<AgentChatCompactionDone>());
+      expect(requests, isNotEmpty);
+      for (final request in requests) {
+        expect(userTexts(request).join(), isNot(contains('original-palette')));
+      }
+      expect(
+        container.read(provider).messages.whereType<HarnessCustomMessage>(),
+        isEmpty,
+      );
+      final metadata = (await sessionRepo.list()).firstWhere(
+        (item) => item.id == originalId,
+      );
+      final entries = await (await sessionRepo.open(metadata)).findEntriesOnBranch();
+      final anchor = entries
+          .whereType<MessageEntry>()
+          .map((entry) => entry.message)
+          .whereType<HarnessCustomMessage>()
+          .single;
+      expect(anchor.customType, 'agentMemoryBaseline');
+      expect(anchor.display, isFalse);
+      expect(anchor.textContent, original);
+      expect(
+        entries.whereType<CompactionEntry>().single.retainedTail
+            .whereType<HarnessCustomMessage>(),
+        isEmpty,
+      );
+      await notifier.send('after compaction');
+      expect(userTexts(requests.last).where((text) => text == original), hasLength(1));
+      expect(userTexts(requests.last).join(), contains('checkpoint'));
+
+      await store.upsert(
+        kind: AgentMemoryKind.preference,
+        key: 'palette',
+        content: 'new-palette',
+      );
+      await notifier.newSession();
+      final secondId = container.read(provider).activeSessionId;
+      await notifier.send('new session');
+      expect(userTexts(requests.last), [await store.renderBaseline(), 'new session']);
+      await notifier.switchSession(originalId);
+      expect(
+        container.read(provider).messages.whereType<HarnessCustomMessage>(),
+        isEmpty,
+      );
+      await notifier.send('back in original');
+      final restored = userTexts(requests.last);
+      expect(restored.where((text) => text == original), hasLength(1));
+      expect(restored.join(), isNot(contains('new-palette')));
+
+      await settings.setMemoryEnabled(false);
+      await notifier.switchSession(secondId);
+      await notifier.switchSession(originalId);
+      await notifier.send('continue without memory');
+      expect(memoryTools(requests.last), isEmpty);
+      expect(userTexts(requests.last).join(), isNot(contains('original-palette')));
+      expect(userTexts(requests.last).join(), contains('back in original'));
+    });
+
+    test('a late compaction cannot replace another session’s memory', () async {
+      final notifier = container.read(provider.notifier);
+      final settings = container.read(agentSettingsProvider.notifier);
+      await settings.setMemoryEnabled(true);
+      final store = await settings.resolveMemoryStore();
+      await store.upsert(
+        kind: AgentMemoryKind.style,
+        key: 'palette',
+        content: 'old-session',
+      );
+      await seedCompactableSession(notifier);
+      final started = Completer<void>();
+      final finish = Completer<void>();
+      wireCompletion = (request) async* {
+        requests.add(request);
+        if (!started.isCompleted) started.complete();
+        await finish.future;
+        yield const AgentWireTextDelta('late summary');
+        yield const AgentWireFinish(stopReason: StopReason.stop);
+      };
+      final pending = notifier.compactNow();
+      await started.future.timeout(const Duration(seconds: 5));
+      await notifier.newSession();
+      await store.upsert(
+        kind: AgentMemoryKind.style,
+        key: 'palette',
+        content: 'new-session',
+      );
+      finish.complete();
+      expect(await pending, isA<AgentChatCompactionCancelled>());
+      expect(container.read(provider).messages, isEmpty);
+      await notifier.send('fresh');
+      expect(userTexts(requests.last), [await store.renderBaseline(), 'fresh']);
+    });
 
     test('stopping a manual compaction during backoff ends it', () async {
       final notifier = container.read(provider.notifier);

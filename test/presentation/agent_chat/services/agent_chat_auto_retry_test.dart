@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/harness/llm_helpers.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_auto_retry.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/harness/llm_helpers.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_auto_retry.dart';
 
 AssistantMessage _failure([String errorMessage = 'overloaded_error']) =>
     AssistantMessage(

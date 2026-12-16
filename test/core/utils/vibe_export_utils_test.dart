@@ -3,13 +3,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/utils/novelai_vibe_codec.dart';
-import 'package:nai_launcher/core/utils/vibe_export_utils.dart';
-import 'package:nai_launcher/core/utils/vibe_file_parser.dart';
-import 'package:nai_launcher/core/utils/vibe_image_embedder.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/utils/novelai_vibe_codec.dart';
+import 'package:lfn_launcher/core/utils/vibe_export_utils.dart';
+import 'package:lfn_launcher/core/utils/vibe_file_parser.dart';
+import 'package:lfn_launcher/core/utils/vibe_image_embedder.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

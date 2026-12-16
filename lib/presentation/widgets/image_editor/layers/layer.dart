@@ -330,6 +330,7 @@ class Layer {
         points: stroke.points.map((point) => point - origin).toList(),
         size: stroke.size,
         isEraser: stroke.isEraser,
+        shape: stroke.shape,
       );
     }).toList();
   }
@@ -696,6 +697,8 @@ class Layer {
         hardness: stroke.hardness,
         visible: viewportBounds,
         sampling: sampling,
+        shape: stroke.shape,
+        hardMask: isMask && stroke.hardness >= 1,
       );
     } else {
       _drawStroke(canvas, stroke);
@@ -713,6 +716,7 @@ class Layer {
       liveStroke.points,
       size: liveStroke.size,
       hardness: liveStroke.hardness,
+      shape: liveStroke.shape,
     );
     return bounds.isEmpty ? liveBounds : bounds.expandToInclude(liveBounds);
   }
@@ -941,6 +945,7 @@ class Layer {
         stroke.points,
         size: stroke.size,
         hardness: stroke.hardness,
+        shape: stroke.shape,
       );
       bounds = bounds == null
           ? strokeBounds
@@ -973,6 +978,8 @@ class Layer {
       _strokePaint(stroke),
       size: stroke.size,
       hardness: stroke.hardness,
+      shape: stroke.shape,
+      hardMask: isMask && stroke.hardness >= 1,
     );
   }
 

@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/cache/local_file_image.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/components/detail_image_page.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
+import 'package:lfn_launcher/core/cache/local_file_image.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/components/detail_image_page.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
 
 import '../../../../../helpers/real_async_pump.dart';
 

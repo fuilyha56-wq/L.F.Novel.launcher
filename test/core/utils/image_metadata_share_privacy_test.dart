@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -5,14 +6,226 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/image_save_utils.dart';
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:lfn_launcher/core/utils/image_save_utils.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+import '../../helpers/exif_orientation_fixture.dart';
+import '../../helpers/riff_webp_builder.dart';
 
 const _secret = 'PRIVATE_METADATA_295_\u4e2d\u6587';
 
 void main() {
+  test('local stripping preserves only the original opaque carrier', () async {
+    final payload = ascii.encode('LFN-Watermark\x00old-proof');
+    final jpeg = orientedCameraJpeg(orientation: 6);
+    final markedJpeg = Uint8List.fromList([
+      ...jpeg.take(2),
+      0xff, 0xef, 0, payload.length + 2,
+      ...payload,
+      ...jpeg.skip(2),
+    ]);
+    final markedWebp = riffWebp([
+      ...orientedCameraWebp(orientation: 6).skip(12),
+      ...riffChunk('LFNW', payload),
+    ]);
+    for (final (bytes, width, height) in [
+      (_markedPng(), 128, 128),
+      (markedJpeg, 4, 6),
+      (markedWebp, 14, 20),
+    ]) {
+      final original = Uint8List.fromList(bytes);
+      final result = await ImageShareSanitizer.sanitizeForShare(
+        bytes,
+        fileName: 'folder/photo.bin',
+      );
+      expect(result.mimeType, 'image/png');
+      expect(result.fileName, 'photo.png');
+      expect(bytes, orderedEquals(original));
+      _expectCarrierOnly(result.bytes);
+      final decoded = img.decodePng(result.bytes)!;
+      expect((decoded.width, decoded.height), (width, height));
+      expect(pngExifPayload(result.bytes), isNull);
+      expect(latin1.decode(result.bytes), isNot(contains('LFN Camera')));
+    }
+  });
+
+  for (final rgb in [true, false]) {
+    for (final columns in [true, false]) {
+      for (final compressed in [true, false]) {
+        final channel = rgb ? 'rgb' : 'png';
+        final header = 'stealth_$channel${compressed ? 'comp' : 'info'}';
+        test('scrubs $header and payload (columns=$columns)', () async {
+          final source = _stealthPng(header, rgb: rgb, columns: columns);
+          final result = await ImageShareSanitizer.sanitizeForShare(
+            source,
+            fileName: 'stealth.png',
+          );
+          _expectCarrierOnly(result.bytes);
+          final image = img.decodePng(result.bytes)!;
+          expect(image.every((p) => p.a == 254), isTrue);
+          expect(
+            image.every((p) =>
+                p.r == (rgb ? 30 : 31) &&
+                p.g == (rgb ? 60 : 61) &&
+                p.b == (rgb ? 90 : 91)),
+            isTrue,
+          );
+        });
+      }
+    }
+  }
+
+  test('rotated RGB stealth is scrubbed after orientation baking', () async {
+    final source = _stealthPng('stealth_rgbinfo', rgb: true, columns: true);
+    final rotated = img.copyRotate(img.decodePng(source)!, angle: 90);
+    final result = await ImageShareSanitizer.sanitizeForShare(
+      img.encodePng(rotated),
+      fileName: 'rotated.png',
+    );
+    final image = img.decodePng(result.bytes)!;
+    expect((image.width, image.height), (32, 48));
+    expect(image.every((p) => p.r == 30 && p.g == 60 && p.b == 90), isTrue);
+  });
+
+  test('marked originals, transforms and strips cache separately', () async {
+    final root = await Directory('tool/.tmp').create(recursive: true);
+    final dir = await root.createTemp('marked-share-');
+    addTearDown(() => dir.delete(recursive: true));
+    final platform = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _TempPathProvider(dir.absolute.path);
+    addTearDown(() => PathProviderPlatform.instance = platform);
+    final bytes = _markedPng();
+    final source = await File('${dir.path}/original.png').writeAsBytes(bytes);
+    final preview = img.encodePng(img.Image(width: 1, height: 1));
+    final transfer = ShareImageTransferCache(
+      imageBytes: preview,
+      sourceFilePath: source.path,
+      fileName: 'original.png',
+    );
+    addTearDown(transfer.dispose);
+    final service = ShareImagePreparationService();
+    addTearDown(service.dispose);
+    addTearDown(service.clearAll);
+    var renders = 0;
+    final transform = ShareImageTransform(
+      cacheKey: 'mark',
+      apply: (image, {required stripMetadata}) async {
+        renders++;
+        expect(stripMetadata, isTrue);
+        _expectCarrierOnly(image.bytes);
+        return SanitizedShareImage(
+          bytes: img.encodePng(img.Image(width: 12, height: 10)),
+          fileName: 'marked.png',
+          mimeType: 'image/png',
+        );
+      },
+    );
+    expect((await transfer.prepareImage(stripMetadata: false)).bytes, bytes);
+    final raw = await transfer.prepareFile(stripMetadata: false);
+    expect(raw.path, source.path);
+    transfer.warmUp(stripMetadata: true, transform: transform);
+    Future<File> prepareMarked() => transfer.prepareFile(
+      stripMetadata: true,
+      transform: transform,
+    );
+    final marked = await prepareMarked();
+    _expectCarrierOnly(await marked.readAsBytes());
+    expect(await prepareMarked(), same(marked));
+    final unmarked = await transfer.prepareFile(stripMetadata: true);
+    expect(unmarked.path, isNot(marked.path));
+    _expectCarrierOnly(await unmarked.readAsBytes());
+    for (final strip in [false, true]) {
+      final mark = strip ? transform : null;
+      for (var i = 0; i < 2; i++) {
+        service.enqueue(
+          imageId: 'original',
+          imageBytes: preview,
+          sourceFilePath: source.path,
+          fileName: 'original.png',
+          stripMetadata: strip,
+          transform: mark,
+        );
+      }
+      final file = (await service.waitUntilReady(
+        'original',
+        stripMetadata: strip,
+        transform: mark,
+      ))!;
+      if (strip) {
+        expect(file.path, isNot(source.path));
+        _expectCarrierOnly(await file.readAsBytes());
+      } else {
+        expect(file.path, source.path);
+      }
+    }
+    expect(renders, 2);
+    await transfer.dispose();
+    await service.clearAll();
+    expect(await marked.exists(), isFalse);
+    expect(await unmarked.exists(), isFalse);
+    expect(await source.readAsBytes(), orderedEquals(bytes));
+  });
+
+  test('changing the source invalidates the pending local variant', () async {
+    final root = await Directory('tool/.tmp').create(recursive: true);
+    final dir = await root.createTemp('replaced-share-');
+    addTearDown(() => dir.delete(recursive: true));
+    final gate = Completer<void>();
+    final first = _privatePng();
+    final replacement = _markedPng();
+    final service = ShareImagePreparationService(
+      prepareImage: (bytes, {required fileName, required stripMetadata}) async {
+        if (identical(bytes, first)) await gate.future;
+        return ImageShareSanitizer.sanitizeForShare(bytes, fileName: fileName);
+      },
+      writePreparedFile: (key, image) =>
+          File('${dir.path}/$key.png').writeAsBytes(image.bytes),
+    );
+    addTearDown(service.dispose);
+    addTearDown(service.clearAll);
+    void enqueue(Uint8List bytes) => service.enqueue(
+      imageId: 'same',
+      imageBytes: bytes,
+      fileName: 'same.png',
+      stripMetadata: true,
+    );
+    enqueue(first);
+    final old = service.waitUntilReady('same', stripMetadata: true);
+    enqueue(replacement);
+    final pending = service.waitUntilReady('same', stripMetadata: true);
+    gate.complete();
+    expect(await old, isNull);
+    final file = await pending;
+    _expectCarrierOnly(await file!.readAsBytes());
+    expect(await dir.list().toList(), hasLength(1));
+  });
+
+  test('disposing during preheat cleans up its pending file', () async {
+    final root = await Directory('tool/.tmp').create(recursive: true);
+    final dir = await root.createTemp('pending-share-');
+    addTearDown(() => dir.delete(recursive: true));
+    final gate = Completer<void>();
+    final temp = File('${dir.path}/temporary.png');
+    final transfer = ShareImageTransferCache(
+      imageBytes: _markedPng(),
+      fileName: 'image.png',
+      writeTempFile: (image) async {
+        await gate.future;
+        return temp.writeAsBytes(image.bytes);
+      },
+    );
+    transfer.warmUp(stripMetadata: false);
+    final pending = transfer.prepareFile(stripMetadata: false);
+    final disposed = transfer.dispose();
+    gate.complete();
+    expect((await pending).path, temp.path);
+    await disposed;
+    expect(await temp.exists(), isFalse);
+  });
+
   for (final useStealth in [false, true]) {
     test('saved metadata stays stripped across share caches '
         '(stealth=$useStealth)', () async {
@@ -86,6 +299,54 @@ void main() {
       expect(await source.readAsBytes(), orderedEquals(original));
     });
   }
+}
+
+class _TempPathProvider extends PathProviderPlatform {
+  _TempPathProvider(this.path);
+  final String path;
+
+  @override
+  Future<String?> getTemporaryPath() async => path;
+}
+
+Uint8List _markedPng([Uint8List? png]) =>
+    ImageMetadataContainerCodec.embedTextChunkOnly(
+      png ?? _privatePng(),
+      'LFN-Watermark',
+      'old-proof',
+    );
+
+void _expectCarrierOnly(Uint8List bytes) {
+  expect(ImageMetadataContainerCodec.extractPngTextData(bytes), {
+    'LFN-Watermark': 'old-proof',
+  });
+  expect(ImageMetadataContainerCodec.extractStealthMetadataText(bytes), isNull);
+  expect(img.decodePng(bytes)!.iccProfile, isNull);
+  expect(latin1.decode(bytes), isNot(contains('PRIVATE_')));
+}
+
+Uint8List _stealthPng(
+  String header, {
+  required bool rgb,
+  required bool columns,
+}) {
+  final raw = utf8.encode(_secret);
+  final payload = header.endsWith('comp') ? gzip.encode(raw) : raw;
+  final length = Uint8List(4);
+  ByteData.sublistView(length).setUint32(0, payload.length * 8);
+  final data = [...ascii.encode(header), ...length, ...payload];
+  final image = img.Image(width: 48, height: 32, numChannels: 4)
+    ..clear(img.ColorRgba8(31, 61, 91, 255));
+  for (var i = 0; i < data.length * 8; i++) {
+    final index = rgb ? i ~/ 3 : i;
+    final pixel = columns
+        ? image.getPixel(index ~/ image.height, index % image.height)
+        : image.getPixel(index % image.width, index ~/ image.width);
+    final bit = (data[i ~/ 8] >> (7 - i % 8)) & 1;
+    final channel = rgb ? i % 3 : 3;
+    pixel[channel] = (pixel[channel].toInt() & 0xfe) | bit;
+  }
+  return _markedPng(img.encodePng(image));
 }
 
 Uint8List _privatePng() {

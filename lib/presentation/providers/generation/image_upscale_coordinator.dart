@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/comfyui/seedvr2_support.dart';
+import '../../../core/lfn/lfn_image_carrier.dart';
 import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
@@ -115,8 +116,12 @@ base class ImageUpscaleCoordinator {
     ImageUpscaleRequest request, {
     required ImageUpscaleAdopter adopt,
   }) async {
-    // Reject before opening a backend connection, prompting or billing.
-    if (LfnImageContainer.inspect(request.source).hasMarker) {
+    // Keep legacy NovelAI input checks ahead of authentication and billing.
+    // A local ComfyUI derivative only needs an unambiguous carrier.
+    final container = LfnImageContainer.inspect(request.source);
+    if (container == LfnImageContainer.suspect ||
+        (request.settings.backend == UpscaleBackend.novelai &&
+            container == LfnImageContainer.carrier)) {
       return const ImageUpscaleRejected(
         ImageUpscaleFailure.requestFailed,
         detail: LfnGenerationInput.protectedError,
@@ -277,9 +282,8 @@ base class ImageUpscaleCoordinator {
         'seed': -1,
       };
     }
-    final results = await _execute(templateId, source, values);
-    if (results == null || results.isEmpty) return _comfyNoResult();
-    final bytes = results.last;
+    final bytes = await _execute(templateId, source, values);
+    if (bytes == null) return _comfyNoResult();
     final outputSize = NaiResolutionAdapter.readImageSize(bytes);
     final width = outputSize?.$1 ?? (sourceWidth * settings.comfyScale).round();
     final height =
@@ -317,13 +321,12 @@ base class ImageUpscaleCoordinator {
     }
     final width = math.max(1, (sourceSize.$1 * settings.comfyScale).round());
     final height = math.max(1, (sourceSize.$2 * settings.comfyScale).round());
-    final results = await _execute(comfyModelUpscaleTemplateId, source, {
+    final bytes = await _execute(comfyModelUpscaleTemplateId, source, {
       'upscale_model': model,
       'target_width': width,
       'target_height': height,
     });
-    if (results == null || results.isEmpty) return _comfyNoResult();
-    final bytes = results.last;
+    if (bytes == null) return _comfyNoResult();
     final outputSize = NaiResolutionAdapter.readImageSize(bytes);
     final outputWidth = outputSize?.$1 ?? width;
     final outputHeight = outputSize?.$2 ?? height;
@@ -352,11 +355,10 @@ base class ImageUpscaleCoordinator {
       return const ImageUpscaleRejected(ImageUpscaleFailure.sourceDecodeFailed);
     }
     final scale = request.settings.comfyScale;
-    final results = await _execute(comfyRtxUpscaleTemplateId, source, {
+    final bytes = await _execute(comfyRtxUpscaleTemplateId, source, {
       'rtx_scale': scale,
     });
-    if (results == null || results.isEmpty) return _comfyNoResult();
-    final bytes = results.last;
+    if (bytes == null) return _comfyNoResult();
     final outputSize = NaiResolutionAdapter.readImageSize(bytes);
     final width =
         outputSize?.$1 ??
@@ -379,19 +381,27 @@ base class ImageUpscaleCoordinator {
     );
   }
 
-  Future<List<Uint8List>?> _execute(
+  Future<Uint8List?> _execute(
     String templateId,
     Uint8List source,
     Map<String, dynamic> values,
   ) async {
     AppLogger.i('Execute upscale template=$templateId', _logTag);
-    return ref
+    final input = Uint8List.fromList(source).asUnmodifiableView();
+    final results = await ref
         .read(comfyUITaskProvider.notifier)
         .execute(
           templateId: templateId,
-          inputImages: {'input_image': source},
+          inputImages: {'input_image': input},
           paramValues: values,
         );
+    if (results == null || results.isEmpty) return null;
+    try {
+      return LfnImageCarrier.preserve(input, results.last);
+    } on FormatException {
+      AppLogger.w('Invalid upscale output for carrier preservation', _logTag);
+      return null;
+    }
   }
 
   /// 任务失败时错误码留在任务状态里，生成页靠它显示；这里一并带给其他调用方。

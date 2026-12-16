@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/frame/frame_tool_panel.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_types.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_workspace.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/frame_tool.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/toolbar/desktop_toolbar.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/toolbar/mobile_toolbar.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/frame/frame_tool_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_types.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_workspace.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/frame_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/toolbar/desktop_toolbar.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/toolbar/mobile_toolbar.dart';
 
 void main() {
   const pointerPolicy = InteractionPolicy(

@@ -46,7 +46,7 @@ class GoogleDriveCloudSyncBackend
     _namespaceHash = sha256.convert(utf8.encode(namespace)).toString();
   }
 
-  static const _protocolProperty = 'aaalice-cloud-sync-v2';
+  static const _protocolProperty = 'lfn-cloud-sync-v2';
   static const _fileFields =
       'id,name,size,md5Checksum,modifiedTime,version,appProperties';
   static const _listFields = 'nextPageToken,files($_fileFields)';
@@ -459,7 +459,7 @@ class GoogleDriveCloudSyncBackend
 
   Future<_DriveFile> _create(String type, String name, Uint8List bytes) async {
     final boundary =
-        'aaalice-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}';
+        'lfn-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}';
     final metadata = jsonEncode({
       'name': name,
       'parents': ['appDataFolder'],
@@ -802,14 +802,14 @@ class GoogleDriveCloudSyncBackend
   };
 
   String _fileName(String type, [String? id]) => switch (type) {
-    'head' => 'aaalice-cloud-sync-HEAD.json',
-    'object' => 'aaalice-cloud-sync-object-$id',
-    'manifest' => 'aaalice-cloud-sync-snapshot-$id.json',
+    'head' => 'lfn-cloud-sync-HEAD.json',
+    'object' => 'lfn-cloud-sync-object-$id',
+    'manifest' => 'lfn-cloud-sync-snapshot-$id.json',
     _ => throw StateError('Unknown Google Drive record type'),
   };
 
   static String? _snapshotIdFromName(String name) {
-    const prefix = 'aaalice-cloud-sync-snapshot-';
+    const prefix = 'lfn-cloud-sync-snapshot-';
     const suffix = '.json';
     if (!name.startsWith(prefix) || !name.endsWith(suffix)) return null;
     final id = name.substring(prefix.length, name.length - suffix.length);

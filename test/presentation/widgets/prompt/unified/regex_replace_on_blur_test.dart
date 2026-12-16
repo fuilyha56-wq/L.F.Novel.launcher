@@ -1,14 +1,14 @@
-import 'package:nai_launcher/presentation/widgets/prompt/tag_editor_view.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/tag_editor_view.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/prompt/prompt_regex_rule.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_input.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/prompt/prompt_regex_rule.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/unified/unified_prompt_input.dart';
 
 /// 失焦时执行正则替换的回归测试
 ///

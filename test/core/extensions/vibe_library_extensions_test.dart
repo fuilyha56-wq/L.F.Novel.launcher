@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/extensions/vibe_library_extensions.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/core/extensions/vibe_library_extensions.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
 
 VibeLibraryEntry _entry(
   String name, {

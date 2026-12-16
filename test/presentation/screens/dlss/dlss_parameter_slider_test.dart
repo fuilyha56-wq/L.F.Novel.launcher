@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/dlss/dlss_parameter_slider.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/dlss/dlss_parameter_slider.dart';
 
 void main() {
   testWidgets('滑块以参数名朗读，读数与数值框一致', (tester) async {

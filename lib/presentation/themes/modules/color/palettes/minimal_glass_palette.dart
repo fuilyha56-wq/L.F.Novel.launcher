@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/color_module.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/color_module.dart';
 
 /// Minimal Glass color palette - elegant dark theme with gold and cyan.
 class MinimalGlassPalette extends BaseColorModule {

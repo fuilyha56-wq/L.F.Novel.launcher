@@ -97,6 +97,7 @@ class ImageCardCapabilities {
     required this.onEnhance,
     required this.onSendToKrita,
     required this.onShareToDiscord,
+    this.onShareToX,
     required this.onOpenInExplorer,
     required this.onSaveToLibrary,
     required this.onFavoriteToggle,
@@ -137,6 +138,7 @@ class ImageCardCapabilities {
   final ImageCardCallback? onEnhance;
   final ImageCardCallback? onSendToKrita;
   final ImageCardCallback? onShareToDiscord;
+  final ImageCardCallback? onShareToX;
   final ImageCardCallback? onOpenInExplorer;
   final void Function(Uint8List imageBytes, String prompt)? onSaveToLibrary;
   final ImageCardCallback? onFavoriteToggle;

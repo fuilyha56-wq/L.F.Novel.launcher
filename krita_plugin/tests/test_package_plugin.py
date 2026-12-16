@@ -28,7 +28,7 @@ class PackagePluginTests(unittest.TestCase):
 
         self.assertIn("ServiceTypes=Krita/PythonPlugin", desktop)
         self.assertIn("X-KDE-Library=nai_launcher_bridge", desktop)
-        self.assertIn("Name=NAI Launcher Bridge", desktop)
+        self.assertIn("Name=LFN Launcher Bridge", desktop)
         self.assertTrue((PLUGIN_ROOT / "nai_launcher_bridge" / "__init__.py").exists())
         self.assertTrue(
             (PLUGIN_ROOT / "nai_launcher_bridge" / "nai_launcher_bridge.py").exists()

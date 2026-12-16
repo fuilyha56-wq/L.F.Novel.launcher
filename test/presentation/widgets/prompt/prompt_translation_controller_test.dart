@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/prompt_translation_controller.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/prompt_translation_controller.dart';
 
 import '../../../helpers/database_error_probe.dart';
 import '../../../helpers/log_capture.dart';

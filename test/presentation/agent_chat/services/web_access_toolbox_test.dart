@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/web_access/web_access_models.dart';
-import 'package:nai_launcher/core/network/web_access/web_access_service.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/web_access_toolbox.dart';
+import 'package:lfn_launcher/core/network/web_access/web_access_models.dart';
+import 'package:lfn_launcher/core/network/web_access/web_access_service.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/web_access_toolbox.dart';
 
 void main() {
   test('does not expose web tools while web access is disabled', () {

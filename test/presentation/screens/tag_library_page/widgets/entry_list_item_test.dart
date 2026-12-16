@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_entry.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/tag_library_page/widgets/entry_list_item.dart';
-import 'package:nai_launcher/presentation/widgets/common/library_card_badges.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/tag_library_page/widgets/entry_list_item.dart';
+import 'package:lfn_launcher/presentation/widgets/common/library_card_badges.dart';
 
 void main() {
   testWidgets('列表模式按可用宽度展示完整提示词摘要', (tester) async {

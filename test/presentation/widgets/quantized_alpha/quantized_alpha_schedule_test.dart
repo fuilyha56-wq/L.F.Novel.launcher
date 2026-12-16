@@ -1,6 +1,6 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/quantized_alpha/quantized_alpha_schedule.dart';
+import 'package:lfn_launcher/presentation/widgets/quantized_alpha/quantized_alpha_schedule.dart';
 
 void main() {
   const step = 1 / QuantizedAlphaSchedule.alphaLevels;

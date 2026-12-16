@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/components/detail_thumbnail_bar.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/components/detail_thumbnail_bar.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
 
 void main() {
   testWidgets('thumbnail bar does not compose ResizeImage providers', (

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_session_picker.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_session_picker.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 void main() {
   testWidgets('会话选择器在窗口最小化的极窄约束下不会横向溢出', (tester) async {

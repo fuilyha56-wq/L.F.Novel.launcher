@@ -3,15 +3,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/mcp/mcp_discovery_file.dart';
-import 'package:nai_launcher/core/mcp/mcp_server_constants.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
-import 'package:nai_launcher/presentation/mcp/providers/mcp_server_notifier.dart';
-import 'package:nai_launcher/presentation/mcp/services/mcp_approval_coordinator.dart';
-import 'package:nai_launcher/presentation/mcp/widgets/mcp_approval_banner.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/core/mcp/mcp_discovery_file.dart';
+import 'package:lfn_launcher/core/mcp/mcp_server_constants.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
+import 'package:lfn_launcher/presentation/mcp/providers/mcp_server_notifier.dart';
+import 'package:lfn_launcher/presentation/mcp/services/mcp_approval_coordinator.dart';
+import 'package:lfn_launcher/presentation/mcp/widgets/mcp_approval_banner.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
 
 void main() {
   late Directory root;

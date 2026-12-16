@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_model_picker.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_model_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
 
 const _a = ProviderConfig(id: 'a', name: 'One', baseUrl: 'https://one.example');
 const _b = ProviderConfig(id: 'b', name: 'Two', baseUrl: 'https://two.example');

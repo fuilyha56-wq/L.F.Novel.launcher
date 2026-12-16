@@ -5,10 +5,11 @@ import 'dart:ui' as ui;
 
 import '../../data/models/watermark/watermark_preset.dart';
 import '../../data/models/watermark/watermark_settings.dart';
-import '../../data/services/lfn/artifacts/lfn_artifacts.dart';
 import '../derivatives/derivative_metadata_transfer.dart';
 import '../derivatives/derivative_registry.dart';
 import '../derivatives/derivative_render.dart';
+import '../lfn/lfn_image_carrier.dart';
+import '../utils/decoded_image_size.dart';
 import '../utils/image_share_sanitizer.dart';
 import 'watermark_scene.dart';
 import 'watermark_source_analysis.dart';
@@ -33,8 +34,15 @@ class WatermarkRenderRequest {
     this.preset,
     this.assets = const {},
     this.sourceFileName = 'image.png',
+    this.stripImage,
+    this.stripHandledByShare = false,
   });
 
+  /// Copy/drag strips the input locally or the final image via its own callback.
+  final bool stripHandledByShare;
+
+  /// Only an explicit save may supply a session-bound cleanup.
+  final Future<Uint8List> Function(Uint8List)? stripImage;
   final Uint8List sourceBytes;
   final Uint8List? logoBytes;
   final WatermarkPreset? preset;
@@ -115,12 +123,6 @@ class WatermarkRenderService {
     DerivativeRenderCancellationToken? cancellationToken,
   }) async {
     final token = cancellationToken ?? DerivativeRenderCancellationToken();
-    token.throwIfCancelled();
-    // This must precede decoding, sanitizing, and metadata transfer, even for
-    // callers that bypass the UI. No trusted visible-mark region exists yet.
-    if (await LfnArtifacts.isProtected(request.sourceBytes)) {
-      throw const WatermarkRenderException('Protected or unknown source.');
-    }
     token.throwIfCancelled();
     final preset =
         request.preset ??
@@ -242,19 +244,39 @@ class WatermarkRenderService {
       final byteData = await outputImage.toByteData(
         format: ui.ImageByteFormat.png,
       );
+      outputImage.dispose();
+      outputImage = null;
       if (byteData == null) {
         throw const WatermarkRenderException('PNG encoding failed.');
       }
-      // 下一步要排 ComputeGate，已取消就不再占槽位
+      // Do not start local cleanup or an explicit export after cancellation.
       token.throwIfCancelled();
-      final sanitized =
-          await ImageShareSanitizer.prepareForCopyOrDragInBackground(
-            byteData.buffer.asUint8List(),
-            fileName: 'watermarked.png',
-            stripMetadata: true,
+      final rendered = Uint8List.sublistView(byteData);
+      // A preheat also sets stripHandledByShare. Only the explicit share
+      // pipeline can defer an ambiguous carrier to its final strip callback.
+      final deferCarrier = request.stripHandledByShare &&
+          !request.preserveMetadata &&
+          ImageShareSanitizer.deferAmbiguousCarrier(
+            request.sourceBytes,
+            (width, height),
           );
-      var outputBytes = sanitized.bytes;
-      token.throwIfCancelled();
+      var outputBytes = deferCarrier
+          ? rendered
+          : LfnImageCarrier.preserve(request.sourceBytes, rendered);
+      if (!request.stripHandledByShare) {
+        final cleaned = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+          outputBytes,
+          fileName: 'watermarked.png',
+          stripMetadata: true,
+          stripImage: request.stripImage,
+        );
+        token.throwIfCancelled();
+        if (cleaned.mimeType != 'image/png' ||
+            DecodedImageSize.readHeader(cleaned.bytes) != (width, height)) {
+          throw const WatermarkRenderException('Invalid rendered PNG.');
+        }
+        outputBytes = cleaned.bytes;
+      }
 
       var metadataPreserved = false;
       if (request.preserveMetadata) {
@@ -298,9 +320,8 @@ class WatermarkRenderService {
   }
 
   static Future<ui.Image> _decodeLogo(Uint8List bytes, int pixelsLeft) async {
-    if (bytes.length > 32 * 1024 * 1024 ||
-        await LfnArtifacts.isProtected(bytes)) {
-      throw const WatermarkRenderException('Invalid or protected logo.');
+    if (bytes.length > 32 * 1024 * 1024) {
+      throw const WatermarkRenderException('The logo is too large.');
     }
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     ui.ImageDescriptor? descriptor;

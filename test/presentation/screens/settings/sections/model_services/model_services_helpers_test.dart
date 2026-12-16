@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/model_services/model_capability_tags.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/model_services/model_family_group.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/model_services/model_capability_tags.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/model_services/model_family_group.dart';
 
 void main() {
   group('modelFamilyGroup', () {

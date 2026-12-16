@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_inline_image_policy.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_inline_image_policy.dart';
 
 void main() {
   test('accepts every format offered to keyboard image insertion', () {

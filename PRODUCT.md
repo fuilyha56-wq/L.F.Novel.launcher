@@ -14,13 +14,13 @@ adaptive
 
 ## Product Purpose
 
-NAI Launcher 是面向 NovelAI 的第三方跨平台客户端。它将图像生成与编辑、Prompt 编写、标签与参考资源、本地及在线画廊、生成队列、统计、智能代理和外部创作工具连接到一个连续工作流中。
+LFN Launcher 是面向 NovelAI 的第三方跨平台客户端。它将图像生成与编辑、Prompt 编写、标签与参考资源、本地及在线画廊、生成队列、统计、智能代理和外部创作工具连接到一个连续工作流中。
 
 产品成功意味着创作者能够减少工具与页面之间的重复搬运，在不放弃本地数据控制和各平台操作效率的前提下，完成从灵感检索、Prompt 准备、生成与编辑到作品整理和再次复用的完整过程。
 
 ## Positioning
 
-NAI Launcher 的核心定位是**本地优先的一体化 NovelAI 创作工作台**。它不是单一的 NovelAI API 前端，而是以可复用的 Prompt、标签、参考资源、生成历史和本地作品为共同上下文，把生成、编辑、整理、探索、Agent 协作以及 Krita / ComfyUI 工作流连接起来。
+LFN Launcher 的核心定位是**本地优先的一体化 NovelAI 创作工作台**。它不是单一的 NovelAI API 前端，而是以可复用的 Prompt、标签、参考资源、生成历史和本地作品为共同上下文，把生成、编辑、整理、探索、Agent 协作以及 Krita / ComfyUI 工作流连接起来。
 
 ## Operating Context
 
@@ -49,7 +49,7 @@ NAI Launcher 的核心定位是**本地优先的一体化 NovelAI 创作工作�
 
 ## Brand Commitments
 
-- 用户可见产品名称为 **NAI Launcher**；仓库和平台工程使用 **Aaalice NAI Launcher** 标识。
+- 产品名称为 **Love for NAI 启动器**（LFN），Android 和 macOS 使用应用标识 `com.lfn.launcher`。
 - 产品必须明确声明自己是 NovelAI 的第三方客户端，而非 NovelAI 官方产品。
 - 产品图标位于 `assets/icons/Icon.png`，各平台图标从 `assets/icons/` 及对应平台工程维护。
 - 面向用户的表达保持直接、清楚、可操作，不夸大功能、授权、隐私或平台支持状态。

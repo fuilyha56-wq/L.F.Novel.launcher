@@ -3,13 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/auth/saved_account.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/data/services/saved_account_removal_service.dart';
-import 'package:nai_launcher/presentation/widgets/auth/account_avatar.dart';
-import 'package:nai_launcher/presentation/widgets/settings/account_profile_sheet.dart';
+import 'package:lfn_launcher/data/models/auth/saved_account.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/data/services/saved_account_removal_service.dart';
+import 'package:lfn_launcher/presentation/widgets/auth/account_avatar.dart';
+import 'package:lfn_launcher/presentation/widgets/settings/account_profile_sheet.dart';
 
 import '../../../helpers/adaptive_panel_expectations.dart';
 

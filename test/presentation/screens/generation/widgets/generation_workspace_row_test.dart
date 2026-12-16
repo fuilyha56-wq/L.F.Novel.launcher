@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/generation_workspace_row.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/generation_workspace_row.dart';
 
 void main() {
   testWidgets(

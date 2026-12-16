@@ -8,11 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_enhancement_api_service.dart';
-import 'package:nai_launcher/core/network/critical_network_activity.dart';
-import 'package:nai_launcher/core/network/dio_client.dart';
-import 'package:nai_launcher/core/network/nai_api_endpoint_service.dart';
-import 'package:nai_launcher/data/models/director/director_tool_output.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_enhancement_api_service.dart';
+import 'package:lfn_launcher/core/network/critical_network_activity.dart';
+import 'package:lfn_launcher/core/network/dio_client.dart';
+import 'package:lfn_launcher/core/network/nai_api_endpoint_service.dart';
+import 'package:lfn_launcher/data/models/director/director_tool_output.dart';
 
 import '../../../helpers/browser_multipart_reader.dart';
 import '../../../helpers/exif_orientation_fixture.dart';

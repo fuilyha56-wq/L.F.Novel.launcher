@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import '../../common/checkerboard_pattern.dart';
 import '../../common/image_viewport_surface.dart';
 import '../core/editor_state.dart';
+import '../tools/brush_tool.dart';
+import '../tools/eraser_tool.dart';
+import '../tools/tool_base.dart';
 
 /// 图层绘制器
 /// 负责绘制所有图层内容
@@ -30,7 +33,7 @@ class LayerPainter extends CustomPainter {
   /// 使用 renderNotifier 而非整个 state
   /// 这样只有在渲染相关变化时才会触发重绘
   /// 切换活动图层等 UI 操作不会导致画布重绘；
-  /// 涂蒙版与擦除时正在画的一笔画在图层里，所以也跟随笔画预览重绘
+  /// 仅涂蒙版与擦除时通过 layerLiveStrokeNotifier 跟随笔画预览重绘，普通画笔由 StrokePreviewPainter 独立绘制
   LayerPainter({
     required this.state,
     this.showTransparentCanvasBackground = false,
@@ -39,7 +42,7 @@ class LayerPainter extends CustomPainter {
   }) : super(
          repaint: Listenable.merge([
            state.renderNotifier,
-           state.strokePreviewNotifier,
+           state.layerLiveStrokeNotifier,
          ]),
        );
 
@@ -274,7 +277,14 @@ class CursorPainter extends CustomPainter {
 
   /// 位置在 paint 时直接读 cursorNotifier，不经构造参数捕获，
   /// 避免 widget 重建与重绘不同步时画出旧坐标
-  CursorPainter({required this.state}) : super(repaint: state.cursorNotifier);
+  CursorPainter({required this.state})
+    : super(
+        repaint: Listenable.merge([
+          state.cursorNotifier,
+          state.toolManager,
+          state.canvasController,
+        ]),
+      );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -287,34 +297,52 @@ class CursorPainter extends CustomPainter {
     final scale = state.canvasController.scale;
     Offset iconPosition;
 
-    // 绘画工具：绘制圆圈光标
+    // 绘画工具：绘制圆圈或方形光标
     if (tool.isPaintTool) {
-      final radius = tool.getCursorRadius(state);
+      final stroke = state.activeStroke;
+      final radius = stroke == null ? tool.getCursorRadius(state) : stroke.size / 2;
       final scaledRadius = radius * scale;
+      final shape = stroke?.shape ?? switch (tool) {
+        final BrushTool brush => brush.shapeFor(state),
+        final EraserTool eraser => eraser.shapeFor(state),
+        _ => BrushShape.round,
+      };
 
-      // 光标圆圈
-      canvas.drawCircle(
-        cursorPosition,
-        scaledRadius,
-        Paint()
-          ..color = Colors.black
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0,
-      );
+      final outerStroke = Paint()
+        ..color = Colors.black
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      final innerStroke = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.5;
 
-      canvas.drawCircle(
-        cursorPosition,
-        scaledRadius,
-        Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.5,
-      );
+      if (shape == BrushShape.square) {
+        final rotation = state.canvasController.rotation;
+        final rect = Rect.fromCenter(
+          center: cursorPosition,
+          width: scaledRadius * 2,
+          height: scaledRadius * 2,
+        );
+        if (rotation != 0) {
+          canvas.save();
+          canvas.translate(cursorPosition.dx, cursorPosition.dy);
+          canvas.rotate(rotation);
+          canvas.translate(-cursorPosition.dx, -cursorPosition.dy);
+        }
+        canvas.drawRect(rect, outerStroke);
+        canvas.drawRect(rect, innerStroke);
+        if (rotation != 0) canvas.restore();
+      } else {
+        // 光标圆圈
+        canvas.drawCircle(cursorPosition, scaledRadius, outerStroke);
+        canvas.drawCircle(cursorPosition, scaledRadius, innerStroke);
+      }
 
       // 中心点
       canvas.drawCircle(cursorPosition, 2, Paint()..color = Colors.black);
 
-      // 图标位置：圆圈右下角
+      // 图标位置：光标右下角
       iconPosition = cursorPosition + Offset(scaledRadius, scaledRadius);
     } else {
       // 非绘画工具：图标在光标右下角

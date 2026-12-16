@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/adaptive/adaptive_form_footer.dart';
+import 'package:lfn_launcher/presentation/adaptive/adaptive_form_footer.dart';
 
 import '../../helpers/viewport_scenarios.dart';
 

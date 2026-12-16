@@ -3,35 +3,36 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/services/dlss/dlss_options.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_worker.dart';
-import 'package:nai_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_options.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_worker.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_container_codec.dart';
 
 import '../../../helpers/exif_orientation_fixture.dart';
 
 void main() {
   test('native processing requires start and single NR completion', () {
     final protocol = DlssWorkerProtocol();
-    protocol.accept('AAALICE_NR_START');
+    protocol.accept('LFN_NR_START');
     protocol.accept('NR core priming: 0x1');
     expect(protocol.complete, isFalse);
-    protocol.accept('AAALICE_NR_DONE fp16-single');
+    protocol.accept('LFN_NR_DONE fp16-single');
     expect(protocol.complete, isTrue);
   });
   test('rejects partial, duplicated, reordered and mismatched results', () {
     for (final lines in [
-      ['AAALICE_NR_START'],
-      ['AAALICE_NR_DONE fp16-single'],
-      ['AAALICE_NR_START', 'AAALICE_NR_START', 'AAALICE_NR_DONE fp16-single'],
+      ['LFN_NR_START'],
+      ['LFN_NR_DONE fp16-single'],
+      ['LFN_NR_START', 'LFN_NR_START', 'LFN_NR_DONE fp16-single'],
       [
-        'AAALICE_NR_START',
-        'AAALICE_NR_DONE fp16-single',
-        'AAALICE_NR_DONE fp16-single',
+        'LFN_NR_START',
+        'LFN_NR_DONE fp16-single',
+        'LFN_NR_DONE fp16-single',
       ],
-      ['AAALICE_NR_START', 'AAALICE_NR_DONE fp16-single', 'AAALICE_NR_START'],
-      ['AAALICE_NR_START', 'AAALICE_NR_DONE malformed'],
-      ['AAALICE_NR_START', 'AAALICE_NR_DONE 3 fp16-temporal'],
-      ['AAALICE_NR_PROGRESS 0 3', 'AAALICE_NR_DONE 3 fp16-cascade'],
+      ['LFN_NR_START', 'LFN_NR_DONE fp16-single', 'LFN_NR_START'],
+      ['LFN_NR_START', 'LFN_NR_DONE malformed'],
+      ['LFN_NR_START', 'LFN_NR_DONE 3 fp16-temporal'],
+      ['LFN_NR_PROGRESS 0 3', 'LFN_NR_DONE 3 fp16-cascade'],
     ]) {
       final protocol = DlssWorkerProtocol();
       for (final line in lines) {
@@ -97,11 +98,34 @@ void main() {
       expect(decoded.getPixel(0, 0).r, 80);
       final metadata = ImageMetadataContainerCodec.extractPngTextData(result);
       expect(metadata['Comment'], '{"seed":42}');
-      expect(jsonDecode(metadata['Aaalice.DLSS']!), isNot(contains('passes')));
-      expect(jsonDecode(metadata['Aaalice.DLSS']!)['scale'], 2);
-      expect(jsonDecode(metadata['Aaalice.DLSS']!)['pipeline'], 'fp16-single');
+      expect(jsonDecode(metadata['LFN.DLSS']!), isNot(contains('passes')));
+      expect(jsonDecode(metadata['LFN.DLSS']!)['scale'], 2);
+      expect(jsonDecode(metadata['LFN.DLSS']!)['pipeline'], 'fp16-single');
     },
   );
+  test('2x DLSS keeps one opaque carrier on the new PNG', () {
+    final source = ImageMetadataContainerCodec.embedTextChunkOnly(
+      Uint8List.fromList(img.encodePng(img.Image(width: 8, height: 6))),
+      'LFN-Watermark',
+      'opaque-proof',
+    );
+    final original = Uint8List.fromList(source);
+    final result = preserveDlssImage(
+      source,
+      img.Image(width: 16, height: 12),
+      const DlssOptions(scale: 2),
+      'v1.3',
+    );
+
+    expect(source, orderedEquals(original));
+    expect(LfnImageContainer.inspect(result), LfnImageContainer.carrier);
+    final output = img.decodePng(result)!;
+    expect((output.width, output.height), (16, 12));
+    final metadata = ImageMetadataContainerCodec.extractPngTextData(result);
+    expect(metadata['LFN-Watermark'], 'opaque-proof');
+    expect(jsonDecode(metadata['LFN.DLSS']!)['scale'], 2);
+  });
+
   test(
     'scale validation uses float32 rounding and the D3D12 dimension limit',
     () {
@@ -203,11 +227,11 @@ void main() {
       }
       final metadata = ImageMetadataContainerCodec.extractPngTextData(result);
       expect(metadata['Comment'], comment);
-      expect(jsonDecode(metadata['Aaalice.DLSS']!)['runtime'], 'v1.3');
-      expect(jsonDecode(metadata['Aaalice.DLSS']!)['status'], 'success');
+      expect(jsonDecode(metadata['LFN.DLSS']!)['runtime'], 'v1.3');
+      expect(jsonDecode(metadata['LFN.DLSS']!)['status'], 'success');
       final parameters =
           Map<String, dynamic>.from(
-              jsonDecode(metadata['Aaalice.DLSS']!) as Map,
+              jsonDecode(metadata['LFN.DLSS']!) as Map,
             )
             ..remove('runtime')
             ..remove('pipeline')
@@ -265,7 +289,7 @@ void main() {
     expect((output.width, output.height), (4, 6));
     final ifd = readImageIfd(pngExifPayload(result)!);
     expect(ifd.orientation, 1);
-    expect(ifd.make, 'Aaalice Camera');
+    expect(ifd.make, 'LFN Camera');
   });
 
   test('webp sources are restored on their displayed axes', () {
@@ -287,7 +311,7 @@ void main() {
       expect((output.width, output.height), size, reason: reason);
       final ifd = readImageIfd(pngExifPayload(result)!);
       expect(ifd.orientation, 1, reason: reason);
-      expect(ifd.make, 'Aaalice Camera', reason: reason);
+      expect(ifd.make, 'LFN Camera', reason: reason);
     }
   });
 }

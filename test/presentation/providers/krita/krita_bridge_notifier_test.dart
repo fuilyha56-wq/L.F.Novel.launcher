@@ -5,10 +5,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/krita/krita_bridge_models.dart';
-import 'package:nai_launcher/core/krita/krita_bridge_server.dart';
-import 'package:nai_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
-import 'package:nai_launcher/presentation/providers/krita/krita_bridge_service.dart';
+import 'package:lfn_launcher/core/krita/krita_bridge_models.dart';
+import 'package:lfn_launcher/core/krita/krita_bridge_server.dart';
+import 'package:lfn_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/krita/krita_bridge_service.dart';
 
 class RecordingKritaBridgeService implements KritaBridgeMessageService {
   final messages = <KritaBridgeMessage>[];

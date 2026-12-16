@@ -2,7 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/inpaint_mask_utils.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
 
 void main() {
   test('binary mask compression uses canvas-compatible center sampling', () {

@@ -34,7 +34,7 @@ def main(argv: Sequence[str] = ()) -> None:
 
 def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Package the Krita NAI Launcher Bridge plugin.",
+        description="Package the Krita LFN Launcher Bridge plugin.",
     )
     parser.add_argument(
         "--output",

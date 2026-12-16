@@ -3,14 +3,14 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_category.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_export_dialog.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_export_dialog_advanced.dart';
-import 'package:nai_launcher/presentation/widgets/common/surface_ink_well.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_category.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_export_dialog.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_export_dialog_advanced.dart';
+import 'package:lfn_launcher/presentation/widgets/common/surface_ink_well.dart';
 
 import '../../../../helpers/ink_expectations.dart';
 

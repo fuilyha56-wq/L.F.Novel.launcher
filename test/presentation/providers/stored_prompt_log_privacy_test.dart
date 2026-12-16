@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/presentation/providers/fixed_tags_provider.dart';
-import 'package:nai_launcher/presentation/providers/prompt_regex_rules_provider.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_page_provider.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/presentation/providers/fixed_tags_provider.dart';
+import 'package:lfn_launcher/presentation/providers/prompt_regex_rules_provider.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
 
 import '../../helpers/log_capture.dart';
 import '../../helpers/memory_local_storage.dart';

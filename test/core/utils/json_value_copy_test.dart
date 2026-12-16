@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/json_value_copy.dart';
+import 'package:lfn_launcher/core/utils/json_value_copy.dart';
 
 Map<String, Object?> _decoded() =>
     jsonDecode('{"entry":{"source":"a.png","tags":["x",{"k":1}]},"n":2}')

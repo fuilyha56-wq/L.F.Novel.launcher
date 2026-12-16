@@ -1,17 +1,17 @@
-import 'package:nai_launcher/presentation/widgets/common/horizontal_action_strip.dart';
+import 'package:lfn_launcher/presentation/widgets/common/horizontal_action_strip.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:nai_launcher/core/agent/skill_archive_service.dart';
-import 'package:nai_launcher/core/agent/skill_catalog.dart';
-import 'package:nai_launcher/core/services/file_export_service.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/presentation/adaptive/adaptive_presenter.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/app_toast.dart';
+import 'package:lfn_launcher/core/agent/skill_archive_service.dart';
+import 'package:lfn_launcher/core/agent/skill_catalog.dart';
+import 'package:lfn_launcher/core/services/file_export_service.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/presentation/adaptive/adaptive_presenter.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/app_toast.dart';
 import '../../widgets/settings_card.dart';
 
 enum _SkillFilter { all, enabled, disabled, diagnostics }
@@ -258,7 +258,7 @@ class _SkillManagementPanelState extends ConsumerState<SkillManagementPanel> {
       ]);
       final result = await FileExportService.saveBytes(
         bytes: bytes,
-        fileName: 'aaalice-skills.zip',
+        fileName: 'lfn-skills.zip',
         dialogTitle: exportTitle,
         mimeType: 'application/zip',
         allowedExtensions: const ['zip'],

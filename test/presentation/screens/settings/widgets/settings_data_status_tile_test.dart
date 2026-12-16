@@ -1,4 +1,4 @@
-import 'package:nai_launcher/presentation/screens/settings/widgets/settings_data_status_tile.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/settings_data_status_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/file_system_error_summary.dart';
+import 'package:lfn_launcher/core/utils/file_system_error_summary.dart';
 
 void main() {
   test('keeps errno but drops the path and OS error message', () {

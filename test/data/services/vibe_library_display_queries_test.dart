@@ -5,15 +5,15 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/utils/vibe_library_path_helper.dart';
-import 'package:nai_launcher/data/cloud_sync/vibe_library_cloud_sync_adapter.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_category.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/data/services/vibe_display_cache_repository.dart';
-import 'package:nai_launcher/data/services/vibe_library_hive_repository.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/utils/vibe_library_path_helper.dart';
+import 'package:lfn_launcher/data/cloud_sync/vibe_library_cloud_sync_adapter.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_category.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/data/services/vibe_display_cache_repository.dart';
+import 'package:lfn_launcher/data/services/vibe_library_hive_repository.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _entriesBox = HiveVibeLibraryRepository.entriesBoxName;
@@ -180,6 +180,191 @@ void main() {
 
     expect(await repository.isDisplayCacheReady(), isTrue);
     expect(ids(await cache.getEntries()), {'a', 'b'});
+  });
+
+  test('metadata mirrors preserve memory and disk thumbnails', () async {
+    final image = _png(2);
+    await storage.saveEntry(_entry('a').copyWith(thumbnail: image));
+    await storage.getDisplayEntries();
+    final loaded = await storage.getDisplayThumbnail('a');
+    expect(loaded, image);
+
+    for (final mutate in [
+      () => storage.incrementUsedCount('a'),
+      () => storage.toggleFavorite('a'),
+      () => storage.updateEntryCategory('a', 'c1'),
+      () => storage.updateEntryTags('a', ['warm']),
+    ]) {
+      await mutate();
+      expect(storage.peekDisplayThumbnail('a'), same(loaded));
+      expect(await storage.getDisplayThumbnail('a'), same(loaded));
+      expect(await repository.readThumbnail('a'), image);
+    }
+    final row = (await storage.getDisplayEntries()).single;
+    expect(row.usedCount, 1);
+    expect(row.lastUsedAt, isNotNull);
+    expect(row.isFavorite, isTrue);
+    expect(row.categoryId, 'c1');
+    expect(row.tags, ['warm']);
+    expect(row.thumbnail, isNull);
+
+    await reopenStorage();
+    expect(storage.peekDisplayThumbnail('a'), isNull);
+    expect(await storage.getDisplayThumbnail('a'), image);
+    expect(repository.entryReads, 0);
+  });
+
+  test('thumbnail removal and generic save invalidate both caches', () async {
+    final fallback = _png(3);
+    final custom = _png(2);
+    await storage.saveEntry(
+      _entry('a').copyWith(thumbnail: custom, vibeThumbnail: fallback),
+    );
+    expect(await storage.getDisplayThumbnail('a'), custom);
+
+    final updated = await storage.updateEntryThumbnail('a', null);
+    expect(storage.peekDisplayThumbnail('a'), isNull);
+    expect(await repository.readThumbnail('a'), isNull);
+    expect(await storage.getDisplayThumbnail('a'), fallback);
+
+    await storage.saveEntry(updated!.copyWith(name: 'renamed'));
+    expect(storage.peekDisplayThumbnail('a'), isNull);
+    expect(await repository.readThumbnail('a'), isNull);
+  });
+
+  test('a replaced thumbnail cannot return from an old disk read', () async {
+    final original = _png(2);
+    final replacement = _png(3);
+    await storage.saveEntry(_entry('a').copyWith(thumbnail: original));
+    await repository.putThumbnail('a', original);
+    final paused = repository.pauseNextThumbnailRead();
+    final stale = storage.getDisplayThumbnail('a');
+    await paused.reached;
+
+    await storage.updateEntryThumbnail('a', replacement);
+    final fresh = await storage.getDisplayThumbnail('a');
+    paused.resume();
+    expect(await stale, isNull);
+    expect(fresh, replacement);
+    expect(storage.peekDisplayThumbnail('a'), same(fresh));
+    expect(await repository.readThumbnail('a'), replacement);
+  });
+
+  test('deletion discards an outstanding source snapshot', () async {
+    await repository.putEntry(
+      _entry('a').copyWith(filePath: null, thumbnail: _png(2)),
+    );
+    final paused = repository.pauseNextEntryRead();
+    final stale = storage.getDisplayThumbnail('a');
+    await paused.reached;
+
+    expect(await storage.deleteEntry('a'), isTrue);
+    paused.resume();
+    expect(await stale, isNull);
+    expect(storage.peekDisplayThumbnail('a'), isNull);
+    expect(await repository.readThumbnail('a'), isNull);
+    expect(await storage.getDisplayThumbnail('a'), isNull);
+  });
+
+  test('invalidation orders disk writes without blocking other IDs', () async {
+    final cache = VibeDisplayCacheRepository(repository);
+    final original = _entry('a').copyWith(thumbnail: _png(2));
+    final replacement = original.copyWith(thumbnail: _png(3));
+    await repository.putEntry(original);
+    await repository.putThumbnail('b', _png(4));
+    final paused = repository.pauseNextThumbnailWrite();
+    final stale = cache.getThumbnail('a');
+    await paused.reached;
+
+    await repository.putEntry(replacement);
+    final invalidation = cache.entryChanged(replacement);
+    final fresh = cache.getThumbnail('a');
+    expect(await cache.getThumbnail('b'), _png(4));
+    paused.resume();
+    await invalidation;
+    expect(await stale, isNull);
+    expect(await fresh, replacement.thumbnail);
+    expect(cache.peekThumbnail('a'), replacement.thumbnail);
+    expect(await repository.readThumbnail('a'), replacement.thumbnail);
+  });
+
+  test('clear drains outstanding writes before reusing an ID', () async {
+    final cache = VibeDisplayCacheRepository(repository);
+    await repository.putEntry(_entry('a').copyWith(thumbnail: _png(2)));
+    final paused = repository.pauseNextThumbnailWrite();
+    final stale = cache.getThumbnail('a');
+    await paused.reached;
+
+    await repository.clearEntries();
+    final clearing = cache.clear();
+    final afterClear = cache.getThumbnail('a');
+    paused.resume();
+    await clearing;
+    expect(await stale, isNull);
+    expect(await afterClear, isNull);
+    expect(cache.peekThumbnail('a'), isNull);
+    expect(await repository.readThumbnail('a'), isNull);
+  });
+
+  test('metadata shares a load and cancellation releases only that load', () async {
+    final cache = VibeDisplayCacheRepository(repository);
+    final entry = _entry('a').copyWith(thumbnail: _png(2));
+    await repository.putThumbnail('a', entry.thumbnail!);
+    final first = repository.pauseNextThumbnailRead();
+    final stale = cache.getThumbnail('a');
+    await first.reached;
+    await cache.mirrorEntry(entry.toggleFavorite());
+    expect(cache.getThumbnail('a'), same(stale));
+
+    cache.cancelPendingThumbnailLoads();
+    final second = repository.pauseNextThumbnailRead();
+    final fresh = cache.getThumbnail('a');
+    await second.reached;
+    first.resume();
+    expect(await stale, isNull);
+    expect(cache.peekThumbnail('a'), isNull);
+    expect(cache.getThumbnail('a'), same(fresh));
+    second.resume();
+    expect(await fresh, entry.thumbnail);
+  });
+
+  test('concurrent metadata writes cannot restore a replaced image', () async {
+    final replacement = _png(3);
+    await storage.saveEntry(_entry('a').copyWith(thumbnail: _png(2)));
+    await storage.getDisplayEntries();
+    final paused = repository.pauseNextEntryRead();
+    final favorite = storage.toggleFavorite('a');
+    await paused.reached;
+    final change = storage.updateEntryThumbnail('a', replacement);
+    final usage = storage.incrementUsedCount('a');
+    await storage.saveEntry(_entry('b'));
+    paused.resume();
+    await Future.wait([favorite, change, usage]);
+
+    final source = (await repository.readEntry('a'))!;
+    expect(source.isFavorite, isTrue);
+    expect(source.usedCount, 1);
+    expect(source.thumbnail, replacement);
+    expect(await storage.getDisplayThumbnail('a'), replacement);
+  });
+
+  test('a failed mirror still evicts the old image and releases writes', () async {
+    final original = _png(2);
+    final replacement = _png(3);
+    await storage.saveEntry(_entry('a').copyWith(thumbnail: original));
+    await storage.getDisplayEntries();
+    expect(await storage.getDisplayThumbnail('a'), original);
+
+    repository.failNextDisplayUpsert = true;
+    await expectLater(
+      storage.updateEntryThumbnail('a', replacement),
+      throwsStateError,
+    );
+    expect(storage.peekDisplayThumbnail('a'), isNull);
+    expect(await repository.readThumbnail('a'), isNull);
+    await storage.toggleFavorite('a');
+    expect((await storage.getDisplayEntries()).single.isFavorite, isTrue);
+    expect(await storage.getDisplayThumbnail('a'), replacement);
   });
 
   test('a failed display mirror marks the cache stale until rebuilt', () async {
@@ -445,12 +630,21 @@ VibeLibraryEntry _entry(
   filePath: 'C:/vibes/missing/$id.naiv4vibe',
 );
 
-class _PausedRebuild {
+Uint8List _png(int size) => Uint8List.fromList(
+  img.encodePng(img.Image(width: size, height: size)),
+);
+
+class _Pause {
   final _reached = Completer<void>();
   final _resume = Completer<void>();
 
   Future<void> get reached => _reached.future;
   void resume() => _resume.complete();
+
+  Future<void> wait() {
+    _reached.complete();
+    return _resume.future;
+  }
 }
 
 class _ScriptedRepository extends HiveVibeLibraryRepository {
@@ -459,15 +653,22 @@ class _ScriptedRepository extends HiveVibeLibraryRepository {
   int entryKeyReads = 0;
   int entryReads = 0;
   int rebuildScans = 0;
-  _PausedRebuild? _pause;
+  _Pause? _pause;
+  _Pause? _entryRead;
+  _Pause? _thumbnailRead;
+  _Pause? _thumbnailWrite;
   final _putIds = <String>{};
   final _deletedIds = <String>{};
   final _sourceWrites = StreamController<void>.broadcast();
 
-  _PausedRebuild pauseNextRebuild() {
+  _Pause pauseNextEntryRead() => _entryRead = _Pause();
+  _Pause pauseNextThumbnailRead() => _thumbnailRead = _Pause();
+  _Pause pauseNextThumbnailWrite() => _thumbnailWrite = _Pause();
+
+  _Pause pauseNextRebuild() {
     _putIds.clear();
     _deletedIds.clear();
-    return _pause = _PausedRebuild();
+    return _pause = _Pause();
   }
 
   Future<void> sourceWritesSettled({
@@ -505,9 +706,30 @@ class _ScriptedRepository extends HiveVibeLibraryRepository {
   }
 
   @override
-  Future<VibeLibraryEntry?> readEntry(String id) {
+  Future<VibeLibraryEntry?> readEntry(String id) async {
     entryReads++;
-    return super.readEntry(id);
+    final pause = _entryRead;
+    _entryRead = null;
+    final entry = await super.readEntry(id);
+    if (pause != null) await pause.wait();
+    return entry;
+  }
+
+  @override
+  Future<Uint8List?> readThumbnail(String id) async {
+    final pause = _thumbnailRead;
+    _thumbnailRead = null;
+    final bytes = await super.readThumbnail(id);
+    if (pause != null) await pause.wait();
+    return bytes;
+  }
+
+  @override
+  Future<void> putThumbnail(String id, Uint8List bytes) async {
+    final pause = _thumbnailWrite;
+    _thumbnailWrite = null;
+    if (pause != null) await pause.wait();
+    await super.putThumbnail(id, bytes);
   }
 
   @override
@@ -538,8 +760,7 @@ class _ScriptedRepository extends HiveVibeLibraryRepository {
     return super.forEachEntry((entry) async {
       if (first) {
         first = false;
-        pause._reached.complete();
-        await pause._resume.future;
+        await pause.wait();
       }
       await visit(entry);
     });

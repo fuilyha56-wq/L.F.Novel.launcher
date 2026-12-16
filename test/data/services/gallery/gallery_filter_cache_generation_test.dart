@@ -4,12 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:nai_launcher/core/database/connection_pool_holder.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
-import 'package:nai_launcher/core/utils/app_logger.dart';
-import 'package:nai_launcher/data/services/gallery/gallery_filter_service.dart';
-import 'package:nai_launcher/data/services/gallery/local_gallery_query.dart';
-import 'package:nai_launcher/data/services/gallery/local_gallery_repository.dart';
+import 'package:lfn_launcher/core/database/connection_pool_holder.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/data/services/gallery/gallery_filter_service.dart';
+import 'package:lfn_launcher/data/services/gallery/local_gallery_query.dart';
+import 'package:lfn_launcher/data/services/gallery/local_gallery_repository.dart';
 
 /// Category filtering is pure path matching, so these cases isolate the cache
 /// key from database state and the file system.

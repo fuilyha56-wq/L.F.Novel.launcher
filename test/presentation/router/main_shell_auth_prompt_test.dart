@@ -5,25 +5,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/src/internals.dart' as riverpod_internals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nai_launcher/core/constants/app_version.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/core/services/auth_error_service.dart';
-import 'package:nai_launcher/presentation/providers/mobile_shell_overlay_provider.dart';
-import 'package:nai_launcher/presentation/providers/replication_queue_provider.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/router/app_shell.dart';
-import 'package:nai_launcher/presentation/router/shell_panels_overlay.dart';
+import 'package:lfn_launcher/core/constants/app_version.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/core/services/auth_error_service.dart';
+import 'package:lfn_launcher/presentation/providers/mobile_shell_overlay_provider.dart';
+import 'package:lfn_launcher/presentation/providers/replication_queue_provider.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/router/app_shell.dart';
+import 'package:lfn_launcher/presentation/router/shell_panels_overlay.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 void main() {
   setUpAll(() async {
     PackageInfo.setMockInitialValues(
-      appName: 'NAI Launcher',
+      appName: 'LFN Launcher',
       packageName: 'nai_launcher',
       version: '1.0.0',
       buildNumber: '1',
@@ -287,19 +287,19 @@ void main() {
     );
     await tester.tap(moreDestination);
     await tester.pumpAndSettle();
-    final discord = find.byKey(const ValueKey('mobile-more-discord'));
+    final website = find.byKey(const ValueKey('mobile-more-website'));
     await tester.scrollUntilVisible(
-      discord,
+      website,
       240,
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pumpAndSettle();
-    expect(discord, findsOneWidget);
+    expect(website, findsOneWidget);
     expect(find.byKey(const ValueKey('mobile-more-github')), findsOneWidget);
     expect(tester.takeException(), isNull);
     router.pop();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mobile-more-discord')), findsNothing);
+    expect(find.byKey(const ValueKey('mobile-more-website')), findsNothing);
 
     final shellOverlay = find.byType(ShellPanelsOverlay);
     expect(shellOverlay, findsOneWidget);

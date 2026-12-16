@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/services/character_conversion_service.dart';
-import 'package:nai_launcher/core/services/prompt_token_counter_service.dart';
-import 'package:nai_launcher/core/utils/nai_prompt_formatter.dart';
-import 'package:nai_launcher/core/utils/prompt_edit_document.dart';
-import 'package:nai_launcher/core/utils/prompt_effective_params.dart';
-import 'package:nai_launcher/core/utils/prompt_regex_replacer.dart';
-import 'package:nai_launcher/core/utils/sd_to_nai_converter.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart' as ui;
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/prompt/prompt_regex_rule.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/services/character_conversion_service.dart';
+import 'package:lfn_launcher/core/services/prompt_token_counter_service.dart';
+import 'package:lfn_launcher/core/utils/nai_prompt_formatter.dart';
+import 'package:lfn_launcher/core/utils/prompt_edit_document.dart';
+import 'package:lfn_launcher/core/utils/prompt_effective_params.dart';
+import 'package:lfn_launcher/core/utils/prompt_regex_replacer.dart';
+import 'package:lfn_launcher/core/utils/sd_to_nai_converter.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart' as ui;
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/prompt/prompt_regex_rule.dart';
 
 void main() {
   test(

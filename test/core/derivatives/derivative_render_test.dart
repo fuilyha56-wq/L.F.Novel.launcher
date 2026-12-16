@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/derivatives/derivative_render.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_render.dart';
 
 void main() {
   group('DerivativeRenderCancellationToken', () {

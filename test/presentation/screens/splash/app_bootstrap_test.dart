@@ -4,16 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/constants/app_version.dart';
-import 'package:nai_launcher/core/services/data_migration_service.dart';
-import 'package:nai_launcher/core/services/update_check_service.dart';
-import 'package:nai_launcher/core/services/update_installer_service.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/version/version_info.dart';
-import 'package:nai_launcher/presentation/providers/startup_initialization_provider.dart';
-import 'package:nai_launcher/presentation/providers/update_provider.dart';
-import 'package:nai_launcher/presentation/screens/splash/app_bootstrap.dart';
-import 'package:nai_launcher/presentation/screens/splash/splash_screen.dart';
+import 'package:lfn_launcher/core/constants/app_version.dart';
+import 'package:lfn_launcher/core/services/data_migration_service.dart';
+import 'package:lfn_launcher/core/services/update_check_service.dart';
+import 'package:lfn_launcher/core/services/update_installer_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/version/version_info.dart';
+import 'package:lfn_launcher/presentation/providers/startup_initialization_provider.dart';
+import 'package:lfn_launcher/presentation/providers/update_provider.dart';
+import 'package:lfn_launcher/presentation/screens/splash/app_bootstrap.dart';
+import 'package:lfn_launcher/presentation/screens/splash/splash_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 void main() {
@@ -21,7 +21,7 @@ void main() {
 
   setUpAll(() async {
     PackageInfo.setMockInitialValues(
-      appName: 'NAI Launcher',
+      appName: 'LFN Launcher',
       packageName: 'nai_launcher',
       version: '1.0.0',
       buildNumber: '1',

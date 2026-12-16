@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:nai_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
 
 /// Points AppLogger's next log files at a private temp directory instead of
 /// the shared system temp root that path_provider falls back to in tests.

@@ -4,12 +4,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/services/app_installation_service.dart';
-import 'package:nai_launcher/core/services/update_check_service.dart';
-import 'package:nai_launcher/core/services/update_installer_service.dart';
-import 'package:nai_launcher/data/models/version/release_asset_info.dart';
-import 'package:nai_launcher/data/models/version/version_info.dart';
-import 'package:nai_launcher/presentation/providers/update_provider.dart';
+import 'package:lfn_launcher/core/services/app_installation_service.dart';
+import 'package:lfn_launcher/core/services/update_check_service.dart';
+import 'package:lfn_launcher/core/services/update_installer_service.dart';
+import 'package:lfn_launcher/data/models/version/release_asset_info.dart';
+import 'package:lfn_launcher/data/models/version/version_info.dart';
+import 'package:lfn_launcher/presentation/providers/update_provider.dart';
 
 void main() {
   test('automatic update provider performs the real startup check', () async {

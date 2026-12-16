@@ -1,10 +1,9 @@
 import 'dart:io';
-import 'package:file_picker/file_picker.dart';
+
 import 'package:flutter/material.dart';
-import '../../../../core/platform/platform_capabilities.dart';
-import '../../../../core/services/file_export_service.dart';
+
+import '../../../../core/utils/image_file_signature.dart';
 import '../../../../core/utils/localization_extension.dart';
-import '../../../../core/utils/zip_utils.dart';
 import '../../../providers/generation/image_card_selection_provider.dart';
 import '../../../providers/image_generation_provider.dart';
 import '../../../utils/zip_export_progress.dart';
@@ -82,107 +81,48 @@ class GenerationImageBatchActions {
 
   /// 打包选中的图片成压缩包
   Future<void> _packSelectedImages() async {
-    if (images.isEmpty) return;
-
-    final defaultName = 'images_${DateTime.now().millisecondsSinceEpoch}';
-    final fileName = '$defaultName.zip';
-    String? desktopOutputPath;
-    if (!PlatformCapabilities.current.supportsDocumentFileExport) {
-      final outputPath = await FilePicker.platform.saveFile(
-        dialogTitle: context.l10n.localGallery_saveZipArchive,
-        fileName: fileName,
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
-      );
-      if (outputPath == null || !context.mounted) return;
-      desktopOutputPath = outputPath.endsWith('.zip')
-          ? outputPath
-          : '$outputPath.zip';
-    }
-
-    final progress = ZipExportProgress(context, images.length);
+    if (images.isEmpty || images.any((image) => !image.canBulkSelect)) return;
 
     Directory? tempDir;
     try {
-      // 先将选中的图片保存到临时目录
-      tempDir = await Directory.systemTemp.createTemp('nai_pack_');
-      final imagePaths = <String>[];
-
-      final selectedImages = images;
-
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      for (int i = 0; i < selectedImages.length; i++) {
-        final imageFileName = 'NAI_${timestamp}_${i + 1}.png';
-        final file = File('${tempDir.path}/$imageFileName');
-        await file.writeAsBytes(selectedImages[i].bytes);
-        imagePaths.add(file.path);
-      }
-
-      late ZipCreationResult result;
-      String? savedLocation;
-      if (PlatformCapabilities.current.supportsDocumentFileExport) {
-        savedLocation = await FileExportService.withTemporaryOutput(
-          fileName: fileName,
-          action: (temporaryPath) async {
-            result = await ZipUtils.createZipFromImagesDetailed(
-              imagePaths,
-              temporaryPath,
-              onProgress: progress.update,
+      final result = await exportImagesAsZip(
+        context: context,
+        ref: deletion.ref,
+        count: images.length,
+        preparePaths: () async {
+          final paths = <String>[];
+          final timestamp = DateTime.now().millisecondsSinceEpoch;
+          for (final image in images) {
+            final saved = image.filePath;
+            if (saved != null && saved.isNotEmpty && !saved.contains('://')) {
+              paths.add(saved);
+              continue;
+            }
+            final directory = tempDir ??= await Directory.systemTemp.createTemp(
+              'LFN-launcher_pack_',
             );
-            if (!result.succeeded || !context.mounted) return null;
-            return FileExportService.saveFileFromPath(
-              sourcePath: temporaryPath,
-              fileName: fileName,
-              dialogTitle: context.l10n.localGallery_saveZipArchive,
-              mimeType: 'application/zip',
-              allowedExtensions: const ['zip'],
-            );
-          },
-        );
-      } else {
-        result = await ZipUtils.createZipFromImagesDetailed(
-          imagePaths,
-          desktopOutputPath!,
-          onProgress: progress.update,
-        );
-        savedLocation = desktopOutputPath;
-      }
-
-      if (context.mounted) {
-        if (result.succeeded && savedLocation != null) {
-          if (result.isPartial) {
-            progress.controller.dismiss();
-            AppToast.warning(
-              context,
-              context.l10n.localGallery_packedImagesWithFailures(
-                result.exportedCount,
-                result.failures.length,
-              ),
-            );
-          } else {
-            progress.controller.complete(
-              message: context.l10n.localGallery_packedImages(
-                result.exportedCount,
-              ),
-            );
+            final ext = detectImageExtensionFromHeader(image.bytes) ?? '.png';
+            final name = 'LFN-launcher_${timestamp}_${paths.length + 1}$ext';
+            final file = File('${directory.path}/$name');
+            await file.writeAsBytes(image.bytes);
+            paths.add(file.path);
           }
-          if (!result.isPartial) {
-            selection.deselectAll(images.map((image) => image.id));
-          }
-        } else if (!result.succeeded) {
-          progress.controller.fail(
-            message: context.l10n.localGallery_packFailedWithDetails(
-              result.error ?? context.l10n.localGallery_packFailed,
-            ),
-          );
-        } else {
-          progress.controller.dismiss();
-        }
-      } else {
-        progress.controller.dismiss();
+          return paths;
+        },
+      );
+      if (result == null || !context.mounted) return;
+      if (result.isPartial) {
+        AppToast.warning(
+          context,
+          context.l10n.localGallery_packedImagesWithFailures(
+            result.exportedCount,
+            result.failures.length,
+          ),
+        );
+      } else if (result.succeeded) {
+        selection.deselectAll(images.map((image) => image.id));
       }
     } catch (e) {
-      progress.controller.dismiss();
       if (context.mounted) {
         AppToast.error(
           context,
@@ -190,8 +130,9 @@ class GenerationImageBatchActions {
         );
       }
     } finally {
-      if (tempDir != null && await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
+      final directory = tempDir;
+      if (directory != null && await directory.exists()) {
+        await directory.delete(recursive: true);
       }
     }
   }

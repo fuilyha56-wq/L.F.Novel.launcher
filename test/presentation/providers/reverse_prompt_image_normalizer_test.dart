@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/presentation/utils/reverse_prompt_image_normalizer.dart';
+import 'package:lfn_launcher/presentation/utils/reverse_prompt_image_normalizer.dart';
 
 import '../../helpers/grayscale_png_fixture.dart';
 

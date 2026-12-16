@@ -3,14 +3,14 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/tag_library/import_models.dart';
-import 'package:nai_launcher/data/models/tag_library/import_plan.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_category.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_entry.dart';
-import 'package:nai_launcher/data/services/tag_library_import_planner.dart';
-import 'package:nai_launcher/data/services/tag_library_io_service.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_page_provider.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/tag_library/import_models.dart';
+import 'package:lfn_launcher/data/models/tag_library/import_plan.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_category.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
+import 'package:lfn_launcher/data/services/tag_library_import_planner.dart';
+import 'package:lfn_launcher/data/services/tag_library_io_service.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 

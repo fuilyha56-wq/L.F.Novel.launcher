@@ -1,5 +1,5 @@
 import '../../../../widgets/common/image_card_batch_scope.dart';
-import 'package:nai_launcher/presentation/widgets/common/horizontal_action_strip.dart';
+import 'package:lfn_launcher/presentation/widgets/common/horizontal_action_strip.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';

@@ -4,11 +4,11 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:nai_launcher/data/services/discord_share_service.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/data/services/discord_share_service.dart';
 
 class _MockDio extends Mock implements Dio {}
 
@@ -52,6 +52,15 @@ void main() {
       localStorage: localStorage,
       dio: dio,
     );
+  });
+
+  test('no OAuth or upload request without a configured LFN relay', () async {
+    final local = DiscordShareService(
+      secureStorage: secureStorage,
+      localStorage: localStorage,
+      externalUrlLauncher: (_) => fail('unexpected external request'),
+    );
+    await expectLater(local.authenticate(), throwsStateError);
   });
 
   for (final body in ['<html>Slow down</html>', '{broken json', '']) {

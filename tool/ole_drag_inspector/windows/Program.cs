@@ -88,7 +88,7 @@ internal sealed class InspectorForm : Forms.Form
     public InspectorForm(string outputRoot)
     {
         _outputRoot = outputRoot;
-        Text = "NAI Launcher OLE Drag Inspector";
+        Text = "LFN Launcher OLE Drag Inspector";
         MinimumSize = new Size(760, 560);
         StartPosition = Forms.FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 10);

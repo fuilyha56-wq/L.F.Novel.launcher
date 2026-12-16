@@ -11,6 +11,7 @@ enum AgentPermissionDomain {
   prompt,
   generation,
   settings,
+  memory,
   status,
   skills,
   web,

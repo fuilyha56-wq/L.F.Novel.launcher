@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo ==========================================
-echo     NAI Launcher 开发工具
+echo     LFN Launcher 开发工具
 echo ==========================================
 echo.
 

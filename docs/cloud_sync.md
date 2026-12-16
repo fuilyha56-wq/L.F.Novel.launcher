@@ -91,4 +91,4 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/run_cloud_sync_benchmark.p
 - **测试后端**：fake provider 和 loopback 证明其断言覆盖的协议行为，不证明公网服务的延迟、配额或账号兼容性。
 - **真实服务**：按用户已明确授权的范围在隔离目标验证，记录账号类型、服务版本、场景、请求与结果；历史文档中的授权描述或通过结论不构成本次执行证据。
 
-本地化变化后重新生成 ARB 输出并运行相关本地化测试；UI 自动化按 [运行验收技能](../.agents/skills/aaalice-runtime-verify/SKILL.md) 执行。所有检查仅报告本次实际结果。
+本地化变化后重新生成 ARB 输出并运行相关本地化测试；UI 自动化按 [运行验收技能](../.agents/skills/lfn-runtime-verify/SKILL.md) 执行。所有检查仅报告本次实际结果。

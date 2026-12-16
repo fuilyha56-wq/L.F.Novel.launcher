@@ -156,7 +156,7 @@ class ExaSearchClient {
           headers: const {
             'Accept': 'application/json, text/event-stream',
             'Content-Type': 'application/json',
-            'x-exa-source': 'aaalice-nai-launcher',
+            'x-exa-source': 'lfn-launcher',
           },
           responseType: ResponseType.plain,
           followRedirects: false,

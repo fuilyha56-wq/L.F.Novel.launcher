@@ -8,20 +8,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-import 'package:nai_launcher/data/models/gallery/gallery_album.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_category.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/gallery_album_provider.dart';
-import 'package:nai_launcher/presentation/providers/gallery_category_provider.dart';
-import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
-import 'package:nai_launcher/presentation/providers/selection_mode_provider.dart';
-import 'package:nai_launcher/presentation/screens/local_gallery/local_gallery_category_panel.dart';
-import 'package:nai_launcher/presentation/widgets/common/desktop_window_frame.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/local_gallery_toolbar.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_action.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_album.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_category.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/gallery_album_provider.dart';
+import 'package:lfn_launcher/presentation/providers/gallery_category_provider.dart';
+import 'package:lfn_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/providers/selection_mode_provider.dart';
+import 'package:lfn_launcher/presentation/screens/local_gallery/local_gallery_category_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/common/desktop_window_frame.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/local_gallery_toolbar.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
-import 'package:nai_launcher/presentation/widgets/common/card_drag_source.dart';
+import 'package:lfn_launcher/presentation/widgets/common/card_drag_source.dart';
 
 import '../test/helpers/card_drop_test_utils.dart';
 

@@ -3,7 +3,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/pica_lanczos_resizer.dart';
+import 'package:lfn_launcher/core/utils/pica_lanczos_resizer.dart';
 
 /// Non-CI resize benchmark for the Pica port and the previous local Lanczos3.
 ///

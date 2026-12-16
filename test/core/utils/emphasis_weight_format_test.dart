@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/emphasis_weight_format.dart';
+import 'package:lfn_launcher/core/utils/emphasis_weight_format.dart';
 
 void main() {
   test('drops trailing zeros and a bare decimal point', () {

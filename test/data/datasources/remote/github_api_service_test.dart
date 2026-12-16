@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/datasources/remote/github_api_service.dart';
-import 'package:nai_launcher/data/models/version/release_asset_info.dart';
+import 'package:lfn_launcher/data/datasources/remote/github_api_service.dart';
+import 'package:lfn_launcher/data/models/version/release_asset_info.dart';
 
 void main() {
   test('stable lookup uses the direct manifest without GitHub API', () async {
@@ -14,8 +14,8 @@ void main() {
     final service = GitHubApiService(dio: dio);
 
     final info = await service.fetchLatestRelease(
-      owner: 'Aaalice233',
-      repo: 'Aaalice_NAI_Launcher',
+      owner: 'fuilyha56-wq',
+      repo: 'L.F.Novel.launcher',
       currentVersion: '1.8.0+31',
       platform: 'windows-installer',
     );
@@ -36,8 +36,8 @@ void main() {
 
     await expectLater(
       service.fetchLatestRelease(
-        owner: 'Aaalice233',
-        repo: 'Aaalice_NAI_Launcher',
+        owner: 'fuilyha56-wq',
+        repo: 'L.F.Novel.launcher',
         currentVersion: '1.8.0',
       ),
       throwsA(
@@ -73,8 +73,8 @@ void main() {
 
     await expectLater(
       service.fetchLatestRelease(
-        owner: 'Aaalice233',
-        repo: 'Aaalice_NAI_Launcher',
+        owner: 'fuilyha56-wq',
+        repo: 'L.F.Novel.launcher',
         currentVersion: '1.8.0',
       ),
       throwsA(
@@ -94,8 +94,8 @@ void main() {
     final service = GitHubApiService(dio: dio);
 
     final info = await service.fetchLatestRelease(
-      owner: 'Aaalice233',
-      repo: 'Aaalice_NAI_Launcher',
+      owner: 'fuilyha56-wq',
+      repo: 'L.F.Novel.launcher',
       currentVersion: '1.8.0',
       includePrerelease: true,
     );
@@ -113,8 +113,8 @@ void main() {
     final service = GitHubApiService(dio: dio);
 
     final info = await service.fetchLatestRelease(
-      owner: 'Aaalice233',
-      repo: 'Aaalice_NAI_Launcher',
+      owner: 'fuilyha56-wq',
+      repo: 'L.F.Novel.launcher',
       currentVersion: '1.8.0',
       includePrerelease: true,
     );
@@ -130,8 +130,8 @@ void main() {
 
     await expectLater(
       service.fetchLatestRelease(
-        owner: 'Aaalice233',
-        repo: 'Aaalice_NAI_Launcher',
+        owner: 'fuilyha56-wq',
+        repo: 'L.F.Novel.launcher',
         currentVersion: '1.8.0',
         includePrerelease: true,
       ),
@@ -167,8 +167,8 @@ void main() {
       final service = GitHubApiService(dio: dio);
 
       final info = await service.fetchLatestRelease(
-        owner: 'Aaalice233',
-        repo: 'Aaalice_NAI_Launcher',
+        owner: 'fuilyha56-wq',
+        repo: 'L.F.Novel.launcher',
         currentVersion: '1.8.0+31',
         includePrerelease: true,
         platform: 'windows-installer',
@@ -187,8 +187,8 @@ void main() {
 
       await expectLater(
         service.fetchLatestRelease(
-          owner: 'Aaalice233',
-          repo: 'Aaalice_NAI_Launcher',
+          owner: 'fuilyha56-wq',
+          repo: 'L.F.Novel.launcher',
           currentVersion: '1.8.0+31',
           includePrerelease: true,
         ),
@@ -304,7 +304,7 @@ void main() {
       () async {
         const sha = _StableReleaseDioAdapter.setupSha256;
         const base =
-            'https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/download/v1.8.1';
+            'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/download/v1.8.1';
         final adapter = _StableReleaseDioAdapter(
           manifestOverride: {
             'version': '1.8.1+32',
@@ -351,8 +351,8 @@ void main() {
         );
 
         final info = await service.fetchLatestRelease(
-          owner: 'Aaalice233',
-          repo: 'Aaalice_NAI_Launcher',
+          owner: 'fuilyha56-wq',
+          repo: 'L.F.Novel.launcher',
           currentVersion: '1.8.0+31',
           platform: 'android-apk',
         );
@@ -370,13 +370,13 @@ void main() {
 
 class _StableReleaseDioAdapter implements HttpClientAdapter {
   static const manifestUrl =
-      'https://github.com/Aaalice233/Aaalice_NAI_Launcher/'
+      'https://github.com/fuilyha56-wq/L.F.Novel.launcher/'
       'releases/latest/download/release_manifest.json';
   static const setupUrl =
-      'https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/'
+      'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/'
       'download/v1.8.1/NAI_Launcher_Windows_1.8.1%2B32_Setup.exe';
   static const notesUrl =
-      'https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/'
+      'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/'
       'download/v1.8.1/release_notes_v1.8.1.md';
   static const setupSha256 =
       '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
@@ -412,7 +412,7 @@ class _StableReleaseDioAdapter implements HttpClientAdapter {
               {
                 'version': '1.8.1+32',
                 'tag': 'v1.8.1',
-                'name': 'NAI Launcher v1.8.1',
+                'name': 'LFN Launcher v1.8.1',
                 'publishedAt': '2026-08-22T00:00:00Z',
                 'assets': [
                   {
@@ -468,10 +468,10 @@ class _StatusDioAdapter implements HttpClientAdapter {
 class _MixedReleaseDioAdapter implements HttpClientAdapter {
   static const betaTag = 'v1.8.2-beta.1';
   static const betaManifestUrl =
-      'https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/'
+      'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/'
       'download/$betaTag/release_manifest.json';
   static const betaAssetUrl =
-      'https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/'
+      'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/'
       'download/$betaTag/NAI_Launcher_Windows_Beta_Portable.zip';
 
   int releaseListRequests = 0;
@@ -514,7 +514,7 @@ class _MixedReleaseDioAdapter implements HttpClientAdapter {
         jsonEncode({
           'version': '1.8.2-beta.1+33',
           'tag': betaTag,
-          'name': 'NAI Launcher $betaTag',
+          'name': 'LFN Launcher $betaTag',
           'publishedAt': '2026-08-22T00:00:00Z',
           'releaseNotes': 'Preview',
           'assets': [
@@ -627,7 +627,7 @@ class _MismatchedPrereleaseDioAdapter implements HttpClientAdapter {
     }
     expect(
       options.uri.toString(),
-      'https://github.com/Aaalice233/Aaalice_NAI_Launcher/'
+      'https://github.com/fuilyha56-wq/L.F.Novel.launcher/'
       'releases/download/$selectedTag/release_manifest.json',
     );
     return ResponseBody.fromString(
@@ -640,7 +640,7 @@ class _MismatchedPrereleaseDioAdapter implements HttpClientAdapter {
             'type': 'windows-portable',
             'fileName': 'NAI_Launcher_Windows_Beta_Portable.zip',
             'downloadUrl':
-                'https://github.com/Aaalice233/Aaalice_NAI_Launcher/'
+                'https://github.com/fuilyha56-wq/L.F.Novel.launcher/'
                 'releases/download/$returnedTag/'
                 'NAI_Launcher_Windows_Beta_Portable.zip',
             'sha256':

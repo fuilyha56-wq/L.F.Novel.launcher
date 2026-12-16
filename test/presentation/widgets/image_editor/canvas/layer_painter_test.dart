@@ -3,15 +3,18 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/checkerboard_pattern.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/canvas/layer_painter.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/history_manager.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/mask_paint_style.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_raster.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
+import 'package:lfn_launcher/presentation/widgets/common/checkerboard_pattern.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/canvas/layer_painter.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/history_manager.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/mask_paint_style.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_raster.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/brush_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/eraser_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/tool_base.dart';
 
 import '../../../../helpers/live_image_counter.dart';
 
@@ -543,6 +546,46 @@ void main() {
       _expectSameColor(overlap, _pixelAt(pixels, 48, 4, 24), 'committed only');
     });
 
+    for (final scale in [1.0, 2.0]) {
+      test('square mask corners match preview, commit and undo at ${scale}x', () async {
+        final state = createState();
+        final mask = state.layerManager.activeLayer!;
+        final brush = state.currentTool! as BrushTool;
+        brush.setMaskShape(BrushShape.square);
+        state.canvasController
+          ..setScale(scale)
+          ..setOffset(Offset(24 - 24 * scale, 24 - 12 * scale));
+        final corner = (24 - 4.5 * scale).floor();
+        final outside = (24 - 5.5 * scale).floor();
+
+        Future<Color> cornerPixel() async {
+          final pixels = await _paintOpaque(state, viewport);
+          expect(_pixelAt(pixels, 48, outside, corner), Colors.white);
+          return _pixelAt(pixels, 48, corner, corner);
+        }
+
+        state.startStroke(const Offset(24, 12));
+        final painted = await cornerPixel();
+        expect(painted, isNot(Colors.white));
+        expect(mask.debugFlattenedStrokeCount, 1);
+        state.commitActiveStroke();
+        expect(await cornerPixel(), painted);
+        expect(mask.debugFlattenedStrokeCount, 2);
+        state.setToolById('eraser');
+        final eraser = state.currentTool! as EraserTool;
+        eraser.setMaskShape(BrushShape.square);
+        state.setBrushSize(10);
+        state.startStroke(const Offset(24, 12));
+        expect(await cornerPixel(), Colors.white);
+        state.commitActiveStroke();
+        expect(await cornerPixel(), Colors.white);
+        expect(state.undo(), isTrue);
+        expect(await cornerPixel(), painted);
+        expect(state.redo(), isTrue);
+        expect(await cornerPixel(), Colors.white);
+      });
+    }
+
     test('erasing a mask clears its overlay while painting', () async {
       final state = createState();
       state.setToolById('eraser');
@@ -787,6 +830,25 @@ void main() {
 
       expect(state.liveLayerStroke, isNull);
       expect(_pixelAt(pixels, 48, 24, 24), green);
+    });
+
+    test('a soft square eraser clears the path, not its bounding box', () async {
+      final (state, top) = await createState(hardness: 0.5);
+      (state.currentTool! as EraserTool).setShape(BrushShape.square);
+      state.startStroke(const Offset(8, 8));
+      state.updateStroke(const Offset(40, 40));
+      final live = await _paintOpaque(state, viewport);
+      state.commitActiveStroke();
+      final committed = await _paintOpaque(state, viewport);
+      expect(top.strokes.single.shape, BrushShape.square);
+      for (final pixels in [live, committed]) {
+        expect(_pixelAt(pixels, 48, 38, 10), green);
+        expect(_pixelAt(pixels, 48, 10, 38), green);
+        expect(_redByte(_pixelAt(pixels, 48, 24, 24)), greaterThan(200));
+        expect(_redByte(_pixelAt(pixels, 48, 19, 29)), inExclusiveRange(0, 255));
+      }
+      expect(state.undo(), isTrue);
+      expect(_pixelAt(await _paintOpaque(state, viewport), 48, 24, 24), green);
     });
 
     test('magnified soft strokes erase at document resolution', () async {

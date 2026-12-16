@@ -1,4 +1,4 @@
-const defaultCloudSyncConfiguredPath = 'aaalice-sync';
+const defaultCloudSyncConfiguredPath = 'lfn-sync';
 const cloudSyncV3NamespaceSuffix = '-v3';
 const defaultCloudSyncV3Namespace =
     '$defaultCloudSyncConfiguredPath$cloudSyncV3NamespaceSuffix';

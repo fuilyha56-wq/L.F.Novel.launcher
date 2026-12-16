@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 import '../../../../data/services/auth_provider.dart';
 import '../../../providers/cost_estimate_provider.dart';
 import '../../../providers/image_generation_provider.dart';

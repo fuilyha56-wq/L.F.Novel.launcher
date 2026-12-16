@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:nai_launcher/core/storage/windows/dpapi_cipher.dart';
+import 'package:lfn_launcher/core/storage/windows/dpapi_cipher.dart';
 
 /// 可在任意平台运行的可逆加密替身；不带魔数的输入按 DPAPI 的损坏输入处理
 class FakeSecureBlobCipher implements SecureBlobCipher {

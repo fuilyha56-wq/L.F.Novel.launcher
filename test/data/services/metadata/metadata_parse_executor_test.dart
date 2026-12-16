@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/isolate_pool.dart';
-import 'package:nai_launcher/data/services/metadata/metadata_parse_executor.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/utils/isolate_pool.dart';
+import 'package:lfn_launcher/data/services/metadata/metadata_parse_executor.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 import '../../../helpers/fixed_tag_usage_fixture.dart';
 import '../../../helpers/metadata_parse_result_expectations.dart';

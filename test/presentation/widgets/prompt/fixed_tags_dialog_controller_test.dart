@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
-import 'package:nai_launcher/presentation/providers/fixed_tags_viewport_memory_provider.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/fixed_tags_dialog_controller.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
+import 'package:lfn_launcher/presentation/providers/fixed_tags_viewport_memory_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/fixed_tags_dialog_controller.dart';
 
 void main() {
   testWidgets('responsive transition tolerates two attached list positions', (

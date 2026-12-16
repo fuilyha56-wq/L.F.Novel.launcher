@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/pixel_snap/internal/pixel_snap_executor.dart';
+import 'package:lfn_launcher/core/services/pixel_snap/internal/pixel_snap_executor.dart';
 
 void main() {
   group('IsolatePixelSnapExecutor.balanceByPitch', () {

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/random_preset_provider.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/random_manager/add_category_button.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/random_preset_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/random_manager/add_category_button.dart';
 
 void main() {
   testWidgets('新增类别按钮弹窗创建类别', (tester) async {

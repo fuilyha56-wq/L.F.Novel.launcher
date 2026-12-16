@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/browser_multipart_body.dart';
+import 'package:lfn_launcher/core/network/browser_multipart_body.dart';
 
 void main() {
   group('BrowserMultipartBody', () {

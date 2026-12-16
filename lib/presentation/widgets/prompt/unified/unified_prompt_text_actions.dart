@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../../core/utils/prompt_regex_replacer.dart';
 import '../../../../data/models/prompt_assistant/prompt_assistant_models.dart';
@@ -16,83 +16,116 @@ import '../../common/app_toast.dart';
 import '../prompt_blur_formatting.dart';
 import 'unified_prompt_config.dart';
 
-/// 执行提示词助手流式优化或翻译操作，并返回新的流订阅。
-Future<StreamSubscription<StreamingChunk>?> runUnifiedPromptAssistantAction({
+bool promptHasComposingText(TextEditingValue value) =>
+    value.composing.isValid && !value.composing.isCollapsed;
+
+/// 启动快捷键助手。返回的取消函数只持有本次请求和原会话，不再读取组件的 ref。
+VoidCallback? runUnifiedPromptAssistantAction({
   required BuildContext context,
   required WidgetRef ref,
-  required bool Function() isMounted,
+  required bool Function() isCurrentOperation,
+  required VoidCallback onFinished,
   required TextEditingController effectiveController,
   required String sessionId,
   required bool tagMode,
   required AssistantTaskType taskType,
-  required StreamSubscription<StreamingChunk>? previousSubscription,
-}) async {
+}) {
+  if (!isCurrentOperation()) return null;
   final l10n = context.l10n;
-  final text = ref
-      .read(fixedTagsNotifierProvider)
-      .stripFromPrompt(effectiveController.text)
-      .trim();
+  final beforeText = effectiveController.text;
+  final text = ref.read(fixedTagsNotifierProvider).stripFromPrompt(beforeText).trim();
   if (text.isEmpty) {
-    if (context.mounted) {
-      AppToast.warning(context, l10n.promptAssistant_needPrompt);
-    }
-    return previousSubscription;
+    AppToast.warning(context, l10n.promptAssistant_needPrompt);
+    return null;
   }
 
-  final beforeText = effectiveController.text;
-  ref.read(promptAssistantHistoryProvider.notifier).push(sessionId, beforeText);
-
+  final history = ref.read(promptAssistantHistoryProvider.notifier);
   final stateNotifier = ref.read(promptAssistantStateProvider.notifier);
+  final service = ref.read(promptAssistantServiceProvider);
   final label = taskType == AssistantTaskType.llm
       ? l10n.promptAssistant_optimizeProcessing
       : l10n.promptAssistant_translateProcessing;
+  final buffer = StringBuffer();
+  var active = true;
   stateNotifier.startProcessing(sessionId, label);
 
-  final service = ref.read(promptAssistantServiceProvider);
-  final buffer = StringBuffer();
+  bool ownsRequest() {
+    if (!stateNotifier.isMounted) return false;
+    final state = stateNotifier.getState(sessionId);
+    return state.processing && state.action == label;
+  }
 
-  await previousSubscription?.cancel();
-  final stream = taskType == AssistantTaskType.llm
-      ? service.optimizePrompt(text, sessionId: sessionId)
-      : tagMode
-      ? service.translateTagLabels(text, sessionId: sessionId)
-      : service.translatePrompt(text, sessionId: sessionId);
+  bool canWrite() =>
+      context.mounted &&
+      isCurrentOperation() &&
+      effectiveController.text == beforeText &&
+      !promptHasComposingText(effectiveController.value);
 
-  return stream.listen(
-    (chunk) {
-      if (chunk.done) return;
-      if (chunk.delta.isEmpty) return;
-      buffer.write(chunk.delta);
-    },
-    onError: (e) {
-      stateNotifier.setError(sessionId, e.toString());
-      if (isMounted() && context.mounted) {
-        AppToast.error(context, l10n.promptAssistant_requestFailed(e));
-      }
-    },
-    onDone: () {
-      if (buffer.isNotEmpty) {
-        final finalText = buffer.toString();
-        effectiveController.text = finalText;
-        effectiveController.selection = TextSelection.collapsed(
-          offset: effectiveController.text.length,
-        );
-      }
+  void fail(Object error) {
+    if (!active) return;
+    active = false;
+    onFinished();
+    if (!ownsRequest()) return;
+    if (!canWrite()) {
       stateNotifier.finishProcessing(sessionId);
-      final afterText = effectiveController.text;
-      ref
-          .read(promptAssistantHistoryProvider.notifier)
-          .recordExternalChange(
-            sessionId,
-            before: beforeText,
-            after: afterText,
-          );
-      ref
-          .read(promptAssistantHistoryProvider.notifier)
-          .push(sessionId, afterText);
-    },
-    cancelOnError: true,
-  );
+      return;
+    }
+    stateNotifier.setError(sessionId, error.toString());
+    AppToast.error(context, l10n.promptAssistant_requestFailed(error));
+  }
+
+  void finish() {
+    if (!active) return;
+    active = false;
+    onFinished();
+    if (!ownsRequest()) return;
+    stateNotifier.finishProcessing(sessionId);
+    if (!canWrite()) return;
+    final afterText = buffer.toString();
+    if (afterText.trim().isEmpty || afterText == beforeText) return;
+    effectiveController.value = TextEditingValue(
+      text: afterText,
+      selection: TextSelection.collapsed(offset: afterText.length),
+    );
+    if (!context.mounted || effectiveController.text != afterText) return;
+    history.push(sessionId, beforeText);
+    history.recordExternalChange(sessionId, before: beforeText, after: afterText);
+    history.push(sessionId, afterText);
+  }
+
+  try {
+    final stream = taskType == AssistantTaskType.llm
+        ? service.optimizePrompt(text, sessionId: sessionId)
+        : tagMode
+        ? service.translateTagLabels(text, sessionId: sessionId)
+        : service.translatePrompt(text, sessionId: sessionId);
+    final sub = stream.listen(
+      (chunk) {
+        if (active && !chunk.done) buffer.write(chunk.delta);
+      },
+      onError: fail,
+      onDone: finish,
+      cancelOnError: true,
+    );
+    return () {
+      if (!active) return;
+      active = false;
+      unawaited(sub.cancel());
+      if (!ownsRequest()) return;
+      final abandoned = stateNotifier.getState(sessionId);
+      unawaited(service.cancelCurrentTask(sessionId: sessionId));
+      // 切换控制器和卸载可能发生在 build 中；也不要结束随后启动的新请求。
+      scheduleMicrotask(() {
+        if (stateNotifier.isMounted &&
+            identical(stateNotifier.getState(sessionId), abandoned)) {
+          stateNotifier.finishProcessing(sessionId);
+        }
+      });
+    };
+  } catch (error) {
+    fail(error);
+    return null;
+  }
 }
 
 /// 失焦时执行正则替换与提示词自动格式化。

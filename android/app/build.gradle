@@ -43,7 +43,7 @@ if (!hasReleaseSigning && !previewBuild) {
 }
 
 android {
-    namespace = "com.aaalice.nai_launcher"
+    namespace = "com.lfn.launcher"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -53,7 +53,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.aaalice.nai_launcher"
+        applicationId = "com.lfn.launcher"
         minSdkVersion = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -61,7 +61,7 @@ android {
         // flutter_appauth receives OneDrive callbacks through this fixed,
         // non-secret scheme; the full redirect URI remains a dart-define.
         manifestPlaceholders += [
-            appAuthRedirectScheme: "com.aaalice.nailauncher.oauth"
+            appAuthRedirectScheme: "com.lfn.launcher.oauth"
         ]
     }
 

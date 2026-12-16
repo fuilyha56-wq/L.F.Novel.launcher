@@ -1,11 +1,11 @@
-# Love for nai Launcher
+# Love for NAI Launcher
 
 <p align="center">
   <a href="README.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · English
 </p>
 
 <p align="center">
-  <img src="assets/icons/Icon.png" alt="Love for nai Launcher icon" width="112">
+  <img src="assets/icons/Icon.png" alt="Love for NAI Launcher icon" width="112">
 </p>
 
 <p align="center">
@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="https://nai.lycoris-radiata.fans">LFN website</a> ·
   <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases"><img src="https://img.shields.io/badge/LFN-Releases-5865F2" alt="LFN releases and downloads"></a>
   <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher"><img src="https://img.shields.io/badge/GitHub-LFN-373a40?logo=github" alt="LFN · GitHub"></a>
   <img src="https://img.shields.io/badge/license-MIT-5b8c5a" alt="MIT License">
@@ -24,7 +25,7 @@
   <a href="https://github.com/fuilyha56-wq/L.F.Novel.launcher/issues">Report an issue</a>
 </p>
 
-The **Love for nai Launcher** is based on [NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher) by Aaalice233 and community contributors. It retains all **16 themes** from the original. Choose separate light and dark themes in **Settings → Appearance**. You can organize your local gallery and tag library without signing in.
+The **Love for NAI Launcher** is based on [NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher) by Aaalice233 and community contributors. It retains all **16 themes** from the original. Choose separate light and dark themes in **Settings → Appearance**. You can organize your local gallery and tag library without signing in.
 
 > The launcher is official for LFN only. It also works as a third-party NovelAI client and is not an official NovelAI product. Follow the terms and content rules of each service you use, as well as local laws.
 
@@ -93,6 +94,7 @@ The **Love for nai Launcher** is based on [NAI Launcher](https://github.com/Aaal
 - The inpaint editor includes brushes, masks, Focused Inpaint regions, and canvas expansion. Agent Chat can prepare a mask or outpaint draft for review.
 - NovelAI image metadata can restore selected model, size, sampler, Steps, CFG, Seed, pinned tags, and character content; the next import reuses the items you last checked. Imported characters can replace your existing characters or be appended in the order they appear in the image.
 - On Android, share a single image or a direct image link from apps such as Discord to the LFN launcher, then choose metadata import, img2img, or reference use. Direct links must be accessible, and restoring parameters requires an original image with metadata intact.
+- In the generation preview or gallery image menu, choose **Share to Discord** or **Share to X (Twitter)** next to it. The default sharing flow removes generation parameters. Android opens the selected app or the system share sheet if the app is unavailable. On desktop the launcher copies the image and opens the site. Paste it and confirm before sending.
 
 ### 🗂️ Local gallery and artwork organization
 
@@ -210,7 +212,7 @@ Open [LFN Releases](https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases)
 
 Find your package by file name in `release_manifest.json` and verify its size and SHA-256. Do not use packages or checksums from [the original NAI Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases) to update LFN.
 
-Existing settings and artwork continue to use the `NAI_Launcher` data folder. You do not need to rename it.
+The Android package is now `com.lfn.launcher`. Both versions can stay installed. Export your settings and back up your artwork from the old app before installing the new one. Sign in again and verify your data before uninstalling the old app. The desktop app identifiers have also changed. You can select existing custom folders again in Settings.
 
 ### 2. Choose how to sign in
 
@@ -250,7 +252,6 @@ Your local gallery never submits artwork automatically. **What the site receives
 
 - Report the version, platform, and steps to reproduce the problem in [LFN Issues](https://github.com/fuilyha56-wq/L.F.Novel.launcher/issues). Export logs from **Settings → About → Export diagnostic logs**. Remove personal information, tokens, and private images before posting.
 - [Upstream issues](https://github.com/Aaalice233/Aaalice_NAI_Launcher/issues): report problems you can also reproduce in the original app.
-- [Upstream Discord](https://discord.gg/R48n6GwXzD): discuss the original app and get community help.
 - [Upstream releases](https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases): download the original app, verify files, and read release notes.
 
 ## 🙏 Acknowledgments

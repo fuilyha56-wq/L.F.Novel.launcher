@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/harness/harness_types.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/l10n/app_localizations_en.dart';
-import 'package:nai_launcher/presentation/agent_chat/models/agent_chat_slash_command.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel_view_data.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations_en.dart';
+import 'package:lfn_launcher/presentation/agent_chat/models/agent_chat_slash_command.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_view_data.dart';
 
 HarnessSkill _skill(String name, String description) => HarnessSkill(
   name: name,

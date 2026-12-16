@@ -47,10 +47,10 @@ function Invoke-Makensis {
     '/INPUTCHARSET',
     'UTF8',
     '/DVERSION=0.0.0-test',
-    '/DAPP_NAME=Aaalice NAI Launcher Process Test',
-    '/DAPP_EXE=nai_launcher_process_test.exe',
+    '/DAPP_NAME=Love for NAI Process Test',
+    '/DAPP_EXE=lfn_launcher_process_test.exe',
     "/DMCP_CLI_EXE=$script:McpCliName",
-    '/DPUBLISHER=Aaalice Test',
+    '/DPUBLISHER=LFN Test',
     "/DUNINSTALL_KEY=$UninstallKey",
     "/DINSTALL_DIR=$InstallPath",
     "/DSOURCE_DIR=$SourcePath",
@@ -156,7 +156,7 @@ function Assert-ProcessSetState {
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$script:NsisScript = Join-Path $repoRoot 'installer\windows\nai_launcher.nsi'
+$script:NsisScript = Join-Path $repoRoot 'installer\windows\lfn_launcher.nsi'
 $script:Makensis = Get-MakensisPath
 $script:StartedProcesses = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
 $testId = [Guid]::NewGuid().ToString('N')
@@ -166,11 +166,11 @@ $installDir = Join-Path $tempRoot 'installed'
 $firstInstallDir = Join-Path $tempRoot 'first-install'
 $otherDir = Join-Path $tempRoot 'other'
 $outputDir = Join-Path $tempRoot 'output'
-$appName = 'nai_launcher_process_test.exe'
-$script:McpCliName = 'nai_launcher_mcp_process_test.exe'
+$appName = 'lfn_launcher_process_test.exe'
+$script:McpCliName = 'lfn_launcher_mcp_process_test.exe'
 # Every MCP client spawns its own stdio proxy, so several run from one install.
 $script:McpProxyCount = 3
-$uninstallKey = "Software\Aaalice\InstallerProcessTest\$testId"
+$uninstallKey = "Software\LFN\InstallerProcessTest\$testId"
 
 try {
   foreach ($directory in @(

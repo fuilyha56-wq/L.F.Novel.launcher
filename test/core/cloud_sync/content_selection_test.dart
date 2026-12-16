@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/content_selection.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/cloud_sync/cloud_sync_content_selection_store.dart';
+import 'package:lfn_launcher/core/cloud_sync/content_selection.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/cloud_sync/cloud_sync_content_selection_store.dart';
 
 void main() {
   test('content selection defaults keep portable data on', () {

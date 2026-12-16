@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/data/services/lfn/creator/lfn_creator_service.dart';
+import 'package:lfn_launcher/data/services/lfn/creator/lfn_creator_service.dart';
 
 Uint8List _png() {
   final image = img.Image(width: 2, height: 2);

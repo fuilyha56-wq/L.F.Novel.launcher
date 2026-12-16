@@ -1,15 +1,15 @@
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    NAI Launcher Windows Code Signing Certificate Generator
+    LFN Launcher Windows Code Signing Certificate Generator
 .DESCRIPTION
-    Creates a self-signed code signing certificate for NAI Launcher Windows builds.
+    Creates a self-signed code signing certificate for LFN Launcher Windows builds.
     Run this script as Administrator.
 #>
 
 param(
-    [string]$CertName = "NAI Launcher Code Signing",
-    [string]$OutputPath = "$PSScriptRoot\nai_launcher.pfx",
+    [string]$CertName = "LFN Launcher Code Signing",
+    [string]$OutputPath = "$PSScriptRoot\lfn_launcher.pfx",
     [string]$Password = "NaiLauncher2024"
 )
 
@@ -17,7 +17,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  NAI Launcher Code Signing Certificate Generator" -ForegroundColor Cyan
+Write-Host "  LFN Launcher Code Signing Certificate Generator" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 

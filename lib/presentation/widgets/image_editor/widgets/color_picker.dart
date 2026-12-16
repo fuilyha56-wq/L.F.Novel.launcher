@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input.dart';
 
 /// HSV 颜色选择器
 class HSVColorPicker extends StatefulWidget {

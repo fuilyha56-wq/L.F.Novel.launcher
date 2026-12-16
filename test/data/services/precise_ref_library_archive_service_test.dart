@@ -10,11 +10,11 @@ import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as img;
 import 'package:logger/logger.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/core/utils/app_logger.dart';
-import 'package:nai_launcher/data/models/precise_ref/precise_ref_library_entry.dart';
-import 'package:nai_launcher/data/services/precise_ref_library_archive_service.dart';
-import 'package:nai_launcher/data/services/precise_ref_library_storage_service.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/data/models/precise_ref/precise_ref_library_entry.dart';
+import 'package:lfn_launcher/data/services/precise_ref_library_archive_service.dart';
+import 'package:lfn_launcher/data/services/precise_ref_library_storage_service.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/shared_compute_gate.dart';

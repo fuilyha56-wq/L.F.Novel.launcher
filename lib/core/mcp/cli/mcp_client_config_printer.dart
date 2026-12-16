@@ -47,7 +47,7 @@ final Duration _clientCallTimeout = McpServerDefaults.approvalTimeout * 2;
 /// the prompt carries no credentials into the agent's model context.
 String renderMcpAgentSetupPrompt({required String cliPath}) {
   return '''
-Configure this agent to use the NAI Launcher MCP server.
+Configure this agent to use the LFN Launcher MCP server.
 
 1. Run: "$cliPath" print-config <your client>
    Run it without a client argument to see the supported names.
@@ -93,7 +93,7 @@ String renderMcpClientConfig(
       return _prettyJson.convert({
         'mcpServers': {
           name: {
-            'name': 'NAI Launcher',
+            'name': 'LFN Launcher',
             'type': 'streamableHttp',
             'baseUrl': endpoint.toString(),
             'headers': {'Authorization': 'Bearer $token'},

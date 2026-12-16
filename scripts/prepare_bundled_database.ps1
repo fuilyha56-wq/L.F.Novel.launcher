@@ -76,6 +76,7 @@ $expectedSha256 = [string]$database.sha256
 $dataVersion = [string]$database.dataVersion
 $releaseTag = [string]$database.release.tag
 $releaseUrl = [string]$database.release.url
+# Only the pinned catalog comes from the upstream repository.
 $expectedUrl = "https://github.com/Aaalice233/Aaalice_NAI_Launcher/releases/download/$releaseTag/tag_catalog.db"
 
 if ($expectedSize -lt 1024 -or $expectedSize -gt 160MB) {

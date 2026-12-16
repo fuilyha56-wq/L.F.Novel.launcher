@@ -2,19 +2,19 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
-import 'package:nai_launcher/presentation/services/local_gallery_deletion.dart';
-import 'package:nai_launcher/presentation/widgets/common/card_action_buttons.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/components/detail_thumbnail_bar.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/components/detail_top_bar.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_content_view.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/local_image_card_3d.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/local_image_context_menu.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/services/local_gallery_deletion.dart';
+import 'package:lfn_launcher/presentation/widgets/common/card_action_buttons.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/components/detail_thumbnail_bar.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/components/detail_top_bar.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_content_view.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/local_image_card_3d.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/local_image_context_menu.dart';
 
 void main() {
   setUp(() {

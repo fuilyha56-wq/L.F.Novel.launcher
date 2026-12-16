@@ -8,24 +8,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/constants/app_version.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_dock_provider.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_surface_registry.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel.dart';
-import 'package:nai_launcher/presentation/providers/layout_state_provider.dart';
-import 'package:nai_launcher/presentation/providers/queue_execution_provider.dart';
-import 'package:nai_launcher/presentation/providers/replication_queue_provider.dart';
-import 'package:nai_launcher/presentation/providers/update_provider.dart';
-import 'package:nai_launcher/presentation/router/app_branch.dart';
-import 'package:nai_launcher/presentation/router/desktop_shell.dart';
-import 'package:nai_launcher/presentation/router/shell_panels_overlay.dart';
-import 'package:nai_launcher/presentation/widgets/navigation/main_nav_rail.dart';
+import 'package:lfn_launcher/core/constants/app_version.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_dock_provider.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_surface_registry.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel.dart';
+import 'package:lfn_launcher/presentation/providers/layout_state_provider.dart';
+import 'package:lfn_launcher/presentation/providers/queue_execution_provider.dart';
+import 'package:lfn_launcher/presentation/providers/replication_queue_provider.dart';
+import 'package:lfn_launcher/presentation/providers/update_provider.dart';
+import 'package:lfn_launcher/presentation/router/app_branch.dart';
+import 'package:lfn_launcher/presentation/router/desktop_shell.dart';
+import 'package:lfn_launcher/presentation/router/shell_panels_overlay.dart';
+import 'package:lfn_launcher/presentation/widgets/navigation/main_nav_rail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 const _agentNav = Key('agent-nav-item');
@@ -35,7 +35,7 @@ void main() {
 
   setUpAll(() async {
     PackageInfo.setMockInitialValues(
-      appName: 'NAI Launcher',
+      appName: 'LFN Launcher',
       packageName: 'nai_launcher',
       version: '1.0.0',
       buildNumber: '1',

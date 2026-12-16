@@ -10,7 +10,7 @@ namespace {
 struct Job {
   std::filesystem::path runtime, input, output, baseline, depth;
   unsigned width = 0, height = 0, adapter = 0;
-  aaalice::dlss::NrOptions nr;
+  lfn::dlss::NrOptions nr;
 };
 unsigned Unsigned(const std::wstring& text) {
   size_t used = 0;
@@ -59,23 +59,23 @@ Job Parse(int argc, wchar_t** argv) {
 int wmain(int argc, wchar_t** argv) {
   try {
     const Job job = Parse(argc, argv);
-    auto source = aaalice::dlss::ReadFrame(job.input);
+    auto source = lfn::dlss::ReadFrame(job.input);
     if (job.width < source.width || job.height < source.height)
       throw std::runtime_error("DLSS target cannot be smaller than its source");
-    std::optional<aaalice::dlss::Frame> depth;
-    if (!job.depth.empty()) depth = aaalice::dlss::ReadFrame(job.depth);
-    aaalice::dlss::Gpu gpu(job.adapter);
-    aaalice::dlss::Ngx ngx(gpu, std::filesystem::absolute(job.runtime),
+    std::optional<lfn::dlss::Frame> depth;
+    if (!job.depth.empty()) depth = lfn::dlss::ReadFrame(job.depth);
+    lfn::dlss::Gpu gpu(job.adapter);
+    lfn::dlss::Ngx ngx(gpu, std::filesystem::absolute(job.runtime),
                           std::filesystem::absolute(job.output).parent_path());
-    std::cout << "AAALICE_NR_START" << std::endl;
+    std::cout << "LFN_NR_START" << std::endl;
     auto baseline = ngx.Upscale(std::move(source), job.width, job.height);
-    aaalice::dlss::WriteFrame(job.baseline, baseline);
+    lfn::dlss::WriteFrame(job.baseline, baseline);
     auto result = ngx.Refine(baseline, job.nr, depth ? &*depth : nullptr);
-    aaalice::dlss::WriteFrame(job.output, result);
-    std::cout << "AAALICE_NR_DONE fp16-single" << std::endl;
+    lfn::dlss::WriteFrame(job.output, result);
+    std::cout << "LFN_NR_DONE fp16-single" << std::endl;
     return 0;
   } catch (const std::exception& error) {
-    std::cerr << "Aaalice DLSS worker: " << error.what() << std::endl;
+    std::cerr << "LFN DLSS worker: " << error.what() << std::endl;
     return 1;
   }
 }

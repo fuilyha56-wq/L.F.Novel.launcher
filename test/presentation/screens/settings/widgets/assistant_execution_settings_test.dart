@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/adaptive_presenter.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/assistant_task_thinking_field.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/prompt_assistant_settings_forms.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/adaptive_presenter.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/assistant_task_thinking_field.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/prompt_assistant_settings_forms.dart';
 
 Widget app(Widget child, {double scale = 1}) => MaterialApp(
   locale: const Locale('zh'),

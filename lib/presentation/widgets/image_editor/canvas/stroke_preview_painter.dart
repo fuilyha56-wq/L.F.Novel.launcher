@@ -5,6 +5,7 @@ import '../core/stroke_rendering.dart';
 import '../tools/blur_tool.dart';
 import '../tools/brush_tool.dart';
 import '../tools/clone_stamp_tool.dart';
+import '../tools/tool_base.dart';
 
 /// Paints the in-progress stroke only.
 ///
@@ -57,13 +58,18 @@ class StrokePreviewPainter extends CustomPainter {
     double opacity = 1.0;
     double hardness = 0.8;
     Color color = state.foregroundColor;
+    BrushShape shape = BrushShape.round;
 
     if (tool is BrushTool) {
-      final style = tool.strokeStyleFor(state);
+      final style = state.activeStroke;
+      if (style == null || state.layerManager.activeLayer?.locked == true) {
+        return;
+      }
       size = style.size;
       color = style.color;
       opacity = style.opacity;
       hardness = style.hardness;
+      shape = style.shape;
     } else if (tool is BlurTool) {
       size = tool.size;
       color = const Color(0xFF90CAF9);
@@ -91,6 +97,7 @@ class StrokePreviewPainter extends CustomPainter {
         size: size,
         hardness: hardness,
         visible: visible,
+        shape: shape,
       );
     } else {
       StrokeRendering.draw(
@@ -99,6 +106,7 @@ class StrokePreviewPainter extends CustomPainter {
         paint,
         size: size,
         hardness: hardness,
+        shape: shape,
       );
     }
   }

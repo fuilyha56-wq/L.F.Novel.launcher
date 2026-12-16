@@ -5,9 +5,9 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_release.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_runtime_archive.dart';
-import 'package:nai_launcher/data/services/dlss/dlss_runtime_manager.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_release.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_runtime_archive.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_runtime_manager.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../helpers/shared_compute_gate.dart';

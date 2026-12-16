@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 /// DIY 规则可引用的类别：规则里保存 [id]，界面显示 [label]
 @immutable

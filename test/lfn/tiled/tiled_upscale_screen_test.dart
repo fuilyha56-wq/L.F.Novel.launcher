@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/lfn_models.dart';
-import 'package:nai_launcher/presentation/screens/tiled_upscale/tiled_editor.dart';
-import 'package:nai_launcher/presentation/screens/tiled_upscale/tiled_media.dart';
-import 'package:nai_launcher/presentation/screens/tiled_upscale/tiled_upscale_screen.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/lfn_models.dart';
+import 'package:lfn_launcher/presentation/screens/tiled_upscale/tiled_editor.dart';
+import 'package:lfn_launcher/presentation/screens/tiled_upscale/tiled_media.dart';
+import 'package:lfn_launcher/presentation/screens/tiled_upscale/tiled_upscale_screen.dart';
 
 void main() {
   Widget launch({double scale = 1}) => ProviderScope(

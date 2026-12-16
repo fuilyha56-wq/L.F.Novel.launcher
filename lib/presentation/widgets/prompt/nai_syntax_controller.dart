@@ -252,6 +252,8 @@ class NaiSyntaxController extends TextEditingController {
 
     final highlighted = <TextSpan>[];
     var globalOffset = 0;
+    // 命中按起点升序且互不重叠。跨 span 时保留当前索引，直到走完该命中。
+    var matchIndex = 0;
 
     for (final span in spans) {
       final spanText = span.text;
@@ -262,65 +264,46 @@ class NaiSyntaxController extends TextEditingController {
 
       final spanStart = globalOffset;
       final spanEnd = spanStart + spanText.length;
-      var localOffset = 0;
+      globalOffset = spanEnd;
+      final spanStyle = span.style ?? baseStyle;
+      var cursor = spanStart;
 
-      while (localOffset < spanText.length) {
-        final absoluteOffset = spanStart + localOffset;
-        final matchIndex = _searchMatchIndexForOffset(absoluteOffset);
-
-        if (matchIndex == null) {
-          final nextStart = _nextSearchStartAfter(absoluteOffset, spanEnd);
-          highlighted.add(
-            TextSpan(
-              text: spanText.substring(localOffset, nextStart - spanStart),
-              style: span.style ?? baseStyle,
-            ),
-          );
-          localOffset = nextStart - spanStart;
+      while (cursor < spanEnd && matchIndex < _searchMatches.length) {
+        final match = _searchMatches[matchIndex];
+        if (match.end <= cursor) {
+          matchIndex++;
           continue;
         }
+        if (match.start >= spanEnd) break;
 
-        final match = _searchMatches[matchIndex];
-        final segmentEnd = match.end < spanEnd ? match.end : spanEnd;
+        final inMatch = match.start <= cursor;
+        final boundary = inMatch ? match.end : match.start;
+        final end = boundary < spanEnd ? boundary : spanEnd;
         highlighted.add(
           TextSpan(
-            text: spanText.substring(localOffset, segmentEnd - spanStart),
-            style: (span.style ?? baseStyle).copyWith(
-              backgroundColor: colors._getSearchColor(
-                matchIndex == _activeSearchMatchIndex,
-              ),
-            ),
+            text: spanText.substring(cursor - spanStart, end - spanStart),
+            style: inMatch
+                ? spanStyle.copyWith(
+                    backgroundColor: colors._getSearchColor(
+                      matchIndex == _activeSearchMatchIndex,
+                    ),
+                  )
+                : spanStyle,
           ),
         );
-        localOffset = segmentEnd - spanStart;
+        cursor = end;
       }
 
-      globalOffset = spanEnd;
+      if (cursor == spanStart) {
+        highlighted.add(span);
+      } else if (cursor < spanEnd) {
+        highlighted.add(
+          TextSpan(text: spanText.substring(cursor - spanStart), style: spanStyle),
+        );
+      }
     }
 
     return highlighted;
-  }
-
-  int? _searchMatchIndexForOffset(int offset) {
-    for (var i = 0; i < _searchMatches.length; i++) {
-      final match = _searchMatches[i];
-      if (offset < match.start) {
-        return null;
-      }
-      if (offset >= match.start && offset < match.end) {
-        return i;
-      }
-    }
-    return null;
-  }
-
-  int _nextSearchStartAfter(int offset, int fallback) {
-    for (final match in _searchMatches) {
-      if (match.start > offset) {
-        return match.start < fallback ? match.start : fallback;
-      }
-    }
-    return fallback;
   }
 
   List<TextSpan> _parseAndHighlight(

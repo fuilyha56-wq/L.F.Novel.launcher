@@ -3,13 +3,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_image_codec.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel_controller.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_tool_result_media.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_visible_image.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/agent_protocol.dart'
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_image_codec.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_tool_result_media.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_visible_image.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/models/agent_protocol.dart'
     show inlineImagesOf;
 
 PendingAgentChatImage _image(int seed) => PendingAgentChatImage(

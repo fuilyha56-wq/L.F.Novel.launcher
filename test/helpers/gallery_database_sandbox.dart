@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/core/database/connection_pool_holder.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_tables.dart';
-import 'package:nai_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/core/database/connection_pool_holder.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_tables.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

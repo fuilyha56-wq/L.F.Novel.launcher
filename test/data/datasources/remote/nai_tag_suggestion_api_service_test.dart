@@ -2,11 +2,11 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/network/browser_identity/browser_headers_interceptor.dart';
-import 'package:nai_launcher/core/network/browser_identity/chrome_identity.dart';
-import 'package:nai_launcher/core/network/nai_api_endpoint_service.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_tag_suggestion_api_service.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/network/browser_identity/browser_headers_interceptor.dart';
+import 'package:lfn_launcher/core/network/browser_identity/chrome_identity.dart';
+import 'package:lfn_launcher/core/network/nai_api_endpoint_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_tag_suggestion_api_service.dart';
 
 class _RecordingAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];

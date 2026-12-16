@@ -65,7 +65,7 @@ class DlssReleaseSource {
           headers: {
             'Accept': 'application/vnd.github+json',
             'X-GitHub-Api-Version': '2022-11-28',
-            'User-Agent': 'Aaalice-NAI-Launcher',
+            'User-Agent': 'LFN-Launcher',
           },
         ),
         cancelToken: cancelToken,

@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_blacklist.dart';
-import 'package:nai_launcher/data/repositories/online_gallery_blacklist_repository.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_blacklist.dart';
+import 'package:lfn_launcher/data/repositories/online_gallery_blacklist_repository.dart';
 
 void main() {
   test('normalizer creates stable simple-tag keys', () {

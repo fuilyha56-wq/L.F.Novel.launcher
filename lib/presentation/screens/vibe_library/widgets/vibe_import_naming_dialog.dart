@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/presentation/themes/core/input_surface_style.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/presentation/themes/core/input_surface_style.dart';
 
 import '../../../widgets/common/decoded_memory_image.dart';
 import '../../../widgets/common/image_viewport_surface.dart';

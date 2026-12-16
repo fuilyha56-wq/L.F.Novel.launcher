@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/online_gallery/quick_tag_cloud_parser.dart';
+import 'package:lfn_launcher/data/services/online_gallery/quick_tag_cloud_parser.dart';
 
 void main() {
   group('QuickTagCloudParser bootstrap', () {

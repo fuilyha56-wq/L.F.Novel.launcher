@@ -1,6 +1,6 @@
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/lfn/signed_artifact.dart';
+import 'package:lfn_launcher/core/lfn/signed_artifact.dart';
 
 void main() {
   const scope = (origin: 'https://example.invalid', owner: 'a', epoch: 7);

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/lfn/tile_layout_v2.dart';
+import 'package:lfn_launcher/core/lfn/tile_layout_v2.dart';
 
 void main() {
   test('matches V2 on uneven rows, odd padding and fractional sampling', () {

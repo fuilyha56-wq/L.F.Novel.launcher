@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/windows_update_script.dart';
+import 'package:lfn_launcher/core/services/windows_update_script.dart';
 import 'package:path/path.dart' as p;
 
 const _windowsCodePages = [936, 950, 932, 949, 1252, 65001];
@@ -66,7 +66,7 @@ void main() {
           appPid: 4321,
           version: '1.6.0',
           installerPath: r'C:\Temp\setup.exe',
-          executablePath: r'C:\Apps\NAI\nai_launcher.exe',
+          executablePath: r'C:\Apps\NAI\lfn_launcher.exe',
           resultPath: r'C:\Temp\result.json',
           pendingMetadataPath: r'C:\Temp\pending.json',
           startedMarkerPath: r'C:\Temp\started.json',
@@ -93,8 +93,8 @@ void main() {
           version: '1.6.0',
           zipPath: r'C:\Temp\update.zip',
           appDirectory: r'D:\Apps\NAI',
-          executableName: 'nai_launcher.exe',
-          proxyExecutableName: 'nai_launcher_mcp.exe',
+          executableName: 'lfn_launcher.exe',
+          proxyExecutableName: 'lfn_launcher_mcp.exe',
           extractDirectory: r'D:\Apps\.nai_update_1.6.0',
           backupDirectory: r'D:\Apps\.nai_backup_1.6.0',
           resultPath: r'C:\Temp\result.json',
@@ -131,8 +131,8 @@ void main() {
           version: '1.6.0',
           zipPath: r'C:\Temp\update.zip',
           appDirectory: r'D:\Apps\NAI',
-          executableName: 'nai_launcher.exe',
-          proxyExecutableName: 'nai_launcher_mcp.exe',
+          executableName: 'lfn_launcher.exe',
+          proxyExecutableName: 'lfn_launcher_mcp.exe',
           extractDirectory: r'D:\Apps\.nai_update_1.6.0',
           backupDirectory: r'D:\Apps\.nai_backup_1.6.0',
           resultPath: r'C:\Temp\result.json',
@@ -141,7 +141,7 @@ void main() {
           logPath: r'C:\Temp\update.log',
         );
 
-        expect(script, contains("\$ProxyExeName = 'nai_launcher_mcp.exe'"));
+        expect(script, contains("\$ProxyExeName = 'lfn_launcher_mcp.exe'"));
         expect(script, contains('Join-Path \$AppDir \$ProxyExeName'));
         expect(script, contains('OrdinalIgnoreCase'));
         expect(script, contains('Stop-Process -Id \$Proxy.ProcessId -Force'));
@@ -157,7 +157,7 @@ void main() {
         appPid: 4321,
         version: '1.6.0',
         installerPath: r'C:\Temp\setup.exe',
-        executablePath: r'C:\Apps\NAI\nai_launcher.exe',
+        executablePath: r'C:\Apps\NAI\lfn_launcher.exe',
         resultPath: r'C:\Temp\result.json',
         pendingMetadataPath: r'C:\Temp\pending.json',
         startedMarkerPath: r'C:\Temp\started.json',
@@ -174,7 +174,7 @@ void main() {
           appPid: 1,
           version: '1.6.0',
           installerPath: r'C:\Temp\setup.exe',
-          executablePath: r'C:\Apps\nai_launcher.exe',
+          executablePath: r'C:\Apps\lfn_launcher.exe',
           resultPath: r'C:\Temp\result.json',
           pendingMetadataPath: r'C:\Temp\pending.json',
           startedMarkerPath: r'C:\Temp\started.json',
@@ -185,8 +185,8 @@ void main() {
           version: '1.6.0',
           zipPath: r'C:\Temp\update.zip',
           appDirectory: r'D:\Apps\NAI',
-          executableName: 'nai_launcher.exe',
-          proxyExecutableName: 'nai_launcher_mcp.exe',
+          executableName: 'lfn_launcher.exe',
+          proxyExecutableName: 'lfn_launcher_mcp.exe',
           extractDirectory: r'D:\Apps\.nai_update_1.6.0',
           backupDirectory: r'D:\Apps\.nai_backup_1.6.0',
           resultPath: r'C:\Temp\result.json',
@@ -227,7 +227,7 @@ void main() {
         appPid: 1,
         version: '1.6.0',
         installerPath: r"C:\Temp\‘a’ ‚b‛ 'c'.exe",
-        executablePath: r'C:\Apps\nai_launcher.exe',
+        executablePath: r'C:\Apps\lfn_launcher.exe',
         resultPath: r'C:\Temp\result.json',
         pendingMetadataPath: r'C:\Temp\pending.json',
         startedMarkerPath: r'C:\Temp\started.json',
@@ -250,14 +250,14 @@ void main() {
       'scripts keep non-ASCII paths intact under every Windows code page',
       () async {
         // 九字节的用户名会让 GBK 解码吞掉其后的反斜杠。
-        const temp = r'C:\Users\王小明\AppData\Local\Temp\nai_launcher_updates';
+        const temp = r'C:\Users\王小明\AppData\Local\Temp\lfn_launcher_updates';
         const appDirectory = r'D:\下载\Bob’s ‘NAI’';
         const version = '4.3.1+46';
         final installerValues = {
           'ErrorActionPreference': 'Stop',
           'Version': version,
           'InstallerPath': "$temp\\it's setup.exe",
-          'ExePath': '$appDirectory\\nai_launcher.exe',
+          'ExePath': '$appDirectory\\lfn_launcher.exe',
           'ResultPath': '$temp\\update_result.json',
           'PendingMetadataPath': '$temp\\pending_update.json',
           'StartedPath': '$temp\\update_started.json',
@@ -268,8 +268,8 @@ void main() {
           'Version': version,
           'ZipPath': '$temp\\NAI_Launcher_Windows_${version}_Portable.zip',
           'AppDir': appDirectory,
-          'ExeName': 'nai_launcher.exe',
-          'ProxyExeName': 'nai_launcher_mcp.exe',
+          'ExeName': 'lfn_launcher.exe',
+          'ProxyExeName': 'lfn_launcher_mcp.exe',
           'ExtractDir': r'D:\下载\.nai_update_4.3.1_46',
           'BackupDir': r'D:\下载\.nai_backup_4.3.1_46',
           'ResultPath': '$temp\\update_result.json',
@@ -362,7 +362,7 @@ void main() {
           appPid: 1,
           version: '1.6.0',
           installerPath: r'C:\Temp\setup.exe',
-          executablePath: r'C:\Apps\NAI\nai_launcher.exe',
+          executablePath: r'C:\Apps\NAI\lfn_launcher.exe',
           resultPath: r'C:\Temp\result.json',
           pendingMetadataPath: r'C:\Temp\pending.json',
           startedMarkerPath: r'C:\Temp\started.json',
@@ -373,8 +373,8 @@ void main() {
           version: '1.6.0',
           zipPath: r'C:\Temp\update.zip',
           appDirectory: r'D:\Apps\NAI',
-          executableName: 'nai_launcher.exe',
-          proxyExecutableName: 'nai_launcher_mcp.exe',
+          executableName: 'lfn_launcher.exe',
+          proxyExecutableName: 'lfn_launcher_mcp.exe',
           extractDirectory: r'D:\Apps\.nai_update_1.6.0',
           backupDirectory: r'D:\Apps\.nai_backup_1.6.0',
           resultPath: r'C:\Temp\result.json',
@@ -553,7 +553,7 @@ void main() {
             zipPath: zipFile.path,
             appDirectory: appDir.path,
             executableName: 'fake_app.cmd',
-            proxyExecutableName: 'nai_launcher_mcp.exe',
+            proxyExecutableName: 'lfn_launcher_mcp.exe',
             extractDirectory: p.join(scriptRoot, '.nai_update_2.0.0'),
             backupDirectory: p.join(scriptRoot, '.nai_backup_2.0.0'),
             resultPath: resultFile.path,

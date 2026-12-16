@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/adaptive_presenter.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/model_services/provider_model_form.dart';
-import 'package:nai_launcher/presentation/screens/settings/widgets/prompt_assistant_settings_forms.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/adaptive_presenter.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/model_services/provider_model_form.dart';
+import 'package:lfn_launcher/presentation/screens/settings/widgets/prompt_assistant_settings_forms.dart';
 
 const _provider = ProviderConfig(
   id: 'meifan',

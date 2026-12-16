@@ -14,7 +14,7 @@ import '../../../core/platform/image_file_picker.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/token_count_format.dart';
 import '../../../data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/providers/layout_state_provider.dart';
+import 'package:lfn_launcher/presentation/providers/layout_state_provider.dart';
 
 import '../../agent_settings/providers/agent_settings_provider.dart';
 import '../../agent_settings/widgets/agent_permission_mode_confirmation.dart';

@@ -2,16 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/enums/image_model_mode.dart';
-import 'package:nai_launcher/core/enums/precise_ref_type.dart';
-import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/models/metadata/metadata_import_options.dart';
-import 'package:nai_launcher/data/models/online_gallery/danbooru_post.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
-import 'package:nai_launcher/presentation/utils/metadata_import_applier.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/enums/image_model_mode.dart';
+import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/data/models/gallery/local_image_record.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/models/metadata/metadata_import_options.dart';
+import 'package:lfn_launcher/data/models/online_gallery/danbooru_post.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/presentation/utils/metadata_import_applier.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
 
 void main() {
   test('parses precise outfit settings from descriptions', () {
@@ -102,7 +102,7 @@ void main() {
     test('fromNaiComment parses the structured fixed-tag snapshot', () {
       final metadata = NaiImageMetadata.fromNaiComment({
         'prompt': 'masterpiece, subject',
-        'aaalice_fixed_tags': {
+        'lfn_fixed_tags': {
           'version': 1,
           'entries': [
             {

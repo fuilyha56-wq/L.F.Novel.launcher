@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_input_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_input_controller.dart';
 
 AgentChatInputController _controller({
   required String text,

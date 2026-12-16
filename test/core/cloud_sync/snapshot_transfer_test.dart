@@ -2,11 +2,11 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/data_source.dart';
-import 'package:nai_launcher/core/cloud_sync/models.dart';
-import 'package:nai_launcher/core/cloud_sync/operation.dart';
-import 'package:nai_launcher/core/cloud_sync/snapshot_transfer.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/data_source.dart';
+import 'package:lfn_launcher/core/cloud_sync/models.dart';
+import 'package:lfn_launcher/core/cloud_sync/operation.dart';
+import 'package:lfn_launcher/core/cloud_sync/snapshot_transfer.dart';
 
 import 'coordinator_test_backend.dart';
 

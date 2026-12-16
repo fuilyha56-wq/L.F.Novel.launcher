@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/settings/sections/integrations_settings_section.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/settings/sections/integrations_settings_section.dart';
 
 const _modelServicesPanelKey = ValueKey<String>('panel-model-services');
 const _promptAssistantPanelKey = ValueKey<String>('panel-prompt-assistant');

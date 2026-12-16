@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
 
 Matcher code(String value) =>
     isA<LfnException>().having((e) => e.code, 'code', value);

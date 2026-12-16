@@ -8,7 +8,6 @@ import 'package:super_clipboard/super_clipboard.dart';
 
 import '../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../core/utils/file_name_sanitizer.dart';
-import '../../core/utils/image_share_sanitizer.dart';
 import '../../core/utils/vibe_export_utils.dart';
 import '../../data/services/precise_ref_library_archive_service.dart';
 import '../../data/services/precise_ref_library_storage_service.dart';
@@ -99,47 +98,30 @@ class CardResourceDragFactory {
           return Uint8List.fromList(utf8.encode(text));
         };
       default:
-        String? originalExtension;
-        if (reference.kind == AgentChatResourceKind.onlineGalleryMedia) {
-          originalExtension = _onlineMediaExtension(reference);
-        } else {
-          originalExtension = 'png';
-        }
+        final originalExtension =
+            reference.kind == AgentChatResourceKind.onlineGalleryMedia
+            ? _onlineMediaExtension(reference)
+            : 'png';
         final rawExtension = originalExtension
             ?.replaceFirst(RegExp(r'^\.'), '')
             .toLowerCase();
-        if (!stripMetadata &&
-            transform == null &&
-            const {
-              'png',
-              'jpg',
-              'jpeg',
-              'webp',
-              'gif',
-              'bmp',
-              'tiff',
-            }.contains(rawExtension)) {
-          extension = rawExtension!;
-          format = imageDragFileFormat('image.$extension');
-        }
-        final preparationName = '$name.${rawExtension ?? 'image'}';
-        prepare = () async {
-          final resolved = await _resolver.resolve(reference);
-          final bytes = resolved?.bytes;
-          if (bytes == null) {
-            throw StateError(
-              'Image resource is unavailable: ${reference.resourceId}',
-            );
-          }
-          final image =
-              await ImageShareSanitizer.prepareForCopyOrDragInBackground(
-                bytes,
-                fileName: preparationName,
-                stripMetadata: stripMetadata,
-                transform: transform,
+        return imageCardDragResource(
+          id: id ?? reference.resourceId,
+          fileName: '$name.${rawExtension ?? 'image'}',
+          reference: reference,
+          stripMetadata: stripMetadata,
+          transform: transform,
+          loadBytes: () async {
+            final resolved = await _resolver.resolve(reference);
+            final bytes = resolved?.bytes;
+            if (bytes == null) {
+              throw StateError(
+                'Image resource is unavailable: ${reference.resourceId}',
               );
-          return image.bytes;
-        };
+            }
+            return bytes;
+          },
+        );
     }
     return CardDragResource(
       id: id ?? reference.resourceId,

@@ -22,6 +22,7 @@ import '../providers/agent_chat_session_view.dart';
 import '../providers/agent_chat_state.dart';
 import '../models/agent_chat_turn_timeline.dart';
 import 'agent_chat_draft_controller.dart';
+import 'agent_chat_memory.dart';
 import 'agent_chat_session_naming.dart';
 import 'agent_chat_session_recovery.dart';
 import 'agent_chat_session_summary_cache.dart';
@@ -93,6 +94,7 @@ class AgentChatSessionController {
   String? _activeAssistantEntryId;
   session_types.OperationStartedRecord? _openOperation;
   AgentMessage? _pendingRunPrompt;
+  AgentMessage? _pendingMemoryBaseline;
   final Set<String> _finishedTurnIds = {};
   final Set<String> _finishingTurnIds = {};
   final Set<String> _endingTurnIds = {};
@@ -208,6 +210,7 @@ class AgentChatSessionController {
     _activeAssistantEntryId = null;
     _openOperation = suspendedOperations.firstOrNull;
     _pendingRunPrompt = null;
+    _pendingMemoryBaseline = null;
     _finishedTurnIds
       ..clear()
       ..addAll(
@@ -291,7 +294,10 @@ class AgentChatSessionController {
     required bool hasEarlier,
     String? prependAnchorEntryId,
   }) => buildAgentChatTimelinePage(
-    entries: List.unmodifiable(_visibleEntries),
+    entries: [
+      for (final entry in _visibleEntries)
+        if (!isAgentMemoryBaseline(entry.message)) entry,
+    ],
     records: List.unmodifiable(_visibleRecords),
     hasEarlier: hasEarlier,
     prependAnchorEntryId: prependAnchorEntryId,
@@ -378,7 +384,10 @@ class AgentChatSessionController {
     }
   }
 
-  void prepareRunPrompt(AgentMessage prompt) {
+  void prepareRunPrompt(
+    AgentMessage prompt, {
+    AgentMessage? memoryBaseline,
+  }) {
     final openOperation = _openOperation;
     if (openOperation != null) {
       throw session_types.SessionError(
@@ -388,6 +397,7 @@ class AgentChatSessionController {
       );
     }
     _pendingRunPrompt = prompt;
+    _pendingMemoryBaseline = memoryBaseline;
   }
 
   Future<AgentChatSuspendedRecovery> restoreSuspendedRun() async {
@@ -506,15 +516,21 @@ class AgentChatSessionController {
     final id = currentSession.idGenerator();
     final sourceLeafId = await currentSession.getLeafId();
     final prompt = _pendingRunPrompt;
+    final memoryBaseline = _pendingMemoryBaseline;
     _pendingRunPrompt = null;
-    final initialMessages = prompt == null
-        ? const <session_types.MessageEntry>[]
-        : <session_types.MessageEntry>[
-            session_types.MessageEntry(
-              id: currentSession.idGenerator(),
-              message: prompt,
-            ),
-          ];
+    _pendingMemoryBaseline = null;
+    final initialMessages = <session_types.MessageEntry>[
+      if (memoryBaseline != null)
+        session_types.MessageEntry(
+          id: currentSession.idGenerator(),
+          message: memoryBaseline,
+        ),
+      if (prompt != null)
+        session_types.MessageEntry(
+          id: currentSession.idGenerator(),
+          message: prompt,
+        ),
+    ];
     final record =
         await currentSession.appendRecord(
               session_types.OperationStartedRecord(

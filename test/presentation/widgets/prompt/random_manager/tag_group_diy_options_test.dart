@@ -1,13 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/conditional_branch.dart';
-import 'package:nai_launcher/data/models/prompt/diy_category_references.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_tag_group.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/diy_category_field.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/panels/branch_conditions_editor.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/random_manager/tag_group_diy_options.dart';
+import 'package:lfn_launcher/data/models/prompt/conditional_branch.dart';
+import 'package:lfn_launcher/data/models/prompt/diy_category_references.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_tag_group.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/diy_category_field.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/panels/branch_conditions_editor.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/random_manager/tag_group_diy_options.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 

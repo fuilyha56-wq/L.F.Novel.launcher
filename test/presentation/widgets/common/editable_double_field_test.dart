@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/editable_double_field.dart';
+import 'package:lfn_launcher/presentation/widgets/common/editable_double_field.dart';
 
 void main() {
   testWidgets('读屏名称落在输入框节点上，读数即显示的数值', (tester) async {

@@ -286,12 +286,12 @@ jobs:
             /LICENSE
             /licenses/
             /lib/
-            /bin/nai_launcher_mcp.dart
+            /bin/lfn_launcher_mcp.dart
             /fonts/
             /assets/
             /packages/
             /windows/
-            /installer/windows/nai_launcher.nsi
+            /installer/windows/lfn_launcher.nsi
             /scripts/build_mcp_cli.ps1
             /scripts/package_windows_release.ps1
             /scripts/prepare_bundled_database.ps1
@@ -395,7 +395,7 @@ jobs:
 
       - name: Build MCP CLI
         shell: pwsh
-        run: ./scripts/build_mcp_cli.ps1 -OutputPath build/windows/x64/runner/Release/nai_launcher_mcp.exe
+        run: ./scripts/build_mcp_cli.ps1 -OutputPath build/windows/x64/runner/Release/lfn_launcher_mcp.exe
 
       - name: Package Windows artifacts
         shell: pwsh

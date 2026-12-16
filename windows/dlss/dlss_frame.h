@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace aaalice::dlss {
+namespace lfn::dlss {
 // CPU transport is linear-light RGBA float32; only GPU textures use float16.
 struct Frame {
   unsigned width = 0;
@@ -47,4 +47,4 @@ inline float ToLinear(float srgb) {
   return srgb <= 0.04045f ? srgb / 12.92f
                          : std::pow((srgb + 0.055f) / 1.055f, 2.4f);
 }
-}  // namespace aaalice::dlss
+}  // namespace lfn::dlss

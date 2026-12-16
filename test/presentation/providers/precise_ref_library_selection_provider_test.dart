@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/providers/precise_ref_library_selection_provider.dart';
+import 'package:lfn_launcher/presentation/providers/precise_ref_library_selection_provider.dart';
 
 void main() {
   test('精准参考选择状态支持进入、跨页追加、当前页取消与退出', () {

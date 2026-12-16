@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_tool_widgets.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_tool_result_summary.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_tool_widgets.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_tool_result_summary.dart';
 
 ToolResultMessage result(
   String name,

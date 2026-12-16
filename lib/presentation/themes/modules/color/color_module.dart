@@ -4,7 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/core/theme_modules.dart';
+import 'package:lfn_launcher/presentation/themes/core/theme_modules.dart';
 
 export 'palettes/retro_palette.dart';
 export 'palettes/grunge_palette.dart';

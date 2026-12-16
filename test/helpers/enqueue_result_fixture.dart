@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:nai_launcher/data/models/queue/replication_task.dart';
-import 'package:nai_launcher/presentation/providers/replication_queue_provider.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task.dart';
+import 'package:lfn_launcher/presentation/providers/replication_queue_provider.dart';
 
 enum EnqueueFixture {
   saved,

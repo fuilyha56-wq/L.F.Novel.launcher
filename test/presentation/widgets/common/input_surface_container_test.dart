@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/input_surface_container.dart';
+import 'package:lfn_launcher/presentation/widgets/common/input_surface_container.dart';
 
 void main() {
   testWidgets('constraint changes do not enter the decoration animation', (

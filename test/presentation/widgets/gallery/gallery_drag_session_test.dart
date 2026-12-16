@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_drag_session.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_drag_session.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 class _Session extends Mock implements DragSession {}

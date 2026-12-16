@@ -6,16 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_category.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_entry.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_page_provider.dart';
-import 'package:nai_launcher/presentation/screens/tag_library_page/tag_library_page_screen.dart';
-import 'package:nai_launcher/presentation/screens/tag_library_page/widgets/category_tree_view.dart';
-import 'package:nai_launcher/presentation/screens/tag_library_page/widgets/tag_library_toolbar.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_category.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
+import 'package:lfn_launcher/presentation/screens/tag_library_page/tag_library_page_screen.dart';
+import 'package:lfn_launcher/presentation/screens/tag_library_page/widgets/category_tree_view.dart';
+import 'package:lfn_launcher/presentation/screens/tag_library_page/widgets/tag_library_toolbar.dart';
 import '../../../helpers/light_theme_contrast.dart';
 
 void main() {

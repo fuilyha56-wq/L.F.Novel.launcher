@@ -5,18 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/presentation/providers/cloud_sync/cloud_sync_runtime_refresh.dart';
-import 'package:nai_launcher/presentation/providers/history_click_behavior_provider.dart';
-import 'package:nai_launcher/core/utils/locale_provider.dart';
-import 'package:nai_launcher/presentation/providers/online_gallery_output_filter_provider.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_page_provider.dart';
-import 'package:nai_launcher/presentation/providers/theme_provider.dart';
-import 'package:nai_launcher/presentation/providers/watermark_settings_provider.dart';
-import 'package:nai_launcher/presentation/themes/app_theme.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_entry.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/presentation/providers/cloud_sync/cloud_sync_runtime_refresh.dart';
+import 'package:lfn_launcher/presentation/providers/history_click_behavior_provider.dart';
+import 'package:lfn_launcher/core/utils/locale_provider.dart';
+import 'package:lfn_launcher/presentation/providers/online_gallery_output_filter_provider.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
+import 'package:lfn_launcher/presentation/providers/theme_provider.dart';
+import 'package:lfn_launcher/presentation/providers/watermark_settings_provider.dart';
+import 'package:lfn_launcher/presentation/themes/app_theme.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 
 final _refreshInvokerProvider = NotifierProvider<_RefreshInvoker, void>(
   _RefreshInvoker.new,

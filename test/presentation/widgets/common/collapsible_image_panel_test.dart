@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
-import 'package:nai_launcher/presentation/widgets/common/collapsible_image_panel.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
+import 'package:lfn_launcher/presentation/widgets/common/collapsible_image_panel.dart';
 
 void main() {
   Widget buildSubject({

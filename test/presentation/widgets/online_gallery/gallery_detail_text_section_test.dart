@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/online_gallery/gallery_detail_text_section.dart';
+import 'package:lfn_launcher/presentation/widgets/online_gallery/gallery_detail_text_section.dart';
 
 void main() {
   testWidgets('renders a compact selectable tonal section', (tester) async {

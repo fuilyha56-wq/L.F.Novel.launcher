@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/transform_geometry.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/transform_geometry.dart';
 
 const _source = Rect.fromLTWH(10, 20, 100, 50);
 const _metrics = TransformHandleMetrics(hitRadius: 6, rotateHandleOffset: 20);

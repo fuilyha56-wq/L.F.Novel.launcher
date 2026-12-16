@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/completion_models.dart';
-import 'package:nai_launcher/core/autocomplete/fast_tag_service.dart';
-import 'package:nai_launcher/core/autocomplete/tag_catalog_repository.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/core/autocomplete/zh_dictionary_service.dart';
+import 'package:lfn_launcher/core/autocomplete/completion_models.dart';
+import 'package:lfn_launcher/core/autocomplete/fast_tag_service.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_catalog_repository.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/core/autocomplete/zh_dictionary_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -73,6 +73,41 @@ void main() {
     });
   });
 
+  test('反查按修正、词库、补缺排序，繁简合并查询后按原键返回', () async {
+    final dictionary = _ReverseDictionary();
+    final local = FastTagService(catalog: catalog, dictionary: dictionary);
+    expect(await local.resolveChineseToEnglish(['額外', '额外']), {
+      '額外': 'extra',
+      '额外': 'extra',
+    });
+    expect(dictionary.requests, isEmpty);
+
+    final result = await local.resolveChineseToEnglish([
+      '額外', ' 最差質量 ', '最差质量', '新标签', '傑作', '未命中', ' ',
+    ]);
+    expect(result, {
+      '額外': 'extra',
+      '最差質量': 'dictionary_quality',
+      '最差质量': 'dictionary_quality',
+      '新标签': 'new_tag',
+      '傑作': 'masterpiece',
+    });
+    expect(dictionary.requests, [
+      ['最差质量', '新标签', '杰作', '未命中'],
+    ]);
+  });
+
+  test('繁简转换及可选词库不可用时仍用原文查内置表', () async {
+    final local = FastTagService(
+      catalog: catalog,
+      dictionary: _ThrowingDictionary(),
+    );
+    expect(await local.resolveChineseToEnglish(['杰作', '额外', '缺失']), {
+      '杰作': 'masterpiece',
+      '额外': 'extra',
+    });
+  });
+
   test('非中文界面不查询翻译层', () async {
     expect(await service.resolve(['extra'], locale: 'en-US'), isEmpty);
   });
@@ -130,7 +165,37 @@ class _FakeDictionary extends Fake implements ZhDictionaryService {
       const {};
 }
 
+class _ReverseDictionary extends Fake implements ZhDictionaryService {
+  final requests = <List<String>>[];
+
+  @override
+  Future<String> toSimplifiedChinese(String input) async => input
+      .replaceAll('額', '额')
+      .replaceAll('質', '质')
+      .replaceAll('傑', '杰');
+
+  @override
+  Future<Map<String, String>> resolveChineseToEnglish(
+    List<String> zhLabels,
+  ) async {
+    requests.add(zhLabels);
+    return const {
+      '额外': 'wrong',
+      '最差质量': ' dictionary_quality ',
+      '新标签': '  ',
+    };
+  }
+}
+
 class _ThrowingDictionary extends Fake implements ZhDictionaryService {
+  @override
+  Future<String> toSimplifiedChinese(String input) =>
+      Future.error(StateError('conversion table unavailable'));
+
+  @override
+  Future<Map<String, String>> resolveChineseToEnglish(List<String> zhLabels) =>
+      Future.error(StateError('damaged ffdkj database'));
+
   @override
   Future<List<CompletionCandidate>> search(CompletionQuery query) =>
       Future.error(StateError('damaged ffdkj database'));

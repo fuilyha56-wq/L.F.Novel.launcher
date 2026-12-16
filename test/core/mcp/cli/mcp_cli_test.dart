@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/mcp/cli/mcp_cli.dart';
-import 'package:nai_launcher/core/mcp/mcp_discovery_file.dart';
+import 'package:lfn_launcher/core/mcp/cli/mcp_cli.dart';
+import 'package:lfn_launcher/core/mcp/mcp_discovery_file.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../helpers/unreachable_loopback.dart';
@@ -16,7 +16,7 @@ void main() {
   late _MemorySink diagnostics;
 
   const String cliPath =
-      r'C:\Programs\Aaalice NAI Launcher\nai_launcher_mcp.exe';
+      r'C:\Programs\Love for NAI\lfn_launcher_mcp.exe';
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('mcp-cli-test');
@@ -75,7 +75,7 @@ void main() {
       expect(await run(args), 0);
       expect(
         (await output.text()).trim(),
-        'claude mcp add --transport http nai-launcher '
+        'claude mcp add --transport http lfn-launcher '
         'http://127.0.0.1:20624/mcp --header "Authorization: Bearer abc"',
       );
     });
@@ -109,7 +109,7 @@ void main() {
       );
       expect(
         await output.text(),
-        contains(r'C:\\Programs\\Aaalice NAI Launcher\\nai_launcher_mcp.exe'),
+        contains(r'C:\\Programs\\Love for NAI\\lfn_launcher_mcp.exe'),
       );
     });
 
@@ -222,7 +222,7 @@ void main() {
       expect(await run(['print-config', 'cursor']), 2);
       expect(
         (await diagnostics.text()).trim(),
-        'NAI Launcher is not running or its MCP server is disabled '
+        'LFN Launcher is not running or its MCP server is disabled '
         '(looked for ${store.file.path})',
       );
     });
@@ -243,7 +243,7 @@ void main() {
         expect(await run(const <String>[]), 2);
         expect(
           await diagnostics.text(),
-          contains('NAI Launcher is not running'),
+          contains('LFN Launcher is not running'),
         );
       },
     );

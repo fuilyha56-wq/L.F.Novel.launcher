@@ -4,19 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/constants/app_version.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/version/version_info.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/data/services/account_manager_provider.dart';
-import 'package:nai_launcher/data/services/auth_provider.dart';
-import 'package:nai_launcher/presentation/providers/queue_execution_provider.dart';
-import 'package:nai_launcher/presentation/providers/replication_queue_provider.dart';
-import 'package:nai_launcher/presentation/providers/update_provider.dart';
-import 'package:nai_launcher/presentation/router/desktop_shell.dart';
-import 'package:nai_launcher/presentation/router/shell_panels_overlay.dart';
-import 'package:nai_launcher/presentation/widgets/navigation/main_nav_rail.dart';
-import 'package:nai_launcher/presentation/widgets/common/update_notice_banner.dart';
+import 'package:lfn_launcher/core/constants/app_version.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/version/version_info.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/data/services/account_manager_provider.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/presentation/providers/queue_execution_provider.dart';
+import 'package:lfn_launcher/presentation/providers/replication_queue_provider.dart';
+import 'package:lfn_launcher/presentation/providers/update_provider.dart';
+import 'package:lfn_launcher/presentation/router/desktop_shell.dart';
+import 'package:lfn_launcher/presentation/router/shell_panels_overlay.dart';
+import 'package:lfn_launcher/presentation/widgets/navigation/main_nav_rail.dart';
+import 'package:lfn_launcher/presentation/widgets/common/update_notice_banner.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class _MockNavigationShell extends Mock implements StatefulNavigationShell {
@@ -139,7 +139,7 @@ void main() {
 
   setUpAll(() async {
     PackageInfo.setMockInitialValues(
-      appName: 'NAI Launcher',
+      appName: 'LFN Launcher',
       packageName: 'nai_launcher',
       version: '1.0.0',
       buildNumber: '1',

@@ -99,6 +99,6 @@ void InstallTaskRunnerWindowLookup() {
   HMODULE module = GetModuleHandleW(kPluginModule);
   if (module == nullptr || !RedirectFindWindowExImport(module)) {
     OutputDebugStringW(
-        L"NAI Launcher: task runner window lookup not installed\n");
+        L"LFN Launcher: task runner window lookup not installed\n");
   }
 }

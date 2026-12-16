@@ -3,8 +3,8 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/watermark/watermark_analysis_raster.dart';
-import 'package:nai_launcher/core/watermark/watermark_source_analysis.dart';
+import 'package:lfn_launcher/core/watermark/watermark_analysis_raster.dart';
+import 'package:lfn_launcher/core/watermark/watermark_source_analysis.dart';
 
 import '../../helpers/exif_orientation_fixture.dart';
 import '../../helpers/watermark_analysis_fixture.dart';

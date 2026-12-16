@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/cooccurrence_sqlite_repository.dart';
+import 'package:lfn_launcher/core/autocomplete/cooccurrence_sqlite_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../helpers/log_capture.dart';

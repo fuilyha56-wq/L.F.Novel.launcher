@@ -513,7 +513,7 @@ class DockerStateTests(unittest.TestCase):
 
         self.assertIn("#d32f2f", docker._status_indicator.styleSheet())
 
-        docker._on_client_status_changed("正在连接 NAI Launcher...")
+        docker._on_client_status_changed("正在连接 LFN Launcher...")
 
         self.assertIn("#f9a825", docker._status_indicator.styleSheet())
 
@@ -1355,7 +1355,7 @@ class DockerStateTests(unittest.TestCase):
 
         FakeTimer.flush_single_shots()
 
-        self.assertEqual(docker._status.text(), "已连接 NAI Launcher")
+        self.assertEqual(docker._status.text(), "已连接 LFN Launcher")
         self.assertEqual(docker._status.styleSheet(), "")
 
     def test_bridge_protocol_errors_are_localized(self):

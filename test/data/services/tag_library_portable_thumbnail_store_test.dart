@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/services/tag_library_portable_thumbnail_store.dart';
+import 'package:lfn_launcher/data/services/tag_library_portable_thumbnail_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 

@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/browser_identity/accept_language.dart';
+import 'package:lfn_launcher/core/network/browser_identity/accept_language.dart';
 
 void main() {
   test('maps every supported app locale', () {

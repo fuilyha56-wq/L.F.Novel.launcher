@@ -1,9 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cache/gallery_image_request.dart';
-import 'package:nai_launcher/core/cache/local_file_image.dart';
-import 'package:nai_launcher/presentation/widgets/queue/queue_task_thumbnail.dart';
+import 'package:lfn_launcher/core/cache/gallery_image_request.dart';
+import 'package:lfn_launcher/core/cache/local_file_image.dart';
+import 'package:lfn_launcher/presentation/widgets/queue/queue_task_thumbnail.dart';
 
 void main() {
   testWidgets('renders persisted local and legacy remote thumbnail sources', (

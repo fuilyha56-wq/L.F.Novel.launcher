@@ -3,18 +3,18 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/hard_edge_mask_exporter.dart';
-import 'package:nai_launcher/core/utils/inpaint_outpaint_utils.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/history_manager.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/export/image_exporter_new.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/frame/editor_frame_commands.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/frame/editor_frame_controller.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_processing_service.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
+import 'package:lfn_launcher/core/utils/hard_edge_mask_exporter.dart';
+import 'package:lfn_launcher/core/utils/inpaint_outpaint_utils.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/history_manager.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/export/image_exporter_new.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/frame/editor_frame_commands.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/frame/editor_frame_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_processing_service.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
 
 /// 扩图物化在当前 isolate 内完成，测试不依赖后台 isolate 调度
 class _InlineProcessingService extends ImageEditorProcessingService {

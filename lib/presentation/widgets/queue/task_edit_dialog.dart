@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../core/autocomplete/autocomplete_settings.dart'
     show replaceUnderscoresPreferenceProvider;
@@ -16,7 +16,7 @@ import '../common/adaptive_dialog_frame.dart';
 import '../common/app_toast.dart';
 import '../autocomplete/autocomplete_wrapper.dart';
 import '../prompt/prompt_formatter_wrapper.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_input.dart';
 
 import 'enqueue_result_toast.dart';
 import 'queue_task_thumbnail.dart';

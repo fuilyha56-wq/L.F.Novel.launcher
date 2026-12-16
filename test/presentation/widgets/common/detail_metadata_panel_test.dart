@@ -6,18 +6,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/shortcuts/shortcuts.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/fixed_tags_provider.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/components/detail_metadata_panel.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/components/prompt_copy_dialog.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/components/prompt_section.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
-import 'package:nai_launcher/presentation/widgets/shortcuts/shortcuts.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcuts.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/fixed_tags_provider.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/components/detail_metadata_panel.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/components/prompt_copy_dialog.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/components/prompt_section.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/file_image_detail_data.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
+import 'package:lfn_launcher/presentation/widgets/shortcuts/shortcuts.dart';
 
 void main() {
   testWidgets('file size and modified time arrive from the async stat', (

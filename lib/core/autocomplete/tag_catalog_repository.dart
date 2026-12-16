@@ -259,7 +259,46 @@ class TagCatalogRepository implements CompletionSource {
         [mode.databaseValue, ...chunk],
       );
       for (final row in rows) {
-        result[row['tag'] as String] = (row['zh_cn'] as String).trim();
+        final value = (row['zh_cn'] as String?)?.trim();
+        if (value == null || value.isEmpty) continue;
+        result[row['tag'] as String] = value;
+      }
+    }
+    return result;
+  }
+
+  /// Resolves exact Simplified Chinese labels to bundled English tags.
+  Future<Map<String, String>> resolveChineseToEnglish(
+    Iterable<String> zhLabels, {
+    required BundledTranslationMode mode,
+  }) async {
+    final normalized = zhLabels
+        .map((label) => label.trim())
+        .where((label) => label.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (normalized.isEmpty) return const {};
+    await initialize();
+
+    final result = <String, String>{};
+    for (var offset = 0; offset < normalized.length; offset += 400) {
+      final chunk = normalized.skip(offset).take(400).toList(growable: false);
+      final placeholders = List.filled(chunk.length, '?').join(',');
+      final rows = await _database!.rawQuery(
+        '''
+        SELECT z.zh_cn, z.tag, COALESCE(t.post_count, 0) AS post_count
+        FROM zh_translations z
+        LEFT JOIN tags t ON t.name = z.tag
+        WHERE z.mode = ? AND z.zh_cn IN ($placeholders)
+        ORDER BY post_count DESC, z.tag ASC
+        ''',
+        [mode.databaseValue, ...chunk],
+      );
+      for (final row in rows) {
+        final zh = (row['zh_cn'] as String).trim();
+        final tag = (row['tag'] as String?)?.trim();
+        if (zh.isEmpty || tag == null || tag.isEmpty) continue;
+        result.putIfAbsent(zh, () => tag);
       }
     }
     return result;

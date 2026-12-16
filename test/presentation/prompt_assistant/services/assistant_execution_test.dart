@@ -4,17 +4,19 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/local_first_prompt_translation.dart';
-import 'package:nai_launcher/core/autocomplete/tag_translation_lookup.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_api_client.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
+import 'package:lfn_launcher/core/autocomplete/local_first_prompt_translation.dart';
+import 'package:lfn_launcher/core/autocomplete/tag_translation_lookup.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/core/utils/prompt_literal_mask.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/assistant_execution_settings.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/prompt_assistant_api_client.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_settings_notifiers.dart';
 
 import '../../../helpers/memory_local_storage.dart';
 
@@ -28,6 +30,7 @@ class _Api extends Fake implements PromptAssistantApiClient {
   final replies = <Completer<String>>[];
   Completer<void>? started;
   int waitForCount = 0;
+  Stream<StreamingChunk> Function(PromptAssistantRequest)? respond;
 
   @override
   void cancelCurrentRequest({String? sessionId}) {}
@@ -37,6 +40,10 @@ class _Api extends Fake implements PromptAssistantApiClient {
     required PromptAssistantRequest request,
   }) async* {
     requests.add(request);
+    if (respond case final handler?) {
+      yield* handler(request);
+      return;
+    }
     final reply = Completer<String>();
     replies.add(reply);
     if (requests.length == waitForCount) started?.complete();
@@ -75,7 +82,10 @@ void main() {
           ref: ref,
           apiClient: api,
           localFirstTranslation: LocalFirstPromptTranslationPipeline(
-            TagTranslationLookup.fromResolver((_) async => {}),
+            TagTranslationLookup.fromResolver(
+              (_) async => {},
+              chineseToEnglishResolver: (_) async => {'蓝眼睛': 'blue_eyes'},
+            ),
           ),
         ),
       ),
@@ -110,6 +120,187 @@ void main() {
     service = container.read(promptAssistantServiceProvider);
   });
   tearDown(() => container.dispose());
+
+  String requestText(PromptAssistantRequest request) =>
+      (request.userParts.first as PromptAssistantTextPart).text;
+
+  void protectLiterals() => container
+      .read(protectPromptSegmentsOnTranslateSettingsProvider.notifier)
+      .set(true);
+
+  test('both preferences default off and done may carry text', () async {
+    expect(container.read(zhToEnLocalTranslationSettingsProvider), isFalse);
+    expect(
+      container.read(protectPromptSegmentsOnTranslateSettingsProvider),
+      isFalse,
+    );
+    const input = '蓝眼睛, "HELLO", <alias>';
+    api.respond = (_) => Stream.fromIterable(const [
+      StreamingChunk(delta: 'blue'),
+      StreamingChunk(delta: ' eyes', done: true),
+      StreamingChunk(delta: 'late'),
+    ]);
+    final translated = await service
+        .translatePrompt(input, sessionId: 'default')
+        .toList();
+    expect(requestText(api.requests.single), input);
+    expect(translated.map((c) => c.delta), ['blue', ' eyes', '']);
+    expect(translated.last.done, isTrue);
+
+    protectLiterals();
+    final plain = await service.optimizePrompt('cat', sessionId: 'plain').toList();
+    expect(plain.map((c) => c.delta), ['blue', ' eyes', '']);
+    expect(api.requests.last.systemPrompt, isNot(contains('placeholder')));
+  });
+
+  test('all prompt actions restore split markers before publishing', () async {
+    protectLiterals();
+    const input = '蓝眼睛, "HELLO", <alias>, /*disabled:hidden*/, text: A, B';
+    final masked = PromptLiteralMask.of(input, protectDisabled: true);
+    final reply = masked.text.replaceFirst('蓝眼睛', 'blue eyes');
+    api.respond = (request) async* {
+      expect(requestText(request), contains(masked.text));
+      expect(requestText(request), isNot(contains('hidden')));
+      expect(requestText(request), isNot(contains('HELLO')));
+      expect(requestText(request), isNot(contains('text: A')));
+      expect(request.systemPrompt, contains('original order'));
+      for (var i = 0; i < reply.length; i++) {
+        yield StreamingChunk(delta: reply[i], done: i == reply.length - 1);
+      }
+    };
+    for (final stream in [
+      service.translatePrompt(input, sessionId: 'translate'),
+      service.optimizePrompt(input, sessionId: 'optimize'),
+      service.customPrompt(input, sessionId: 'custom', userRequest: 'edit'),
+      service.replaceCharacterPrompt(
+        input,
+        sessionId: 'replace',
+        characterName: 'Alice',
+        characterPrompt: '1girl',
+      ),
+    ]) {
+      final chunks = await stream.toList();
+      expect(chunks.map((c) => c.delta), [
+        input.replaceFirst('蓝眼睛', 'blue eyes'),
+        '',
+      ]);
+      expect(chunks.last.done, isTrue);
+    }
+    expect(api.requests, hasLength(4));
+  });
+
+  test('normal close restores multi-digit markers and kaomoji', () async {
+    protectLiterals();
+    final input = [for (var i = 0; i < 10; i++) '<alias$i>', '^_^'].join(', ');
+    api.respond = (request) async* {
+      final masked = requestText(request);
+      expect(masked, isNot(contains('^_^')));
+      expect(masked, endsWith('\uE00010\uE001'));
+      yield StreamingChunk(delta: masked.substring(0, masked.length - 2));
+      yield StreamingChunk(delta: masked.substring(masked.length - 2));
+    };
+    final result = await service.optimizePrompt(input, sessionId: 'eof').toList();
+    expect(result.map((c) => c.delta), [input, '']);
+    expect(result.last.done, isTrue);
+  });
+
+  test('transport error discards even a complete masked prefix', () async {
+    protectLiterals();
+    api.respond = (request) async* {
+      yield StreamingChunk(delta: requestText(request));
+      throw StateError('interrupted');
+    };
+    await expectLater(
+      service.optimizePrompt('cat, <alias>', sessionId: 'interrupted'),
+      emitsInOrder([emitsError(isA<StateError>()), emitsDone]),
+    );
+  });
+
+  test('strict restoration preserves existing private-use characters', () {
+    const prompt = '\uE0000\uE001, "HELLO", <alias>';
+    final mask = PromptLiteralMask.of(prompt);
+    expect(mask.restoreStrict(mask.text), prompt);
+    expect(() => mask.restoreStrict('${mask.text}\uE001'), throwsFormatException);
+  });
+
+  for (final (reason, reply) in [
+    ('missing', '\uE0000\uE001'),
+    ('duplicate', '\uE0000\uE001\uE0000\uE001\uE0001\uE001'),
+    ('reordered', '\uE0001\uE001\uE0000\uE001'),
+    ('unknown', '\uE0000\uE001\uE00099\uE001'),
+    ('partial', '\uE0000\uE001\uE0001'),
+    ('malformed', '\uE00000\uE001\uE0001\uE001'),
+  ]) {
+    test('a $reason marker fails without publishing any delta', () async {
+      protectLiterals();
+      api.respond = (_) => Stream.fromIterable([
+        const StreamingChunk(delta: 'prefix'),
+        StreamingChunk(delta: reply, done: true),
+      ]);
+      await expectLater(
+        service.optimizePrompt('"HELLO", <alias>', sessionId: 'bad'),
+        emitsInOrder([emitsError(isA<FormatException>()), emitsDone]),
+      );
+    });
+  }
+
+  test('a cancelled transport cannot flush or replace a new task', () async {
+    protectLiterals();
+    final started = Completer<void>();
+    final release = Completer<void>();
+    api.respond = (request) async* {
+      if (!started.isCompleted) {
+        yield const StreamingChunk(delta: 'old \uE000');
+        started.complete();
+        await release.future;
+        yield const StreamingChunk(delta: '0\uE001', done: true);
+      } else {
+        yield const StreamingChunk(delta: 'new', done: true);
+      }
+    };
+    final pending = expectLater(
+      service.optimizePrompt('"HELLO"', sessionId: 'same'),
+      emitsInOrder([emitsError(isA<DioException>()), emitsDone]),
+    );
+    await started.future;
+    await service.cancelCurrentTask(sessionId: 'same');
+    final next = await service.optimizePrompt('cat', sessionId: 'same').toList();
+    release.complete();
+    await pending;
+    expect(next.first.delta, 'new');
+    expect(api.requests.first.cancelToken!.isCancelled, isTrue);
+    expect(api.requests.last.cancelToken!.isCancelled, isFalse);
+  });
+
+  test('reverse fallback validates only missing segments before caching', () async {
+    protectLiterals();
+    container.read(zhToEnLocalTranslationSettingsProvider.notifier).set(true);
+    const input = '1.2::蓝眼睛::, 未知, "HELLO", <alias>, cat';
+    const longLabel = 'an extremely detailed portrait (medium) with warm '
+        'lighting and a pale blue background';
+    var response = '\uE0000\uE001';
+    api.respond = (request) async* {
+      expect(jsonDecode(requestText(request)), ['未知']);
+      yield StreamingChunk(delta: jsonEncode({'未知': response}), done: true);
+    };
+    Future<String> translate() => service
+        .translatePrompt(input, sessionId: 'reverse')
+        .map((chunk) => chunk.delta)
+        .join();
+    await expectLater(translate(), throwsFormatException);
+    response = longLabel;
+    const expected = '1.2::blue_eyes::, $longLabel, "HELLO", <alias>, cat';
+    expect(await translate(), expected);
+    expect(await translate(), expected);
+    expect(api.requests, hasLength(2));
+    expect(
+      () => PromptAssistantService.validateTagTranslationResponse(
+        jsonEncode({'cat': longLabel}),
+        ['cat'],
+      ),
+      throwsFormatException,
+    );
+  });
 
   test(
     'one-shot prompt optimization keeps the fallback model replay capability',

@@ -1,16 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent.dart';
-import 'package:nai_launcher/core/agent/audit/audit_sink.dart';
-import 'package:nai_launcher/core/agent/permissions/permissions.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_prepared_file_targets.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_tool_permission_controller.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/generation_preparation_runtime.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_tool_registry_builder.dart';
-import 'package:nai_launcher/presentation/providers/subscription_billing.dart';
+import 'package:lfn_launcher/core/agent/agent.dart';
+import 'package:lfn_launcher/core/agent/audit/audit_sink.dart';
+import 'package:lfn_launcher/core/agent/permissions/permissions.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_prepared_file_targets.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_tool_permission_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/generation_preparation_runtime.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_tool_registry_builder.dart';
+import 'package:lfn_launcher/presentation/providers/subscription_billing.dart';
 
 void main() {
   test(

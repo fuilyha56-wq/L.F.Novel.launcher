@@ -509,7 +509,8 @@ bool _rawJsonMayContainUpgrade(String raw) {
     'fixed_suffix',
     'fixed_negative_prefix',
     'fixed_negative_suffix',
-    'aaalice_fixed_tags',
+    'lfn_fixed_tags',
+    'aaalice_fixed_tags', // Upstream PNG metadata.
     'v4_prompt',
     'char_captions',
   ];

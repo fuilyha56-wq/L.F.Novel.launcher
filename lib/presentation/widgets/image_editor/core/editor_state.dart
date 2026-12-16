@@ -95,6 +95,9 @@ class EditorState extends ChangeNotifier {
   /// 当前笔画预览通知器（仅用于实时笔画预览覆盖层重绘）
   final ChangeNotifier strokePreviewNotifier = ChangeNotifier();
 
+  /// 仅当涂抹直接进图层（蒙版画笔或橡皮擦）时通知图层重绘，避免普通画笔每帧重绘整个 LayerPainter
+  final ChangeNotifier layerLiveStrokeNotifier = ChangeNotifier();
+
   /// 工具切换通知器（仅工具栏和设置面板监听）
   /// 避免工具切换触发整个 EditorState 的监听者重建
   final ValueNotifier<EditorTool?> toolChangeNotifier = ValueNotifier(null);
@@ -147,6 +150,7 @@ class EditorState extends ChangeNotifier {
   bool get isDisposed => _isDisposed;
   bool _strokePreviewFrameScheduled = false;
   bool _pendingStrokePreviewChange = false;
+  bool _wasPaintingIntoLayer = false;
   int _batchDepth = 0;
   bool _pendingBatchedRenderChange = false;
   bool _pendingBatchedStateNotification = false;
@@ -241,24 +245,39 @@ class EditorState extends ChangeNotifier {
   List<Offset> get currentStrokePoints => strokeManager.currentStrokePoints;
   bool get isDrawing => strokeManager.isDrawing;
 
+  /// 按下时固定样式；预览借用临时点列，只有入历史时才复制。
+  StrokeData? _activeStroke;
+  StrokeData? get activeStroke => isDrawing ? _activeStroke : null;
+
   /// 这一笔由图层绘制器直接画进当前图层：蒙版上的画笔与已有蒙版重叠处同色，
   /// 橡皮擦只擦本层像素且涂抹中即可看到结果
   bool get isPaintingIntoLayer {
-    if (!isDrawing || currentStrokePoints.isEmpty) return false;
-    final tool = currentTool;
-    return tool is EraserTool || (tool is BrushTool && isMaskLayerActive);
+    final stroke = activeStroke;
+    return stroke != null && (stroke.isEraser || isMaskLayerActive);
   }
 
   /// 锁定的图层不接受笔画，涂抹中也不显示
-  StrokeData? get liveLayerStroke {
-    if (!isPaintingIntoLayer || layerManager.activeLayer?.locked != false) {
-      return null;
+  StrokeData? get liveLayerStroke =>
+      isPaintingIntoLayer && layerManager.activeLayer?.locked == false
+      ? activeStroke
+      : null;
+
+  void commitActiveStroke() {
+    final layer = layerManager.activeLayer;
+    final stroke = activeStroke;
+    if (layer != null &&
+        !layer.locked &&
+        stroke != null &&
+        stroke.points.isNotEmpty) {
+      historyManager.execute(
+        AddStrokeAction(
+          layerId: layer.id,
+          stroke: stroke.copyWith(points: List.unmodifiable(stroke.points)),
+        ),
+        this,
+      );
     }
-    return switch (currentTool) {
-      final BrushTool brush => brush.strokeFor(this, currentStrokePoints),
-      final EraserTool eraser => eraser.strokeFor(this, currentStrokePoints),
-      _ => null,
-    };
+    endStroke();
   }
 
   // ===== 构造函数 =====
@@ -286,11 +305,15 @@ class EditorState extends ChangeNotifier {
     strokeManager.addListener(_onStrokeChanged);
 
     // 换图层会让随角色变化的工具换到另一组
-    toolManager.toolNotifier.addListener(_rememberToolbarSlot);
-    layerManager.activeLayerNotifier.addListener(_rememberToolbarSlot);
+    toolManager.toolNotifier.addListener(_onToolOrLayerChanged);
+    layerManager.activeLayerNotifier.addListener(_onToolOrLayerChanged);
   }
 
-  void _rememberToolbarSlot() => rememberSelectedToolSlot(this);
+  void _onToolOrLayerChanged() {
+    if (activeStroke != null) cancelStroke();
+    rememberSelectedToolSlot(this);
+    notifyCursorVisualChange();
+  }
 
   // ===== 代理方法：工具 =====
 
@@ -398,8 +421,13 @@ class EditorState extends ChangeNotifier {
     );
   }
 
-  void startStroke(Offset point) {
+  void startStroke(Offset point, {EditorTool? source}) {
     strokeManager.startStroke(_clampToPaintBounds(point));
+    _activeStroke = switch (source ?? currentTool) {
+      final BrushTool brush => brush.strokeFor(this, currentStrokePoints),
+      final EraserTool eraser => eraser.strokeFor(this, currentStrokePoints),
+      _ => null,
+    };
     _notifyStrokePreviewChange();
   }
 
@@ -470,7 +498,7 @@ class EditorState extends ChangeNotifier {
     if (tool is BrushTool) {
       return tool.sizeFor(this);
     } else if (tool is EraserTool) {
-      return tool.size;
+      return tool.sizeFor(this);
     }
     final brushTool = toolManager.tools.whereType<BrushTool>().firstOrNull;
     return brushTool?.sizeFor(this) ?? 20.0;
@@ -481,7 +509,7 @@ class EditorState extends ChangeNotifier {
     if (tool is BrushTool) {
       tool.setSizeFor(this, size);
     } else if (tool is EraserTool) {
-      tool.setSize(size);
+      tool.setSizeFor(this, size);
     }
     notifyListeners();
   }
@@ -512,6 +540,7 @@ class EditorState extends ChangeNotifier {
   }
 
   void setBrushHardness(double hardness) {
+    if (isMaskLayerActive) return;
     final tool = toolManager.currentTool;
     if (tool is BrushTool) {
       tool.setHardness(hardness);
@@ -613,7 +642,7 @@ class EditorState extends ChangeNotifier {
   }
 
   void _onStrokeChanged() {
-    // strokeManager 的变化已在代理方法中处理
+    if (!isDrawing) _activeStroke = null;
   }
 
   /// 通知画布需要重绘（供工具调用）
@@ -643,6 +672,7 @@ class EditorState extends ChangeNotifier {
     _pendingStrokePreviewChange = false;
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     strokePreviewNotifier.notifyListeners();
+    _notifyLayerLiveStrokeIfNeeded();
   }
 
   void _notifyStrokePreviewChangeCoalesced() {
@@ -659,7 +689,17 @@ class EditorState extends ChangeNotifier {
       _pendingStrokePreviewChange = false;
       // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
       strokePreviewNotifier.notifyListeners();
+      _notifyLayerLiveStrokeIfNeeded();
     });
+  }
+
+  void _notifyLayerLiveStrokeIfNeeded() {
+    final paintingIntoLayer = isPaintingIntoLayer;
+    if (paintingIntoLayer || _wasPaintingIntoLayer) {
+      _wasPaintingIntoLayer = paintingIntoLayer;
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      layerLiveStrokeNotifier.notifyListeners();
+    }
   }
 
   void _flushPendingStrokePreviewChange() {
@@ -684,6 +724,9 @@ class EditorState extends ChangeNotifier {
 
   /// 请求 UI 更新（供外部调用，如工具设置面板）
   void requestUiUpdate() {
+    if (currentTool is BrushTool || currentTool is EraserTool) {
+      notifyCursorVisualChange();
+    }
     _safeNotifyListeners();
   }
 
@@ -804,8 +847,8 @@ class EditorState extends ChangeNotifier {
     colorManager.removeListener(_onColorChanged);
     selectionManager.removeListener(_onSelectionChanged);
     strokeManager.removeListener(_onStrokeChanged);
-    toolManager.toolNotifier.removeListener(_rememberToolbarSlot);
-    layerManager.activeLayerNotifier.removeListener(_rememberToolbarSlot);
+    toolManager.toolNotifier.removeListener(_onToolOrLayerChanged);
+    layerManager.activeLayerNotifier.removeListener(_onToolOrLayerChanged);
 
     // 释放管理器
     toolbarSlotMemory.dispose();
@@ -822,6 +865,7 @@ class EditorState extends ChangeNotifier {
     // 释放通知器
     renderNotifier.dispose();
     strokePreviewNotifier.dispose();
+    layerLiveStrokeNotifier.dispose();
     toolChangeNotifier.dispose();
     canvasSizeNotifier.dispose();
     frameNotifier.dispose();

@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference_codec.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_reference_validator.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference_codec.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference_validator.dart';
 
 void main() {
   final kinds = <AgentChatResourceKind, String>{
@@ -136,7 +136,7 @@ void main() {
 
       expect(
         payload.mimeType,
-        'application/vnd.aaalice.agent-chat-resource+json; version=1',
+        'application/vnd.lfn.agent-chat-resource+json; version=1',
       );
       expect(
         AgentChatResourceReferenceCodec.decodeMime(
@@ -175,7 +175,7 @@ void main() {
       );
       final uri = AgentChatResourceReferenceCodec.encodeUri(reference);
 
-      expect(uri.scheme, 'aaalice-agent-resource');
+      expect(uri.scheme, 'lfn-agent-resource');
       expect(uri.host, 'v1');
       expect(uri.queryParameters.keys, ['payload']);
       expect(AgentChatResourceReferenceCodec.decodeUri(uri), reference);
@@ -191,10 +191,10 @@ void main() {
       );
       final encoded = Uri.encodeQueryComponent(payload);
       for (final uri in [
-        'aaalice-agent-resource://v2?payload=$encoded',
-        'aaalice-agent-resource://v1/path?payload=$encoded',
-        'aaalice-agent-resource://v1?payload=$encoded#fragment',
-        'aaalice-agent-resource://v1?payload=$encoded&extra=1',
+        'lfn-agent-resource://v2?payload=$encoded',
+        'lfn-agent-resource://v1/path?payload=$encoded',
+        'lfn-agent-resource://v1?payload=$encoded#fragment',
+        'lfn-agent-resource://v1?payload=$encoded&extra=1',
         'https://v1?payload=$encoded',
       ]) {
         expect(

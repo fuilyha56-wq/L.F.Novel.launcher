@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/focus_on_appear.dart';
+import 'package:lfn_launcher/presentation/widgets/common/focus_on_appear.dart';
 
 /// 页面锚点先拿到焦点，之后再出现内联编辑框，对应重命名入口
 class _Page extends StatefulWidget {

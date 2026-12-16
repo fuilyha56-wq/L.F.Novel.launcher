@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/presentation/providers/composition_guide_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/composition_guide.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/presentation/providers/composition_guide_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/composition_guide.dart';
 
 void main() {
   group('CompositionGuideNotifier', () {

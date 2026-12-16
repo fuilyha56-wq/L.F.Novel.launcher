@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/drag_export_file_store.dart';
+import 'package:lfn_launcher/core/utils/drag_export_file_store.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

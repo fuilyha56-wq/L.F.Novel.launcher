@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/searchable_model_picker.dart';
+import 'package:lfn_launcher/presentation/widgets/common/searchable_model_picker.dart';
 
 void main() {
   testWidgets(

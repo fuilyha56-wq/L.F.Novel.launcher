@@ -4,12 +4,12 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/lfn/lfn_model_migration.dart';
-import 'package:nai_launcher/core/utils/nai_resolution_adapter.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/services/lfn/generation/lfn_generation.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_client.dart';
+import 'package:lfn_launcher/core/lfn/lfn_model_migration.dart';
+import 'package:lfn_launcher/core/utils/nai_resolution_adapter.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/lfn/generation/lfn_generation.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
 
 import '../artifacts/artifact_fixtures.dart';
 

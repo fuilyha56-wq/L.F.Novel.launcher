@@ -10,7 +10,9 @@ import '../../adaptive/adaptive_presenter.dart';
 import '../../adaptive/interaction_policy.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/character/character_prompt.dart';
+import '../../../data/services/auth_provider.dart';
 import '../../providers/fixed_tags_provider.dart';
+import '../../providers/generation/generation_settings_notifiers.dart';
 import '../../providers/prompt_editor_preferences_provider.dart';
 import '../../providers/tag_library_page_provider.dart';
 import '../../widgets/tag_library/tag_library_picker_dialog.dart';
@@ -106,9 +108,17 @@ class PromptAssistantOverlay extends ConsumerStatefulWidget {
 
 class _PromptAssistantOverlayState
     extends ConsumerState<PromptAssistantOverlay> {
-  StreamSubscription<StreamingChunk>? _streamSub;
   int _operation = 0;
   VoidCallback? _abandonOperation;
+  late String _lastText;
+  bool _visible = false;
+
+  bool get _composing {
+    final range = widget.controller.value.composing;
+    return range.isValid && !range.isCollapsed;
+  }
+
+  bool get _canStart => mounted && _visible && !_composing && !_processing;
 
   bool get _processing =>
       ref.read(promptAssistantStateProvider)[widget.sessionId]?.processing ??
@@ -120,28 +130,58 @@ class _PromptAssistantOverlayState
   bool get _usesAnchoredMenus => _interactionPolicy.usesAnchoredMenus;
 
   @override
+  void initState() {
+    super.initState();
+    _bindEditor();
+  }
+
+  void _bindEditor() {
+    _lastText = widget.controller.text;
+    widget.controller.addListener(_onEditingChanged);
+  }
+
+  void _onEditingChanged() {
+    final text = widget.controller.text;
+    if (_lastText == text && !_composing) return;
+    _lastText = text;
+    // Even editing back to the original string invalidates an earlier request.
+    _invalidate();
+  }
+
+  void _invalidate() {
+    _operation++;
+    final abandon = _abandonOperation;
+    _abandonOperation = null;
+    abandon?.call();
+  }
+
+  @override
   void didUpdateWidget(PromptAssistantOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.sessionId != widget.sessionId ||
-        oldWidget.controller != widget.controller ||
+    final changedController = !identical(oldWidget.controller, widget.controller);
+    if (changedController) {
+      oldWidget.controller.removeListener(_onEditingChanged);
+      _bindEditor();
+    }
+    if (changedController ||
+        oldWidget.sessionId != widget.sessionId ||
+        oldWidget.supportsTagMode != widget.supportsTagMode ||
+        oldWidget.tagModeSessionId != widget.tagModeSessionId ||
+        oldWidget.stripFixedTagsFromInput != widget.stripFixedTagsFromInput ||
         (oldWidget.enabled && !widget.enabled)) {
-      _operation++;
-      _abandonOperation?.call();
-      _abandonOperation = null;
-      unawaited(_streamSub?.cancel());
-      _streamSub = null;
+      _invalidate();
     }
   }
 
   @override
   void dispose() {
-    _operation++;
-    _abandonOperation?.call();
-    _streamSub?.cancel();
+    widget.controller.removeListener(_onEditingChanged);
+    _invalidate();
     super.dispose();
   }
 
   Future<void> _runTranslate() async {
+    if (!_canStart) return;
     final inputText = _assistantInputText();
     final tagMode =
         widget.supportsTagMode &&
@@ -154,10 +194,12 @@ class _PromptAssistantOverlayState
       (service, input) => tagMode
           ? service.translateTagLabels(input, sessionId: widget.sessionId)
           : service.translatePrompt(input, sessionId: widget.sessionId),
+      captionsOnly: tagMode,
     );
   }
 
   Future<void> _runOptimize() async {
+    if (!_canStart) return;
     final inputText = _assistantInputText();
     await _runAction(
       context.l10n.promptAssistant_optimizeProcessing,
@@ -168,7 +210,8 @@ class _PromptAssistantOverlayState
   }
 
   Future<void> _runCustom() async {
-    if (_processing) return;
+    if (!_canStart) return;
+    final operation = _operation;
     final inputText = _assistantInputText();
     final provider = _activeProviderForTask(AssistantTaskType.custom);
     final result = await PromptAssistantCustomDialog.show(
@@ -176,7 +219,7 @@ class _PromptAssistantOverlayState
       currentPrompt: inputText,
       allowImages: provider?.allowImageInput ?? false,
     );
-    if (!mounted || result == null) {
+    if (!mounted || operation != _operation || !_canStart || result == null) {
       return;
     }
     if (result.images.isNotEmpty && provider?.allowImageInput != true) {
@@ -203,11 +246,12 @@ class _PromptAssistantOverlayState
   }
 
   Future<void> _runCharacterReplace() async {
-    if (_processing) return;
+    if (!_canStart) return;
+    final operation = _operation;
     final processingLabel =
         context.l10n.promptAssistant_characterReplaceProcessing;
-    final character = await _pickReplacementCharacterFromLibrary();
-    if (!mounted || character == null) {
+    final character = await _pickReplacementCharacterFromLibrary(operation);
+    if (!mounted || operation != _operation || character == null) {
       return;
     }
 
@@ -224,12 +268,16 @@ class _PromptAssistantOverlayState
     );
   }
 
-  Future<CharacterPrompt?> _pickReplacementCharacterFromLibrary() async {
+  Future<CharacterPrompt?> _pickReplacementCharacterFromLibrary(
+    int operation,
+  ) async {
     final entry = await TagLibraryPickerDialog.show(
       context,
       title: context.l10n.reversePrompt_selectReplacementTargetTitle,
     );
-    if (!mounted || entry == null) return null;
+    if (!mounted || operation != _operation || !_canStart || entry == null) {
+      return null;
+    }
 
     ref.read(tagLibraryPageNotifierProvider.notifier).recordUsage(entry.id);
     final character = CharacterPrompt.create(
@@ -249,8 +297,9 @@ class _PromptAssistantOverlayState
     )
     builder, {
     bool allowEmpty = false,
+    bool captionsOnly = false,
   }) async {
-    if (!mounted || _processing) return;
+    if (!_canStart) return;
     final text = inputText.trim();
     if (!allowEmpty && text.isEmpty) {
       AppToast.warning(context, context.l10n.promptAssistant_needPrompt);
@@ -258,64 +307,80 @@ class _PromptAssistantOverlayState
     }
     final operation = ++_operation;
     final sessionId = widget.sessionId;
-    final beforeText = widget.controller.text;
-    final history = ref.read(promptAssistantHistoryProvider.notifier);
+    final controller = widget.controller;
+    final beforeText = controller.text;
     final stateNotifier = ref.read(promptAssistantStateProvider.notifier);
     final service = ref.read(promptAssistantServiceProvider);
-    history.push(sessionId, beforeText);
     stateNotifier.startProcessing(sessionId, label);
-    _abandonOperation = () {
-      unawaited(service.cancelCurrentTask(sessionId: sessionId));
-      // Defer provider mutation when the owning editor is being unmounted.
-      if (!stateNotifier.isMounted) return;
-      final abandonedState = stateNotifier.getState(sessionId);
-      scheduleMicrotask(() {
-        if (stateNotifier.isMounted &&
-            identical(stateNotifier.getState(sessionId), abandonedState)) {
-          stateNotifier.finishProcessing(sessionId);
+    final started = stateNotifier.getState(sessionId);
+    bool ownsSession() =>
+        stateNotifier.isMounted &&
+        identical(stateNotifier.getState(sessionId), started);
+    bool current() => mounted && operation == _operation && ownsSession();
+
+    try {
+      final chunks = StreamIterator(builder(service, text));
+      _abandonOperation = () {
+        // Cleanup may complete after another task has taken over this session.
+        chunks.cancel().ignore();
+        if (stateNotifier.isMounted && !ownsSession()) return;
+        Future.sync(() => service.cancelCurrentTask(sessionId: sessionId))
+            .ignore();
+        // An editor can be disabled or removed during the build phase.
+        scheduleMicrotask(() {
+          if (ownsSession()) stateNotifier.finishProcessing(sessionId);
+        });
+      };
+      final buffer = StringBuffer();
+      while (await chunks.moveNext()) {
+        if (!current()) {
+          chunks.cancel().ignore();
+          return;
         }
-      });
-    };
-    final buffer = StringBuffer();
-    bool current() => mounted && operation == _operation;
-    void fail(Object error) {
+        final chunk = chunks.current;
+        if (!captionsOnly) buffer.write(chunk.delta);
+        if (chunk.done) {
+          await chunks.cancel();
+          break;
+        }
+      }
       if (!mounted || !current()) return;
+      if (!_visible ||
+          _composing ||
+          controller.text != beforeText ||
+          _assistantInputText().trim() != text) {
+        _invalidate();
+        return;
+      }
+      final result = buffer.toString();
+      if (!captionsOnly && result.trim().isEmpty) {
+        throw const FormatException('Empty prompt assistant response');
+      }
       _abandonOperation = null;
+      if (!captionsOnly && result != beforeText) {
+        final history = ref.read(promptAssistantHistoryProvider.notifier);
+        _replaceText(result);
+        history.push(sessionId, beforeText);
+        history.recordExternalChange(
+          sessionId,
+          before: beforeText,
+          after: result,
+        );
+        history.push(sessionId, result);
+      }
+      if (!mounted || !ownsSession()) return;
+      stateNotifier.finishProcessing(sessionId);
+      stateNotifier.setExpanded(sessionId, true);
+      AppToast.success(context, context.l10n.promptAssistant_completed);
+    } catch (error) {
+      if (!mounted || !current()) return;
       stateNotifier.setError(sessionId, error.toString());
       AppToast.error(
         context,
         context.l10n.promptAssistant_requestFailed(error),
       );
-    }
-
-    try {
-      await _streamSub?.cancel();
-      if (!mounted || !current()) return;
-      _streamSub = builder(service, text).listen(
-        (chunk) {
-          if (!current() || chunk.done == true) return;
-          buffer.write(chunk.delta);
-        },
-        onError: (Object error) => fail(error),
-        onDone: () {
-          if (!mounted || !current()) return;
-          _abandonOperation = null;
-          if (buffer.isNotEmpty) _replaceText(buffer.toString());
-          stateNotifier.finishProcessing(sessionId);
-          stateNotifier.setExpanded(sessionId, true);
-          final afterText = widget.controller.text;
-          history.recordExternalChange(
-            sessionId,
-            before: beforeText,
-            after: afterText,
-          );
-          history.push(sessionId, afterText);
-          AppToast.success(context, context.l10n.promptAssistant_completed);
-        },
-        cancelOnError: true,
-      );
-    } catch (error) {
-      fail(error);
+    } finally {
+      if (operation == _operation) _abandonOperation = null;
     }
   }
 
@@ -342,12 +407,16 @@ class _PromptAssistantOverlayState
   }
 
   void _replaceText(String value) {
-    widget.controller.text = value;
-    widget.controller.selection = TextSelection.collapsed(offset: value.length);
+    _lastText = value;
+    widget.controller.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
     widget.onChanged?.call(value);
   }
 
   void _undo() {
+    if (!_canStart) return;
     final value = ref
         .read(promptAssistantHistoryProvider.notifier)
         .undo(widget.sessionId, widget.controller.text);
@@ -357,6 +426,7 @@ class _PromptAssistantOverlayState
   }
 
   void _redo() {
+    if (!_canStart) return;
     final value = ref
         .read(promptAssistantHistoryProvider.notifier)
         .redo(widget.sessionId, widget.controller.text);
@@ -366,6 +436,7 @@ class _PromptAssistantOverlayState
   }
 
   void _showHistory() {
+    final operation = _operation;
     final stack = ref.read(promptAssistantHistoryProvider)[widget.sessionId];
     final history = stack?.history ?? const <String>[];
     AdaptivePresenter.showPanel<void>(
@@ -384,7 +455,7 @@ class _PromptAssistantOverlayState
           return ListTile(
             title: Text(entry, maxLines: 2, overflow: TextOverflow.ellipsis),
             onTap: () {
-              _replaceText(entry);
+              if (operation == _operation && _canStart) _replaceText(entry);
               Navigator.pop(context);
             },
           );
@@ -420,18 +491,19 @@ class _PromptAssistantOverlayState
     }
   }
 
-  void _selectPanelAction(
-    BuildContext panelContext,
-    _PromptAssistantMenuAction action,
-  ) {
-    Navigator.pop(panelContext);
-    if (!mounted) return;
-    unawaited(_handleMenuAction(action));
-  }
-
   Future<void> _showMenu([Offset? position]) async {
-    if (_processing) return;
+    if (!_canStart) return;
+    final operation = _operation;
     final history = ref.read(promptAssistantHistoryProvider)[widget.sessionId];
+
+    void selectPanelAction(
+      BuildContext panelContext,
+      _PromptAssistantMenuAction action,
+    ) {
+      Navigator.pop(panelContext);
+      if (operation != _operation || !_canStart) return;
+      unawaited(_handleMenuAction(action));
+    }
 
     if (_usesAnchoredMenus && position != null) {
       final selected = await showMenu<_PromptAssistantMenuAction>(
@@ -485,7 +557,7 @@ class _PromptAssistantOverlayState
           ),
         ],
       );
-      if (!mounted || selected == null) return;
+      if (!mounted || operation != _operation || selected == null) return;
       await _handleMenuAction(selected);
       return;
     }
@@ -506,7 +578,7 @@ class _PromptAssistantOverlayState
             leading: const Icon(Icons.history),
             title: Text(context.l10n.promptAssistant_history),
             enabled: history?.history.isNotEmpty ?? false,
-            onTap: () => _selectPanelAction(
+            onTap: () => selectPanelAction(
               sheetContext,
               _PromptAssistantMenuAction.history,
             ),
@@ -515,7 +587,7 @@ class _PromptAssistantOverlayState
             leading: const Icon(Icons.undo),
             title: Text(context.l10n.promptAssistant_undo),
             enabled: history?.canUndo ?? false,
-            onTap: () => _selectPanelAction(
+            onTap: () => selectPanelAction(
               sheetContext,
               _PromptAssistantMenuAction.undo,
             ),
@@ -524,7 +596,7 @@ class _PromptAssistantOverlayState
             leading: const Icon(Icons.redo),
             title: Text(context.l10n.promptAssistant_redo),
             enabled: history?.canRedo ?? false,
-            onTap: () => _selectPanelAction(
+            onTap: () => selectPanelAction(
               sheetContext,
               _PromptAssistantMenuAction.redo,
             ),
@@ -532,7 +604,7 @@ class _PromptAssistantOverlayState
           ListTile(
             leading: const Icon(Icons.translate),
             title: Text(context.l10n.promptAssistant_translate),
-            onTap: () => _selectPanelAction(
+            onTap: () => selectPanelAction(
               sheetContext,
               _PromptAssistantMenuAction.translate,
             ),
@@ -540,7 +612,7 @@ class _PromptAssistantOverlayState
           ListTile(
             leading: const Icon(Icons.auto_fix_high),
             title: Text(context.l10n.promptAssistant_optimize),
-            onTap: () => _selectPanelAction(
+            onTap: () => selectPanelAction(
               sheetContext,
               _PromptAssistantMenuAction.optimize,
             ),
@@ -548,7 +620,7 @@ class _PromptAssistantOverlayState
           ListTile(
             leading: const Icon(Icons.tune_rounded),
             title: Text(context.l10n.promptAssistant_custom),
-            onTap: () => _selectPanelAction(
+            onTap: () => selectPanelAction(
               sheetContext,
               _PromptAssistantMenuAction.custom,
             ),
@@ -556,7 +628,7 @@ class _PromptAssistantOverlayState
           ListTile(
             leading: const Icon(Icons.manage_accounts_rounded),
             title: Text(context.l10n.promptAssistant_characterReplace),
-            onTap: () => _selectPanelAction(
+            onTap: () => selectPanelAction(
               sheetContext,
               _PromptAssistantMenuAction.characterReplace,
             ),
@@ -565,7 +637,7 @@ class _PromptAssistantOverlayState
           ListTile(
             leading: const Icon(Icons.settings),
             title: Text(context.l10n.promptAssistant_assistantSettings),
-            onTap: () => _selectPanelAction(
+            onTap: () => selectPanelAction(
               sheetContext,
               _PromptAssistantMenuAction.assistantSettings,
             ),
@@ -577,7 +649,47 @@ class _PromptAssistantOverlayState
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.isVisible(context, ref)) return const SizedBox.shrink();
+    final visible = widget.isVisible(context, ref);
+    if (_visible && !visible) _invalidate();
+    _visible = visible;
+    if (!visible) return const SizedBox.shrink();
+
+    // React immediately, even when a preference changes back before a rebuild.
+    final anchored = _usesAnchoredMenus;
+    ref.listen(
+      promptAssistantConfigProvider.select(
+        (config) => config.enabled && (!anchored || config.desktopOverlayEnabled),
+      ),
+      (_, enabled) {
+        if (!enabled) {
+          _visible = false;
+          _invalidate();
+        }
+      },
+    );
+    if (widget.supportsTagMode) {
+      ref.listen(
+        promptTagModeProvider(widget.tagModeSessionId ?? widget.sessionId),
+        (_, _) => _invalidate(),
+      );
+    }
+    ref.listen(protectPromptSegmentsOnTranslateSettingsProvider, (_, _) {
+      _invalidate();
+    });
+    ref.listen(zhToEnLocalTranslationSettingsProvider, (_, _) => _invalidate());
+    // Standalone editors must not start an authentication check.
+    if (ref.read(authNotifierProvider.exists)) {
+      ref.listen(authNotifierProvider, (previous, next) {
+        if (previous == null ||
+            !(previous.isAuthenticated || previous.isRevalidatingSession)) {
+          return;
+        }
+        if (!(next.isAuthenticated || next.isRevalidatingSession) ||
+            previous.accountId != next.accountId) {
+          _invalidate();
+        }
+      });
+    }
     final state = ref.watch(
       promptAssistantStateProvider.select(
         (states) =>
@@ -723,26 +835,25 @@ class _PromptAssistantOverlayState
   }
 
   Future<void> _cancelToolbarTask() async {
+    if (!_processing) return;
+    if (_abandonOperation != null) {
+      _invalidate();
+      return;
+    }
+    // The same toolbar also displays tasks started by the editor's shortcuts.
     final service = ref.read(promptAssistantServiceProvider);
     final notifier = ref.read(promptAssistantStateProvider.notifier);
     final sessionId = widget.sessionId;
-    _operation++;
-    _abandonOperation = null;
-    final subscription = _streamSub;
-    _streamSub = null;
+    final started = notifier.getState(sessionId);
+    bool current() =>
+        notifier.isMounted && identical(notifier.getState(sessionId), started);
     try {
-      final requestCancellation = service.cancelCurrentTask(
-        sessionId: sessionId,
-      );
-      final streamCancellation = subscription?.cancel();
-      await Future.wait([
-        requestCancellation,
-        if (streamCancellation != null) streamCancellation,
-      ]);
-      if (notifier.isMounted) notifier.finishProcessing(sessionId);
+      await service.cancelCurrentTask(sessionId: sessionId);
+      if (current()) notifier.finishProcessing(sessionId);
     } catch (error) {
-      if (notifier.isMounted) notifier.setError(sessionId, error.toString());
-      if (mounted) {
+      if (!current()) return;
+      notifier.setError(sessionId, error.toString());
+      if (mounted && widget.sessionId == sessionId) {
         AppToast.error(
           context,
           context.l10n.promptAssistant_requestFailed(error),

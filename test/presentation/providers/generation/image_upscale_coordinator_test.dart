@@ -5,15 +5,17 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/comfyui/comfyui_models.dart';
-import 'package:nai_launcher/core/comfyui/seedvr2_support.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/presentation/providers/comfyui/comfyui_provider.dart';
-import 'package:nai_launcher/presentation/providers/generation/image_upscale_coordinator.dart';
-import 'package:nai_launcher/presentation/providers/generation/image_workflow_controller.dart';
-import 'package:nai_launcher/presentation/providers/generation/novel_ai_upscale_task_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_save_settings_provider.dart';
+import 'package:lfn_launcher/core/comfyui/comfyui_models.dart';
+import 'package:lfn_launcher/core/comfyui/seedvr2_support.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:lfn_launcher/presentation/providers/comfyui/comfyui_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/image_upscale_coordinator.dart';
+import 'package:lfn_launcher/presentation/providers/generation/image_workflow_controller.dart';
+import 'package:lfn_launcher/presentation/providers/generation/novel_ai_upscale_task_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_save_settings_provider.dart';
 
 const _coordinatorPath =
     'lib/presentation/providers/generation/image_upscale_coordinator.dart';
@@ -141,6 +143,56 @@ void main() {
   });
 
   group('ImageUpscaleCoordinator output sizing', () {
+    test('ComfyUI adopts one carrier without reverting output pixels', () async {
+      Uint8List mark(Uint8List image, String proof) =>
+          ImageMetadataContainerCodec.embedTextChunkOnly(
+            image,
+            'LFN-Watermark',
+            proof,
+          );
+      final source = mark(png, 'source');
+      final output = _png(640, 400);
+      final issued = mark(output, 'new');
+      for (final module in ComfyUpscaleModule.values) {
+        for (final (bytes, proof) in [(output, 'source'), (issued, 'new')]) {
+          final harness = _Harness(
+            source: source,
+            module: module,
+            scale: 2,
+            results: [png, bytes],
+          );
+          addTearDown(harness.dispose);
+          expect(await harness.run(), isA<ImageUpscaleSuccess>());
+          final adopted = harness.registrar.imageBytes!;
+          expect(LfnImageContainer.inspect(adopted), LfnImageContainer.carrier);
+          expect(
+            ImageMetadataContainerCodec.extractPngTextData(adopted),
+            {'LFN-Watermark': proof},
+          );
+          expect((harness.registeredWidth, harness.registeredHeight), (640, 400));
+          expect(harness.registrar.comparisonSourceImage, same(source));
+          if (proof == 'new') expect(adopted, orderedEquals(issued));
+        }
+      }
+    });
+
+    test('invalid carrier destination is not adopted as an original', () async {
+      final harness = _Harness(
+        source: ImageMetadataContainerCodec.embedTextChunkOnly(
+          png,
+          'LFN-Watermark',
+          'source',
+        ),
+        module: ComfyUpscaleModule.regular,
+        scale: 2,
+        results: [unreadable],
+      );
+      addTearDown(harness.dispose);
+      final result = await harness.run();
+      expect((result as ImageUpscaleRejected).reason, ImageUpscaleFailure.noResult);
+      expect(harness.registrarEvents, isEmpty);
+    });
+
     test('reports no result for empty and missing backend output', () async {
       for (final results in <List<Uint8List>?>[null, const []]) {
         for (final module in ComfyUpscaleModule.values) {
@@ -519,6 +571,7 @@ final class _StubNovelAiUpscaleTask extends NovelAiUpscaleTaskNotifier {
 }
 
 final class _RecordingImageGenerationNotifier extends ImageGenerationNotifier {
+  Uint8List? imageBytes;
   int? width;
   int? height;
   ImageParams? params;
@@ -553,6 +606,7 @@ final class _RecordingImageGenerationNotifier extends ImageGenerationNotifier {
     DateTime? createdAt,
   }) async {
     events.add('register');
+    this.imageBytes = imageBytes;
     this.width = width;
     this.height = height;
     this.params = params;

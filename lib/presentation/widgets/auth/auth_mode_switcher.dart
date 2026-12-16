@@ -2,12 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/core/config/auth_feature_flags.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/config/auth_feature_flags.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../providers/auth_mode_provider.dart';
 import '../../themes/theme_extension.dart';
 import '../common/horizontal_segmented_control.dart';
+import '../common/lfn_mark.dart';
 import '../common/surface_ink_well.dart';
 
 /// 登录模式切换组件
@@ -50,7 +51,7 @@ class AuthModeSwitcher extends ConsumerWidget {
             AuthMode.lfn,
             'auth_mode_lfn',
             l10n.lfnAuthLabel,
-            icon: Icons.account_circle_outlined,
+            leading: const LfnMark(size: 20),
           ),
           AuthChoice(
             AuthMode.thirdParty,
@@ -70,6 +71,7 @@ class AuthChoice<T> {
     this.id,
     this.label, {
     this.icon,
+    this.leading,
     this.disabledReason,
   });
 
@@ -77,6 +79,7 @@ class AuthChoice<T> {
   final String id;
   final String label;
   final IconData? icon;
+  final Widget? leading;
   final String? disabledReason;
 }
 
@@ -127,6 +130,11 @@ class AuthChoiceStrip<T> extends StatelessWidget {
         : selected
         ? theme.colorScheme.onPrimaryContainer
         : theme.colorScheme.onSurfaceVariant;
+    final leading =
+        choice.leading ??
+        (choice.icon == null
+            ? null
+            : Icon(choice.icon, size: 20, color: foreground));
     final button = Semantics(
       selected: selected,
       enabled: enabled,
@@ -141,16 +149,13 @@ class AuthChoiceStrip<T> extends StatelessWidget {
         curve: theme.appTheme.standardCurve,
         onTap: enabled ? () => onChanged!(choice.value) : null,
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: choice.icon == null ? 48 : 76),
+          constraints: BoxConstraints(minHeight: leading == null ? 48 : 76),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (choice.icon != null) ...[
-                  Icon(choice.icon, size: 20, color: foreground),
-                  const SizedBox(height: 6),
-                ],
+                if (leading != null) ...[leading, const SizedBox(height: 6)],
                 Text(
                   choice.label,
                   textAlign: TextAlign.center,

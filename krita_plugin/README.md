@@ -1,15 +1,15 @@
-# NAI Launcher Bridge for Krita
+# LFN Launcher Bridge for Krita
 
-This folder contains the Krita-side Python plugin for the NAI Launcher Krita Bridge.
+This folder contains the Krita-side Python plugin for the LFN Launcher Krita Bridge.
 
 ## Manual Install
 
-1. Enable the Krita Bridge in NAI Launcher settings.
+1. Enable the Krita Bridge in LFN Launcher settings.
 2. Copy both entries below into `%APPDATA%/krita/pykrita/`:
    - `nai_launcher_bridge.desktop`
    - `nai_launcher_bridge/`
-3. Start Krita, open `Settings > Configure Krita > Python Plugin Manager`, enable `NAI Launcher Bridge`, then restart Krita.
-4. Open the docker from `Settings > Dockers > NAI Launcher Bridge`.
+3. Start Krita, open `Settings > Configure Krita > Python Plugin Manager`, enable `LFN Launcher Bridge`, then restart Krita.
+4. Open the docker from `Settings > Dockers > LFN Launcher Bridge`.
 
 The plugin reads `%APPDATA%/nai-launcher/krita-bridge.json`, connects to `ws://127.0.0.1:{port}/krita`, and authenticates with the session secret from that discovery file. It prefers Krita's bundled `PyQt5.QtWebSockets.QWebSocket`; if that module is unavailable, it uses the bundled stdlib WebSocket fallback client. It never reads or stores NovelAI credentials.
 
@@ -123,7 +123,7 @@ and stores backups plus `install_manifest.json` under
 The `--check` and acceptance-report profile gate also verify that the installed
 runtime modules are present and that the `.desktop` file still declares
 `ServiceTypes=Krita/PythonPlugin`, `X-KDE-Library=nai_launcher_bridge`, and
-`Name=NAI Launcher Bridge`.
+`Name=LFN Launcher Bridge`.
 When `--apply` or `--restore --apply` is used, the installer checks for a
 running `krita.exe` process and refuses to write profile files until Krita is
 closed. Use `--allow-running-krita` only after manually confirming there is no

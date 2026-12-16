@@ -6,14 +6,14 @@ import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:nai_launcher/core/database/database_manager.dart';
-import 'package:nai_launcher/core/database/database_providers.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_statistics.dart';
-import 'package:nai_launcher/data/services/gallery/gallery_stream_scanner.dart';
-import 'package:nai_launcher/data/services/metadata/isolate_metadata_service.dart';
-import 'package:nai_launcher/data/services/statistics_cache_service.dart';
-import 'package:nai_launcher/presentation/screens/statistics/statistics_state.dart';
+import 'package:lfn_launcher/core/database/database_manager.dart';
+import 'package:lfn_launcher/core/database/database_providers.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_statistics.dart';
+import 'package:lfn_launcher/data/services/gallery/gallery_stream_scanner.dart';
+import 'package:lfn_launcher/data/services/metadata/isolate_metadata_service.dart';
+import 'package:lfn_launcher/data/services/statistics_cache_service.dart';
+import 'package:lfn_launcher/presentation/screens/statistics/statistics_state.dart';
 
 import '../../../helpers/gallery_database_sandbox.dart';
 

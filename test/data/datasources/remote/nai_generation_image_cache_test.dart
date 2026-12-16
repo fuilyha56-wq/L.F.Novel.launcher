@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/nai_api_endpoint.dart';
-import 'package:nai_launcher/core/network/nai_api_endpoint_service.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_generation_transport.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_upload_cache.dart';
+import 'package:lfn_launcher/core/network/nai_api_endpoint.dart';
+import 'package:lfn_launcher/core/network/nai_api_endpoint_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_generation_transport.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_upload_cache.dart';
 
 import '../../../helpers/browser_multipart_reader.dart';
 

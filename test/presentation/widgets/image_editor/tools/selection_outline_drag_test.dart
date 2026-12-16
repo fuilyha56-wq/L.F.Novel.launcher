@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/selection/ellipse_selection_tool.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/selection/lasso_selection_tool.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/selection/rect_selection_tool.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/tool_base.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/selection/ellipse_selection_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/selection/lasso_selection_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/selection/rect_selection_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/tool_base.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _selection = Rect.fromLTWH(10, 10, 20, 20);

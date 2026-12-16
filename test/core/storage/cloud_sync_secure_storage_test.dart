@@ -1,7 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/storage/secure_storage_service.dart';
+import 'package:lfn_launcher/core/storage/secure_storage_service.dart';
 
 void main() {
   test(

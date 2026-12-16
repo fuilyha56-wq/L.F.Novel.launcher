@@ -3,6 +3,9 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../utils/prompt_edit_document.dart';
+import '../utils/prompt_literal_mask.dart';
+import '../utils/prompt_literal_scanner.dart';
 import '../utils/tag_normalizer.dart';
 import 'fast_tag_service_provider.dart';
 import 'zh_dictionary_service.dart';
@@ -27,51 +30,73 @@ class TagTextTranslationPlan {
     required this.localTranslations,
     required this.unresolvedTags,
     required this.tagCount,
-  });
+  }) : _toEnglish = false;
 
+  const TagTextTranslationPlan._reverse({
+    required this.source,
+    required this.localTranslations,
+    required this.unresolvedTags,
+    required this.tagCount,
+  }) : _toEnglish = true;
+
+  final bool _toEnglish;
   final String source;
   final Map<String, String> localTranslations;
   final List<String> unresolvedTags;
   final int tagCount;
 
-  TagTextTranslation render([Map<String, String> additional = const {}]) =>
-      TagTranslationLookup.applyTagTextTranslations(source, {
-        ...additional,
-        ...localTranslations,
-      });
+  TagTextTranslation render([Map<String, String> additional = const {}]) {
+    final translations = {...additional, ...localTranslations};
+    return _toEnglish
+        ? TagTranslationLookup.applyChineseToEnglishTranslations(
+            source,
+            translations,
+          )
+        : TagTranslationLookup.applyTagTextTranslations(source, translations);
+  }
 }
 
 /// Shared optional Chinese lookup used outside the autocomplete overlay.
 class TagTranslationLookup extends ChangeNotifier {
   TagTranslationLookup(
     ZhDictionaryService dictionary, {
+    Future<Map<String, String>> Function(List<String> zhLabels)?
+    chineseToEnglishResolver,
     int maxCacheEntries = 4096,
   }) : assert(maxCacheEntries > 0),
        _dictionary = dictionary,
        _resolver = null,
        _fuzzyResolver = dictionary.resolveFuzzy,
+       _chineseToEnglishResolver =
+           chineseToEnglishResolver ?? dictionary.resolveChineseToEnglish,
        _maxCacheEntries = maxCacheEntries;
 
   TagTranslationLookup.fromResolver(
     Future<Map<String, String>> Function(List<String> tags) resolver, {
     Future<Map<String, String>> Function(List<String> tags)? fuzzyResolver,
+    Future<Map<String, String>> Function(List<String> zhLabels)?
+    chineseToEnglishResolver,
     int maxCacheEntries = 4096,
   }) : assert(maxCacheEntries > 0),
        _dictionary = null,
        _resolver = resolver,
        _fuzzyResolver = fuzzyResolver,
+       _chineseToEnglishResolver = chineseToEnglishResolver,
        _maxCacheEntries = maxCacheEntries;
 
   final ZhDictionaryService? _dictionary;
   final Future<Map<String, String>> Function(List<String> tags)? _resolver;
   final Future<Map<String, String>> Function(List<String> tags)? _fuzzyResolver;
+  final Future<Map<String, String>> Function(List<String> zhLabels)?
+  _chineseToEnglishResolver;
   final int _maxCacheEntries;
   final LinkedHashMap<String, String?> _cache = LinkedHashMap();
+  final LinkedHashMap<String, String?> _zhToEnCache = LinkedHashMap();
   final Map<String, Future<Map<String, String?>>> _inFlight = {};
+  final Map<String, Future<Map<String, String?>>> _zhToEnInFlight = {};
   bool _disposed = false;
 
-  static final RegExp _tagBoundary = RegExp(r'(?<=[,，\r\n])|(?=[,，\r\n])');
-  static final RegExp _tagSeparatorOnly = RegExp(r'^[,，\r\n]+$');
+  static final RegExp _chineseCharacter = RegExp(r'[\u3400-\u9fff]');
   static final RegExp _numericWeight = RegExp(
     r'^[+-]?(?:\d+(?:\.\d+)?|\.\d+)::([\s\S]*?)(?:::)?$',
   );
@@ -191,7 +216,11 @@ class TagTranslationLookup extends ChangeNotifier {
       final missing = normalized
           .where((tag) => !result.containsKey(tag))
           .toList(growable: false);
-      result.addAll(await fuzzyResolver(missing));
+      final fuzzy = await fuzzyResolver(missing);
+      for (final tag in missing) {
+        final value = fuzzy[tag]?.trim();
+        if (value != null && value.isNotEmpty) result[tag] = value;
+      }
     }
     return {for (final tag in normalized) tag: result[tag]};
   }
@@ -210,22 +239,142 @@ class TagTranslationLookup extends ChangeNotifier {
     _cache[tag] = translation;
   }
 
+  /// Resolves exact Chinese tag labels to English tags using the local reverse
+  /// dictionary and an in-memory LRU cache.
+  Future<Map<String, String>> translateChineseToEnglishBatch(
+    List<String> zhLabels,
+  ) async {
+    final normalized = zhLabels
+        .map((label) => label.trim())
+        .where((label) => label.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (normalized.isEmpty) return const {};
+
+    final result = <String, String>{};
+    final uncached = <String>[];
+    final pending = <String, Future<Map<String, String?>>>{};
+    for (final label in normalized) {
+      if (_zhToEnCache.containsKey(label)) {
+        final value = _zhToEnCache.remove(label);
+        _zhToEnCache[label] = value;
+        if (value != null) result[label] = value;
+        continue;
+      }
+      final inFlight = _zhToEnInFlight[label];
+      if (inFlight == null) {
+        uncached.add(label);
+      } else {
+        pending[label] = inFlight;
+      }
+    }
+
+    if (uncached.isNotEmpty && _chineseToEnglishResolver != null) {
+      final request = _resolveChineseToEnglishUncached(uncached);
+      for (final label in uncached) {
+        _zhToEnInFlight[label] = request;
+      }
+      try {
+        final resolved = await request;
+        for (final label in uncached) {
+          final translation = _zhToEnCache[label] ?? resolved[label];
+          _writeZhToEnCached(label, translation);
+          if (translation != null) result[label] = translation;
+        }
+      } finally {
+        for (final label in uncached) {
+          if (identical(_zhToEnInFlight[label], request)) {
+            _zhToEnInFlight.remove(label);
+          }
+        }
+      }
+    }
+
+    for (final entry in pending.entries) {
+      final resolved = await entry.value;
+      final translation = _zhToEnCache[entry.key] ?? resolved[entry.key];
+      _writeZhToEnCached(entry.key, translation);
+      if (translation != null) result[entry.key] = translation;
+    }
+    return result;
+  }
+
+  Future<Map<String, String?>> _resolveChineseToEnglishUncached(
+    List<String> labels,
+  ) async {
+    final resolved = await _chineseToEnglishResolver!(labels);
+    return {
+      for (final label in labels)
+        label: resolved[label]?.trim().isNotEmpty == true
+            ? resolved[label]!.trim()
+            : null,
+    };
+  }
+
+  void _writeZhToEnCached(String label, String? translation) {
+    _zhToEnCache.remove(label);
+    if (_zhToEnCache.length >= _maxCacheEntries) {
+      _zhToEnCache.remove(_zhToEnCache.keys.first);
+    }
+    _zhToEnCache[label] = translation;
+  }
+
+  void addChineseToEnglishTranslations(Map<String, String> translations) {
+    if (_disposed) return;
+    for (final entry in translations.entries) {
+      final key = entry.key.trim();
+      final value = entry.value.trim();
+      if (key.isEmpty || value.isEmpty || _zhToEnCache[key] == value) continue;
+      _writeZhToEnCached(key, value);
+    }
+  }
+
+  /// Resolves Chinese tag labels in a prompt locally first and returns the
+  /// remaining unresolved Chinese labels in [TagTextTranslationPlan.unresolvedTags].
+  Future<TagTextTranslationPlan> prepareChineseToEnglishPlan(
+    String source,
+  ) async {
+    final rawPayloads = extractTagPayloads(source);
+    final chinesePayloads = rawPayloads
+        .where(_chineseCharacter.hasMatch)
+        .toSet()
+        .toList(growable: false);
+    final translations = await translateChineseToEnglishBatch(chinesePayloads);
+    final unresolved = chinesePayloads
+        .where((payload) => !translations.containsKey(payload))
+        .toList(growable: false);
+    return TagTextTranslationPlan._reverse(
+      source: source,
+      localTranslations: translations,
+      unresolvedTags: unresolved,
+      tagCount: rawPayloads.length,
+    );
+  }
+
+  /// Applies Chinese-to-English translations by matching trimmed tag payloads
+  /// while keeping grouping syntax, weights, and non-Chinese segments verbatim.
+  static TagTextTranslation applyChineseToEnglishTranslations(
+    String source,
+    Map<String, String> translations,
+  ) => _applyTranslations(source, translations, toEnglish: true);
+
   Future<bool> hasTranslation(String tag) async => await translate(tag) != null;
+
+  /// Raw labels, without weights, grouping syntax or opaque library references.
+  static List<String> extractTagPayloads(String source) =>
+      _TranslatableTagSlice.scan(source)
+          .map((slice) => slice.rawPayload)
+          .toList(growable: false);
 
   /// Extracts normalized dictionary keys from prompt-like tag text.
   ///
   /// Unlike a plain comma split, this removes only actual NAI grouping syntax
   /// and keeps tag-internal parentheses such as `blender (medium)` intact.
-  static List<String> extractTagKeys(String source) {
-    if (source.isEmpty) return const [];
-    return source
-        .split(_tagBoundary)
-        .where((part) => !_isTagSeparator(part))
-        .map(_TranslatableTagSlice.parse)
-        .map((slice) => slice.lookupKey)
-        .where((tag) => tag.isNotEmpty)
-        .toList(growable: false);
-  }
+  static List<String> extractTagKeys(String source) =>
+      _TranslatableTagSlice.scan(source)
+          .map((slice) => slice.lookupKey)
+          .where((tag) => tag.isNotEmpty)
+          .toList(growable: false);
 
   /// Translates each tag payload while preserving weights, grouping syntax,
   /// separators, whitespace, and unmatched source text byte-for-byte.
@@ -250,13 +399,7 @@ class TagTranslationLookup extends ChangeNotifier {
       );
     }
 
-    final tagKeys = source
-        .split(_tagBoundary)
-        .where((part) => !_isTagSeparator(part))
-        .map(_TranslatableTagSlice.parse)
-        .map((slice) => slice.lookupKey)
-        .where((tag) => tag.isNotEmpty)
-        .toList(growable: false);
+    final tagKeys = extractTagKeys(source);
     final translations = await translateBatch(tagKeys);
     final unresolved = tagKeys
         .where((tag) => !translations.containsKey(tag))
@@ -275,29 +418,33 @@ class TagTranslationLookup extends ChangeNotifier {
   static TagTextTranslation applyTagTextTranslations(
     String source,
     Map<String, String> translations,
-  ) {
+  ) => _applyTranslations(source, translations, toEnglish: false);
+
+  static TagTextTranslation _applyTranslations(
+    String source,
+    Map<String, String> translations, {
+    required bool toEnglish,
+  }) {
     if (source.isEmpty || translations.isEmpty) {
       return TagTextTranslation(text: source, translatedTagCount: 0);
     }
-    final parts = source.split(_tagBoundary);
-    final slices = parts
-        .where((part) => !_isTagSeparator(part))
-        .map(_TranslatableTagSlice.parse)
-        .toList(growable: false);
+    final buffer = StringBuffer();
+    var cursor = 0;
     var translatedTagCount = 0;
-    var sliceIndex = 0;
-
-    final translated = parts.map((part) {
-      if (_isTagSeparator(part)) return part;
-      final slice = slices[sliceIndex++];
-      final translation = translations[slice.lookupKey]?.trim();
-      if (translation == null || translation.isEmpty) return part;
-      translatedTagCount += 1;
-      return slice.replacePayload(translation);
-    }).join();
-
+    for (final slice in _TranslatableTagSlice.scan(source)) {
+      final key = toEnglish ? slice.rawPayload : slice.lookupKey;
+      if (toEnglish && !_chineseCharacter.hasMatch(key)) continue;
+      final translation = translations[key]?.trim();
+      if (translation == null || translation.isEmpty) continue;
+      buffer
+        ..write(source.substring(cursor, slice.start))
+        ..write(translation);
+      cursor = slice.end;
+      translatedTagCount++;
+    }
+    buffer.write(source.substring(cursor));
     return TagTextTranslation(
-      text: translated,
+      text: buffer.toString(),
       translatedTagCount: translatedTagCount,
     );
   }
@@ -348,104 +495,100 @@ class TagTranslationLookup extends ChangeNotifier {
     }
     return candidates.toList(growable: false);
   }
-
-  static bool _isTagSeparator(String value) =>
-      value.isNotEmpty && _tagSeparatorOnly.hasMatch(value);
 }
 
 class _TranslatableTagSlice {
-  const _TranslatableTagSlice({
-    required this.source,
-    required this.prefixEnd,
-    required this.suffixStart,
-    required this.lookupKey,
-  });
+  const _TranslatableTagSlice(this.start, this.end, this.rawPayload);
 
-  final String source;
-  final int prefixEnd;
-  final int suffixStart;
-  final String lookupKey;
+  final int start;
+  final int end;
+  final String rawPayload;
+
+  String get lookupKey =>
+      TagNormalizer.normalize(rawPayload.replaceAll(r'\_', '_'));
 
   static final RegExp _weightPrefix = RegExp(
-    r'^[+-]?(?:\d+(?:\.\d+)?|\.\d+)::',
+    r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)::',
+  );
+  static final RegExp _placeholder = RegExp(
+    '${PromptLiteralMask.tokenStart}+[0-9]+${PromptLiteralMask.tokenEnd}',
   );
 
-  factory _TranslatableTagSlice.parse(String source) {
-    if (source.trim().isEmpty) {
-      return _TranslatableTagSlice(
-        source: source,
-        prefixEnd: 0,
-        suffixStart: source.length,
-        lookupKey: '',
-      );
+  /// Keep absolute offsets so skipped aliases, empty tags and separators are
+  /// copied from the source, never reconstructed from normalized keys.
+  static Iterable<_TranslatableTagSlice> scan(String source) sync* {
+    var start = 0;
+    for (var i = 0; i <= source.length; i++) {
+      int? next;
+      if (i == source.length || ',，\r\n|'.contains(source[i])) {
+        next = i + 1;
+      } else if (source[i] == r'\') {
+        if (i + 1 < source.length) i++;
+      } else if (source[i] == '<') {
+        next = PromptLiteralScanner.endAt(source, i, source.length);
+      } else if (source[i] == PromptLiteralMask.tokenStart) {
+        next = _placeholder.matchAsPrefix(source, i)?.end;
+      } else if (source.startsWith(PromptEditDocument.disabledPrefix, i)) {
+        final end = PromptEditDocument.disabledEnd(source, i);
+        next = end < 0 ? source.length : end;
+      }
+      if (next == null) continue;
+      if (start < i) {
+        final slice = _parse(source, start, i);
+        if (slice != null) yield slice;
+      }
+      start = next;
+      i = next - 1;
     }
-    final leadingLength = source.length - source.trimLeft().length;
-    final trailingLength = source.length - source.trimRight().length;
-    final contentEnd = source.length - trailingLength;
-    var prefixEnd = leadingLength;
-    var suffixStart = contentEnd;
-    var openingParentheses = 0;
-
-    // Groups can span several comma-delimited tags. Each segment remains
-    // independently translatable while retaining the exact group syntax.
-    var consumedPrefix = true;
-    while (consumedPrefix && prefixEnd < suffixStart) {
-      consumedPrefix = false;
-      final remaining = source.substring(prefixEnd, suffixStart);
-      final weight = _weightPrefix.firstMatch(remaining);
-      if (weight != null) {
-        prefixEnd += weight.end;
-        consumedPrefix = true;
-        continue;
-      }
-      final character = source[prefixEnd];
-      if ('[{*'.contains(character)) {
-        prefixEnd += 1;
-        consumedPrefix = true;
-      } else if (character == '(') {
-        prefixEnd += 1;
-        openingParentheses += 1;
-        consumedPrefix = true;
-      }
-    }
-
-    var consumedSuffix = true;
-    while (consumedSuffix && suffixStart > prefixEnd) {
-      consumedSuffix = false;
-      if (suffixStart - prefixEnd >= 2 &&
-          source.substring(suffixStart - 2, suffixStart) == '::') {
-        suffixStart -= 2;
-        consumedSuffix = true;
-        continue;
-      }
-      final character = source[suffixStart - 1];
-      if (']}*'.contains(character)) {
-        suffixStart -= 1;
-        consumedSuffix = true;
-      } else if (character == ')' && openingParentheses > 0) {
-        suffixStart -= 1;
-        openingParentheses -= 1;
-        consumedSuffix = true;
-      }
-    }
-
-    final payload = source.substring(prefixEnd, suffixStart);
-    final lookupKey = TagNormalizer.normalize(
-      payload.replaceAll(r'\_', '_').trim(),
-    );
-
-    return _TranslatableTagSlice(
-      source: source,
-      prefixEnd: prefixEnd,
-      suffixStart: suffixStart,
-      lookupKey: lookupKey,
-    );
   }
 
-  String replacePayload(String translation) =>
-      '${source.substring(0, prefixEnd)}'
-      '$translation'
-      '${source.substring(suffixStart)}';
+  static _TranslatableTagSlice? _parse(String source, int start, int end) {
+    // Groups can span multiple tags. Strip each edge independently, including
+    // spaces inside a wrapper, without swallowing tag-internal parentheses.
+    while (start < end) {
+      final char = source[start];
+      if (char.trim().isEmpty || '[{*('.contains(char)) {
+        start++;
+      } else {
+        final weight = _weightPrefix.matchAsPrefix(source, start);
+        if (weight == null || weight.end > end) break;
+        start = weight.end;
+      }
+    }
+    int? closingParentheses;
+    while (end > start) {
+      final char = source[end - 1];
+      if (char.trim().isEmpty || ']}*'.contains(char)) {
+        end--;
+      } else if (end - start >= 2 && source.startsWith('::', end - 2)) {
+        end -= 2;
+      } else if (char == ')') {
+        // A group may have opened before a comma, e.g. `(cat, photo (medium))`.
+        closingParentheses ??= _extraClosings(source, start, end);
+        if (closingParentheses <= 0) break;
+        closingParentheses--;
+        end--;
+      } else {
+        break;
+      }
+    }
+    if (start == end) return null;
+    return _TranslatableTagSlice(start, end, source.substring(start, end));
+  }
+
+  static int _extraClosings(String source, int start, int end) {
+    var balance = 0;
+    for (var i = start; i < end; i++) {
+      if (source[i] == r'\') {
+        i++;
+      } else if (source[i] == '(') {
+        balance--;
+      } else if (source[i] == ')') {
+        balance++;
+      }
+    }
+    return balance;
+  }
 }
 
 final tagTranslationLookupProvider = Provider<TagTranslationLookup>((ref) {
@@ -453,6 +596,7 @@ final tagTranslationLookupProvider = Provider<TagTranslationLookup>((ref) {
   final lookup = TagTranslationLookup.fromResolver(
     (tags) => service.resolve(tags, locale: 'zh-CN'),
     fuzzyResolver: service.resolveFuzzy,
+    chineseToEnglishResolver: service.resolveChineseToEnglish,
   );
   ref.onDispose(lookup.dispose);
   return lookup;

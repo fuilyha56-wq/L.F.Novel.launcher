@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/agent/harness/harness_types.dart';
+import '../../../core/agent/memory/agent_memory_store.dart';
 import '../../../core/agent/skill_archive_service.dart';
 import '../../../core/agent/skill_catalog.dart';
 import '../../../core/constants/storage_keys.dart';
@@ -254,6 +255,22 @@ class AgentSettingsNotifier extends Notifier<AgentSettingsState> {
       chat: current.chat.copyWith(webAccessEnabled: enabled),
     ),
   );
+
+  Future<void> setMemoryEnabled(bool enabled) => _update(
+    (current) =>
+        current.copyWith(chat: current.chat.copyWith(memoryEnabled: enabled)),
+  );
+
+  Future<AgentMemoryStore> resolveMemoryStore() async {
+    final supportDir = _supportDirectory ??=
+        await getApplicationSupportDirectory();
+    return AgentMemoryStore(
+      File(
+        '${supportDir.path}${Platform.pathSeparator}agent'
+        '${Platform.pathSeparator}memories-v1.json',
+      ),
+    );
+  }
 
   Future<void> setReadingTextScale(double scale) {
     if (!AgentChatConfig.supportedReadingTextScales.contains(scale)) {

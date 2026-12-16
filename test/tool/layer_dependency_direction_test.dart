@@ -35,7 +35,7 @@ void main() {
 final _directive = RegExp(r"^\s*(?:import|export)\s+'([^']+)'");
 
 bool _pointsToPresentation(String owner, String uri) {
-  if (uri.startsWith('package:nai_launcher/presentation/')) return true;
+  if (uri.startsWith('package:lfn_launcher/presentation/')) return true;
   if (uri.startsWith('dart:') || uri.startsWith('package:')) return false;
 
   final segments = owner.split('/')..removeLast();

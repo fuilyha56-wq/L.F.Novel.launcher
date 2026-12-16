@@ -6,15 +6,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_library_category.dart';
-import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/vibe_library_provider.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_card.dart';
-import 'package:nai_launcher/presentation/screens/vibe_library/widgets/vibe_library_content_view.dart';
-import 'package:nai_launcher/presentation/widgets/common/desktop_window_frame.dart';
-import 'package:nai_launcher/presentation/widgets/common/pro_context_menu.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_library_category.dart';
+import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/vibe_library_provider.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_card.dart';
+import 'package:lfn_launcher/presentation/screens/vibe_library/widgets/vibe_library_content_view.dart';
+import 'package:lfn_launcher/presentation/widgets/common/desktop_window_frame.dart';
+import 'package:lfn_launcher/presentation/widgets/common/pro_context_menu.dart';
 import 'package:super_native_extensions/raw_drag_drop.dart' as raw;
 
 const List<int> _kTransparentPng = <int>[

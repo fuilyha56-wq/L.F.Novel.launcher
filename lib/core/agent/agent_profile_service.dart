@@ -24,7 +24,7 @@ class AgentProfileService {
 
   String exportProfile(AgentSettings settings) {
     final payload = <String, Object?>{
-      'format': 'aaalice-agent-profile',
+      'format': 'lfn-agent-profile',
       'schemaVersion': schemaVersion,
       'settings': _withoutAutopilot(settings).toJson(),
     };
@@ -47,7 +47,11 @@ class AgentProfileService {
     }
     final decoded = jsonDecode(raw);
     if (decoded is! Map ||
-        decoded['format'] != 'aaalice-agent-profile' ||
+        // Accept profiles exported by the upstream launcher before the package rename.
+        !const {
+          'lfn-agent-profile',
+          'aaalice-agent-profile',
+        }.contains(decoded['format']) ||
         decoded['schemaVersion'] != schemaVersion) {
       throw const FormatException('Unsupported Agent profile format.');
     }
@@ -73,6 +77,9 @@ class AgentProfileService {
     }
     if (current.chat.webAccessEnabled != imported.chat.webAccessEnabled) {
       changes.add('webAccess');
+    }
+    if (current.chat.memoryEnabled != imported.chat.memoryEnabled) {
+      changes.add('memory');
     }
     if (current.chat.customSystemPrompt != imported.chat.customSystemPrompt) {
       changes.add('customSystemPrompt');

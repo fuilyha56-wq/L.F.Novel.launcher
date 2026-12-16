@@ -114,7 +114,7 @@ try {
         }
 
         $libRelativePath = $changedFile.Substring(4)
-        $packageImport = "package:nai_launcher/$libRelativePath"
+        $packageImport = "package:lfn_launcher/$libRelativePath"
         $mirroredTest = "test/$($libRelativePath.Substring(0, $libRelativePath.Length - 5))_test.dart"
         if (Test-Path -LiteralPath $mirroredTest -PathType Leaf) {
             [void]$selectedTests.Add($mirroredTest)

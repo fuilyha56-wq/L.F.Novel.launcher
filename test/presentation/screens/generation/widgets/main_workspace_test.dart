@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/image_preview.dart';
-import 'package:nai_launcher/presentation/screens/generation/widgets/main_workspace.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/image_preview.dart';
+import 'package:lfn_launcher/presentation/screens/generation/widgets/main_workspace.dart';
 
 void main() {
   test('preview grid uses one column on phones and expands by width', () {

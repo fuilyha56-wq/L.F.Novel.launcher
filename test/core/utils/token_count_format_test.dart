@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/token_count_format.dart';
+import 'package:lfn_launcher/core/utils/token_count_format.dart';
 
 void main() {
   test('keeps counts under a thousand exact', () {

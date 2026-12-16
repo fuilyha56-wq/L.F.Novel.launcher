@@ -11,6 +11,7 @@ import '../../../core/utils/app_logger.dart';
 import '../../../data/models/online_gallery/danbooru_post.dart';
 import '../../adaptive/window_size_class.dart';
 import '../../providers/online_gallery_provider.dart';
+import 'online_gallery_grid.dart';
 import 'online_gallery_masonry_layout.dart';
 import 'online_gallery_screen_controller.dart';
 import 'online_gallery_utils.dart';
@@ -34,6 +35,7 @@ class OnlineGalleryScrollPrefetchCoordinator {
   final WidgetRef ref;
   final OnlineGalleryScreenController controller;
   final OnlineGalleryNotifier notifier;
+  final gridKey = GlobalKey<OnlineGalleryGridState>();
   bool _visiblePageUpdateScheduled = false;
   bool _pageJumpInProgress = false;
   int _visiblePageUpdateRevision = 0;
@@ -309,6 +311,27 @@ class OnlineGalleryScrollPrefetchCoordinator {
     }
   }
 
+  OnlineGalleryMasonryLayoutSnapshot _estimateLayout(List<GalleryItem> posts) {
+    final viewportWidth =
+        context.size?.width ?? context.adaptiveWindow.safeUsableSize.width;
+    const spacing = 6.0;
+    final availableWidth = (viewportWidth - 24).clamp(0.0, double.infinity);
+    final columns = controller.currentColumnCount ??
+        ((availableWidth + spacing) / (140 + spacing)).floor().clamp(1, 8);
+    return OnlineGalleryMasonryLayoutSnapshot(
+      aspectRatios: [
+        for (final post in posts)
+          OnlineGalleryMasonryLayoutSnapshot.aspectRatioFor(post),
+      ],
+      placeholderCount: 0,
+      columnCount: columns,
+      itemWidth: controller.currentItemWidth ??
+          (availableWidth - (columns - 1) * spacing) / columns,
+      mainAxisSpacing: spacing,
+      crossAxisSpacing: spacing,
+    );
+  }
+
   Future<void> jumpToPageTarget(
     GalleryPageJumpTarget target, {
     required bool Function() isCurrent,
@@ -321,32 +344,11 @@ class OnlineGalleryScrollPrefetchCoordinator {
       return;
     }
 
-    final viewportWidth =
-        context.size?.width ?? context.adaptiveWindow.safeUsableSize.width;
-    const horizontalPadding = 24.0;
-    const spacing = 6.0;
-    final availableWidth = (viewportWidth - horizontalPadding).clamp(
-      0.0,
-      double.infinity,
-    );
-    final columnCount =
-        controller.currentColumnCount ??
-        ((availableWidth + spacing) / (160 + spacing)).floor().clamp(1, 8);
-    final itemWidth =
-        controller.currentItemWidth ??
-        (availableWidth - (columnCount - 1) * spacing) / columnCount;
     final estimateStopwatch = kDebugMode ? (Stopwatch()..start()) : null;
-    final masonryLayout = OnlineGalleryMasonryLayoutSnapshot(
-      aspectRatios: [
-        for (final item in cache.posts)
-          item.width > 0 && item.height > 0 ? item.width / item.height : 1.0,
-      ],
-      placeholderCount: 0,
-      columnCount: columnCount,
-      itemWidth: itemWidth,
-      mainAxisSpacing: spacing,
-      crossAxisSpacing: spacing,
-    );
+    final masonryLayout = gridKey.currentState?.layoutForJump(state) ??
+        _estimateLayout(cache.posts);
+    final columnCount = masonryLayout.columnCount;
+    final itemWidth = masonryLayout.itemWidth;
     final estimatedOffset =
         controller.activityHeaderHeight +
         12 +

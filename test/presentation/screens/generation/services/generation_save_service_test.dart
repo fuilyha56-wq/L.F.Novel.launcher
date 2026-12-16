@@ -2,11 +2,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/services/system_gallery_publisher.dart';
-import 'package:nai_launcher/core/utils/image_save_utils.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/generation/services/generation_result_saver.dart';
-import 'package:nai_launcher/presentation/screens/generation/services/generation_save_service.dart';
+import 'package:lfn_launcher/core/services/system_gallery_publisher.dart';
+import 'package:lfn_launcher/core/utils/image_save_utils.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/generation/services/generation_result_saver.dart';
+import 'package:lfn_launcher/presentation/screens/generation/services/generation_save_service.dart';
 
 void main() {
   const root = 'gallery-root';

@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/picture_png_encoder.dart';
+import 'package:lfn_launcher/core/utils/picture_png_encoder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

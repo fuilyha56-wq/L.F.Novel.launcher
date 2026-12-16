@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/library_export/library_selection_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/library_export/library_selection_controller.dart';
 
 void main() {
   late LibrarySelectionController controller;

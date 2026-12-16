@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
-import 'package:nai_launcher/data/models/prompt/default_categories.dart';
-import 'package:nai_launcher/data/models/prompt/random_category.dart';
-import 'package:nai_launcher/data/models/prompt/random_preset.dart';
-import 'package:nai_launcher/data/models/prompt/tag_library.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/random_preset_provider.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_provider.dart';
-import 'package:nai_launcher/presentation/screens/prompt_config/prompt_config_screen.dart';
-import 'package:nai_launcher/presentation/themes/app_theme.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/random_manager/category_card.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/random_manager/preset_selector_bar.dart';
+import 'package:lfn_launcher/data/models/prompt/default_categories.dart';
+import 'package:lfn_launcher/data/models/prompt/random_category.dart';
+import 'package:lfn_launcher/data/models/prompt/random_preset.dart';
+import 'package:lfn_launcher/data/models/prompt/tag_library.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/random_preset_provider.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_provider.dart';
+import 'package:lfn_launcher/presentation/screens/prompt_config/prompt_config_screen.dart';
+import 'package:lfn_launcher/presentation/themes/app_theme.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/random_manager/category_card.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/random_manager/preset_selector_bar.dart';
 
 void main() {
   late Directory hiveDir;

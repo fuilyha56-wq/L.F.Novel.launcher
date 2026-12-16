@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/bounded_transfer_scheduler.dart';
-import 'package:nai_launcher/core/cloud_sync/operation.dart';
+import 'package:lfn_launcher/core/cloud_sync/bounded_transfer_scheduler.dart';
+import 'package:lfn_launcher/core/cloud_sync/operation.dart';
 
 void main() {
   for (final limits in const [

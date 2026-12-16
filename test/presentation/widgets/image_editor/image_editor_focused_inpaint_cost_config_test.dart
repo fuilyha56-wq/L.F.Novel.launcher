@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/services/anlas_calculator.dart';
-import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
-import 'package:nai_launcher/presentation/providers/subscription_billing.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_types.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/services/anlas_calculator.dart';
+import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:lfn_launcher/presentation/providers/subscription_billing.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_types.dart';
 
 void main() {
   const opusWithQuota = SubscriptionBillingView(

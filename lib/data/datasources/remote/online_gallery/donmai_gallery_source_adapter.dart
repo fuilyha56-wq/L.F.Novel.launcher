@@ -926,7 +926,7 @@ class DonmaiGallerySourceAdapter implements GallerySourceAdapter {
     return {
       ...onlineGalleryImageHeadersForUrl(url),
       'Accept': 'application/json',
-      'User-Agent': 'NAI-Launcher/1.0',
+      'User-Agent': 'LFN-Launcher/1.0',
       if (authHeader != null) 'Authorization': authHeader,
     };
   }

@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/completion_models.dart';
-import 'package:nai_launcher/core/autocomplete/prompt_token_parser.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_entry.dart';
-import 'package:nai_launcher/presentation/providers/alias_resolver_service.dart';
-import 'package:nai_launcher/presentation/providers/autocomplete_services_provider.dart';
-import 'package:nai_launcher/presentation/providers/tag_library_page_provider.dart';
+import 'package:lfn_launcher/core/autocomplete/completion_models.dart';
+import 'package:lfn_launcher/core/autocomplete/prompt_token_parser.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
+import 'package:lfn_launcher/presentation/providers/alias_resolver_service.dart';
+import 'package:lfn_launcher/presentation/providers/autocomplete_services_provider.dart';
+import 'package:lfn_launcher/presentation/providers/tag_library_page_provider.dart';
 
 void main() {
   test(

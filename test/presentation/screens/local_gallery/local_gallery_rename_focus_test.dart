@@ -5,18 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/shortcuts/shortcut_config.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_album.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_category.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/gallery_album_provider.dart';
-import 'package:nai_launcher/presentation/providers/gallery_category_provider.dart';
-import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
-import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
-import 'package:nai_launcher/presentation/screens/local_gallery/local_gallery_category_panel.dart';
-import 'package:nai_launcher/presentation/screens/local_gallery/local_gallery_shortcuts.dart';
-import 'package:nai_launcher/presentation/selection/card_selection.dart';
-import 'package:nai_launcher/presentation/selection/card_selection_scope.dart';
+import 'package:lfn_launcher/core/shortcuts/shortcut_config.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_album.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_category.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/gallery_album_provider.dart';
+import 'package:lfn_launcher/presentation/providers/gallery_category_provider.dart';
+import 'package:lfn_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:lfn_launcher/presentation/screens/local_gallery/local_gallery_category_panel.dart';
+import 'package:lfn_launcher/presentation/screens/local_gallery/local_gallery_shortcuts.dart';
+import 'package:lfn_launcher/presentation/selection/card_selection.dart';
+import 'package:lfn_launcher/presentation/selection/card_selection_scope.dart';
 
 class _DefaultShortcutConfigNotifier extends ShortcutConfigNotifier {
   @override

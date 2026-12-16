@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/utils/inpaint_mask_utils.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
 
 const _width = 256;
 const _height = 192;

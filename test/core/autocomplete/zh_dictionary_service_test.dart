@@ -6,12 +6,12 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/completion_models.dart';
-import 'package:nai_launcher/core/autocomplete/traditional_chinese_converter.dart';
-import 'package:nai_launcher/core/autocomplete/zh_dictionary_download.dart';
-import 'package:nai_launcher/core/autocomplete/zh_dictionary_models.dart';
-import 'package:nai_launcher/core/autocomplete/zh_dictionary_service.dart';
-import 'package:nai_launcher/core/database/datasources/translation_data_source.dart';
+import 'package:lfn_launcher/core/autocomplete/completion_models.dart';
+import 'package:lfn_launcher/core/autocomplete/traditional_chinese_converter.dart';
+import 'package:lfn_launcher/core/autocomplete/zh_dictionary_download.dart';
+import 'package:lfn_launcher/core/autocomplete/zh_dictionary_models.dart';
+import 'package:lfn_launcher/core/autocomplete/zh_dictionary_service.dart';
+import 'package:lfn_launcher/core/database/datasources/translation_data_source.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqlite3/sqlite3.dart' as native;
@@ -129,6 +129,41 @@ void main() {
     expect(results, isNotEmpty);
     expect(results.first.canonicalTag, 'tag_0');
     expect(results.first.translation, '标签0');
+  });
+
+  test('中文反查保留繁简原键，不用前缀或相似标签冒充命中', () async {
+    final file = await reader.databaseFile;
+    await file.parent.create(recursive: true);
+    _createDictionary(file.path, rows: 1000);
+
+    expect(
+      await service.resolveChineseToEnglish([
+        ' 標籤0 ', '标签0', '標籤0', '標籤', '標籤1000', '标签%', '',
+      ]),
+      {'標籤0': 'tag_0', '标签0': 'tag_0'},
+    );
+  });
+
+  test('未安装可选词库时反查为空，繁简转换仍可供内置词库使用', () async {
+    expect(await service.resolveChineseToEnglish(['標籤0']), isEmpty);
+    expect(await service.toSimplifiedChinese('標籤0'), '标签0');
+  });
+
+  test('繁简转换表加载失败时仍可精确反查简体原文', () async {
+    final file = await reader.databaseFile;
+    await file.parent.create(recursive: true);
+    _createDictionary(file.path, rows: 1000);
+    service.dispose();
+    service = ZhDictionaryService(
+      translations: reader,
+      traditionalChineseConverter: TraditionalChineseConverter(
+        loadString: (_) async => throw StateError('missing mapping'),
+      ),
+    );
+
+    expect(await service.resolveChineseToEnglish(['标签0', '未知']), {
+      '标签0': 'tag_0',
+    });
   });
 
   test('fuzzy translation only restores one missing character', () async {

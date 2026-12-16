@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_history.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_panel_controller.dart';
-import 'package:nai_launcher/presentation/agent_chat/widgets/agent_chat_turn.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_history.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_turn.dart';
 
 void main() {
   testWidgets('streaming follows while the viewport remains at the bottom', (

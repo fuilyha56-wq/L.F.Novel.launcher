@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/prompt/diy/diy_rule_list_editing.dart';
+import 'package:lfn_launcher/presentation/widgets/prompt/diy/diy_rule_list_editing.dart';
 
 void main() {
   late List<List<String>> emitted;

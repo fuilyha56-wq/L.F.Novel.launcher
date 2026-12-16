@@ -53,7 +53,7 @@ function Assert-WindowsFlutterRuntime {
   $requiredFiles = if ($strictRuntime) {
     Get-LfnRequiredRuntime
   } else {
-    'nai_launcher.exe', 'nai_launcher_mcp.exe', 'flutter_windows.dll', 'data/icudtl.dat'
+    'lfn_launcher.exe', 'lfn_launcher_mcp.exe', 'flutter_windows.dll', 'data/icudtl.dat'
   }
   foreach ($required in $requiredFiles) {
     if (-not $EntriesByPath.ContainsKey($required)) {

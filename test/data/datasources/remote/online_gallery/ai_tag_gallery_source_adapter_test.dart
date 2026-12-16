@@ -4,10 +4,10 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/ai_tag_gallery_source_adapter.dart';
-import 'package:nai_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_item.dart';
-import 'package:nai_launcher/data/models/online_gallery/gallery_source.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/ai_tag_gallery_source_adapter.dart';
+import 'package:lfn_launcher/data/datasources/remote/online_gallery/gallery_source_adapter.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
+import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
 
 import '../../../../helpers/ai_tag_character_gallery.dart';
 

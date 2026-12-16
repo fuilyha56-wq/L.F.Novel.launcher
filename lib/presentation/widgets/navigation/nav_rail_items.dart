@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_version.dart';
@@ -137,7 +137,7 @@ class _NavRailGitHubIconState extends State<NavRailGitHubIcon> {
 
 /// 外部链接图标
 class NavRailExternalLinkIcon extends StatefulWidget {
-  final IconData icon;
+  final Widget icon;
   final String label;
   final Color color;
   final String url;
@@ -177,11 +177,7 @@ class _NavRailExternalLinkIconState extends State<NavRailExternalLinkIcon> {
       onHover: (value) => setState(() => _isHovering = value),
       onTapDown: () => setState(() => _isPressed = true),
       onTapEnd: () => setState(() => _isPressed = false),
-      icon: Icon(
-        widget.icon,
-        color: widget.color.withValues(alpha: _isHovering ? 1.0 : 0.7),
-        size: 24,
-      ),
+      icon: Opacity(opacity: _isHovering ? 1 : .85, child: widget.icon),
     );
   }
 }

@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_credential.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_credential_check.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_jwt_assertion.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_credential.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_credential_check.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/vertex/vertex_jwt_assertion.dart';
 
 import 'vertex_test_support.dart';
 

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/models.dart';
+import 'package:lfn_launcher/core/cloud_sync/models.dart';
 
 void main() {
   test('published schema 2 remains readable without a packs field', () {

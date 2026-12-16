@@ -52,18 +52,33 @@ class _EditorCanvasState extends State<EditorCanvas>
 
   /// 焦点节点
   final FocusNode _focusNode = FocusNode();
-  final Set<int> _suppressedPointers = <int>{};
+  final Set<int> _acceptedPointers = <int>{};
+  late ScaleGestureRecognizer _scaleRecognizer;
 
-  @override
-  void initState() {
-    super.initState();
-
-    // 初始化输入处理器
+  void _bindInput() {
     _inputHandler = InputHandler(
       state: widget.state,
       focusNode: _focusNode,
       onStateChanged: () => setState(() {}),
     );
+    HardwareKeyboard.instance.addHandler(_inputHandler.handleHardwareKey);
+    _scaleRecognizer = ScaleGestureRecognizer(debugOwner: this)
+      ..dragStartBehavior = DragStartBehavior.down
+      ..onStart = _inputHandler.handleScaleStart
+      ..onUpdate = _inputHandler.handleScaleUpdate
+      ..onEnd = _inputHandler.handleScaleEnd;
+  }
+
+  void _unbindInput() {
+    _acceptedPointers.clear();
+    _scaleRecognizer.dispose();
+    HardwareKeyboard.instance.removeHandler(_inputHandler.handleHardwareKey);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _bindInput();
 
     // 初始化选区动画（仅在存在选区或预览路径时循环播放）
     _selectionAnimationController = AnimationController(
@@ -71,9 +86,6 @@ class _EditorCanvasState extends State<EditorCanvas>
       duration: const Duration(milliseconds: 500),
     );
     widget.state.renderNotifier.addListener(_syncSelectionAnimation);
-
-    // 添加硬件键盘监听（优先级高于 IME，解决中文输入法下快捷键失效问题）
-    HardwareKeyboard.instance.addHandler(_inputHandler.handleHardwareKey);
   }
 
   @override
@@ -106,6 +118,8 @@ class _EditorCanvasState extends State<EditorCanvas>
   void didUpdateWidget(EditorCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.state != widget.state) {
+      _unbindInput();
+      _bindInput();
       oldWidget.state.renderNotifier.removeListener(_syncSelectionAnimation);
       widget.state.renderNotifier.addListener(_syncSelectionAnimation);
       widget.state.layerTransformer.handleMetrics = _transformMetrics;
@@ -116,7 +130,7 @@ class _EditorCanvasState extends State<EditorCanvas>
   @override
   void dispose() {
     widget.state.renderNotifier.removeListener(_syncSelectionAnimation);
-    HardwareKeyboard.instance.removeHandler(_inputHandler.handleHardwareKey);
+    _unbindInput();
     _selectionAnimationController.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -124,6 +138,7 @@ class _EditorCanvasState extends State<EditorCanvas>
 
   @override
   Widget build(BuildContext context) {
+    _scaleRecognizer.gestureSettings = MediaQuery.gestureSettingsOf(context);
     return FallbackFocusHome(
       focusNode: _focusNode,
       child: Focus(
@@ -137,14 +152,14 @@ class _EditorCanvasState extends State<EditorCanvas>
           onPointerUp: _handlePointerUp,
           onPointerCancel: _handlePointerCancel,
           onPointerMove: _handlePointerMove,
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            dragStartBehavior: DragStartBehavior.down,
-            onScaleStart: _inputHandler.handleScaleStart,
-            onScaleUpdate: _inputHandler.handleScaleUpdate,
-            onScaleEnd: _inputHandler.handleScaleEnd,
-            // 悬停在变换手柄上时只换光标，不重建画布子树
-            child: ValueListenableBuilder<MouseCursor>(
+          behavior: HitTestBehavior.translucent,
+          onPointerPanZoomStart: (event) {
+            if (_acceptedPointers.isEmpty) {
+              _scaleRecognizer.addPointerPanZoom(event);
+            }
+          },
+          // 悬停在变换手柄上时只换光标，不重建画布子树
+          child: ValueListenableBuilder<MouseCursor>(
               valueListenable: widget.state.layerTransformer.cursor,
               builder: (context, _, child) => MouseRegion(
                 cursor: _inputHandler.getCursor(),
@@ -269,7 +284,6 @@ class _EditorCanvasState extends State<EditorCanvas>
                   );
                 },
               ),
-            ),
           ),
         ),
       ),
@@ -279,40 +293,34 @@ class _EditorCanvasState extends State<EditorCanvas>
   void _handlePointerDown(PointerDownEvent event) {
     if ((event.buttons & kPrimaryButton) != 0 &&
         _shouldSuppressPointer(event)) {
-      _suppressedPointers.add(event.pointer);
-      widget.state.cancelStroke();
       return;
     }
 
-    // 下拉框等控件点击后会一直持有焦点，点回画布时把编辑器快捷键收回来
+    // 同一指针只分配一次，边缘控件和掌触不参与双指中心、倍率和角度计算。
+    if (!_inputHandler.handlePointerDown(event)) return;
+    _acceptedPointers.add(event.pointer);
     if (!_focusNode.hasFocus) _focusNode.requestFocus();
-    _inputHandler.handlePointerDown(event);
+    if ((event.buttons & kPrimaryButton) != 0) {
+      _scaleRecognizer.addPointer(event);
+    }
   }
 
   void _handlePointerMove(PointerMoveEvent event) {
-    if (_suppressedPointers.contains(event.pointer)) {
-      return;
+    if (_acceptedPointers.contains(event.pointer)) {
+      _inputHandler.handlePointerMove(event);
     }
-
-    _inputHandler.handlePointerMove(event);
   }
 
   void _handlePointerUp(PointerUpEvent event) {
-    if (_suppressedPointers.remove(event.pointer)) {
-      // down 被抑制但 GestureDetector 仍收到了整段手势，这里必须补回状态出口
-      _inputHandler.cancelTransientGestures();
-      return;
+    if (_acceptedPointers.remove(event.pointer)) {
+      _inputHandler.handlePointerUp(event);
     }
-
-    _inputHandler.handlePointerUp(event);
   }
 
   void _handlePointerCancel(PointerCancelEvent event) {
-    if (_suppressedPointers.remove(event.pointer)) {
-      _inputHandler.cancelTransientGestures();
-      return;
+    if (_acceptedPointers.remove(event.pointer)) {
+      _inputHandler.handlePointerCancel(event);
     }
-    _inputHandler.handlePointerCancel(event);
   }
 
   bool _shouldSuppressPointer(PointerDownEvent event) {

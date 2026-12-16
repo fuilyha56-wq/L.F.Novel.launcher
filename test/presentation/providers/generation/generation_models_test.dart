@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_models.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_models.dart';
 
 void main() {
   group('ImageComparisonSource.isCompatibleWithDimensions', () {

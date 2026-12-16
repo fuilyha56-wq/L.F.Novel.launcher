@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/mcp/mcp_discovery_file.dart';
-import 'package:nai_launcher/core/mcp/mcp_server_constants.dart';
+import 'package:lfn_launcher/core/mcp/mcp_discovery_file.dart';
+import 'package:lfn_launcher/core/mcp/mcp_server_constants.dart';
 
 void main() {
   late Directory tempDir;

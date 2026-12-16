@@ -671,12 +671,6 @@ abstract class AppLocalizations {
   /// **'This action could alter the LFN signature. Use Save As for a verified original.'**
   String get lfnArtifactsProtected;
 
-  /// No description provided for @lfnArtifactsNoDerivative.
-  ///
-  /// In en, this message translates to:
-  /// **'No signed derivative is available for this LFN image. No copy was created.'**
-  String get lfnArtifactsNoDerivative;
-
   /// No description provided for @lfnArtifactsUnsupported.
   ///
   /// In en, this message translates to:
@@ -694,18 +688,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The image operation failed. Check the original file and try again.'**
   String get lfnArtifactsFailed;
-
-  /// No description provided for @lfnArtifactsVerify.
-  ///
-  /// In en, this message translates to:
-  /// **'Verify the original with LFN?'**
-  String get lfnArtifactsVerify;
-
-  /// No description provided for @lfnArtifactsSendOriginal.
-  ///
-  /// In en, this message translates to:
-  /// **'This sends the entire original, including embedded prompts and metadata, to the site below for signature verification. Only verified originals can be saved.'**
-  String get lfnArtifactsSendOriginal;
 
   /// No description provided for @lfnArtifactsUnverified.
   ///
@@ -1589,12 +1571,6 @@ abstract class AppLocalizations {
   /// **'Reset the last preset and discard its layers?'**
   String get lfnPresetsResetLast;
 
-  /// No description provided for @lfnPresetsProtected.
-  ///
-  /// In en, this message translates to:
-  /// **'This image is protected or its source is uncertain. Watermarks can only be previewed on a separate sample.'**
-  String get lfnPresetsProtected;
-
   /// No description provided for @lfnPresetsLayers.
   ///
   /// In en, this message translates to:
@@ -1784,7 +1760,7 @@ abstract class AppLocalizations {
   /// No description provided for @app_title.
   ///
   /// In en, this message translates to:
-  /// **'Love for nai Launcher'**
+  /// **'Love for NAI Launcher'**
   String get app_title;
 
   /// No description provided for @settings_lfnRoadmap.
@@ -2303,23 +2279,17 @@ abstract class AppLocalizations {
   /// **'Dictionary'**
   String get nav_dictionary;
 
-  /// No description provided for @nav_discordCommunity.
+  /// No description provided for @nav_lfnWebsite.
   ///
   /// In en, this message translates to:
-  /// **'Discord Community'**
-  String get nav_discordCommunity;
+  /// **'LFN website'**
+  String get nav_lfnWebsite;
 
   /// No description provided for @nav_githubRepo.
   ///
   /// In en, this message translates to:
   /// **'GitHub Repository'**
   String get nav_githubRepo;
-
-  /// No description provided for @nav_joinDiscord.
-  ///
-  /// In en, this message translates to:
-  /// **'Join Discord'**
-  String get nav_joinDiscord;
 
   /// No description provided for @nav_projectRepository.
   ///
@@ -5616,6 +5586,30 @@ abstract class AppLocalizations {
   /// **'Replace <library name> with its content when copying or cutting'**
   String get prompt_resolveAliasOnCopySubtitle;
 
+  /// No description provided for @prompt_zhToEnLocalTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Chinese-to-English Tag Lookup'**
+  String get prompt_zhToEnLocalTranslation;
+
+  /// No description provided for @prompt_zhToEnLocalTranslationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up Chinese tags locally and send only unmatched tags to the translation model'**
+  String get prompt_zhToEnLocalTranslationSubtitle;
+
+  /// No description provided for @prompt_protectPromptSegmentsOnTranslate.
+  ///
+  /// In en, this message translates to:
+  /// **'Protect Prompt Literals On Translate'**
+  String get prompt_protectPromptSegmentsOnTranslate;
+
+  /// No description provided for @prompt_protectPromptSegmentsOnTranslateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preserve quoted text, text: segments, <aliases>, and kaomoji verbatim'**
+  String get prompt_protectPromptSegmentsOnTranslateSubtitle;
+
   /// No description provided for @prompt_detectMultiCharacterOnPaste.
   ///
   /// In en, this message translates to:
@@ -6847,6 +6841,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Brush Presets'**
   String get editor_brushPresets;
+
+  /// No description provided for @editor_brushShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get editor_brushShape;
+
+  /// No description provided for @editor_brushShapeRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Round'**
+  String get editor_brushShapeRound;
+
+  /// No description provided for @editor_brushShapeSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get editor_brushShapeSquare;
 
   /// No description provided for @editor_size.
   ///
@@ -9765,6 +9777,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy artist chain'**
   String get onlineGallery_copyArtistChain;
+
+  /// No description provided for @onlineGallery_saveArtistChainToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Save artist chain to library'**
+  String get onlineGallery_saveArtistChainToLibrary;
 
   /// No description provided for @onlineGallery_copyPrompt.
   ///
@@ -15805,6 +15823,12 @@ abstract class AppLocalizations {
   /// **'Copy Content'**
   String get tagLibrary_copyContent;
 
+  /// No description provided for @tagLibrary_insertFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert Text from Library'**
+  String get tagLibrary_insertFromLibrary;
+
   /// No description provided for @tagLibrary_moveToCategoryTitle.
   ///
   /// In en, this message translates to:
@@ -20674,6 +20698,30 @@ abstract class AppLocalizations {
   /// **'View details'**
   String get image_viewDetail;
 
+  /// No description provided for @socialShare_x.
+  ///
+  /// In en, this message translates to:
+  /// **'Share to X (Twitter)'**
+  String get socialShare_x;
+
+  /// No description provided for @socialShare_copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Image copied. Paste it in the composer and confirm before sending.'**
+  String get socialShare_copied;
+
+  /// No description provided for @socialShare_openManually.
+  ///
+  /// In en, this message translates to:
+  /// **'Image copied. Open the site manually and paste the image.'**
+  String get socialShare_openManually;
+
+  /// No description provided for @socialShare_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to share this image. Check the image and try again.'**
+  String get socialShare_failed;
+
   /// No description provided for @discordShare_action.
   ///
   /// In en, this message translates to:
@@ -20689,7 +20737,7 @@ abstract class AppLocalizations {
   /// No description provided for @discordShare_subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Post this image to an Aaalice community channel'**
+  /// **'Post this image to an LFN community channel'**
   String get discordShare_subtitle;
 
   /// No description provided for @discordShare_verifyTitle.
@@ -20725,7 +20773,7 @@ abstract class AppLocalizations {
   /// No description provided for @discordShare_joinRequired.
   ///
   /// In en, this message translates to:
-  /// **'Join the Aaalice Discord server first'**
+  /// **'Join the LFN Discord server first'**
   String get discordShare_joinRequired;
 
   /// No description provided for @discordShare_joinDescription.
@@ -27599,7 +27647,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSync_deleteRemoteNamespaceDescription.
   ///
   /// In en, this message translates to:
-  /// **'Deletes every backup Aaalice saved to this service without deleting data on this device.'**
+  /// **'Deletes every backup LFN saved to this service without deleting data on this device.'**
   String get cloudSync_deleteRemoteNamespaceDescription;
 
   /// No description provided for @cloudSync_deleteRemoteConfirm.
@@ -28201,6 +28249,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skills'**
   String get agentSettings_skillsTitle;
+
+  /// No description provided for @agentSettings_memoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get agentSettings_memoryTitle;
+
+  /// No description provided for @agentSettings_memoryEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable cross-session memory'**
+  String get agentSettings_memoryEnabled;
+
+  /// No description provided for @agentSettings_memorySearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search memories'**
+  String get agentSettings_memorySearchHint;
+
+  /// No description provided for @agentSettings_memoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No memories'**
+  String get agentSettings_memoryEmpty;
+
+  /// No description provided for @agentSettings_memoryAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add memory'**
+  String get agentSettings_memoryAdd;
+
+  /// No description provided for @agentSettings_memoryEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit memory'**
+  String get agentSettings_memoryEdit;
+
+  /// No description provided for @agentSettings_memoryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Key'**
+  String get agentSettings_memoryKey;
+
+  /// No description provided for @agentSettings_memoryContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get agentSettings_memoryContent;
+
+  /// No description provided for @agentSettings_memoryPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get agentSettings_memoryPin;
+
+  /// No description provided for @agentSettings_memoryKindPreference.
+  ///
+  /// In en, this message translates to:
+  /// **'Preference'**
+  String get agentSettings_memoryKindPreference;
+
+  /// No description provided for @agentSettings_memoryKindCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'Character'**
+  String get agentSettings_memoryKindCharacter;
+
+  /// No description provided for @agentSettings_memoryKindStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get agentSettings_memoryKindStyle;
+
+  /// No description provided for @agentSettings_memoryKindWorkflow.
+  ///
+  /// In en, this message translates to:
+  /// **'Workflow'**
+  String get agentSettings_memoryKindWorkflow;
+
+  /// No description provided for @agentSettings_memoryKindFact.
+  ///
+  /// In en, this message translates to:
+  /// **'Fact'**
+  String get agentSettings_memoryKindFact;
 
   /// No description provided for @agentSettings_skillsSourceHint.
   ///

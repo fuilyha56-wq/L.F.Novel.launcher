@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/llm_request_retry_policy.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/llm_request_retry_policy.dart';
 
 final _options = RequestOptions(path: '/v1/chat/completions');
 

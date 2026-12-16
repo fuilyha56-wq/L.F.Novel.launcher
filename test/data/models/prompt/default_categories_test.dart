@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/default_categories.dart';
-import 'package:nai_launcher/data/models/prompt/tag_category.dart';
-import 'package:nai_launcher/data/models/prompt/tag_scope.dart';
+import 'package:lfn_launcher/data/models/prompt/default_categories.dart';
+import 'package:lfn_launcher/data/models/prompt/tag_category.dart';
+import 'package:lfn_launcher/data/models/prompt/tag_scope.dart';
 
 void main() {
   test('default recipe exposes every production generation stage', () {

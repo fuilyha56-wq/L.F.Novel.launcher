@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
 
 import '../../../../../data/models/prompt/time_condition.dart';
 import '../../../../adaptive/interaction_policy.dart';
@@ -11,7 +11,7 @@ import '../../../../widgets/common/surface_ink_well.dart';
 import '../diy_panel_header.dart';
 import '../diy_section_card.dart';
 import '../diy_switch_card.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_form_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_form_input.dart';
 
 /// 时间条件面板：词组只在指定的日期范围内参与抽取
 class TimeConditionPanel extends StatefulWidget {

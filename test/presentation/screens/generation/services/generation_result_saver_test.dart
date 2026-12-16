@@ -4,22 +4,24 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:image/image.dart' as image_lib;
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/core/save_naming/image_save_naming.dart';
-import 'package:nai_launcher/core/save_naming/save_name_context.dart';
-import 'package:nai_launcher/core/services/system_gallery_publisher.dart';
-import 'package:nai_launcher/core/utils/image_save_utils.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
-import 'package:nai_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
-import 'package:nai_launcher/data/models/gallery/gallery_index_admission.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
-import 'package:nai_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
-import 'package:nai_launcher/presentation/providers/generation/generation_models.dart';
-import 'package:nai_launcher/presentation/screens/generation/services/generation_result_saver.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/save_naming/image_save_naming.dart';
+import 'package:lfn_launcher/core/save_naming/save_name_context.dart';
+import 'package:lfn_launcher/core/services/system_gallery_publisher.dart';
+import 'package:lfn_launcher/core/utils/image_save_utils.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
+import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
+import 'package:lfn_launcher/data/models/gallery/gallery_index_admission.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_models.dart';
+import 'package:lfn_launcher/presentation/screens/generation/services/generation_result_saver.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
 import 'package:path/path.dart' as p;
+
+import '../../../../lfn/artifacts/artifact_fixtures.dart';
 
 void main() {
   late Directory hiveDirectory;
@@ -70,6 +72,7 @@ void main() {
     GalleryIndexAdmission admission = GalleryIndexAdmission.added,
     Set<String> failingRecordIds = const {},
     ImageSaveNaming naming = ImageSaveNaming.standard,
+    SystemGalleryFileWriter? writeFile,
   }) => GenerationResultSaver(
     resolveGalleryRootPath: () async =>
         rootConfigured ? rootPath ?? galleryRoot.path : null,
@@ -79,6 +82,7 @@ void main() {
       capabilities: PlatformCapabilities.forPlatform(TargetPlatform.android),
       writeImage: (bytes, fileName, _) async =>
           systemGalleryWrites.add((bytes, fileName)),
+      writeFile: writeFile,
     ),
     recordSavedPath: (id, path) {
       if (failingRecordIds.contains(id)) throw StateError('record $id');
@@ -229,6 +233,59 @@ void main() {
     expect(recordedPaths, isEmpty);
     expect(systemGalleryWrites, isEmpty);
     expect(admittedPaths, isEmpty);
+  });
+
+  test('已有本地水印原件按字节复用，同长度替换文件保留不覆盖', () async {
+    final bytes = signedPng('original');
+    final replacement = signedPng('replaced');
+    expect(replacement.length, bytes.length);
+    final existing = await File(
+      p.join(galleryRoot.path, 'existing.png'),
+    ).writeAsBytes(bytes);
+    final item = GenerationResultSaveRequest(
+      imageId: 'local',
+      bytes: bytes,
+      preserveOriginalBytes: true,
+      createdAt: DateTime(2026),
+      savedPath: existing.path,
+    );
+    final target = saver();
+    expect(await target.save(item), isA<GenerationResultAlreadySaved>());
+    expect(recordedPaths, isEmpty);
+    expect(systemGalleryWrites, isEmpty);
+
+    await existing.writeAsBytes(replacement);
+    final saved = await target.save(item);
+    expect(saved, isA<GenerationResultNewlySaved>());
+    expect(saved!.path, isNot(existing.path));
+    expect(await existing.readAsBytes(), orderedEquals(replacement));
+    expect(await File(saved.path).readAsBytes(), orderedEquals(bytes));
+    expect(systemGalleryWrites.single.$1, orderedEquals(bytes));
+    expect(recordedPaths, [('local', saved.path)]);
+  });
+
+  test('JPEG 原件按文件发布到系统相册而非标为 PNG', () async {
+    final bytes = jpeg();
+    late String publishedPath;
+    final target = saver(
+      writeFile: (path, fileName, _) async {
+        publishedPath = path;
+        expect(fileName, endsWith('.jpg'));
+      },
+    );
+    final result = await target.save(
+      GenerationResultSaveRequest(
+        imageId: 'jpeg',
+        bytes: bytes,
+        preserveOriginalBytes: true,
+        createdAt: DateTime(2026),
+      ),
+    );
+    final saved = result! as GenerationResultNewlySaved;
+    expect(saved.systemGalleryOutcome, isA<SystemGalleryPublished>());
+    expect(systemGalleryWrites, isEmpty);
+    expect(publishedPath, saved.path);
+    expect(await File(publishedPath).readAsBytes(), orderedEquals(bytes));
   });
 
   test('按命名规则落盘，序号取本次保存中的位置', () async {

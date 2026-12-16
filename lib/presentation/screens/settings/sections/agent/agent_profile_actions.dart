@@ -4,15 +4,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:nai_launcher/core/agent/agent_profile_service.dart';
-import 'package:nai_launcher/core/services/file_export_service.dart';
-import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/presentation/adaptive/adaptive_presenter.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_prompt_draft_provider.dart';
-import 'package:nai_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
-import 'package:nai_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/app_toast.dart';
+import 'package:lfn_launcher/core/agent/agent_profile_service.dart';
+import 'package:lfn_launcher/core/services/file_export_service.dart';
+import 'package:lfn_launcher/core/utils/localization_extension.dart';
+import 'package:lfn_launcher/presentation/adaptive/adaptive_presenter.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_prompt_draft_provider.dart';
+import 'package:lfn_launcher/presentation/agent_settings/providers/agent_settings_provider.dart';
+import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/app_toast.dart';
 
 class AgentProfileActions extends ConsumerStatefulWidget {
   const AgentProfileActions({super.key});
@@ -50,7 +50,7 @@ class _AgentProfileActionsState extends ConsumerState<AgentProfileActions> {
     );
     final result = await FileExportService.saveText(
       text: json,
-      fileName: 'aaalice-agent-profile.json',
+      fileName: 'lfn-agent-profile.json',
       dialogTitle: context.l10n.agentSettings_exportProfileTitle,
       mimeType: 'application/json',
       allowedExtensions: const ['json'],
@@ -213,6 +213,7 @@ class _AgentProfileActionsState extends ConsumerState<AgentProfileActions> {
     'chatModel' => context.l10n.agentSettings_chatModel,
     'permissionMode' => context.l10n.agentSettings_toolPermission,
     'webAccess' => context.l10n.agentSettings_webPreference,
+    'memory' => context.l10n.agentSettings_memoryEnabled,
     'customSystemPrompt' => context.l10n.agentSettings_systemPrompt,
     'systemPromptMode' => context.l10n.agentSettings_systemPrompt,
     'migratedChatRules' => context.l10n.agentSettings_systemPrompt,

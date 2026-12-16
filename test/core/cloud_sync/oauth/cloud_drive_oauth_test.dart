@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/cloud_drive_oauth_client.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/cloud_drive_oauth_config.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/cloud_drive_oauth_models.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/cloud_drive_oauth_token_provider.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/loopback_oauth_client.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/oauth_http_transport.dart';
-import 'package:nai_launcher/core/cloud_sync/oauth/oauth_pkce.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/cloud_drive_oauth_client.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/cloud_drive_oauth_config.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/cloud_drive_oauth_models.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/cloud_drive_oauth_token_provider.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/loopback_oauth_client.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/oauth_http_transport.dart';
+import 'package:lfn_launcher/core/cloud_sync/oauth/oauth_pkce.dart';
 
 void main() {
   final now = DateTime.utc(2026, 3, 1, 12);
@@ -122,7 +122,7 @@ void main() {
         values: const {
           'ONEDRIVE_ANDROID_CLIENT_ID': 'client-id',
           'ONEDRIVE_ANDROID_REDIRECT_URI':
-              'com.aaalice.nailauncher.oauth://oauth2redirect/microsoft',
+              'com.lfn.launcher.oauth://oauth2redirect/microsoft',
         },
       );
 
@@ -140,7 +140,7 @@ void main() {
           values: const {
             'ONEDRIVE_MACOS_CLIENT_ID': 'client-id',
             'ONEDRIVE_MACOS_REDIRECT_URI':
-                'com.aaalice.nailauncher.oauth:/wrong-path',
+                'com.lfn.launcher.oauth:/wrong-path',
           },
         );
 

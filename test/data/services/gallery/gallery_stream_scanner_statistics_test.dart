@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:nai_launcher/core/cache/gallery_cache_manager.dart';
-import 'package:nai_launcher/data/services/gallery/gallery_stream_scanner.dart';
-import 'package:nai_launcher/data/services/metadata/isolate_metadata_service.dart';
+import 'package:lfn_launcher/core/cache/gallery_cache_manager.dart';
+import 'package:lfn_launcher/data/services/gallery/gallery_stream_scanner.dart';
+import 'package:lfn_launcher/data/services/metadata/isolate_metadata_service.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../helpers/gallery_database_sandbox.dart';

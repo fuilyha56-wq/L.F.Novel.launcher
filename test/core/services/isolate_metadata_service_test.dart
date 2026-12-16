@@ -7,11 +7,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import 'package:nai_launcher/core/utils/app_logger.dart';
-import 'package:nai_launcher/data/services/metadata/isolate_metadata_protocol.dart';
-import 'package:nai_launcher/data/services/metadata/isolate_metadata_service.dart';
-import 'package:nai_launcher/data/services/metadata/metadata_isolate_worker.dart';
-import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/core/utils/app_logger.dart';
+import 'package:lfn_launcher/data/services/metadata/isolate_metadata_protocol.dart';
+import 'package:lfn_launcher/data/services/metadata/isolate_metadata_service.dart';
+import 'package:lfn_launcher/data/services/metadata/metadata_isolate_worker.dart';
+import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 
 void main() {
   group('IsolateMetadataService', () {

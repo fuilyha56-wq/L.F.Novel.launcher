@@ -4,20 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nai_launcher/core/platform/platform_capabilities.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
-import 'package:nai_launcher/data/models/online_gallery/danbooru_post.dart';
-import 'package:nai_launcher/data/models/queue/replication_task.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/adaptive/interaction_policy.dart';
-import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/replication_queue_provider.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_actions.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_card_hover_motion.dart';
-import 'package:nai_launcher/presentation/widgets/common/image_hover_preview.dart';
-import 'package:nai_launcher/presentation/widgets/danbooru_post_card.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart';
+import 'package:lfn_launcher/data/models/online_gallery/danbooru_post.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/adaptive/interaction_policy.dart';
+import 'package:lfn_launcher/presentation/providers/character_prompt_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/replication_queue_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_action_region.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_actions.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_frame.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_card_hover_motion.dart';
+import 'package:lfn_launcher/presentation/widgets/common/image_hover_preview.dart';
+import 'package:lfn_launcher/presentation/widgets/danbooru_post_card.dart';
 
 void main() {
   setUp(() {
@@ -989,6 +991,151 @@ void main() {
       ),
       expectedHeight: 150,
     );
+  });
+
+  testWidgets('all sources keep intrinsic geometry and the same footer', (
+    tester,
+  ) async {
+    for (final source in GallerySourceId.values) {
+      for (final (width, height) in [(3, 2), (2, 3), (20, 1), (1, 12)]) {
+        final post = GalleryItem(
+          id: 77,
+          sourceId: source,
+          width: width,
+          height: height,
+          title: 'Title',
+          author: 'Artist',
+          score: 37,
+          favCount: 123456789,
+          viewCount: 987654321,
+          rank: 2,
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            child: InteractionPolicyScope(
+              initialPolicy: InteractionPolicy.touchFirst,
+              child: MaterialApp(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: SingleChildScrollView(
+                    child: SizedBox(
+                      width: 160,
+                      child: DanbooruPostCard(
+                        key: ValueKey((source, width, height)),
+                        post: post,
+                        itemWidth: 160,
+                        loadMedia: false,
+                        isFavorited: false,
+                        onFavoriteToggle: () {},
+                        onTap: () {},
+                        onTagTap: (_) {},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final frame = find.byType(ImageCardFrame);
+        expect(tester.getSize(frame).height, closeTo(160 * height / width, 0.001));
+        final footer = find.byKey(const ValueKey('online-gallery-card-footer'));
+        expect(find.descendant(of: frame, matching: footer), findsOneWidget);
+        for (final text in ['Title', 'Artist', '37', '123456789', '987654321']) {
+          expect(find.descendant(of: footer, matching: find.text(text)), findsOneWidget);
+        }
+        expect(find.text('#2'), findsOneWidget);
+        expect(find.byIcon(Icons.more_vert_rounded), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$source $width:$height');
+      }
+    }
+  });
+
+  testWidgets('private cards share favorite, selection and detail interaction', (
+    tester,
+  ) async {
+    const post = GalleryItem(
+      id: 78,
+      sourceId: GallerySourceId.lfn,
+      title: 'Private title',
+      author: 'Artist',
+      previewFileUrl: 'https://example.invalid/not-public.png',
+      rawSourceMetadata: {'score': 1.25, 'likes': 42},
+    );
+    var details = 0;
+    var favorites = 0;
+    var longPresses = 0;
+    var selections = 0;
+    Widget subject({bool selection = false, bool loading = false}) =>
+        ProviderScope(
+          child: _pointerPolicy(
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SizedBox(
+                  width: 200,
+                  child: ImageCardActionScope(
+                    onAddToAgent: () => fail('No private Agent references'),
+                    child: DanbooruPostCard(
+                      post: post,
+                      itemWidth: 200,
+                      mediaRequestActive: false,
+                      selectionMode: selection,
+                      isSelected: selection,
+                      isFavorited: false,
+                      isFavoriteLoading: loading,
+                      onFavoriteToggle: () => favorites++,
+                      onTap: () => details++,
+                      onLongPress: () => longPresses++,
+                      onSelectionToggle: () => selections++,
+                      onTagTap: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    await tester.pumpWidget(subject());
+    expect(find.byType(CachedNetworkImage), findsNothing);
+    expect(find.text('1.25'), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+    final region = tester.widget<ImageCardActionRegion>(
+      find.byType(ImageCardActionRegion),
+    );
+    expect(region.actions.map((a) => a.id), [
+      ImageCardActionId.viewDetail,
+      ImageCardActionId.select,
+      ImageCardActionId.favorite,
+    ]);
+    final card = find.byType(DanbooruPostCard);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(450, 450));
+    await mouse.moveTo(tester.getCenter(card));
+    await tester.pump();
+    final favorite = tester.getCenter(find.byIcon(Icons.favorite_border));
+    await mouse.moveTo(favorite);
+    await mouse.down(favorite);
+    await mouse.up();
+    await tester.pump();
+    expect(favorites, 1);
+    await tester.pumpWidget(subject(loading: true));
+    expect(tester.widget<IconButton>(find.byType(IconButton)).onPressed, isNull);
+    await mouse.moveTo(const Offset(450, 450));
+    await tester.pump();
+    await tester.tap(card);
+    await tester.longPress(card);
+    expect((details, longPresses), (1, 1));
+    await tester.pumpWidget(subject(selection: true));
+    expect(tester.widget<ImageCardFrame>(find.byType(ImageCardFrame)).selected, isTrue);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.byKey(const ValueKey('online-gallery-card-footer')), findsNothing);
+    await tester.tap(card);
+    expect((details, favorites, selections), (1, 1, 1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Gelbooru favorite cards show a static read-only marker', (

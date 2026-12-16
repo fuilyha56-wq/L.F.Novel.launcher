@@ -1,4 +1,4 @@
-import 'package:nai_launcher/presentation/widgets/common/horizontal_action_strip.dart';
+import 'package:lfn_launcher/presentation/widgets/common/horizontal_action_strip.dart';
 import 'package:flutter/material.dart';
 import '../../../widgets/common/provider_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +19,7 @@ import 'web_access_settings.dart';
 import 'agent/agent_chat_placement_card.dart';
 import 'agent/agent_profile_actions.dart';
 import 'agent/context_window_field.dart';
+import 'agent/memory_management_panel.dart';
 import 'agent/skill_management_panel.dart';
 import 'agent/system_prompt_editor.dart';
 
@@ -92,6 +93,10 @@ class _AgentSettingsSectionState extends ConsumerState<AgentSettingsSection> {
           value: 1,
           label: Text(context.l10n.agentSettings_skillsTitle),
         ),
+        ButtonSegment(
+          value: 2,
+          label: Text(context.l10n.agentSettings_memoryTitle),
+        ),
       ],
       selected: {_selectedPanel},
       showSelectedIcon: false,
@@ -116,8 +121,17 @@ class _AgentSettingsSectionState extends ConsumerState<AgentSettingsSection> {
         _WebAccessCard(settings: state.settings),
         if (_selectedPanel == 0)
           AgentSystemPromptEditor(panelSelector: panelSelector)
+        else if (_selectedPanel == 1)
+          SkillManagementPanel(panelSelector: panelSelector)
         else
-          SkillManagementPanel(panelSelector: panelSelector),
+          MemoryManagementPanel(
+            panelSelector: panelSelector,
+            memoryEnabled: state.settings.chat.memoryEnabled,
+            onMemoryEnabledChanged: (value) => _reportAgentSettingFailure(
+              context,
+              ref.read(agentSettingsProvider.notifier).setMemoryEnabled(value),
+            ),
+          ),
       ],
     );
   }

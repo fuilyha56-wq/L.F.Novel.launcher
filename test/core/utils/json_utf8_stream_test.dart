@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/json_utf8_stream.dart';
+import 'package:lfn_launcher/core/utils/json_utf8_stream.dart';
 
 void main() {
   final values = <String, Object?>{

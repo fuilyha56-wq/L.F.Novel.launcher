@@ -18,7 +18,7 @@ Uint8List orientedCameraJpeg({
   }
   image.exif.imageIfd
     ..orientation = orientation
-    ..make = 'Aaalice Camera'
+    ..make = 'LFN Camera'
     ..model = 'Orientation Probe'
     ..software = 'fixture';
   return Uint8List.fromList(img.encodeJpg(image, quality: 100));
@@ -115,7 +115,7 @@ Uint8List _extendedWebp(
   final exif = img.ExifData();
   exif.imageIfd
     ..orientation = orientation
-    ..make = 'Aaalice Camera';
+    ..make = 'LFN Camera';
   final tiff = img.OutputBuffer();
   exif.write(tiff);
   final chunks = <int>[

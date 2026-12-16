@@ -4,12 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
-import 'package:nai_launcher/core/storage/generation_history_box_storage.dart';
-import 'package:nai_launcher/data/services/gallery/gallery_favorite_batch.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/services/generation_history_storage_service.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/core/storage/generation_history_box_storage.dart';
+import 'package:lfn_launcher/data/services/gallery/gallery_favorite_batch.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/services/generation_history_storage_service.dart';
 
 const _order = 'generation_history_v1_order';
 const _prefix = 'generation_history_v1_record_';

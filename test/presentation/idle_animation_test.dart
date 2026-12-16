@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/canvas/editor_canvas.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/canvas/editor_canvas.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

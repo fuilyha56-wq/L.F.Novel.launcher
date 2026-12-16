@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/autocomplete/autocomplete_settings.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_category.dart';
-import 'package:nai_launcher/data/models/tag_library/tag_library_entry.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/screens/tag_library_page/widgets/entry_selector_dialog.dart';
+import 'package:lfn_launcher/core/autocomplete/autocomplete_settings.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_category.dart';
+import 'package:lfn_launcher/data/models/tag_library/tag_library_entry.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/screens/tag_library_page/widgets/entry_selector_dialog.dart';
 
 void main() {
   final category = TagLibraryCategory(

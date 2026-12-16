@@ -135,7 +135,10 @@ class _ToolResultResourcePreviewState
       } else if (resolved.filePath case final path?) {
         ImageDetailOpener.showSingleImmediate(
           context,
-          image: FileImageDetailData(filePath: path),
+          image: FileImageDetailData(
+            filePath: path,
+            cachedBytes: resolved.bytes,
+          ),
           showMetadataPanel: true,
         );
       } else {

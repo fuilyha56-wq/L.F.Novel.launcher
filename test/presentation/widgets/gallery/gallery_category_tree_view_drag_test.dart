@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_category_tree_view.dart';
+import 'package:lfn_launcher/presentation/widgets/gallery/gallery_category_tree_view.dart';
 
 void main() {
   group('GalleryCategoryTreeView drag data', () {

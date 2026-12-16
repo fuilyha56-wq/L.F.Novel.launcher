@@ -173,20 +173,20 @@ if ($isApk) {
     throw "Unexpected file outside the macOS application: $name"
   }
   Assert-RequiredFiles $contents @(
-    'Info.plist', 'MacOS/nai_launcher_mcp', '_CodeSignature/CodeResources',
+    'Info.plist', 'MacOS/lfn_launcher_mcp', '_CodeSignature/CodeResources',
     'Frameworks/App.framework/Versions/A/App',
     'Frameworks/nai_png_codec.framework/Versions/A/nai_png_codec',
     'Frameworks/FlutterMacOS.framework/Versions/A/FlutterMacOS'
   )
   # The workflow renames the .app, not the executable named in Info.plist.
-  $executables = @('Aaalice NAI Launcher', 'Love for NAI', 'nai_launcher')
+  $executables = @('Love for NAI')
   if (!($executables | Where-Object { $lengths["${contents}MacOS/$_"] -gt 0 })) {
     throw 'Missing or empty macOS application executable.'
   }
 } else {
   $platform = 'Windows'
   $assets = 'data/flutter_assets/'
-  $executables = @('nai_launcher.exe', 'nai_launcher_mcp.exe', 'aaalice_dlss_probe.exe', 'aaalice_dlss_worker.exe')
+  $executables = @('lfn_launcher.exe', 'lfn_launcher_mcp.exe', 'lfn_dlss_probe.exe', 'lfn_dlss_worker.exe')
   foreach ($name in $lengths.Keys) {
     if ($name -in $executables -or $name -in 'app_files_manifest.json', 'data/icudtl.dat', 'data/app.so' -or
         $name -match '^(?:[^/]+\.dll|licenses/(?:NVIDIA-DLSS|dlss-com)\.txt|data/flutter_assets/.+)$' -or
@@ -196,7 +196,7 @@ if ($isApk) {
     throw "Unexpected Windows payload: $name"
   }
   Assert-RequiredFiles '' ($executables + @(
-    'app_files_manifest.json', 'flutter_windows.dll', 'aaalice_nvngx.dll', 'nai_png_codec.dll',
+    'app_files_manifest.json', 'flutter_windows.dll', 'lfn_nvngx.dll', 'nai_png_codec.dll',
     'data/icudtl.dat', 'data/app.so', 'licenses/NVIDIA-DLSS.txt', 'licenses/dlss-com.txt'
   ))
 }

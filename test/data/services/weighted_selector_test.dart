@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/prompt/weighted_tag.dart';
-import 'package:nai_launcher/data/services/weighted_selector.dart';
+import 'package:lfn_launcher/data/models/prompt/weighted_tag.dart';
+import 'package:lfn_launcher/data/services/weighted_selector.dart';
 
 void main() {
   final selector = WeightedSelector();

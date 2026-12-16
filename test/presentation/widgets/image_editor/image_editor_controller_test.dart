@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/history_manager.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/effects/image_editor_effects_controller.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/image_editor_types.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/history_manager.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/effects/image_editor_effects_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_controller.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_types.dart';
 
 void main() {
   test('session config defensively owns image inputs', () {

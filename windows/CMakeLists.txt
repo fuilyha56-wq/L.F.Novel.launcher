@@ -1,10 +1,10 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.15)
-project(nai_launcher LANGUAGES CXX)
+project(lfn_launcher LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "nai_launcher")
+set(BINARY_NAME "lfn_launcher")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -79,9 +79,9 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
 
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
-install(TARGETS aaalice_dlss_probe RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
+install(TARGETS lfn_dlss_probe RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
-install(TARGETS aaalice_dlss_worker aaalice_nr_bridge
+install(TARGETS lfn_dlss_worker lfn_nr_bridge
   RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/dlss/ngx-sdk/LICENSE.txt"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/licenses" RENAME "NVIDIA-DLSS.txt"

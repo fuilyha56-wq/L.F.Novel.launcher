@@ -62,6 +62,8 @@ Future<void> refreshCloudSyncRuntime(Ref ref, Set<String> adapterIds) async {
     ref.invalidate(sdSyntaxAutoConvertSettingsProvider);
     ref.invalidate(separateNumericWeightClosingSettingsProvider);
     ref.invalidate(resolveAliasOnCopySettingsProvider);
+    ref.invalidate(zhToEnLocalTranslationSettingsProvider);
+    ref.invalidate(protectPromptSegmentsOnTranslateSettingsProvider);
     ref.invalidate(detectMultiCharacterOnPasteSettingsProvider);
     ref.invalidate(promptWeightScrollSettingsProvider);
     ref.invalidate(cooccurrenceSettingsProvider);

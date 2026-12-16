@@ -3,7 +3,6 @@ import 'dart:io';
 import '../../utils/zip_export_progress.dart';
 import '../../widgets/common/image_card_action.dart';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +14,6 @@ import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/database/database_providers.dart';
 import '../../../core/services/android_media_store_service.dart';
-import '../../../core/services/file_export_service.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/file_explorer_utils.dart';
@@ -58,9 +56,9 @@ import '../../widgets/common/app_toast.dart';
 import '../../widgets/common/image_detail/components/prompt_copy_dialog.dart';
 import '../../widgets/common/precise_reference_type_dialog.dart';
 import '../../widgets/common/themed_confirm_dialog.dart';
+import '../../../core/constants/community_links.dart';
 import '../../widgets/discord_share/discord_share_dialog.dart';
 import '../../widgets/gallery/local_image_context_menu.dart';
-import '../../widgets/gallery/zip_export_metadata_dialog.dart';
 
 Future<void> showLocalGalleryZipFailureDetails(
   BuildContext context,
@@ -244,87 +242,19 @@ class LocalGalleryActionCoordinator {
   Future<void> packSelectedImages([Set<String>? targets]) async {
     final selectedImages = await _selectedImages(targets);
     if (selectedImages.isEmpty || !_mounted()) return;
-    final includeMetadata = await ZipExportMetadataDialog.show(_context());
-    if (includeMetadata == null || !_mounted()) return;
-
-    final fileName = 'images_${DateTime.now().millisecondsSinceEpoch}.zip';
-    String? desktopOutputPath;
-    if (!PlatformCapabilities.current.supportsDocumentFileExport) {
-      final outputPath = await FilePicker.platform.saveFile(
-        dialogTitle: _context().l10n.localGallery_saveZipArchive,
-        fileName: fileName,
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
-      );
-      if (outputPath == null || !_mounted()) return;
-      final requestedPath = outputPath.endsWith('.zip')
-          ? outputPath
-          : '$outputPath.zip';
-      desktopOutputPath = AssetProtectionGuard.shouldPreventOverwrite(_ref)
-          ? await AssetProtectionGuard.resolveNonOverwritingPath(requestedPath)
-          : requestedPath;
-    }
-    if (!_mounted()) return;
-
-    final l10n = _context().l10n;
-    final progress = ZipExportProgress(_context(), selectedImages.length);
-    final progressToast = progress.controller;
-    final imagePaths = selectedImages.map((image) => image.path).toList();
-    final onProgress = progress.update;
-
-    late final ZipCreationResult result;
-    String? savedLocation;
-    if (PlatformCapabilities.current.supportsDocumentFileExport) {
-      savedLocation = await FileExportService.withTemporaryOutput(
-        fileName: fileName,
-        action: (temporaryPath) async {
-          result = await ZipUtils.createZipFromImagesDetailed(
-            imagePaths,
-            temporaryPath,
-            stripMetadata: !includeMetadata,
-            onProgress: onProgress,
-          );
-          if (!result.succeeded || !_mounted()) return null;
-          return FileExportService.saveFileFromPath(
-            sourcePath: temporaryPath,
-            fileName: fileName,
-            dialogTitle: l10n.localGallery_saveZipArchive,
-            mimeType: 'application/zip',
-            allowedExtensions: const ['zip'],
-          );
-        },
-      );
-    } else {
-      result = await ZipUtils.createZipFromImagesDetailed(
-        imagePaths,
-        desktopOutputPath!,
-        stripMetadata: !includeMetadata,
-        onProgress: onProgress,
-      );
-      savedLocation = desktopOutputPath;
-    }
-
-    if (!_mounted()) {
-      progressToast.dismiss();
-      return;
-    }
-    if (result.succeeded && savedLocation == null) {
-      progressToast.dismiss();
-      return;
-    }
-    if (result.succeeded && !result.isPartial) {
-      progressToast.complete(
-        message: l10n.localGallery_packedImages(result.exportedCount),
-      );
-      _ref.read(localGallerySelectionNotifierProvider.notifier).exit();
-    } else if (result.isPartial) {
-      progressToast.dismiss();
+    final result = await exportImagesAsZip(
+      context: _context(),
+      ref: _ref,
+      count: selectedImages.length,
+      preparePaths: () => selectedImages.map((image) => image.path).toList(),
+    );
+    if (result == null || !_mounted()) return;
+    if (result.isPartial) {
       await _showZipPartialFailureDialog(result);
+    } else if (result.succeeded) {
+      _selectionIfMounted?.exit();
     } else {
-      final details = result.error ?? l10n.localGallery_packFailed;
-      progressToast.fail(
-        message: l10n.localGallery_packFailedWithDetails(details),
-      );
+      final details = result.error ?? _context().l10n.localGallery_packFailed;
       AppLogger.e(
         'Local gallery ZIP export failed: $details',
         null,
@@ -550,6 +480,11 @@ class LocalGalleryActionCoordinator {
         await _sendToKrita(record);
       case LocalImageContextAction.upscale:
         await _sendToUpscale(record);
+      case LocalImageContextAction.shareToDiscord
+          when CommunityLinks.discordSharingEnabled:
+        await _shareLocalImageToDiscord(record);
+      case LocalImageContextAction.shareToDiscord:
+      case LocalImageContextAction.shareToX:
       case LocalImageContextAction.dlssEnhance:
         await ImageSendActionDispatcher.handle(
           context: _context(),
@@ -558,8 +493,6 @@ class LocalGalleryActionCoordinator {
           fileName: path.basename(record.path),
           loadBytes: () => File(record.path).readAsBytes(),
         );
-      case LocalImageContextAction.shareToDiscord:
-        await _shareLocalImageToDiscord(record);
       case LocalImageContextAction.createWatermark:
         await WatermarkEditorLauncher.openForLocalPath(
           context: _context(),

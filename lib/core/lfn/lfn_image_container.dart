@@ -33,35 +33,71 @@ enum LfnImageContainer {
     return false;
   }
 
-  static LfnImageContainer inspect(Uint8List bytes) {
+  /// [onCarrier] receives the half-open range of a single, unambiguous
+  /// carrier payload (including its keyword, excluding framing and padding).
+  /// Report only after the entire container has passed structural inspection.
+  static LfnImageContainer inspect(
+    Uint8List bytes, {
+    void Function(int start, int end)? onCarrier,
+  }) => _inspect(bytes, onCarrier: onCarrier);
+
+  /// Only for explicit online stripping: the server can replace an ambiguous
+  /// carrier, but must never receive a partial image or an appended payload.
+  static bool canStripMetadata(Uint8List bytes) =>
+      _inspect(bytes, exactImage: true) != unknown;
+
+  /// A response needs exactly one non-empty carrier, even for unsigned input.
+  /// The carrier itself is not evidence of a valid signature.
+  static bool hasStripResponseCarrier(Uint8List bytes) =>
+      _inspect(bytes, exactImage: true) == carrier;
+
+  static LfnImageContainer _inspect(
+    Uint8List bytes, {
+    void Function(int start, int end)? onCarrier,
+    bool exactImage = false,
+  }) {
     final header = detectImageExtensionFromHeader(bytes);
+    if (exactImage && !const {'.png', '.jpg', '.webp'}.contains(header)) {
+      return unknown;
+    }
     final view = ByteData.sublistView(bytes);
     var count = 0;
+    var carrierStart = 0;
+    var carrierEnd = 0;
     var suspicious = false;
     var image = false;
 
-    LfnImageContainer invalid() =>
-        count != 0 ||
-            suspicious ||
-            _contains(bytes, 0, bytes.length, _keyword) ||
-            _contains(bytes, 0, bytes.length, 'LFNW')
-        ? suspect
-        : unknown;
+    LfnImageContainer invalid() {
+      // In exact-image mode, suspect is reserved for carrier ambiguity in a
+      // complete image. A keyword in a broken container cannot make it valid.
+      if (exactImage) return unknown;
+      return count != 0 ||
+              suspicious ||
+              _contains(bytes, 0, bytes.length, _keyword) ||
+              _contains(bytes, 0, bytes.length, 'LFNW')
+          ? suspect
+          : unknown;
+    }
+
     LfnImageContainer finish(int end) {
-      if (!image) return invalid();
+      if (!image || (exactImage && end != bytes.length)) return invalid();
       if (suspicious ||
           count > 1 ||
           _contains(bytes, end, bytes.length, _keyword) ||
           _contains(bytes, end, bytes.length, 'LFNW')) {
         return suspect;
       }
-      return count == 1 ? carrier : ordinary;
+      if (count == 0) return ordinary;
+      onCarrier?.call(carrierStart, carrierEnd);
+      return carrier;
     }
 
     void payload(int start, int end, {bool reserved = false}) {
       if (end > start + _keyword.length + 1 &&
           _matches(bytes, start, '$_keyword\x00')) {
         count++;
+        carrierStart = start;
+        carrierEnd = end;
       } else if (reserved ||
           _contains(bytes, start, end, _keyword) ||
           (end - start >= 4 && _matches(bytes, start, 'LFN-'))) {
@@ -81,9 +117,14 @@ enum LfnImageContainer {
           if (offset == 8 && (size != 13 || type != 0x49484452)) {
             return invalid();
           }
+          if (exactImage && type == 0x49484452 &&
+              (offset != 8 || view.getUint32(data) == 0 ||
+                  view.getUint32(data + 4) == 0)) {
+            return invalid(); // Duplicate IHDR or empty canvas.
+          }
           switch (type) {
             case 0x49444154: // IDAT
-              image = true;
+              if (!exactImage || size > 0) image = true;
             case 0x74455874: // tEXt
               payload(data, end);
             case 0x49454e44: // IEND
@@ -109,6 +150,18 @@ enum LfnImageContainer {
               type == 0x5650384c ||
               type == 0x414e4d46) {
             // VP8 / VP8L / ANMF
+            if (exactImage) {
+              final start = offset + 8;
+              final valid = switch (type) {
+                0x56503820 => size >= 10 &&
+                    bytes[start + 3] == 0x9d &&
+                    bytes[start + 4] == 0x01 &&
+                    bytes[start + 5] == 0x2a,
+                0x5650384c => size >= 5 && bytes[start] == 0x2f,
+                _ => size >= 16 + 8, // Frame header and a nested image chunk.
+              };
+              if (!valid) return invalid();
+            }
             image = true;
           } else if (_contains(bytes, offset + 8, end, _keyword)) {
             suspicious = true;
@@ -119,8 +172,13 @@ enum LfnImageContainer {
       case '.jpg':
         var offset = 2;
         var scan = false;
+        var hasFrame = false;
         while (offset < bytes.length) {
-          if (scan) offset = bytes.indexOf(0xff, offset);
+          if (scan) {
+            final start = offset;
+            offset = bytes.indexOf(0xff, start);
+            if (exactImage && offset > start) image = true;
+          }
           if (offset < 0 || bytes[offset] != 0xff) return invalid();
           while (offset < bytes.length && bytes[offset] == 0xff) {
             offset++;
@@ -128,6 +186,7 @@ enum LfnImageContainer {
           if (offset == bytes.length) return invalid();
           final marker = bytes[offset++];
           if (scan && (marker == 0 || (marker >= 0xd0 && marker <= 0xd7))) {
+            if (exactImage && marker == 0) image = true; // Escaped 0xff.
             continue;
           }
           if (marker == 0xd9) return finish(offset);
@@ -138,12 +197,27 @@ enum LfnImageContainer {
           final size = view.getUint16(offset);
           final end = offset + size;
           if (size < 2 || end > bytes.length) return invalid();
+          if (exactImage) {
+            if (marker >= 0xd0 && marker <= 0xd7) return invalid();
+            // SOF markers exclude the Huffman, extension and arithmetic tables.
+            if (marker < 0xd0 && marker != 0xc4 && marker != 0xc8 && marker != 0xcc) {
+              if (size < 11 || size != 8 + 3 * bytes[offset + 7] ||
+                  view.getUint16(offset + 5) == 0) {
+                return invalid();
+              }
+              hasFrame = true;
+            }
+            if (marker == 0xda &&
+                (!hasFrame || size < 8 || size != 6 + 2 * bytes[offset + 2])) {
+              return invalid();
+            }
+          }
           if (marker == 0xef) {
             payload(offset + 2, end);
           } else if (_contains(bytes, offset + 2, end, _keyword)) {
             suspicious = true;
           }
-          if (marker == 0xda) image = true;
+          if (!exactImage && marker == 0xda) image = true;
           scan = marker == 0xda || (scan && marker == 0xdc);
           offset = end;
         }

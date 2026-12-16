@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/image_save_utils.dart';
-import 'package:nai_launcher/core/utils/image_share_sanitizer.dart';
+import 'package:lfn_launcher/core/utils/image_save_utils.dart';
+import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
 
 import '../../helpers/exif_orientation_fixture.dart';
 

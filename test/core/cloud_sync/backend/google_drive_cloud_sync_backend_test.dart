@@ -6,9 +6,9 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/google_drive_cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/operation.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/google_drive_cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/operation.dart';
 
 import 'backend_test_support.dart';
 import 'cloud_sync_backend_contract.dart';
@@ -73,7 +73,7 @@ void main() {
     final api = _FakeDriveApi();
     final expectedId = sha256.convert(const [1, 2, 3]).toString();
     api.addFile(
-      name: 'aaalice-cloud-sync-object-$expectedId',
+      name: 'lfn-cloud-sync-object-$expectedId',
       type: 'object',
       bytes: Uint8List.fromList(const [9, 9, 9]),
     );
@@ -114,13 +114,13 @@ void main() {
       expect(
         api.files.values.map((file) => file.name),
         containsAll([
-          'aaalice-cloud-sync-object-s1.0',
-          'aaalice-cloud-sync-snapshot-s1.json',
+          'lfn-cloud-sync-object-s1.0',
+          'lfn-cloud-sync-snapshot-s1.json',
         ]),
       );
       for (final file in api.files.values) {
         expect(file.parents, ['appDataFolder']);
-        expect(file.appProperties['protocol'], 'aaalice-cloud-sync-v2');
+        expect(file.appProperties['protocol'], 'lfn-cloud-sync-v2');
         expect(file.appProperties['namespace'], hasLength(64));
       }
     },
@@ -131,17 +131,17 @@ void main() {
     final objectId = sha256.convert(bytes).toString();
     final api = _FakeDriveApi(forceSingleItemPages: true)
       ..addFile(
-        name: 'aaalice-cloud-sync-object-$objectId',
+        name: 'lfn-cloud-sync-object-$objectId',
         type: 'object',
         bytes: bytes,
       )
       ..addFile(
-        name: 'aaalice-cloud-sync-snapshot-s3.json',
+        name: 'lfn-cloud-sync-snapshot-s3.json',
         type: 'manifest',
         bytes: Uint8List.fromList([3]),
       )
       ..addFile(
-        name: 'aaalice-cloud-sync-snapshot-s2.json',
+        name: 'lfn-cloud-sync-snapshot-s2.json',
         type: 'manifest',
         bytes: Uint8List.fromList([2]),
       );
@@ -164,7 +164,7 @@ void main() {
       final query = request.uri.queryParameters['q']!;
       expect(
         query,
-        contains("key='protocol' and value='aaalice-cloud-sync-v2'"),
+        contains("key='protocol' and value='lfn-cloud-sync-v2'"),
       );
       expect(query, contains("key='namespace' and value='"));
       expect(query, isNot(contains("key='recordType'")));
@@ -198,7 +198,7 @@ void main() {
     final objectId = sha256.convert(bytes).toString();
     final api = _FakeDriveApi()
       ..addFile(
-        name: 'aaalice-cloud-sync-object-$objectId',
+        name: 'lfn-cloud-sync-object-$objectId',
         type: 'object',
         bytes: bytes,
       );
@@ -237,12 +237,12 @@ void main() {
       final same = Uint8List.fromList([7, 8, 9]);
       final api = _FakeDriveApi()
         ..addFile(
-          name: 'aaalice-cloud-sync-object-item',
+          name: 'lfn-cloud-sync-object-item',
           type: 'object',
           bytes: same,
         )
         ..addFile(
-          name: 'aaalice-cloud-sync-object-item',
+          name: 'lfn-cloud-sync-object-item',
           type: 'object',
           bytes: Uint8List.fromList(same),
         );
@@ -260,7 +260,7 @@ void main() {
       );
 
       api.addFile(
-        name: 'aaalice-cloud-sync-object-item',
+        name: 'lfn-cloud-sync-object-item',
         type: 'object',
         bytes: Uint8List.fromList([0]),
       );
@@ -280,12 +280,12 @@ void main() {
   test('mutable duplicate names conflict instead of pretending CAS', () async {
     final api = _FakeDriveApi()
       ..addFile(
-        name: 'aaalice-cloud-sync-HEAD.json',
+        name: 'lfn-cloud-sync-HEAD.json',
         type: 'head',
         bytes: Uint8List.fromList([1]),
       )
       ..addFile(
-        name: 'aaalice-cloud-sync-HEAD.json',
+        name: 'lfn-cloud-sync-HEAD.json',
         type: 'head',
         bytes: Uint8List.fromList([1]),
       );
@@ -307,12 +307,12 @@ void main() {
     () async {
       final duplicateApi = _FakeDriveApi()
         ..addFile(
-          name: 'aaalice-cloud-sync-object-item',
+          name: 'lfn-cloud-sync-object-item',
           type: 'object',
           bytes: Uint8List.fromList([1]),
         )
         ..addFile(
-          name: 'aaalice-cloud-sync-object-item',
+          name: 'lfn-cloud-sync-object-item',
           type: 'object',
           bytes: Uint8List.fromList([1]),
         );
@@ -330,7 +330,7 @@ void main() {
 
       final wrongSizeApi = _FakeDriveApi()
         ..addFile(
-          name: 'aaalice-cloud-sync-object-item',
+          name: 'lfn-cloud-sync-object-item',
           type: 'object',
           bytes: Uint8List.fromList([1, 2]),
         );
@@ -527,7 +527,7 @@ void main() {
 
     final updateApi = _FakeDriveApi()
       ..addFile(
-        name: 'aaalice-cloud-sync-HEAD.json',
+        name: 'lfn-cloud-sync-HEAD.json',
         type: 'head',
         bytes: Uint8List.fromList([1]),
       );
@@ -583,7 +583,7 @@ void main() {
   test('HEAD revision ignores Drive version bumps without new bytes', () async {
     final api = _FakeDriveApi()
       ..addFile(
-        name: 'aaalice-cloud-sync-HEAD.json',
+        name: 'lfn-cloud-sync-HEAD.json',
         type: 'head',
         bytes: Uint8List.fromList([1]),
       );
@@ -604,7 +604,7 @@ void main() {
     final objectId = sha256.convert(bytes).toString();
     final api = _FakeDriveApi()
       ..addFile(
-        name: 'aaalice-cloud-sync-object-$objectId',
+        name: 'lfn-cloud-sync-object-$objectId',
         type: 'object',
         bytes: bytes,
       );
@@ -630,7 +630,7 @@ void main() {
       final objectId = sha256.convert(bytes).toString();
       final api = _FakeDriveApi()
         ..addFile(
-          name: 'aaalice-cloud-sync-object-$objectId',
+          name: 'lfn-cloud-sync-object-$objectId',
           type: 'object',
           bytes: bytes,
         );
@@ -695,7 +695,7 @@ class _FakeDriveApi implements HttpClientAdapter {
       bytes: bytes,
       version: 1,
       appProperties: {
-        'protocol': 'aaalice-cloud-sync-v2',
+        'protocol': 'lfn-cloud-sync-v2',
         'namespace': sha256.convert(utf8.encode('cloud')).toString(),
         'recordType': type,
       },

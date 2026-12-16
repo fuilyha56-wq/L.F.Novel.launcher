@@ -3,10 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/canvas/stroke_preview_painter.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/canvas/stroke_preview_painter.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/brush_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/tool_base.dart';
 
 Future<ByteData> _paintPreview(
   EditorState state, {
@@ -62,6 +64,60 @@ void main() {
     expect(center.g, lessThan(0.2));
     expect(_alphaByte(center), greaterThan(200));
     expect(_alphaByte(outside), 0);
+  });
+
+  test('square preview and redo keep one coat of the original color', () async {
+    final state = EditorState()..setCanvasSize(const Size(48, 48));
+    addTearDown(state.dispose);
+    final layer = state.layerManager.addLayer();
+    final brush = state.currentTool! as BrushTool;
+    brush
+      ..setSize(10)
+      ..setOpacity(0.5)
+      ..setHardness(1)
+      ..setShape(BrushShape.square);
+    const color = Color(0xFF4080E0);
+    state.setForegroundColor(color);
+    state.startStroke(const Offset(10, 24));
+    state.updateStroke(const Offset(40, 24));
+    state.updateStroke(const Offset(10, 24));
+    brush.setShape(BrushShape.round);
+    state.setForegroundColor(Colors.red);
+
+    void expectInk(ByteData data) {
+      // rawRgba is premultiplied; the return pass must not darken the ink.
+      for (final (x, y) in [(5, 19), (14, 28), (20, 24)]) {
+        final i = (y * 48 + x) * 4;
+        expect(data.getUint8(i), inInclusiveRange(31, 33));
+        expect(data.getUint8(i + 1), inInclusiveRange(63, 65));
+        expect(data.getUint8(i + 2), inInclusiveRange(111, 113));
+        expect(data.getUint8(i + 3), inInclusiveRange(127, 128));
+      }
+      expect(_alphaByte(_pixelAt(data, 48, 4, 19)), 0);
+    }
+
+    Future<ByteData> pixels() async {
+      final image = await layer.renderToImage(state.frame);
+      try {
+        return (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+      } finally {
+        image.dispose();
+      }
+    }
+
+    expectInk(await _paintPreview(state));
+    expect(layer.strokes, isEmpty);
+    expect(layer.debugFlattenedStrokeCount, 0);
+    brush.onPointerUp(const PointerUpEvent(position: Offset(10, 24)), state);
+    expect(layer.strokes.single.color, color);
+    expect(layer.strokes.single.shape, BrushShape.square);
+    expectInk(await pixels());
+    expect(layer.debugFlattenedStrokeCount, 1);
+    expect(state.undo(), isTrue);
+    expect(layer.debugFlattenedStrokeCount, 0);
+    expect(_alphaByte(_pixelAt(await pixels(), 48, 5, 19)), 0);
+    expect(state.redo(), isTrue);
+    expectInk(await pixels());
   });
 
   test('draws a brush multi-point preview path', () async {

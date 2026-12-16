@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/data/services/lfn/creator/lfn_creator_service.dart';
-import 'package:nai_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/lfn/creator/lfn_creator_service.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
 
 class _Client extends Mock implements LfnClient {}
 

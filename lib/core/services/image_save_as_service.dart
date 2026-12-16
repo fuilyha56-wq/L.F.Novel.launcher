@@ -29,7 +29,7 @@ class ImageSaveAsSource {
     String fileNameSuffix = '',
   }) : this.deferred(
          loadBytes: () async => bytes,
-         // Never substitute a stale gallery path for a verified original.
+         // A recorded gallery path may now point at a different file.
          filePath: LfnImageContainer.inspect(bytes).hasMarker ? null : filePath,
          metadata: metadata,
          preserveOriginalBytes: preserveOriginalBytes,
@@ -71,46 +71,42 @@ class ImageSaveAsService {
   static const String mimeType = 'image/png';
   static const List<String> _allowedExtensions = ['png'];
 
+  static ({String mime, List<String> extensions}) _imageFormat(String path) {
+    final extension = p.extension(path).toLowerCase();
+    final mime = mediaMimeTypeForExtension(extension);
+    if (!mime.startsWith('image/')) {
+      return (mime: mimeType, extensions: _allowedExtensions);
+    }
+    return (mime: mime, extensions: [extension.substring(1)]);
+  }
+
   /// Returns the saved location, or null when the user cancels the dialog.
   static Future<String?> saveOne(
     ImageSaveAsSource source, {
     required String dialogTitle,
     required ImageSaveNaming naming,
     bool preventOverwrite = false,
-    Future<Uint8List?> Function(Uint8List bytes)? verifyForExport,
   }) async {
-    final sourcePath = await _existingFilePath(source);
-    if (sourcePath != null) {
-      if (await LfnImageContainer.fileHasMarker(File(sourcePath))) {
-        return _saveOriginal(
-          await _readOriginal(sourcePath),
-          dialogTitle,
-          verifyForExport,
-        );
-      }
-      final extension = p.extension(sourcePath).toLowerCase();
-      final mime = mediaMimeTypeForExtension(extension, fallback: mimeType);
+    final file = await _existingFile(source);
+    if (file != null) {
+      final format = _imageFormat(file.name);
       return FileExportService.saveFileFromPath(
-        sourcePath: sourcePath,
-        fileName: p.basename(sourcePath),
+        sourcePath: file.path,
+        fileName: file.name,
         dialogTitle: dialogTitle,
-        mimeType: mime.startsWith('image/') ? mime : mimeType,
-        allowedExtensions: mime != mimeType && mime.startsWith('image/')
-            ? [extension.substring(1)]
-            : _allowedExtensions,
+        mimeType: format.mime,
+        allowedExtensions: format.extensions,
         preventOverwrite: preventOverwrite,
       );
     }
     final prepared = await _prepareBytes(source, naming: naming);
-    if (LfnImageContainer.inspect(prepared.bytes).hasMarker) {
-      return _saveOriginal(prepared.bytes, dialogTitle, verifyForExport);
-    }
+    final format = _imageFormat(prepared.fileName);
     return FileExportService.saveBytes(
       bytes: prepared.bytes,
       fileName: prepared.fileName,
       dialogTitle: dialogTitle,
-      mimeType: mimeType,
-      allowedExtensions: _allowedExtensions,
+      mimeType: format.mime,
+      allowedExtensions: format.extensions,
       preventOverwrite: preventOverwrite,
     );
   }
@@ -125,83 +121,40 @@ class ImageSaveAsService {
     required ImageSaveNaming naming,
     int index = 0,
   }) async {
-    final sourcePath = await _existingFilePath(source);
-    if (sourcePath != null) {
-      if (await LfnImageContainer.fileHasMarker(File(sourcePath))) {
-        return _writeOriginal(await _readOriginal(sourcePath), directory);
-      }
-      final mime = mediaMimeTypeForExtension(
-        p.extension(sourcePath),
-        fallback: mimeType,
-      );
+    final file = await _existingFile(source);
+    if (file != null) {
       return FileExportService.writeFileToDirectory(
         directory: directory,
-        sourcePath: sourcePath,
-        fileName: p.basename(sourcePath),
-        mimeType: mime.startsWith('image/') ? mime : mimeType,
+        sourcePath: file.path,
+        fileName: file.name,
+        mimeType: _imageFormat(file.name).mime,
       );
     }
     final prepared = await _prepareBytes(source, naming: naming, index: index);
-    if (LfnImageContainer.inspect(prepared.bytes).hasMarker) {
-      return _writeOriginal(prepared.bytes, directory);
-    }
     return FileExportService.writeBytesToDirectory(
       directory: directory,
       bytes: prepared.bytes,
       fileName: prepared.fileName,
-      mimeType: mimeType,
+      mimeType: _imageFormat(prepared.fileName).mime,
     );
   }
 
-  static Future<Uint8List> _readOriginal(String path) async {
-    final file = File(path);
-    if (await file.length() > LfnOriginalLease.maxBytes) {
-      throw const LfnProtectedImageException();
-    }
-    return file.readAsBytes();
-  }
-
-  static String _originalExtension(Uint8List bytes) {
+  /// Online gallery downloads are distinct from copies of local files. Only
+  /// the exact buffer admitted for a one-use guest export can be committed.
+  static Future<String?> saveGuestDownload(
+    Uint8List bytes, {
+    required String dialogTitle,
+  }) async {
     if (PlatformCapabilities.operatingSystem.isAndroid ||
         LfnImageContainer.inspect(bytes) != LfnImageContainer.carrier) {
       // The SAF destination has no pending readback transaction.
       throw const LfnProtectedImageException();
     }
-    return detectImageExtensionFromHeader(bytes)!;
-  }
-
-  static Future<String?> _saveOriginal(
-    Uint8List bytes,
-    String title,
-    Future<Uint8List?> Function(Uint8List bytes)? verifyForExport,
-  ) async {
-    final ext = _originalExtension(bytes);
-    final snapshot = Uint8List.fromList(bytes).asUnmodifiableView();
-    final LfnOriginalLease lease;
-    try {
-      lease = await LfnOriginalLease.require(bytes);
-    } on LfnProtectedImageException {
-      if (verifyForExport == null) rethrow;
-      final verified = await verifyForExport(snapshot);
-      if (verified == null) return null;
-      return _saveOriginalChecked(
-        snapshot,
-        title,
-        ext,
-        await LfnOriginalLease.require(verified),
-      );
-    }
-    return _saveOriginalChecked(snapshot, title, ext, lease);
-  }
-
-  static Future<String?> _saveOriginalChecked(
-    Uint8List bytes,
-    String title,
-    String ext,
-    LfnOriginalLease lease,
-  ) async {
+    final lease = await LfnOriginalLease.require(bytes);
+    if (!lease.guest) throw const LfnProtectedImageException();
+    final ext = detectImageExtensionFromHeader(bytes)!;
     final selected = await FilePicker.platform.saveFile(
-      dialogTitle: title,
+      dialogTitle: dialogTitle,
       fileName: 'LFN-${const Uuid().v4()}$ext',
       type: FileType.custom,
       allowedExtensions: [ext.substring(1)],
@@ -213,23 +166,28 @@ class ImageSaveAsService {
     return lease.commit(bytes, path);
   }
 
-  static Future<String> _writeOriginal(
-    Uint8List bytes,
-    String directory,
-  ) async {
-    final ext = _originalExtension(bytes);
-    final lease = await LfnOriginalLease.require(bytes);
-    return lease.commit(
-      bytes,
-      p.join(directory, 'LFN-${const Uuid().v4()}$ext'),
-    );
-  }
-
   // A gallery copy deleted after generation still exports from memory.
-  static Future<String?> _existingFilePath(ImageSaveAsSource source) async {
-    final filePath = source.filePath;
-    if (filePath == null || filePath.isEmpty) return null;
-    return await File(filePath).exists() ? filePath : null;
+  static Future<({String path, String name})?> _existingFile(
+    ImageSaveAsSource source,
+  ) async {
+    final path = source.filePath;
+    if (path == null || path.isEmpty) return null;
+    final file = File(path);
+    if (!await file.exists()) return null;
+    // Read only the signature. A renamed original may have the wrong suffix.
+    final handle = await file.open();
+    try {
+      final name = p.basename(path);
+      final ext = detectImageExtensionFromHeader(await handle.read(12));
+      if (ext != null &&
+          mediaMimeTypeForExtension(ext) !=
+              mediaMimeTypeForExtension(p.extension(name))) {
+        return (path: path, name: p.setExtension(name, ext));
+      }
+      return (path: path, name: name);
+    } finally {
+      await handle.close();
+    }
   }
 
   static Future<({Uint8List bytes, String fileName})> _prepareBytes(
@@ -242,7 +200,8 @@ class ImageSaveAsService {
       throw StateError('Image bytes are unavailable for export');
     }
     if (LfnImageContainer.inspect(original).hasMarker) {
-      return (bytes: original, fileName: 'LFN${_originalExtension(original)}');
+      final ext = detectImageExtensionFromHeader(original) ?? '.png';
+      return (bytes: original, fileName: 'LFN-${const Uuid().v4()}$ext');
     }
     final prepared = await ImageSaveUtils.prepareResultBytes(
       imageBytes: original,

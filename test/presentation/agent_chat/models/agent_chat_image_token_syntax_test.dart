@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/agent_chat/models/agent_chat_image_token_syntax.dart';
+import 'package:lfn_launcher/presentation/agent_chat/models/agent_chat_image_token_syntax.dart';
 
 TextEditingValue _value(String text, {int? caret, TextSelection? selection}) =>
     TextEditingValue(

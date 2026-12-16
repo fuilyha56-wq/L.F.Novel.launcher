@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/novelai_auto_text.dart';
+import 'package:lfn_launcher/core/utils/novelai_auto_text.dart';
 
 void main() {
   group('NovelAiAutoText.apply', () {

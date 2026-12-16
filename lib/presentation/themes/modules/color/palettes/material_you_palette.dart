@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/themes/modules/color/color_module.dart';
+import 'package:lfn_launcher/presentation/themes/modules/color/color_module.dart';
 
 /// Material You color palette - Google's Material Design 3.
 class MaterialYouPalette extends BaseColorModule {

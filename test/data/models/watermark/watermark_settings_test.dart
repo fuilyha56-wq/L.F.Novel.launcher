@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 
 void main() {
   test('defaults are safe and place text at the lower right', () {

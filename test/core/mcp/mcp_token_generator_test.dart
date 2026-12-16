@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/mcp/mcp_token_generator.dart';
+import 'package:lfn_launcher/core/mcp/mcp_token_generator.dart';
 
 void main() {
   group('generateMcpServerToken', () {

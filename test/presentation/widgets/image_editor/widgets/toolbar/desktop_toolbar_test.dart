@@ -2,11 +2,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/desktop_window_frame.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/closed_region_fill_tool.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/frame_tool.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/toolbar/desktop_toolbar.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/widgets/toolbar/editor_toolbar_flyout.dart';
+import 'package:lfn_launcher/presentation/widgets/common/desktop_window_frame.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/closed_region_fill_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/frame_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/toolbar/desktop_toolbar.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/widgets/toolbar/editor_toolbar_flyout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'toolbar_test_helpers.dart';

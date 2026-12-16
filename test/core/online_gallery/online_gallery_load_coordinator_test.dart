@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/online_gallery/online_gallery_load_coordinator.dart';
+import 'package:lfn_launcher/core/online_gallery/online_gallery_load_coordinator.dart';
 
 void main() {
   test('a newer request cancels and invalidates the previous generation', () {

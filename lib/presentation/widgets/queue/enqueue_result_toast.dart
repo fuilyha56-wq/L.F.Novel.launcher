@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../providers/replication_queue_provider.dart';

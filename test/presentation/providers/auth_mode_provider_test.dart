@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nai_launcher/presentation/providers/auth_mode_provider.dart';
+import 'package:lfn_launcher/presentation/providers/auth_mode_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

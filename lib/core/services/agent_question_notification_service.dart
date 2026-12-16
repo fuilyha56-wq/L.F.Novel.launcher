@@ -17,7 +17,7 @@ class AgentQuestionNotificationService {
   AgentQuestionNotificationService({
     bool? supported,
     MethodChannel channel = const MethodChannel(
-      'com.aaalice.nai_launcher/agent_questions',
+      'com.lfn.launcher/agent_questions',
     ),
     Future<bool> Function()? permissionGranted,
   }) : _supported = supported ?? (!kIsWeb && Platform.isAndroid),

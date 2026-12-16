@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/services/prompt_token_counter_service.dart';
-import 'package:nai_launcher/core/services/tokenizers/qwen_prompt_token_encoder.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/services/prompt_token_counter_service.dart';
+import 'package:lfn_launcher/core/services/tokenizers/qwen_prompt_token_encoder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
