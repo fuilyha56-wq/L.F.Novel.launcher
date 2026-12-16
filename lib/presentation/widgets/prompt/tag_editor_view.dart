@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/autocomplete/autocomplete_providers.dart';
 import '../../../core/autocomplete/tag_translation_lookup.dart';
-import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/prompt_edit_document.dart';
@@ -20,6 +19,7 @@ import '../../router/app_routes.dart';
 import '../autocomplete/autocomplete_wrapper.dart';
 import '../autocomplete/autocomplete_overlay_handle.dart';
 import '../common/app_toast.dart';
+import '../shortcuts/editable_text_focus.dart';
 import 'components/batch_selection/selection_overlay.dart';
 import 'prompt_action_overlay.dart';
 import 'prompt_translation_controller.dart';
@@ -106,13 +106,19 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
     _addFocus.addListener(_additionFocusChanged);
     _scroll = ScrollController(initialScrollOffset: session.scrollOffset)
       ..addListener(_scrolled);
-    if (PlatformCapabilities.current.isDesktop) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.enabled && !_focus.hasFocus) {
-          _focus.requestFocus();
-        }
-      });
-    }
+    // This is the non-editable shortcut/scroll target, never a text input.
+    // Do not interrupt an editor that has already taken focus elsewhere.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !widget.enabled ||
+          _focus.hasFocus ||
+          !_focus.canRequestFocus ||
+          isWritableTextFocused() ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
+      _focus.requestFocus();
+    });
   }
 
   @override

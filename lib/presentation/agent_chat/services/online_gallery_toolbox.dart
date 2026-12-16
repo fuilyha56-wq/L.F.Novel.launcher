@@ -144,14 +144,13 @@ class OnlineGalleryToolbox {
     label: 'Browse Character Assets',
     description:
         'Search character_assets by multilingual name, game and category, '
-        'or browse local favorites. Returns stable resource_ref objects only. '
+        'or browse local favorites. Mode defaults to search. Returns stable resource_ref objects only. '
         'Use load_more to continue the same filters without repeating them.',
     parameters: toolboxObject(
       properties: {
         'mode': {
           'type': 'string',
           'enum': ['search', 'favorites'],
-          'default': 'search',
         },
         'query': {'type': 'string', 'maxLength': 1000},
         ..._characterFilterProperties,

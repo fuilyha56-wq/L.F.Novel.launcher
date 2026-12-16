@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/platform/platform_capabilities.dart';
+import '../../shortcuts/editable_text_focus.dart';
 import '../nai_syntax_controller.dart';
 import 'prompt_search_utils.dart';
 
@@ -118,11 +119,12 @@ class PromptSearchSession {
     activeMatchIndex = -1;
     onStateChanged();
     clearHighlights();
-    if (PlatformCapabilities.current.isDesktop) {
-      final target = getRestoreFocusNode();
-      if (target.context != null && target.canRequestFocus) {
-        target.requestFocus();
-      }
+    final target = getRestoreFocusNode();
+    if (target.context != null &&
+        target.canRequestFocus &&
+        (PlatformCapabilities.current.isDesktop ||
+            !isEditableTextNode(target))) {
+      target.requestFocus();
     } else {
       searchFocusNode.unfocus();
       replaceFocusNode.unfocus();
