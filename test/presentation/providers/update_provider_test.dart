@@ -391,6 +391,19 @@ void main() {
         );
         addTearDown(container.dispose);
 
+        final genSub = container.listen(
+          imageGenerationNotifierProvider,
+          (_, _) {},
+          fireImmediately: true,
+        );
+        final queueSub = container.listen(
+          queueExecutionNotifierProvider,
+          (_, _) {},
+          fireImmediately: true,
+        );
+        addTearDown(genSub.close);
+        addTearDown(queueSub.close);
+
         final notifier = container.read(updateStateNotifierProvider.notifier);
         await notifier.checkForUpdates();
 
@@ -547,6 +560,53 @@ void main() {
 
         // 同一版本再次自动检查不会重复下载/调起安装
         await notifier.checkForUpdates();
+        expect(installer.downloadCalls, 1);
+        expect(installer.installCalls, 1);
+      },
+    );
+
+    test(
+      'enabling silent auto-update immediately triggers download when an update is already available',
+      () async {
+        final downloaded = DownloadedUpdate(
+          file: File('update.zip'),
+          asset: windowsAsset,
+          version: stableWindowsInfo.version,
+        );
+        final installer = _CountingInstaller(downloaded: downloaded);
+        final checkService = _MockUpdateCheckService();
+        var silentEnabled = false;
+        when(checkService.shouldSilentAutoUpdate).thenAnswer(
+          (_) => silentEnabled,
+        );
+        when(() => checkService.setSilentAutoUpdate(any())).thenAnswer((
+          invocation,
+        ) async {
+          silentEnabled = invocation.positionalArguments.first as bool;
+        });
+        when(
+          () => checkService.checkForUpdates(ignoreSkipped: false),
+        ).thenAnswer((_) async => stableWindowsInfo);
+
+        final container = ProviderContainer(
+          overrides: [
+            updateCheckServiceProvider.overrideWithValue(checkService),
+            updateInstallerServiceProvider.overrideWithValue(installer),
+            imageGenerationNotifierProvider.overrideWith(
+              () => _BusyImageGenerationNotifier(false),
+            ),
+            queueExecutionNotifierProvider.overrideWith(
+              () => _TestQueueExecutionNotifier(QueueExecutionStatus.idle),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final notifier = container.read(updateStateNotifierProvider.notifier);
+        await notifier.checkForUpdates();
+        expect(installer.downloadCalls, 0);
+
+        await notifier.setSilentAutoUpdate(true);
         expect(installer.downloadCalls, 1);
         expect(installer.installCalls, 1);
       },

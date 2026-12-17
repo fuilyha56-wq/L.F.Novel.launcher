@@ -292,6 +292,8 @@ void main() {
     expect(tester.widget<SwitchListTile>(promptTile).value, isTrue);
     verify(() => updateService.setPromptOnUpdateAvailable(true)).called(1);
 
+    await tester.ensureVisible(silentTile);
+    await tester.pumpAndSettle();
     await tester.tap(silentTile);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);

@@ -49,6 +49,7 @@ class _UpdateNoticeOverlayState extends ConsumerState<UpdateNoticeOverlay> {
       gate.runWhenIdle(
         priority: InteractiveWorkPriority.userVisible,
         quietPeriod: Duration.zero,
+        pollInterval: const Duration(milliseconds: 50),
         action: () async {
           if (!mounted) return;
           if (_autoPromptOpen ||

@@ -271,6 +271,8 @@ void main() {
         tester.element(find.byType(UpdateNoticeOverlay)),
       );
       await container.read(updateStateProvider.notifier).checkForUpdates();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 
       expect(find.text('新版本 v2.0.0 可用'), findsOneWidget);
@@ -307,6 +309,8 @@ void main() {
         tester.element(find.byType(UpdateNoticeOverlay)),
       );
       await container.read(updateStateProvider.notifier).checkForUpdates();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 
       expect(find.byType(UpdateCheckDialog), findsOneWidget);
@@ -317,6 +321,8 @@ void main() {
       expect(find.byType(UpdateCheckDialog), findsNothing);
 
       await container.read(updateStateProvider.notifier).checkForUpdates();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
       expect(find.byType(UpdateCheckDialog), findsNothing);
     },

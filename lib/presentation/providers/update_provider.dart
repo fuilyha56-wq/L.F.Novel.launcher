@@ -309,6 +309,15 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
   Future<void> setSilentAutoUpdate(bool value) async {
     final service = ref.read(updateCheckServiceProvider);
     await service.setSilentAutoUpdate(value);
+    if (value &&
+        !ref.mounted) {
+      return;
+    }
+    if (value &&
+        state.status == UpdateStatus.available &&
+        state.versionInfo != null) {
+      await _maybeRunSilentAutoUpdate(service, state.versionInfo!);
+    }
   }
 
   bool getSilentAutoUpdate() {
