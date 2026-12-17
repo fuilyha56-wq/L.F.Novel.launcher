@@ -9,6 +9,12 @@ import '../../core/services/update_installer_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../../data/models/version/release_asset_info.dart';
 import '../../data/models/version/version_info.dart';
+import '../agent_chat/providers/agent_chat_notifier.dart';
+import 'comfyui/comfyui_provider.dart';
+import 'director_tools_notifier.dart';
+import 'generation/novel_ai_upscale_task_provider.dart';
+import 'image_generation_provider.dart';
+import 'queue_execution_provider.dart';
 
 part 'update_provider.g.dart';
 
@@ -40,6 +46,12 @@ class UpdateState {
   /// 是否显示全局更新提示；状态本身保留，以便设置页仍能重新打开。
   final bool notificationVisible;
 
+  /// 最近一次自动检测到的版本（用于区分自动检测与手动检查，不覆盖手工弹窗流程）。
+  final String? autoDetectedVersion;
+
+  /// 静默自动更新因在途任务延后重启时为 true，任务全部空闲后可继续完成安装。
+  final bool pendingSilentInstall;
+
   const UpdateState({
     this.status = UpdateStatus.idle,
     this.versionInfo,
@@ -52,6 +64,8 @@ class UpdateState {
     this.downloadBytesPerSecond = 0,
     this.downloadedUpdate,
     this.notificationVisible = false,
+    this.autoDetectedVersion,
+    this.pendingSilentInstall = false,
   });
 
   UpdateState copyWith({
@@ -66,6 +80,9 @@ class UpdateState {
     int? downloadBytesPerSecond,
     DownloadedUpdate? downloadedUpdate,
     bool? notificationVisible,
+    String? autoDetectedVersion,
+    bool clearAutoDetectedVersion = false,
+    bool? pendingSilentInstall,
   }) {
     // 失败详情属于当前状态：只改提示可见性等字段时沿用，切换状态时清空
     final keepsFailure = status == null;
@@ -84,6 +101,10 @@ class UpdateState {
           downloadBytesPerSecond ?? this.downloadBytesPerSecond,
       downloadedUpdate: downloadedUpdate ?? this.downloadedUpdate,
       notificationVisible: notificationVisible ?? this.notificationVisible,
+      autoDetectedVersion: clearAutoDetectedVersion
+          ? null
+          : (autoDetectedVersion ?? this.autoDetectedVersion),
+      pendingSilentInstall: pendingSilentInstall ?? this.pendingSilentInstall,
     );
   }
 
@@ -107,13 +128,18 @@ class UpdateState {
 class UpdateStateNotifier extends _$UpdateStateNotifier {
   CancelToken? _downloadCancelToken;
   Timer? _reminderTimer;
+  Timer? _pendingSilentInstallTimer;
   bool _initialized = false;
+  bool _silentFlowRunning = false;
+  final Set<String> _silentAttemptedVersions = <String>{};
+  final Set<String> _autoPromptedVersions = <String>{};
 
   @override
   UpdateState build() {
     ref.onDispose(() {
       _downloadCancelToken?.cancel();
       _reminderTimer?.cancel();
+      _pendingSilentInstallTimer?.cancel();
     });
     return const UpdateState();
   }
@@ -196,7 +222,11 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
           status: UpdateStatus.available,
           versionInfo: versionInfo,
           notificationVisible: true,
+          autoDetectedVersion: manual ? null : versionInfo.version,
         );
+        if (!manual) {
+          await _maybeRunSilentAutoUpdate(service, versionInfo);
+        }
       } else if (manual) {
         state = const UpdateState(status: UpdateStatus.upToDate);
       } else if (!state.hasDownloadedUpdate) {
@@ -267,14 +297,156 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
     return ref.read(updateCheckServiceProvider).shouldIncludePrerelease();
   }
 
-  Future<void> downloadUpdate() async {
+  Future<void> setPromptOnUpdateAvailable(bool value) async {
+    final service = ref.read(updateCheckServiceProvider);
+    await service.setPromptOnUpdateAvailable(value);
+  }
+
+  bool getPromptOnUpdateAvailable() {
+    return ref.read(updateCheckServiceProvider).shouldPromptOnUpdateAvailable();
+  }
+
+  Future<void> setSilentAutoUpdate(bool value) async {
+    final service = ref.read(updateCheckServiceProvider);
+    await service.setSilentAutoUpdate(value);
+  }
+
+  bool getSilentAutoUpdate() {
+    return ref.read(updateCheckServiceProvider).shouldSilentAutoUpdate();
+  }
+
+  /// 判断当前是否适合自动弹出更新确认对话框，并在消费后标记该版本已在本次会话弹窗。
+  bool consumeAutoPromptEligibility(String version) {
+    if (_autoPromptedVersions.contains(version)) return false;
+    final checkService = ref.read(updateCheckServiceProvider);
+    if (!checkService.shouldPromptOnUpdateAvailable()) return false;
+    if (state.status != UpdateStatus.available ||
+        !state.notificationVisible ||
+        state.autoDetectedVersion != version) {
+      return false;
+    }
+    if (checkService.shouldSilentAutoUpdate() &&
+        (state.versionInfo?.supportsSilentAutoUpdate ?? false)) {
+      return false;
+    }
+    _autoPromptedVersions.add(version);
+    return true;
+  }
+
+  Future<void> _maybeRunSilentAutoUpdate(
+    UpdateCheckService service,
+    VersionInfo versionInfo,
+  ) async {
+    if (!service.shouldSilentAutoUpdate()) return;
+    if (!versionInfo.supportsSilentAutoUpdate) return;
+    if (_silentFlowRunning) return;
+    if (_silentAttemptedVersions.contains(versionInfo.version)) return;
+    if (state.status == UpdateStatus.downloading ||
+        state.status == UpdateStatus.downloaded ||
+        state.status == UpdateStatus.installing) {
+      return;
+    }
+
+    _silentFlowRunning = true;
+    _silentAttemptedVersions.add(versionInfo.version);
+    try {
+      await downloadUpdate(silent: true);
+      if (!ref.mounted) return;
+      final current = state;
+      if (current.status != UpdateStatus.downloaded ||
+          current.downloadedUpdate == null) {
+        return;
+      }
+
+      if (hasActiveBackgroundWork()) {
+        state = state.copyWith(
+          notificationVisible: true,
+          pendingSilentInstall: true,
+        );
+        _schedulePendingSilentInstallCheck();
+        return;
+      }
+
+      await installAndRestart();
+    } finally {
+      _silentFlowRunning = false;
+    }
+  }
+
+  /// 检查当前是否存在正在执行的生图、批量、流式、放大、队列或 Agent 任务。
+  bool hasActiveBackgroundWork() {
+    try {
+      if (ref.read(imageGenerationNotifierProvider).isBusy) return true;
+    } catch (_) {}
+    try {
+      if (ref.read(batchGenerationNotifierProvider).isGenerating) return true;
+    } catch (_) {}
+    try {
+      if (ref.read(streamGenerationNotifierProvider).isGenerating) return true;
+    } catch (_) {}
+    try {
+      if (ref.read(novelAiUpscaleTaskProvider).isRunning) return true;
+    } catch (_) {}
+    try {
+      if (ref.read(directorToolsNotifierProvider).isRunning) return true;
+    } catch (_) {}
+    try {
+      final queue = ref.read(queueExecutionNotifierProvider);
+      if (queue.isRunning || queue.isReady) return true;
+    } catch (_) {}
+    try {
+      if (ref.read(comfyUITaskProvider).isRunning) return true;
+    } catch (_) {}
+    try {
+      if (ref.read(agentChatNotifierProvider).status ==
+          AgentChatRunStatus.running) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  void _schedulePendingSilentInstallCheck() {
+    _pendingSilentInstallTimer?.cancel();
+    _pendingSilentInstallTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => unawaited(tryCompletePendingSilentInstall()),
+    );
+  }
+
+  /// 当之前因在途任务延后的静默更新包仍就绪且任务全部空闲时，完成自动安装。
+  Future<void> tryCompletePendingSilentInstall() async {
+    if (!ref.mounted) return;
+    if (!state.pendingSilentInstall ||
+        state.status != UpdateStatus.downloaded ||
+        state.downloadedUpdate == null) {
+      _pendingSilentInstallTimer?.cancel();
+      _pendingSilentInstallTimer = null;
+      return;
+    }
+    if (hasActiveBackgroundWork()) return;
+
+    _pendingSilentInstallTimer?.cancel();
+    _pendingSilentInstallTimer = null;
+    state = state.copyWith(pendingSilentInstall: false);
+    await installAndRestart();
+  }
+
+  Future<void> downloadUpdate({bool silent = false}) async {
     final versionInfo = state.versionInfo;
     if (versionInfo == null) return;
+    if (state.status == UpdateStatus.downloading ||
+        state.status == UpdateStatus.downloaded ||
+        state.status == UpdateStatus.installing) {
+      return;
+    }
 
     final cancelToken = CancelToken();
     _downloadCancelToken?.cancel();
     _downloadCancelToken = cancelToken;
-    await ref.read(updateCheckServiceProvider).clearReminder();
+    if (!silent) {
+      await ref.read(updateCheckServiceProvider).clearReminder();
+    }
 
     state = state.copyWith(
       status: UpdateStatus.downloading,
@@ -282,7 +454,7 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
       receivedBytes: 0,
       totalBytes: versionInfo.primaryAsset?.size ?? 0,
       downloadBytesPerSecond: 0,
-      notificationVisible: true,
+      notificationVisible: !silent,
     );
 
     try {
@@ -299,7 +471,7 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
                 receivedBytes: progress.receivedBytes,
                 totalBytes: progress.totalBytes,
                 downloadBytesPerSecond: progress.bytesPerSecond,
-                notificationVisible: true,
+                notificationVisible: !silent,
               );
             },
           );
@@ -310,7 +482,7 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
         receivedBytes: downloaded.asset.size ?? await downloaded.file.length(),
         totalBytes: downloaded.asset.size ?? await downloaded.file.length(),
         downloadBytesPerSecond: 0,
-        notificationVisible: true,
+        notificationVisible: !silent,
       );
     } on UpdateDownloadCancelledException {
       state = UpdateState(
@@ -343,10 +515,15 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
   Future<void> installAndRestart() async {
     final downloaded = state.downloadedUpdate;
     if (downloaded == null) return;
+    if (state.status == UpdateStatus.installing) return;
+
+    _pendingSilentInstallTimer?.cancel();
+    _pendingSilentInstallTimer = null;
 
     state = state.copyWith(
       status: UpdateStatus.installing,
       notificationVisible: true,
+      pendingSilentInstall: false,
     );
     try {
       await ref
@@ -387,6 +564,9 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
     _downloadCancelToken?.cancel();
     _downloadCancelToken = null;
     _reminderTimer?.cancel();
+    _pendingSilentInstallTimer?.cancel();
+    _pendingSilentInstallTimer = null;
+    _silentFlowRunning = false;
     state = const UpdateState();
   }
 

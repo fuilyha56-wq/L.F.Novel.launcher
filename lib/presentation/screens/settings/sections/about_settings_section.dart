@@ -183,6 +183,34 @@ class _AboutSettingsSectionState extends ConsumerState<AboutSettingsSection> {
             );
           },
         ),
+        // 发现更新时弹窗提示开关
+        SwitchListTile(
+          key: const ValueKey('prompt-on-update-available'),
+          secondary: const Icon(Icons.notifications_active_outlined),
+          title: Text(context.l10n.promptOnUpdateAvailable),
+          subtitle: Text(context.l10n.promptOnUpdateAvailableDescription),
+          value: service.shouldPromptOnUpdateAvailable(),
+          onChanged: (value) async {
+            await updateNotifier.setPromptOnUpdateAvailable(value);
+            if (mounted) {
+              setState(() {});
+            }
+          },
+        ),
+        // 静默自动更新开关
+        SwitchListTile(
+          key: const ValueKey('silent-auto-update'),
+          secondary: const Icon(Icons.downloading_outlined),
+          title: Text(context.l10n.silentAutoUpdate),
+          subtitle: Text(context.l10n.silentAutoUpdateDescription),
+          value: service.shouldSilentAutoUpdate(),
+          onChanged: (value) async {
+            await updateNotifier.setSilentAutoUpdate(value);
+            if (mounted) {
+              setState(() {});
+            }
+          },
+        ),
         // 包含预发布版本开关
         FutureBuilder<bool>(
           future: Future.value(service.shouldIncludePrerelease()),
@@ -218,6 +246,22 @@ class _AboutSettingsSectionState extends ConsumerState<AboutSettingsSection> {
           title: Text(context.l10n.checkForUpdate),
           subtitle: Text(statusLabel),
           trailing: const Icon(Icons.chevron_right),
+        ),
+        SwitchListTile(
+          key: const ValueKey('prompt-on-update-available'),
+          secondary: const Icon(Icons.notifications_active_outlined),
+          title: Text(context.l10n.promptOnUpdateAvailable),
+          subtitle: Text(context.l10n.promptOnUpdateAvailableDescription),
+          value: false,
+          onChanged: null,
+        ),
+        SwitchListTile(
+          key: const ValueKey('silent-auto-update'),
+          secondary: const Icon(Icons.downloading_outlined),
+          title: Text(context.l10n.silentAutoUpdate),
+          subtitle: Text(context.l10n.silentAutoUpdateDescription),
+          value: false,
+          onChanged: null,
         ),
         SwitchListTile(
           key: const ValueKey('include-prerelease'),

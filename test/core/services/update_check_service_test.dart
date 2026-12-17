@@ -77,6 +77,23 @@ class _FakeUpdateStorage implements UpdateCheckStorage {
   @override
   Future<void> setIncludePrereleaseUpdates(bool value) async =>
       prerelease = value;
+
+  bool promptOnUpdate = false;
+  bool silentAutoUpdate = false;
+
+  @override
+  bool getPromptOnUpdateAvailable() => promptOnUpdate;
+
+  @override
+  Future<void> setPromptOnUpdateAvailable(bool value) async =>
+      promptOnUpdate = value;
+
+  @override
+  bool getSilentAutoUpdate() => silentAutoUpdate;
+
+  @override
+  Future<void> setSilentAutoUpdate(bool value) async =>
+      silentAutoUpdate = value;
 }
 
 void main() {
@@ -269,5 +286,26 @@ void main() {
 
     expect(await service.checkForUpdates(), isNull);
     expect(await service.checkForUpdates(ignoreSkipped: true), isNotNull);
+  });
+
+  test('persists prompt-on-update and silent-auto-update preferences', () async {
+    final service = buildService(
+      (current) async => VersionInfo(
+        version: '1.0.0+1',
+        currentVersion: current,
+        isNewer: false,
+      ),
+    );
+
+    expect(service.shouldPromptOnUpdateAvailable(), isFalse);
+    expect(service.shouldSilentAutoUpdate(), isFalse);
+
+    await service.setPromptOnUpdateAvailable(true);
+    await service.setSilentAutoUpdate(true);
+
+    expect(service.shouldPromptOnUpdateAvailable(), isTrue);
+    expect(service.shouldSilentAutoUpdate(), isTrue);
+    expect(storage.promptOnUpdate, isTrue);
+    expect(storage.silentAutoUpdate, isTrue);
   });
 }

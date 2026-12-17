@@ -3,12 +3,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lfn_launcher/core/services/interactive_work_gate.dart';
+import 'package:lfn_launcher/core/services/update_check_service.dart';
 import 'package:lfn_launcher/core/services/update_installer_service.dart';
 import 'package:lfn_launcher/data/models/version/release_asset_info.dart';
 import 'package:lfn_launcher/data/models/version/version_info.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/providers/update_provider.dart';
+import 'package:lfn_launcher/presentation/widgets/common/update_check_dialog.dart';
 import 'package:lfn_launcher/presentation/widgets/common/update_notice_banner.dart';
+import 'package:mocktail/mocktail.dart';
 
 class _FakeUpdateNotifier extends UpdateStateNotifier {
   _FakeUpdateNotifier(this.initialState);
@@ -23,6 +27,8 @@ class _FakeUpdateNotifier extends UpdateStateNotifier {
     state = state.copyWith(notificationVisible: false);
   }
 }
+
+class _MockCheckService extends Mock implements UpdateCheckService {}
 
 void main() {
   const asset = ReleaseAssetInfo(
@@ -235,4 +241,84 @@ void main() {
     expect(find.text('磁盘空间不足，无法保存更新包。请清理空间后重试。'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'does not auto-show UpdateCheckDialog when promptOnUpdateAvailable is false',
+    (tester) async {
+      final checkService = _MockCheckService();
+      when(checkService.shouldPromptOnUpdateAvailable).thenReturn(false);
+      when(checkService.shouldSilentAutoUpdate).thenReturn(false);
+      when(
+        () => checkService.checkForUpdates(ignoreSkipped: false),
+      ).thenAnswer((_) async => info);
+      final gate = InteractiveWorkGate.forTesting();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [updateCheckServiceProvider.overrideWithValue(checkService)],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Stack(children: [UpdateNoticeOverlay(workGate: gate)]),
+            ),
+          ),
+        ),
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(UpdateNoticeOverlay)),
+      );
+      await container.read(updateStateProvider.notifier).checkForUpdates();
+      await tester.pumpAndSettle();
+
+      expect(find.text('新版本 v2.0.0 可用'), findsOneWidget);
+      expect(find.byType(UpdateCheckDialog), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'auto-shows UpdateCheckDialog once per detected version when enabled',
+    (tester) async {
+      final checkService = _MockCheckService();
+      when(checkService.shouldPromptOnUpdateAvailable).thenReturn(true);
+      when(checkService.shouldSilentAutoUpdate).thenReturn(false);
+      when(
+        () => checkService.checkForUpdates(ignoreSkipped: false),
+      ).thenAnswer((_) async => info);
+      final gate = InteractiveWorkGate.forTesting();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [updateCheckServiceProvider.overrideWithValue(checkService)],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Stack(children: [UpdateNoticeOverlay(workGate: gate)]),
+            ),
+          ),
+        ),
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(UpdateNoticeOverlay)),
+      );
+      await container.read(updateStateProvider.notifier).checkForUpdates();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UpdateCheckDialog), findsOneWidget);
+
+      // 关闭弹窗并验证同版本再次自动检测不会重复弹窗
+      Navigator.of(tester.element(find.byType(UpdateCheckDialog))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateCheckDialog), findsNothing);
+
+      await container.read(updateStateProvider.notifier).checkForUpdates();
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateCheckDialog), findsNothing);
+    },
+  );
 }

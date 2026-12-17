@@ -35,6 +35,8 @@ void main() {
     updateService = _MockUpdateCheckService();
     when(updateService.getLastCheckTime).thenAnswer((_) async => null);
     when(updateService.shouldIncludePrerelease).thenReturn(false);
+    when(updateService.shouldPromptOnUpdateAvailable).thenReturn(false);
+    when(updateService.shouldSilentAutoUpdate).thenReturn(false);
   });
 
   testWidgets('导出诊断日志入口可见，并在无日志时给出恢复提示', (tester) async {
@@ -141,9 +143,13 @@ void main() {
     expect(tester.widget<ListTile>(exportTile).onTap, isNotNull);
 
     final checkTile = find.byKey(const ValueKey('check-for-update'));
+    final promptTile = find.byKey(const ValueKey('prompt-on-update-available'));
+    final silentTile = find.byKey(const ValueKey('silent-auto-update'));
     final prereleaseTile = find.byKey(const ValueKey('include-prerelease'));
     expect(find.text('加载中...'), findsOneWidget);
     expect(tester.widget<ListTile>(checkTile).enabled, isFalse);
+    expect(tester.widget<SwitchListTile>(promptTile).onChanged, isNull);
+    expect(tester.widget<SwitchListTile>(silentTile).onChanged, isNull);
     expect(tester.widget<SwitchListTile>(prereleaseTile).onChanged, isNull);
 
     ready.complete(updateService);
@@ -153,6 +159,8 @@ void main() {
     expect(find.text('加载中...'), findsNothing);
     expect(find.text('从未检查'), findsOneWidget);
     expect(tester.widget<ListTile>(checkTile).onTap, isNotNull);
+    expect(tester.widget<SwitchListTile>(promptTile).onChanged, isNotNull);
+    expect(tester.widget<SwitchListTile>(silentTile).onChanged, isNotNull);
     expect(tester.widget<SwitchListTile>(prereleaseTile).onChanged, isNotNull);
   });
 
@@ -249,6 +257,46 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('自动弹窗开关与静默更新开关默认关闭并可无确认直接切换', (tester) async {
+    var promptEnabled = false;
+    var silentEnabled = false;
+    when(updateService.shouldPromptOnUpdateAvailable).thenAnswer(
+      (_) => promptEnabled,
+    );
+    when(updateService.shouldSilentAutoUpdate).thenAnswer(
+      (_) => silentEnabled,
+    );
+    when(() => updateService.setPromptOnUpdateAvailable(any())).thenAnswer((
+      invocation,
+    ) async {
+      promptEnabled = invocation.positionalArguments.first as bool;
+    });
+    when(() => updateService.setSilentAutoUpdate(any())).thenAnswer((
+      invocation,
+    ) async {
+      silentEnabled = invocation.positionalArguments.first as bool;
+    });
+
+    await _pumpSubject(tester, exportService, updateService);
+
+    final promptTile = find.byKey(const ValueKey('prompt-on-update-available'));
+    final silentTile = find.byKey(const ValueKey('silent-auto-update'));
+    expect(tester.widget<SwitchListTile>(promptTile).value, isFalse);
+    expect(tester.widget<SwitchListTile>(silentTile).value, isFalse);
+
+    await tester.tap(promptTile);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.widget<SwitchListTile>(promptTile).value, isTrue);
+    verify(() => updateService.setPromptOnUpdateAvailable(true)).called(1);
+
+    await tester.tap(silentTile);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.widget<SwitchListTile>(silentTile).value, isTrue);
+    verify(() => updateService.setSilentAutoUpdate(true)).called(1);
   });
 }
 

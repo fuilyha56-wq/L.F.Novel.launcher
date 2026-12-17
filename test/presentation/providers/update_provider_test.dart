@@ -9,6 +9,8 @@ import 'package:lfn_launcher/core/services/update_check_service.dart';
 import 'package:lfn_launcher/core/services/update_installer_service.dart';
 import 'package:lfn_launcher/data/models/version/release_asset_info.dart';
 import 'package:lfn_launcher/data/models/version/version_info.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/queue_execution_provider.dart';
 import 'package:lfn_launcher/presentation/providers/update_provider.dart';
 
 void main() {
@@ -24,6 +26,8 @@ void main() {
     when(installer.consumeExecutionResult).thenAnswer((_) async => null);
     when(installer.restorePendingUpdate).thenAnswer((_) async => null);
     when(checkService.shouldCheckOnStartup).thenAnswer((_) async => true);
+    when(checkService.shouldSilentAutoUpdate).thenReturn(false);
+    when(checkService.shouldPromptOnUpdateAvailable).thenReturn(false);
     when(
       () => checkService.checkForUpdates(ignoreSkipped: false),
     ).thenAnswer((_) async => versionInfo);
@@ -101,6 +105,7 @@ void main() {
       when(
         () => checkService.checkForUpdates(ignoreSkipped: false),
       ).thenAnswer((_) async => versionInfo);
+      when(checkService.shouldSilentAutoUpdate).thenReturn(false);
       when(checkService.clearReminder).thenAnswer((_) async {});
       when(
         () => checkService.remindLater(delay: any(named: 'delay')),
@@ -270,6 +275,7 @@ void main() {
       when(
         () => checkService.checkForUpdates(ignoreSkipped: false),
       ).thenAnswer((_) async => versionInfo);
+      when(checkService.shouldSilentAutoUpdate).thenReturn(false);
       when(checkService.clearReminder).thenAnswer((_) async {});
       final container = ProviderContainer(
         overrides: [
@@ -291,6 +297,261 @@ void main() {
       expect(state.downloadProgress, 1);
     },
   );
+
+  group('silent auto-update and auto-prompt eligibility', () {
+    const windowsAsset = ReleaseAssetInfo(
+      type: ReleaseAssetType.windowsPortable,
+      platform: 'windows',
+      fileName: 'LFN_Windows_x64_2.0.0_Portable.zip',
+      downloadUrl:
+          'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/download/v2.0.0/LFN_Windows_x64_2.0.0_Portable.zip',
+      sha256: 'hash',
+      size: 7,
+    );
+    const stableWindowsInfo = VersionInfo(
+      version: '2.0.0',
+      currentVersion: '1.0.0',
+      name: 'Love for NAI v2.0.0',
+      htmlUrl:
+          'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/tag/v2.0.0',
+      downloadUrl:
+          'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/download/v2.0.0/LFN_Windows_x64_2.0.0_Portable.zip',
+      primaryAsset: windowsAsset,
+      assets: [windowsAsset],
+      isNewer: true,
+    );
+
+    test(
+      'silent update downloads and installs automatically when stable and idle',
+      () async {
+        final downloaded = DownloadedUpdate(
+          file: File('update.zip'),
+          asset: windowsAsset,
+          version: stableWindowsInfo.version,
+        );
+        final installer = _CountingInstaller(downloaded: downloaded);
+        final checkService = _MockUpdateCheckService();
+        when(checkService.shouldSilentAutoUpdate).thenReturn(true);
+        when(checkService.shouldPromptOnUpdateAvailable).thenReturn(true);
+        when(
+          () => checkService.checkForUpdates(ignoreSkipped: false),
+        ).thenAnswer((_) async => stableWindowsInfo);
+
+        final container = ProviderContainer(
+          overrides: [
+            updateCheckServiceProvider.overrideWithValue(checkService),
+            updateInstallerServiceProvider.overrideWithValue(installer),
+            imageGenerationNotifierProvider.overrideWith(
+              () => _BusyImageGenerationNotifier(false),
+            ),
+            queueExecutionNotifierProvider.overrideWith(
+              () => _TestQueueExecutionNotifier(QueueExecutionStatus.idle),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final notifier = container.read(updateStateNotifierProvider.notifier);
+        await notifier.checkForUpdates();
+
+        expect(installer.downloadCalls, 1);
+        expect(installer.installCalls, 1);
+        final state = container.read(updateStateNotifierProvider);
+        expect(state.status, UpdateStatus.installing);
+        expect(notifier.consumeAutoPromptEligibility('2.0.0'), isFalse);
+      },
+    );
+
+    test(
+      'silent update defers restart while generation or queue tasks are active',
+      () async {
+        final downloaded = DownloadedUpdate(
+          file: File('update.zip'),
+          asset: windowsAsset,
+          version: stableWindowsInfo.version,
+        );
+        final installer = _CountingInstaller(downloaded: downloaded);
+        final checkService = _MockUpdateCheckService();
+        when(checkService.shouldSilentAutoUpdate).thenReturn(true);
+        when(
+          () => checkService.checkForUpdates(ignoreSkipped: false),
+        ).thenAnswer((_) async => stableWindowsInfo);
+
+        final busyGen = _BusyImageGenerationNotifier(true);
+        final busyQueue = _TestQueueExecutionNotifier(
+          QueueExecutionStatus.running,
+        );
+        final container = ProviderContainer(
+          overrides: [
+            updateCheckServiceProvider.overrideWithValue(checkService),
+            updateInstallerServiceProvider.overrideWithValue(installer),
+            imageGenerationNotifierProvider.overrideWith(() => busyGen),
+            queueExecutionNotifierProvider.overrideWith(() => busyQueue),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final notifier = container.read(updateStateNotifierProvider.notifier);
+        await notifier.checkForUpdates();
+
+        expect(installer.downloadCalls, 1);
+        expect(installer.installCalls, 0);
+        var state = container.read(updateStateNotifierProvider);
+        expect(state.status, UpdateStatus.downloaded);
+        expect(state.pendingSilentInstall, isTrue);
+        expect(state.notificationVisible, isTrue);
+
+        busyGen.setBusy(false);
+        busyQueue.setStatus(QueueExecutionStatus.idle);
+        await notifier.tryCompletePendingSilentInstall();
+
+        expect(installer.installCalls, 1);
+        state = container.read(updateStateNotifierProvider);
+        expect(state.status, UpdateStatus.installing);
+        expect(state.pendingSilentInstall, isFalse);
+      },
+    );
+
+    test(
+      'silent update rejects prerelease, preview builds, and macOS builds',
+      () async {
+        const previewAsset = ReleaseAssetInfo(
+          type: ReleaseAssetType.windowsPortable,
+          platform: 'windows',
+          fileName: 'LFN_Windows_x64_2.0.0+1_Portable.zip',
+          downloadUrl:
+              'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/download/preview-2.0.0-build1/LFN_Windows_x64_2.0.0_Portable.zip',
+          sha256: 'hash',
+          size: 7,
+        );
+        const macAsset = ReleaseAssetInfo(
+          type: ReleaseAssetType.macosPortable,
+          platform: 'macos',
+          fileName: 'LFN_macOS_2.0.0_Portable.zip',
+          downloadUrl:
+              'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/download/v2.0.0/LFN_macOS_2.0.0_Portable.zip',
+          sha256: 'hash',
+          size: 7,
+        );
+        final candidates = <VersionInfo>[
+          stableWindowsInfo.copyWith(version: '2.0.0-beta.1'),
+          const VersionInfo(
+            version: '2.0.0+1',
+            currentVersion: '1.0.0',
+            name: 'Love for NAI preview-2.0.0-build1',
+            htmlUrl:
+                'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/tag/preview-2.0.0-build1',
+            downloadUrl:
+                'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/download/preview-2.0.0-build1/LFN_Windows_x64_2.0.0_Portable.zip',
+            primaryAsset: previewAsset,
+            assets: [previewAsset],
+            isNewer: true,
+          ),
+          const VersionInfo(
+            version: '2.0.0',
+            currentVersion: '1.0.0',
+            htmlUrl:
+                'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/tag/v2.0.0',
+            primaryAsset: macAsset,
+            assets: [macAsset],
+            isNewer: true,
+          ),
+        ];
+
+        for (final candidate in candidates) {
+          expect(candidate.supportsSilentAutoUpdate, isFalse);
+          final installer = _CountingInstaller();
+          final checkService = _MockUpdateCheckService();
+          when(checkService.shouldSilentAutoUpdate).thenReturn(true);
+          when(checkService.shouldPromptOnUpdateAvailable).thenReturn(true);
+          when(
+            () => checkService.checkForUpdates(ignoreSkipped: false),
+          ).thenAnswer((_) async => candidate);
+
+          final container = ProviderContainer(
+            overrides: [
+              updateCheckServiceProvider.overrideWithValue(checkService),
+              updateInstallerServiceProvider.overrideWithValue(installer),
+            ],
+          );
+          final notifier = container.read(updateStateNotifierProvider.notifier);
+          await notifier.checkForUpdates();
+
+          expect(installer.downloadCalls, 0);
+          expect(installer.installCalls, 0);
+          final state = container.read(updateStateNotifierProvider);
+          expect(state.status, UpdateStatus.available);
+          expect(state.notificationVisible, isTrue);
+          expect(notifier.consumeAutoPromptEligibility(candidate.version), isTrue);
+          container.dispose();
+        }
+      },
+    );
+
+    test(
+      'android silent update downloads and launches system installer once',
+      () async {
+        const apkAsset = ReleaseAssetInfo(
+          type: ReleaseAssetType.androidApk,
+          platform: 'android',
+          fileName: 'LFN_Android_2.0.0_arm64-v8a.apk',
+          abi: 'arm64-v8a',
+          downloadUrl:
+              'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/download/v2.0.0/LFN_Android_2.0.0_arm64-v8a.apk',
+          sha256: 'hash',
+          size: 7,
+        );
+        const apkInfo = VersionInfo(
+          version: '2.0.0',
+          currentVersion: '1.0.0',
+          htmlUrl:
+              'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/tag/v2.0.0',
+          downloadUrl:
+              'https://github.com/fuilyha56-wq/L.F.Novel.launcher/releases/download/v2.0.0/LFN_Android_2.0.0_arm64-v8a.apk',
+          primaryAsset: apkAsset,
+          assets: [apkAsset],
+          isNewer: true,
+        );
+        final downloaded = DownloadedUpdate(
+          file: File('update.apk'),
+          asset: apkAsset,
+          version: apkInfo.version,
+        );
+        final installer = _CountingInstaller(downloaded: downloaded);
+        final checkService = _MockUpdateCheckService();
+        when(checkService.shouldSilentAutoUpdate).thenReturn(true);
+        when(
+          () => checkService.remindLater(delay: any(named: 'delay')),
+        ).thenAnswer((_) async {});
+        when(
+          () => checkService.checkForUpdates(ignoreSkipped: false),
+        ).thenAnswer((_) async => apkInfo);
+
+        final container = ProviderContainer(
+          overrides: [
+            updateCheckServiceProvider.overrideWithValue(checkService),
+            updateInstallerServiceProvider.overrideWithValue(installer),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final notifier = container.read(updateStateNotifierProvider.notifier);
+        await notifier.checkForUpdates();
+
+        expect(installer.downloadCalls, 1);
+        expect(installer.installCalls, 1);
+        verify(() => checkService.remindLater()).called(1);
+        final state = container.read(updateStateNotifierProvider);
+        expect(state.status, UpdateStatus.downloaded);
+        expect(state.notificationVisible, isFalse);
+
+        // 同一版本再次自动检查不会重复下载/调起安装
+        await notifier.checkForUpdates();
+        expect(installer.downloadCalls, 1);
+        expect(installer.installCalls, 1);
+      },
+    );
+  });
 }
 
 class _MockUpdateCheckService extends Mock implements UpdateCheckService {}
@@ -343,5 +604,54 @@ class _ScriptedInstaller extends UpdateInstallerService {
   Future<void> installAndRestart(DownloadedUpdate update) async {
     final error = installError;
     if (error != null) throw error;
+  }
+}
+
+class _CountingInstaller extends UpdateInstallerService {
+  _CountingInstaller({this.downloaded})
+    : super(dio: Dio(), installationService: _SupportedInstallationService());
+
+  final DownloadedUpdate? downloaded;
+  int downloadCalls = 0;
+  int installCalls = 0;
+
+  @override
+  Future<DownloadedUpdate> downloadUpdate(
+    VersionInfo versionInfo, {
+    void Function(UpdateDownloadProgress progress)? onProgress,
+    CancelToken? cancelToken,
+  }) async {
+    downloadCalls++;
+    return downloaded!;
+  }
+
+  @override
+  Future<void> installAndRestart(DownloadedUpdate update) async {
+    installCalls++;
+  }
+}
+
+class _BusyImageGenerationNotifier extends ImageGenerationNotifier {
+  _BusyImageGenerationNotifier(this._initialBusy);
+  final bool _initialBusy;
+
+  @override
+  ImageGenerationState build() =>
+      ImageGenerationState(isSubmitting: _initialBusy);
+
+  void setBusy(bool value) {
+    state = state.copyWith(isSubmitting: value);
+  }
+}
+
+class _TestQueueExecutionNotifier extends QueueExecutionNotifier {
+  _TestQueueExecutionNotifier(this._initialStatus);
+  final QueueExecutionStatus _initialStatus;
+
+  @override
+  QueueExecutionState build() => QueueExecutionState(status: _initialStatus);
+
+  void setStatus(QueueExecutionStatus status) {
+    state = state.copyWith(status: status);
   }
 }

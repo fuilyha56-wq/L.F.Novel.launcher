@@ -23194,6 +23194,30 @@ abstract class AppLocalizations {
   /// **'Include beta/alpha versions when checking for updates'**
   String get includePrereleaseUpdatesDescription;
 
+  /// No description provided for @promptOnUpdateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt on Update'**
+  String get promptOnUpdateAvailable;
+
+  /// No description provided for @promptOnUpdateAvailableDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Show an update confirmation dialog when a new version is detected'**
+  String get promptOnUpdateAvailableDescription;
+
+  /// No description provided for @silentAutoUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent Auto-Update'**
+  String get silentAutoUpdate;
+
+  /// No description provided for @silentAutoUpdateDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically download and install verified updates supported in-app'**
+  String get silentAutoUpdateDescription;
+
   /// No description provided for @updateAvailable.
   ///
   /// In en, this message translates to:

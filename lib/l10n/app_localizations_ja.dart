@@ -12921,6 +12921,20 @@ class AppLocalizationsJa extends AppLocalizations {
       '更新をチェックするときにベータ/アルファ バージョンを含めます';
 
   @override
+  String get promptOnUpdateAvailable => '更新検出時に確認ダイアログを表示';
+
+  @override
+  String get promptOnUpdateAvailableDescription =>
+      '新しいバージョンを自動検出したときに確認ダイアログを表示します';
+
+  @override
+  String get silentAutoUpdate => 'サイレント自動更新';
+
+  @override
+  String get silentAutoUpdateDescription =>
+      '正式な署名がありアプリ内インストールに対応した新バージョンを自動的にダウンロードして更新します';
+
+  @override
   String get updateAvailable => 'アップデートが利用可能です';
 
   @override

@@ -13280,6 +13280,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Include beta/alpha versions when checking for updates';
 
   @override
+  String get promptOnUpdateAvailable => 'Prompt on Update';
+
+  @override
+  String get promptOnUpdateAvailableDescription =>
+      'Show an update confirmation dialog when a new version is detected';
+
+  @override
+  String get silentAutoUpdate => 'Silent Auto-Update';
+
+  @override
+  String get silentAutoUpdateDescription =>
+      'Automatically download and install verified updates supported in-app';
+
+  @override
   String get updateAvailable => 'Update Available';
 
   @override

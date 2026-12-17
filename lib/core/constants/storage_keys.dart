@@ -313,6 +313,8 @@ class StorageKeys {
   static const String lastKnownUpdateVersion = 'last_known_update_version';
   static const String updateRemindAfter = 'update_remind_after';
   static const String includePrereleaseUpdates = 'include_prerelease_updates';
+  static const String promptOnUpdateAvailable = 'prompt_on_update_available';
+  static const String silentAutoUpdate = 'silent_auto_update';
 
   // Data Source Cache Settings (数据源缓存设置)
   static const String hfTranslationRefreshInterval =

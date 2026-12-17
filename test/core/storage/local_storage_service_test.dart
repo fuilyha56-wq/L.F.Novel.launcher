@@ -85,4 +85,38 @@ void main() {
     await restoredStorage.setIncludePrereleaseUpdates(false);
     expect(storage.getIncludePrereleaseUpdates(), isFalse);
   });
+
+  test('prompt-on-update and silent-auto-update default to false', () {
+    final storage = LocalStorageService();
+
+    expect(storage.getPromptOnUpdateAvailable(), isFalse);
+    expect(storage.getSilentAutoUpdate(), isFalse);
+    expect(
+      Hive.box(
+        StorageKeys.settingsBox,
+      ).containsKey(StorageKeys.promptOnUpdateAvailable),
+      isFalse,
+    );
+    expect(
+      Hive.box(
+        StorageKeys.settingsBox,
+      ).containsKey(StorageKeys.silentAutoUpdate),
+      isFalse,
+    );
+  });
+
+  test('keeps stored prompt-on-update and silent-auto-update preferences', () async {
+    final storage = LocalStorageService();
+
+    await storage.setPromptOnUpdateAvailable(true);
+    await storage.setSilentAutoUpdate(true);
+    final restored = LocalStorageService();
+    expect(restored.getPromptOnUpdateAvailable(), isTrue);
+    expect(restored.getSilentAutoUpdate(), isTrue);
+
+    await restored.setPromptOnUpdateAvailable(false);
+    await restored.setSilentAutoUpdate(false);
+    expect(storage.getPromptOnUpdateAvailable(), isFalse);
+    expect(storage.getSilentAutoUpdate(), isFalse);
+  });
 }

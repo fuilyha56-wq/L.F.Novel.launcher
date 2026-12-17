@@ -276,6 +276,8 @@ const portableSettingKeys = <String>{
   StorageKeys.androidEnhancedKeepAlive,
   StorageKeys.notificationSoundEnabled,
   StorageKeys.includePrereleaseUpdates,
+  StorageKeys.promptOnUpdateAvailable,
+  StorageKeys.silentAutoUpdate,
   StorageKeys.hfTranslationRefreshInterval,
   StorageKeys.danbooruTagsHotThreshold,
   StorageKeys.danbooruTagsHotPreset,

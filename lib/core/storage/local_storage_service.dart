@@ -1260,6 +1260,34 @@ class LocalStorageService {
     await setSetting(StorageKeys.includePrereleaseUpdates, value);
   }
 
+  /// 获取自动检测到新版本时是否弹出确认对话框 (默认关闭)
+  bool getPromptOnUpdateAvailable() {
+    return getSetting<bool>(
+          StorageKeys.promptOnUpdateAvailable,
+          defaultValue: false,
+        ) ??
+        false;
+  }
+
+  /// 保存自动检测到新版本时是否弹出确认对话框
+  Future<void> setPromptOnUpdateAvailable(bool value) async {
+    await setSetting(StorageKeys.promptOnUpdateAvailable, value);
+  }
+
+  /// 获取是否启用静默自动更新 (默认关闭)
+  bool getSilentAutoUpdate() {
+    return getSetting<bool>(
+          StorageKeys.silentAutoUpdate,
+          defaultValue: false,
+        ) ??
+        false;
+  }
+
+  /// 保存是否启用静默自动更新
+  Future<void> setSilentAutoUpdate(bool value) async {
+    await setSetting(StorageKeys.silentAutoUpdate, value);
+  }
+
   // ==================== ComfyUI & Krita Bridge ====================
 
   /// 获取 ComfyUI 服务端地址

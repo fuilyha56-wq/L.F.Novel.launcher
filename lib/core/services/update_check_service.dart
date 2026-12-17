@@ -77,6 +77,18 @@ abstract class UpdateCheckStorage {
 
   /// 保存是否包含预发布版本
   Future<void> setIncludePrereleaseUpdates(bool value);
+
+  /// 获取自动检测到更新时是否弹窗提示
+  bool getPromptOnUpdateAvailable() => false;
+
+  /// 保存自动检测到更新时是否弹窗提示
+  Future<void> setPromptOnUpdateAvailable(bool value) async {}
+
+  /// 获取是否启用静默自动更新
+  bool getSilentAutoUpdate() => false;
+
+  /// 保存是否启用静默自动更新
+  Future<void> setSilentAutoUpdate(bool value) async {}
 }
 
 /// 内存存储实现（用于测试或无需持久化的场景）
@@ -87,6 +99,8 @@ class _MemoryUpdateCheckStorage implements UpdateCheckStorage {
   String? _lastKnownUpdateVersion;
   DateTime? _updateRemindAfter;
   bool _includePrereleaseUpdates = false;
+  bool _promptOnUpdateAvailable = false;
+  bool _silentAutoUpdate = false;
 
   @override
   DateTime? getLastUpdateCheckTime() => _lastUpdateCheckTime;
@@ -134,6 +148,22 @@ class _MemoryUpdateCheckStorage implements UpdateCheckStorage {
   @override
   Future<void> setIncludePrereleaseUpdates(bool value) async {
     _includePrereleaseUpdates = value;
+  }
+
+  @override
+  bool getPromptOnUpdateAvailable() => _promptOnUpdateAvailable;
+
+  @override
+  Future<void> setPromptOnUpdateAvailable(bool value) async {
+    _promptOnUpdateAvailable = value;
+  }
+
+  @override
+  bool getSilentAutoUpdate() => _silentAutoUpdate;
+
+  @override
+  Future<void> setSilentAutoUpdate(bool value) async {
+    _silentAutoUpdate = value;
   }
 }
 
@@ -190,6 +220,22 @@ class _LocalStorageUpdateCheckStorage implements UpdateCheckStorage {
   @override
   Future<void> setIncludePrereleaseUpdates(bool value) async {
     await _storage.setIncludePrereleaseUpdates(value);
+  }
+
+  @override
+  bool getPromptOnUpdateAvailable() => _storage.getPromptOnUpdateAvailable();
+
+  @override
+  Future<void> setPromptOnUpdateAvailable(bool value) async {
+    await _storage.setPromptOnUpdateAvailable(value);
+  }
+
+  @override
+  bool getSilentAutoUpdate() => _storage.getSilentAutoUpdate();
+
+  @override
+  Future<void> setSilentAutoUpdate(bool value) async {
+    await _storage.setSilentAutoUpdate(value);
   }
 }
 
@@ -432,6 +478,26 @@ class UpdateCheckService {
   /// 设置是否包含预发布版本
   Future<void> setIncludePrerelease(bool value) async {
     await _storage.setIncludePrereleaseUpdates(value);
+  }
+
+  /// 获取自动检测到更新时是否弹窗提示
+  bool shouldPromptOnUpdateAvailable() {
+    return _storage.getPromptOnUpdateAvailable();
+  }
+
+  /// 设置自动检测到更新时是否弹窗提示
+  Future<void> setPromptOnUpdateAvailable(bool value) async {
+    await _storage.setPromptOnUpdateAvailable(value);
+  }
+
+  /// 获取是否启用静默自动更新
+  bool shouldSilentAutoUpdate() {
+    return _storage.getSilentAutoUpdate();
+  }
+
+  /// 设置是否启用静默自动更新
+  Future<void> setSilentAutoUpdate(bool value) async {
+    await _storage.setSilentAutoUpdate(value);
   }
 
   /// 清除跳过的版本

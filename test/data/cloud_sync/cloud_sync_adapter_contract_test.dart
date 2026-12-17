@@ -416,6 +416,54 @@ void main() {
       expect(record.data.toString(), isNot(contains('account')));
     },
   );
+
+  test(
+    'portable settings sync includes prompt-on-update and silent-auto-update',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'sync-update-prefs-',
+      );
+      addTearDown(() async {
+        await Hive.close();
+        await directory.delete(recursive: true);
+      });
+      Hive.init(directory.path);
+      await Hive.openBox<dynamic>(StorageKeys.settingsBox);
+
+      final storage = LocalStorageService();
+      await storage.setPromptOnUpdateAvailable(true);
+      await storage.setSilentAutoUpdate(true);
+
+      final adapter = SettingsCloudSyncAdapter(storage);
+      final exported = await adapter.exportRecords().toList();
+      final byId = {for (final r in exported) r.id: r};
+      expect(byId[StorageKeys.promptOnUpdateAvailable]?.data['value'], isTrue);
+      expect(byId[StorageKeys.silentAutoUpdate]?.data['value'], isTrue);
+
+      await storage.setPromptOnUpdateAvailable(false);
+      await storage.setSilentAutoUpdate(false);
+      await adapter.apply([
+        PortableSyncRecord(
+          adapterId: adapter.id,
+          id: StorageKeys.promptOnUpdateAvailable,
+          kind: 'setting',
+          data: const {
+            'key': StorageKeys.promptOnUpdateAvailable,
+            'value': true,
+          },
+        ),
+        PortableSyncRecord(
+          adapterId: adapter.id,
+          id: StorageKeys.silentAutoUpdate,
+          kind: 'setting',
+          data: const {'key': StorageKeys.silentAutoUpdate, 'value': true},
+        ),
+      ]);
+
+      expect(storage.getPromptOnUpdateAvailable(), isTrue);
+      expect(storage.getSilentAutoUpdate(), isTrue);
+    },
+  );
 }
 
 class _ExportingAdapter extends _TrackingAdapter {

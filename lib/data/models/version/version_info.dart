@@ -73,6 +73,32 @@ abstract class VersionInfo with _$VersionInfo {
       primaryAsset?.supportsInAppInstall == true &&
       primaryAsset?.sha256 != null &&
       primaryAsset!.sha256!.isNotEmpty;
+
+  /// 是否允许在静默自动更新通道中自动下载/安装。
+  ///
+  /// 仅当目标版本为正式稳定版（非 SemVer 预发布、非 `preview-` 标签或链接）
+  /// 且具备可校验的应用内安装资产时返回 true。
+  bool get supportsSilentAutoUpdate {
+    if (!supportsInAppInstall) return false;
+    if (VersionInfoComparator.isPrerelease(version)) return false;
+    if (_hasPreviewTagOrUrl) return false;
+    return true;
+  }
+
+  bool get _hasPreviewTagOrUrl {
+    final candidates = [htmlUrl, downloadUrl, name];
+    for (final raw in candidates) {
+      if (raw == null || raw.isEmpty) continue;
+      final lower = raw.toLowerCase();
+      if (lower.contains('/preview-') ||
+          lower.startsWith('preview-') ||
+          RegExp(r'(?:^|[^a-z0-9])preview-[a-z0-9._-]+').hasMatch(lower)) {
+        return true;
+      }
+    }
+    final assetName = primaryAsset?.fileName.toLowerCase() ?? '';
+    return assetName.contains('_preview.') || assetName.contains('-preview.');
+  }
 }
 
 /// 版本号比较器

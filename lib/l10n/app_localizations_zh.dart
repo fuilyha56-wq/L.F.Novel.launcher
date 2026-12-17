@@ -12704,6 +12704,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get includePrereleaseUpdatesDescription => '检查更新时包含 beta/alpha 版本';
 
   @override
+  String get promptOnUpdateAvailable => '发现更新时弹窗提示';
+
+  @override
+  String get promptOnUpdateAvailableDescription => '自动检测到新版本时弹出更新确认对话框';
+
+  @override
+  String get silentAutoUpdate => '静默自动更新';
+
+  @override
+  String get silentAutoUpdateDescription => '检测到正式签名且支持应用内安装的新版本时自动下载并更新';
+
+  @override
   String get updateAvailable => '发现新版本';
 
   @override
@@ -29530,6 +29542,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get includePrereleaseUpdatesDescription => '檢查更新時包含 beta/alpha 版本';
+
+  @override
+  String get promptOnUpdateAvailable => '發現更新時彈窗提示';
+
+  @override
+  String get promptOnUpdateAvailableDescription => '自動偵測到新版本時彈出更新確認對話框';
+
+  @override
+  String get silentAutoUpdate => '靜默自動更新';
+
+  @override
+  String get silentAutoUpdateDescription => '偵測到正式簽名且支援應用程式內安裝的新版本時自動下載並更新';
 
   @override
   String get updateAvailable => '發現新版本';

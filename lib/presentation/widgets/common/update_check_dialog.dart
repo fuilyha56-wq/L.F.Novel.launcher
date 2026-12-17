@@ -879,16 +879,26 @@ class UpdateCheckDialog extends ConsumerWidget {
     }
   }
 
+  static bool _isShowing = false;
+
+  /// 当前是否已有更新弹窗处于打开状态。
+  static bool get isShowing => _isShowing;
+
   /// 显示更新检查弹窗
-  static Future<void> show(BuildContext context) {
-    return AdaptivePresenter.showForm<void>(
-      context: context,
-      barrierDismissible: false,
-      showHeader: false,
-      dialogWidth: 680,
-      builder: (context, scrollController) =>
-          const UpdateCheckDialog(presentationManaged: true),
-    );
+  static Future<void> show(BuildContext context) async {
+    _isShowing = true;
+    try {
+      await AdaptivePresenter.showForm<void>(
+        context: context,
+        barrierDismissible: false,
+        showHeader: false,
+        dialogWidth: 680,
+        builder: (context, scrollController) =>
+            const UpdateCheckDialog(presentationManaged: true),
+      );
+    } finally {
+      _isShowing = false;
+    }
   }
 }
 

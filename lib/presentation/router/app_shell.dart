@@ -343,6 +343,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         navigationShell: widget.navigationShell,
         content: shortcutEnabledContent,
         panelOverlayKey: _panelOverlayKey,
+        isAutoPromptBlocked: () => _authPromptVisible,
       ),
     );
     final mobile = MobileShell(
@@ -350,6 +351,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       branchCanHandlePop: _branchCanHandlePop[currentIndex] ?? false,
       content: shortcutEnabledContent,
       panelOverlayKey: _panelOverlayKey,
+      isAutoPromptBlocked: () => _authPromptVisible,
     );
     return AgentQuestionNotifications(
       child: LayoutBuilder(

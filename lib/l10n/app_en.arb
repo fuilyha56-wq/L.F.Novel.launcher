@@ -6254,6 +6254,10 @@
   },
   "includePrereleaseUpdates": "Include Prerelease Versions",
   "includePrereleaseUpdatesDescription": "Include beta/alpha versions when checking for updates",
+  "promptOnUpdateAvailable": "Prompt on Update",
+  "promptOnUpdateAvailableDescription": "Show an update confirmation dialog when a new version is detected",
+  "silentAutoUpdate": "Silent Auto-Update",
+  "silentAutoUpdateDescription": "Automatically download and install verified updates supported in-app",
 
   "updateAvailable": "Update Available",
   "updateChecking": "Checking for updates...",

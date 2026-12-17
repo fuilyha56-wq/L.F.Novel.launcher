@@ -34,9 +34,11 @@ class MobileShell extends StatelessWidget {
     required this.branchCanHandlePop,
     required this.content,
     this.panelOverlayKey,
+    this.isAutoPromptBlocked,
   });
 
   final Key? panelOverlayKey;
+  final bool Function()? isAutoPromptBlocked;
 
   @override
   Widget build(BuildContext context) => KeyboardVisibilityScope(
@@ -86,7 +88,7 @@ class MobileShell extends StatelessWidget {
                 ],
               ),
             ),
-            const UpdateNoticeOverlay(),
+            UpdateNoticeOverlay(isAutoPromptBlocked: isAutoPromptBlocked),
             ShellPanelsOverlay(
               key: panelOverlayKey,
               activePanel: activePanel,

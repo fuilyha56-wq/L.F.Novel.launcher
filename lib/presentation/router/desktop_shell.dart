@@ -25,11 +25,13 @@ class DesktopShell extends ConsumerStatefulWidget {
     required this.navigationShell,
     required this.content,
     this.panelOverlayKey,
+    this.isAutoPromptBlocked,
   });
 
   final StatefulNavigationShell navigationShell;
   final Widget content;
   final Key? panelOverlayKey;
+  final bool Function()? isAutoPromptBlocked;
 
   @override
   ConsumerState<DesktopShell> createState() => _DesktopShellState();
@@ -211,7 +213,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                             Expanded(child: widget.content),
                           ],
                         ),
-                        const UpdateNoticeOverlay(),
+                        UpdateNoticeOverlay(
+                          isAutoPromptBlocked: widget.isAutoPromptBlocked,
+                        ),
                         Positioned.fill(
                           key: const ValueKey('desktop-panel-overlay-layer'),
                           child: ShellPanelsOverlay(

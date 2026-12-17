@@ -155,6 +155,8 @@ void main() {
     when(installer.consumeExecutionResult).thenAnswer((_) async => null);
     when(installer.restorePendingUpdate).thenAnswer((_) async => null);
     when(checkService.shouldCheckOnStartup).thenAnswer((_) async => true);
+    when(checkService.shouldSilentAutoUpdate).thenReturn(false);
+    when(checkService.shouldPromptOnUpdateAvailable).thenReturn(false);
     when(
       () => checkService.checkForUpdates(ignoreSkipped: false),
     ).thenAnswer((_) async => latest);

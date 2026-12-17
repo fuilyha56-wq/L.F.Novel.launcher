@@ -1,17 +1,94 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/interactive_work_gate.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../providers/update_provider.dart';
 import 'update_check_dialog.dart';
 import 'update_error_text.dart';
 
 /// Keeps update notices outside page layout while bounding long notice content.
-class UpdateNoticeOverlay extends StatelessWidget {
-  const UpdateNoticeOverlay({super.key});
+class UpdateNoticeOverlay extends ConsumerStatefulWidget {
+  const UpdateNoticeOverlay({
+    super.key,
+    this.isAutoPromptBlocked,
+    this.workGate,
+  });
+
+  /// 外部模态提示（如登录提醒对话框）显示期间禁止叠加自动更新弹窗。
+  final bool Function()? isAutoPromptBlocked;
+
+  /// 测试时可注入的空闲调度门闸；默认使用全局单例。
+  final InteractiveWorkGate? workGate;
+
+  @override
+  ConsumerState<UpdateNoticeOverlay> createState() =>
+      _UpdateNoticeOverlayState();
+}
+
+class _UpdateNoticeOverlayState extends ConsumerState<UpdateNoticeOverlay> {
+  String? _scheduledAutoPromptVersion;
+  bool _autoPromptOpen = false;
+
+  void _scheduleAutoPromptIfEligible(UpdateState state) {
+    final version = state.autoDetectedVersion;
+    if (version == null ||
+        state.status != UpdateStatus.available ||
+        !state.notificationVisible ||
+        _autoPromptOpen ||
+        _scheduledAutoPromptVersion == version ||
+        UpdateCheckDialog.isShowing) {
+      return;
+    }
+
+    _scheduledAutoPromptVersion = version;
+    final gate = widget.workGate ?? InteractiveWorkGate.instance;
+    unawaited(
+      gate.runWhenIdle(
+        priority: InteractiveWorkPriority.userVisible,
+        quietPeriod: Duration.zero,
+        action: () async {
+          if (!mounted) return;
+          if (_autoPromptOpen ||
+              UpdateCheckDialog.isShowing ||
+              widget.isAutoPromptBlocked?.call() == true) {
+            return;
+          }
+          final notifier = ref.read(updateStateProvider.notifier);
+          if (!notifier.consumeAutoPromptEligibility(version)) {
+            return;
+          }
+          _autoPromptOpen = true;
+          try {
+            await UpdateCheckDialog.show(context);
+          } finally {
+            _autoPromptOpen = false;
+            if (_scheduledAutoPromptVersion == version) {
+              _scheduledAutoPromptVersion = null;
+            }
+          }
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<UpdateState>(updateStateProvider, (previous, next) {
+      _scheduleAutoPromptIfEligible(next);
+    });
+    final current = ref.read(updateStateProvider);
+    if (current.autoDetectedVersion != null &&
+        current.status == UpdateStatus.available &&
+        current.notificationVisible &&
+        _scheduledAutoPromptVersion != current.autoDetectedVersion) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scheduleAutoPromptIfEligible(ref.read(updateStateProvider));
+      });
+    }
+
     return Positioned.fill(
       child: LayoutBuilder(
         builder: (context, constraints) => Align(
