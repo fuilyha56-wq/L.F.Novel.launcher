@@ -11,16 +11,15 @@
 
 **Android（GitHub 直接分发 APK）**：可由维护者用免费 JDK 的 `keytool` 自主管理长期发布密钥与自签证书，无需购买 Windows 代码签名证书。先核实 `com.lfn.launcher` 是否已有正式签名身份；若有，延续原密钥和证书指纹，不运行首次生成。预览版调试证书不是正式身份，切换签名通常无法覆盖安装。见 [Android 应用签名](https://developer.android.com/studio/publish/app-signing?hl=zh-cn)。
 
-本地与正式 CI 的 Temurin 17 对齐。先用下面的只读命令核对 `PATH` 和 `JAVA_HOME`；仅设置 `JAVA_HOME` 不会让准备脚本找到 `keytool.exe`。未找到时由维护者定位或准备可信的 [JDK 17](https://adoptium.net/temurin/releases/?version=17)，将其 `bin` 放在当前终端 `PATH` 前部，再复查。无需打开任何密钥库。
+正式 Android 构建仍由 GitHub Actions 使用 Temurin 17。首次创建密钥时，准备脚本优先使用 `PATH` 中可信的 `keytool.exe`；未找到时使用 PowerShell 7.5+ 自带的 .NET 加密 API 创建带密码的 PKCS#12，无需在本地安装 JDK。若已找到 `keytool.exe` 但执行失败，脚本会停止，不会再次生成。两种方式均不把证书加入系统信任库。
+
+**先判断发布身份。** `v4.4.2` 使用 `com.aaalice.nai_launcher`，并非本版的 `com.lfn.launcher`。仅凭仓库中没有正式 APK，不能断定其他分发渠道没有发布过同包名应用。若已发布，请用可信的旧版 APK 或发布档案核对应用签名证书 SHA-256；APK 文件哈希、调试证书和 Google Play 上传密钥指纹都不能代替它。使用 Play App Signing 时先核对实际应用签名密钥的归属。
+
+离线自检（只验证测试密钥与脚本，非正式 APK 签名）：
 
 ```powershell
-$ErrorActionPreference = 'Stop'
-if ($env:JAVA_HOME) { Test-Path -LiteralPath "$env:JAVA_HOME/bin/keytool.exe" -PathType Leaf }
-Get-Command java.exe,javac.exe,keytool.exe -CommandType Application -All -ErrorAction Stop |
-  Select-Object Name,Source,Version
+pwsh -NoProfile -File ./test/lfn/release/android_signing_setup_test.ps1
 ```
-
-确认解析到同一可信 JDK 17 后，分别用 `java.exe -version`、`javac.exe -version`、`keytool.exe -help` 检查工具可运行。首次配置流程见下文；请勿把密钥、口令、Base64 或本机真实路径写入文档、工单或仓库。
 
 **Windows（GitHub 直接分发 EXE/DLL）**：本地自签只适用于测试，不会让普通用户系统默认信任，也不符合[正式签名脚本](<../scripts/sign_windows_binary.ps1>)的 CA 签发、有效代码签名 EKU、可信链和时间戳检查。不要要求用户安装信任根。即便签名有效，也不保证 [SmartScreen](https://learn.microsoft.com/zh-cn/windows/apps/package-and-deploy/smartscreen-reputation) 永不告警。
 
@@ -47,11 +46,29 @@ Get-Command java.exe,javac.exe,keytool.exe -CommandType Application -All -ErrorA
 2. 保存签后 SHA-256；[打包脚本](<../scripts/package_windows_release.ps1>)使用 `-SkipFlutterBuild -LfnRelease`，从同一暂存目录制作 Portable 和 NSIS Setup，不重编。CI 逐项比较 ZIP 内六个文件与签后输入的哈希；ZIP 本身不是 Authenticode 目标。
 3. 最后单独签名并验证 `LFN_Windows_x64_<版本>_Setup.exe`，再生成最终校验和。复核六项和 Setup 的发布者、可信签名及时间戳；安装验收时将安装目录六项哈希与 Portable 对照。当前 CI 未实装验收；[NSIS](<../installer/windows/lfn_launcher.nsi>) 另写出的 `Uninstall.exe` 没有单独签名步骤，Setup 签名不自动覆盖该文件。新增自有 PE 时同步复核签名名单、暂存范围和验收项。
 
+## Android 本机密钥：先备份，再接入 GitHub
+
+`CreateAndroid` 和 `BackupAndroid` 只在本机运行，不创建 GitHub 环境、不签 APK、不发布。若已创建 LFN 的本机签名身份，**只走备份和导入，不再使用 `-GenerateAndroid`**。本机密钥文件 `%LOCALAPPDATA%/LFN-signing/lfn-android.dpapi` 受 Windows 当前用户保护。仅复制这个文件并不能保证在换机或重装系统后恢复。
+
+**已有本机身份时**，在原 Windows 账户的 PowerShell 7.5+ 中，从启动器仓库根目录运行下面的命令。指纹填写首次创建时独立记录的公开证书 SHA-256，不是密钥库文件的哈希。按提示在本机输入两次新备份密码，使用密码管理器生成并保存 20–128 位不含空格的可打印 ASCII 字符。
+
+```powershell
+$setup = './scripts/setup_signing_environment.ps1'
+$pin = Read-Host 'Original LFN Android certificate SHA-256'
+& $setup -Mode BackupAndroid -Authorize -AndroidSignerSha256 $pin
+```
+
+- 成功后默认输出 `%LOCALAPPDATA%/LFN-signing/backup/lfn-release.p12`。脚本核对原指纹，以备份密码重新封装同一证书和私钥，并做签名、验签及文件回读。原密钥不变。若目标目录已存在，通过 `-BackupDirectory` 指定仓库外的全新本地目录，保留旧备份。
+- **默认备份仍在同一台电脑。** 请将加密的 P12 另存到离线介质，密码分开保管，单独留存公开指纹。不要把私钥、P12、密码或 Base64 粘贴到聊天、工单或仓库。发布前应在独立环境中验证备份能恢复同一签名。
+- 后续依照下方的 `-AndroidKeystore` 和 `-AndroidSignerSha256` 导入路径接入受保护环境。若 GitHub 上已经有指纹或部分密钥，先核对原身份和中断状态，不要删除指纹或新建身份重试。
+
+只有确认 `com.lfn.launcher` 从未建立过正式身份时，才可在首次备份前运行一次 `./scripts/setup_signing_environment.ps1 -Mode CreateAndroid -GenerateAndroid -Authorize`。这条离线命令使用 .NET，不需要本地 JDK，遇到已有目标目录会停止。首次创建后立即记录指纹，按上面的步骤备份。
+
 ## 先确定模式
 
 | 调用 | 网络与副作用 |
 | --- | --- |
-| 无参数、`-Mode Plan` 或 `-WhatIf` | 只输出计划和名称；不检查登录、读取证书、生成私钥、写文件或访问网络。单独传 `-GenerateAndroid` 也只是计划。 |
+| 无参数、`-Mode Plan` 或 `-WhatIf` | 只输出计划和名称；不检查登录、读取证书、生成私钥、写文件或访问网络。单独传 `-GenerateAndroid` 或一对导入参数也只是计划。 |
 | `-Mode Audit -SigningReviewer <登录名>` | **联网只读**。使用已登录的 GitHub CLI 核对仓库、权限、保护、审批、开关、密钥名称和指纹变量是否存在。缺配置、策略冲突或读权限不足会中止；未配置的平台名称会列为缺失，审计成功不等于签名可用。 |
 | `-Mode Apply -Authorize -SigningReviewer <登录名>` | **真实写入**。建立缺失的保护和环境，默认不处理任何平台密钥。仅对本次显式选中的平台生成或导入。两个开关均保持 `false`。 |
 
@@ -67,7 +84,7 @@ $ErrorActionPreference = 'Stop'
 
 - 先在 GitHub 核准操作账号、配置权限、审批人及来源仓库。使用可信任的 `gh`，需要仓库管理员身份和管理规则集、环境、变量、环境密钥的权限。API 不可用、审批策略不受支持或返回不完整时停止，不降级为仓库级密钥。只支持个人名下的目标仓库。
 - `-SigningReviewer` 是已加入此仓库、至少具有读取权限的真人协作者登录名，不含 `@`，与配置操作人不同。可另传 `-ReleaseReviewer`；省略时两个环境共用这一位协作者，仍各自审批、禁止自审。唯一审批人不宜同时触发工作流，否则该次无人可批准。
-- 密钥操作在 **Windows、PowerShell 7.5+、本地固定磁盘、支持 Windows ACL 的文件系统**上运行。Android 需可信 JDK 17+ 的 `keytool.exe`。先核对 `PATH`；使用无追踪、无录屏、无转录的干净控制台。不要从 CI、共享机、脚本参数或环境变量提交口令。
+- 密钥操作在 **Windows、PowerShell 7.5+、本地固定磁盘、支持 Windows ACL 的文件系统**上运行。Android 首次生成时如已安装 JDK，须确认 `PATH` 上的 `keytool.exe` 来自可信 JDK 17+。先核对 `PATH`；使用无追踪、无录屏、无转录的干净控制台。不要从 CI、共享机、脚本参数或环境变量提交口令。
 - 首次 Android 生成前确认应用还没有须延续的历史正式签名。已发行应用应按历史证书和官方迁移要求操作，重新生成会改变安装身份。准备好密码管理器，选择仓库外、非同步、非链接的私有文件位置，不要将任何签名材料移入仓库。
 - 配置期间暂停其他管理员对同名资源的操作。GitHub 的环境 PUT 和 `gh secret set` 并非事务式的仅创建接口，即使提交前复查也存在并发窗口。发现冲突时先人工审查，切勿并行执行。
 
@@ -90,8 +107,18 @@ $ErrorActionPreference = 'Stop'
 & $setup -Mode Apply -Authorize @review -GenerateAndroid -KeyDirectory 'D:/Private/LFN-Android'
 ```
 
+**已有 Android 签名时**：跳过 `-GenerateAndroid`，改用下方导入。仅支持包含一个受密码保护的私钥、库和私钥同密码、密钥条目带标准 `friendlyName` 的 PKCS#12。别名须为 1–128 个 ASCII 字母、数字、点、下划线或连字符，以字母或数字开头。调试证书、多个密钥、缺失或不符的历史指纹都将中止。JKS 请先在可信环境中保留原件并导出原签名条目为 PKCS#12；不要为转换格式生成新身份。
+
+```powershell
+# 仅在已取得历史发布证书的公开指纹后执行。不要在参数中粘贴密码或私钥。
+$pin = Read-Host 'Historical Android signing certificate SHA-256'
+& $setup -Mode Apply -Authorize @review -AndroidKeystore 'D:/Private/LFN-Android/existing.p12' -AndroidSignerSha256 $pin
+```
+
+导入不会修改原密钥库。脚本核对历史指纹后才初始化保护并写入受保护的签名环境；仓库已有指纹或密钥时不自动替换。密钥库及密码须在 GitHub 之外独立备份，正式签名仍以 CI 的 `keytool` 检查和三份 APK 的 `apksigner` 验证为准。
+
 - `-KeyDirectory` 的父目录必须已存在，目标目录必须全新；省略时为 `%LOCALAPPDATA%/LFN-signing`。脚本先建立仅当前用户可访问的目录，验证权限后才创建 `lfn-release.p12`。使用 PKCS#12、RSA 4096、SHA-256、有效期 10,950 天、JDK 默认别名 `mykey`。密钥与密钥库共用一个口令，输入两次，须为 20–128 位不含空格的可打印 ASCII。先在密码管理器中生成并保存强随机口令；脚本不写明文口令文件。
-- Android 证书在内存中计算 **DER 证书本身的 SHA-256**，不是对 P12 文件求哈希。脚本向 `lfn-signing` **变量** `ANDROID_SIGNER_SHA256` 写入 64 位大写十六进制、无冒号的指纹，回读一致才上传密钥。复核控制台显示的公开指纹并独立留存。正式构建应同时核对密钥库证书、各 APK 证书和此变量。变量可由管理员修改，不能替代审批或历史证书档案。
+- 首次生成或导入 Android 证书时，在内存中计算 **DER 证书本身的 SHA-256**，不是对 P12 文件求哈希。脚本向 `lfn-signing` **变量** `ANDROID_SIGNER_SHA256` 写入 64 位大写十六进制、无冒号的指纹，回读一致才上传密钥。复核控制台显示的公开指纹并独立留存。正式构建应同时核对密钥库证书、各 APK 证书和此变量。变量可由管理员修改，不能替代审批或历史证书档案。
 - 后续可单独追加 Windows 或 macOS，无需再次传 `-GenerateAndroid`。也可一次指定多个未配置平台。证书必须是仓库外的本地文件，当前用户拥有且仅当前用户有允许访问的 ACL；不自动收紧或改写现有文件权限。每个 PFX/P12 至多 36 KiB（Base64 后至多 48 KiB），含一个有效期内的代码签名私钥。此入口不支持硬件不可导出私钥、云签名或自动申请 CA 证书。
 
 ```powershell
@@ -109,7 +136,7 @@ macOS 需 Developer ID Application 证书、导出口令、Apple ID、10 位大�
 | `lfn-signing` / Android secrets | `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`、`ANDROID_STORE_PASSWORD` |
 | `lfn-signing` / Windows secrets | `WINDOWS_CERTIFICATE_BASE64`、`WINDOWS_CERTIFICATE_PASSWORD` |
 | `lfn-signing` / macOS secrets | `MACOS_CERTIFICATE_BASE64`、`MACOS_CERTIFICATE_PASSWORD`、`MACOS_NOTARIZATION_APPLE_ID`、`MACOS_NOTARIZATION_TEAM_ID`、`MACOS_NOTARIZATION_PASSWORD` |
-| `lfn-signing` / variables | `LFN_SIGNING_READY=false`，首次 Android 另设 `ANDROID_SIGNER_SHA256` |
+| `lfn-signing` / variables | `LFN_SIGNING_READY=false`，首次生成或导入 Android 时另设 `ANDROID_SIGNER_SHA256` |
 | `lfn-release` / variables | `LFN_RELEASE_READY=false`，不复制平台密钥 |
 
 - 机密信息交互隐藏输入。`keytool` 从仅该子进程的环境接收口令；`gh secret set --env lfn-signing` 从标准输入接收值，外部命令行不带秘密值，不回显子进程原始输出。PowerShell 托管字符串和子进程环境在运行期间仍可能驻留内存，使用专用可信终端并在操作后关闭。
