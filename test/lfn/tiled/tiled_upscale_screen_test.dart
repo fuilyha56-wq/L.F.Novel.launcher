@@ -150,10 +150,19 @@ void main() {
     PathProviderPlatform.instance = _TestPathProvider(supportDir.path);
   });
 
-  tearDown(() {
+  tearDown(() async {
     PathProviderPlatform.instance = originalPathProvider;
+    PaintingBinding.instance.imageCache.clear();
     if (supportDir.existsSync()) {
-      supportDir.deleteSync(recursive: true);
+      for (var attempt = 0; attempt < 5; attempt++) {
+        try {
+          supportDir.deleteSync(recursive: true);
+          break;
+        } on FileSystemException {
+          if (attempt == 4) break;
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      }
     }
   });
 
