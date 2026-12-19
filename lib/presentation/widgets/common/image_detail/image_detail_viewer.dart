@@ -13,6 +13,7 @@ import '../../../../core/platform/platform_capabilities.dart';
 import '../../../../core/save_naming/image_save_naming.dart';
 import '../../../../core/services/image_save_as_service.dart';
 import '../../../../core/services/native_share_service.dart';
+import '../../../../data/services/lfn/lfn_client.dart';
 import '../../../services/image_save_as_workflow.dart';
 import '../../../services/social_image_share.dart';
 import '../../../../core/shortcuts/shortcuts.dart';
@@ -1264,9 +1265,22 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
       if (context.mounted && isCurrent()) {
         AppToast.warning(context, l10n.lfnArtifactsProtected);
       }
-    } on Object {
+    } on LfnException catch (error) {
+      AppLogger.w(
+        'Image share failed (${error.runtimeType}: ${error.code})',
+        'ImageDetailViewer',
+      );
       if (context.mounted && isCurrent()) {
         AppToast.error(context, l10n.lfnArtifactsFailed);
+      }
+    } on Object catch (error, stackTrace) {
+      AppLogger.w(
+        'Image share failed (${error.runtimeType})',
+        'ImageDetailViewer',
+      );
+      AppLogger.d(stackTrace.toString(), 'ImageDetailViewer');
+      if (context.mounted && isCurrent()) {
+        AppToast.error(context, l10n.socialShare_failed);
       }
     }
   }

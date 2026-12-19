@@ -100,7 +100,8 @@ class NovelAiUpscaleControls extends ConsumerWidget {
 Future<bool> confirmNovelAiUpscale(BuildContext context, WidgetRef ref) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final session = ref.read(authNotifierProvider);
-  if (session.lfnSession != null ||
+  final lfnSession = session.lfnSession;
+  if (lfnSession == null &&
       !requireAuthenticatedWidgetAction(ref, AuthPromptReason.novelAiUpscale)) {
     return false;
   }
@@ -116,6 +117,31 @@ Future<bool> confirmNovelAiUpscale(BuildContext context, WidgetRef ref) async {
         ref.read(generationParamsNotifierProvider).sourceImage,
       ) &&
       !ref.read(novelAiUpscaleTaskProvider).isRunning;
+  if (lfnSession != null) {
+    bool supported;
+    try {
+      supported =
+          lfnSession.apiKeyManager?.cachedSupportsApiKeys ??
+          await lfnSession.supportsApiKeys();
+    } on Object {
+      return false;
+    }
+    if (!supported || !unchanged()) return false;
+    if (settings.novelAiScale == 4) {
+      if (!context.mounted) return false;
+      final l10n = context.l10n;
+      final confirmed = await ThemedConfirmDialog.show(
+        context: context,
+        title: '${l10n.img2img_novelAiCloudUpscale} 4×',
+        content: l10n.img2img_novelAiUpscaleFourHint,
+        confirmText: l10n.img2img_startUpscale,
+        cancelText: l10n.common_cancel,
+        icon: Icons.toll_outlined,
+      );
+      return confirmed && unchanged();
+    }
+    return unchanged();
+  }
   if (settings.novelAiScale == 4) {
     final cost = await readSettledEstimatedCost(container, request);
     if (!context.mounted ||

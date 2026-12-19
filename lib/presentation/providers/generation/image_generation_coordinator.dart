@@ -12,11 +12,23 @@ import '../../../data/models/image/image_postprocess_phase.dart';
 import 'generation_command.dart';
 import 'generation_error_classifier.dart';
 
+typedef PaidImagePreviewCallback =
+    void Function(
+      Uint8List imageBytes,
+      double progress, {
+      int sampleIndex,
+      int? currentStep,
+      int? totalSteps,
+    });
+
 typedef PaidImageRequest =
     Future<List<Uint8List>> Function(
       ImageParams params,
-      CancelToken cancellation,
-    );
+      CancelToken cancellation, {
+      bool streamPreviewEnabled,
+      PaidImagePreviewCallback? onPreview,
+      void Function(int sampleIndex)? onFinalizing,
+    });
 
 /// Owns the single generation algorithm. It has no Riverpod dependency and
 /// reports effects as immutable events for the notifier to reduce.
@@ -393,23 +405,13 @@ class ImageGenerationCoordinator {
     final paid = paidRequest;
     if (paid != null) {
       if (_aborted(handle)) return;
-      final cancellation = CancelToken();
-      _paidCancellation = cancellation;
-      try {
-        final images = await paid(params, cancellation);
-        if (_aborted(handle)) return;
-        if (images.isEmpty || images.length > params.nSamples) {
-          throw StateError('Invalid paid generation result count');
-        }
-        yield _RequestSignal.result(_RequestResult(images: images));
-      } catch (_) {
-        if (!cancellation.isCancelled) rethrow;
-        handle.cancellation.cancel();
-      } finally {
-        if (identical(_paidCancellation, cancellation)) {
-          _paidCancellation = null;
-        }
-      }
+      yield* _runPaidRequest(
+        paid: paid,
+        command: command,
+        handle: handle,
+        params: params,
+        startImage: startImage,
+      );
       return;
     }
     DateTime? concurrencyDeadline;
@@ -521,6 +523,101 @@ class ImageGenerationCoordinator {
         if (!await _waitForRetry(handle, _retryDelays[attempt])) return;
       }
     }
+  }
+
+  /// Runs one paid request with live preview streaming, strictly preserving
+  /// zero automatic retries and zero stream->zip fallback.
+  Stream<_RequestSignal> _runPaidRequest({
+    required PaidImageRequest paid,
+    required GenerationCommand command,
+    required GenerationRunHandle handle,
+    required ImageParams params,
+    required int startImage,
+  }) {
+    final signals = StreamController<_RequestSignal>();
+    final cancellation = CancelToken();
+    _paidCancellation = cancellation;
+
+    void emitEvent(GenerationEvent event) {
+      if (signals.isClosed || _aborted(handle) || cancellation.isCancelled) {
+        return;
+      }
+      signals.add(_RequestSignal.event(event));
+    }
+
+    unawaited(
+      Future.sync(
+            () => paid(
+              params,
+              cancellation,
+              streamPreviewEnabled: command.streamPreviewEnabled,
+              onPreview: (
+                imageBytes,
+                progress, {
+                sampleIndex = 0,
+                currentStep,
+                totalSteps,
+              }) {
+                final sample = sampleIndex.clamp(0, params.nSamples - 1);
+                emitEvent(
+                  GenerationPreviewReceived(
+                    runId: command.runId,
+                    params: params,
+                    imageNumber: startImage + sample,
+                    totalImages: command.totalImages,
+                    progress: progress.clamp(0.0, 0.99),
+                    bytes: Uint8List.fromList(imageBytes),
+                    currentStep: currentStep,
+                    totalSteps: totalSteps,
+                  ),
+                );
+              },
+              onFinalizing: (sampleIndex) {
+                final sample = sampleIndex.clamp(0, params.nSamples - 1);
+                emitEvent(
+                  GenerationImageFinalizing(
+                    runId: command.runId,
+                    imageNumber: startImage + sample,
+                    totalImages: command.totalImages,
+                  ),
+                );
+              },
+            ),
+          )
+          .then<void>(
+            (images) {
+              if (_aborted(handle) || cancellation.isCancelled) return;
+              if (images.isEmpty || images.length > params.nSamples) {
+                signals.addError(
+                  StateError('Invalid paid generation result count'),
+                );
+                return;
+              }
+              signals.add(
+                _RequestSignal.result(_RequestResult(images: images)),
+              );
+            },
+            onError: (Object error, StackTrace stack) {
+              if (cancellation.isCancelled) {
+                handle.cancellation.cancel();
+                return;
+              }
+              if (!signals.isClosed) {
+                signals.addError(error, stack);
+              }
+            },
+          )
+          .whenComplete(() {
+            if (identical(_paidCancellation, cancellation)) {
+              _paidCancellation = null;
+            }
+            if (!signals.isClosed) {
+              unawaited(signals.close());
+            }
+          }),
+    );
+
+    return signals.stream;
   }
 
   Future<bool> _waitForRetry(

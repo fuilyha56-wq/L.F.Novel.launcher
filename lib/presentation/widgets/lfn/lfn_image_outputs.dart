@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/services/file_export_service.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/file_name_sanitizer.dart';
 import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
@@ -248,13 +250,35 @@ final class LfnImageOutputs {
         case _Action.copy:
           await _copy(source);
       }
+    } on LfnProtectedImageException {
+      if (context.mounted && _live()) {
+        AppToast.warning(context, l10n.lfnArtifactsProtected);
+      }
     } on FormatException {
       if (context.mounted && _live()) {
         AppToast.warning(context, l10n.lfnArtifactsUnsupported);
       }
-    } on Object {
+    } on LfnException catch (error) {
+      AppLogger.w(
+        'Image ${action.name} failed (${error.runtimeType}: ${error.code})',
+        'LfnImageOutputs',
+      );
       if (context.mounted && _live()) {
         AppToast.error(context, l10n.lfnArtifactsFailed);
+      }
+    } on Object catch (error, stackTrace) {
+      AppLogger.w(
+        'Image ${action.name} failed (${error.runtimeType})',
+        'LfnImageOutputs',
+      );
+      AppLogger.d(stackTrace.toString(), 'LfnImageOutputs');
+      if (context.mounted && _live()) {
+        AppToast.error(
+          context,
+          action == _Action.copy
+              ? l10n.gallery_copyFailed(error.toString())
+              : l10n.lfnArtifactsFailed,
+        );
       }
     } finally {
       _busy.remove(media);

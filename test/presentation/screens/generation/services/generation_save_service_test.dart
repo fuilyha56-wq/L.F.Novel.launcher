@@ -2,8 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
 import 'package:lfn_launcher/core/services/system_gallery_publisher.dart';
 import 'package:lfn_launcher/core/utils/image_save_utils.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/screens/generation/services/generation_result_saver.dart';
 import 'package:lfn_launcher/presentation/screens/generation/services/generation_save_service.dart';
@@ -139,6 +141,48 @@ void main() {
           ),
         ),
         ['图片已保存到: $root'],
+      );
+    });
+
+    testWidgets('区分受保护原件验签错误与网络、超时、取消错误', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('zh'));
+
+      Future<List<String>> toastForError(Object error) => toastsOf(
+        tester,
+        (context) => GenerationSaveService.showSaveReport(
+          context,
+          report(
+            const [],
+            failures: [
+              (imageId: 'x', error: error, stackTrace: StackTrace.empty),
+            ],
+          ),
+        ),
+      );
+
+      expect(
+        await toastForError(const LfnProtectedImageException()),
+        [l10n.lfnArtifactsUnverified],
+      );
+      expect(
+        await toastForError(const LfnException('artifact_invalid_signature')),
+        [l10n.lfnArtifactsUnverified],
+      );
+      expect(
+        await toastForError(const LfnException('cancelled')),
+        [l10n.networkError_requestCancelled],
+      );
+      expect(
+        await toastForError(const LfnException('timeout')),
+        [l10n.image_saveFailed(l10n.api_error_timeout)],
+      );
+      expect(
+        await toastForError(const LfnException('network')),
+        [l10n.image_saveFailed(l10n.api_error_network)],
+      );
+      expect(
+        await toastForError(const LfnException('http_error', status: 503)),
+        [l10n.lfnArtifactsFailed],
       );
     });
   });

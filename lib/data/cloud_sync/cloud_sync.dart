@@ -10,3 +10,4 @@ export 'portable_record_codec.dart';
 export 'precise_ref_cloud_sync_adapter.dart';
 export 'vibe_library_cloud_sync_adapter.dart';
 export 'user_tag_library_cloud_sync_adapter.dart';
+export 'watermark_library_cloud_sync_adapter.dart';

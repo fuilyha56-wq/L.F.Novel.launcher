@@ -1,6 +1,8 @@
 import '../../../core/agent/agent_types.dart';
 import '../../../core/agent/harness/compaction/compaction.dart';
 import '../../../core/agent/harness/harness_messages.dart';
+import '../../../core/agent/harness/session/session_context.dart';
+import '../../../core/agent/harness/session/session_types.dart';
 import 'memory_toolbox.dart';
 
 const agentMemoryBaselineType = 'agentMemoryBaseline';
@@ -8,6 +10,41 @@ const agentMemoryBaselineType = 'agentMemoryBaseline';
 bool isAgentMemoryBaseline(AgentMessage message) =>
     message is HarnessCustomMessage &&
     message.customType == agentMemoryBaselineType;
+
+/// Build session context options that preserve the session's initial memory
+/// baseline anchor across compaction without leaking Launcher-specific custom
+/// message types into the upstream Pi Harness layer.
+SessionContextBuildOptions agentChatSessionContextBuildOptions(
+  List<SessionEntry> pathEntries,
+) => SessionContextBuildOptions(
+  entryTransforms: [
+    (entries) => preserveAgentMemoryBaselineEntry(pathEntries, entries),
+  ],
+);
+
+List<SessionEntry> preserveAgentMemoryBaselineEntry(
+  List<SessionEntry> pathEntries,
+  List<SessionEntry> contextEntries,
+) {
+  if (contextEntries.any(
+    (entry) => entry is MessageEntry && isAgentMemoryBaseline(entry.message),
+  )) {
+    return contextEntries;
+  }
+  final compactionIndex = pathEntries.lastIndexWhere(
+    (entry) => entry is CompactionEntry,
+  );
+  if (compactionIndex < 0) {
+    return contextEntries;
+  }
+  for (var index = 0; index < compactionIndex; index++) {
+    final entry = pathEntries[index];
+    if (entry is MessageEntry && isAgentMemoryBaseline(entry.message)) {
+      return [entry, ...contextEntries];
+    }
+  }
+  return contextEntries;
+}
 
 /// Project only the model's copy. Keep the original session entries intact for
 /// history, rewind and re-enabling memory in this session.

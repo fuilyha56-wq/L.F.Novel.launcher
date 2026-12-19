@@ -214,7 +214,7 @@ class AgentToolPermissionController {
   ) async {
     const blocked = BeforeToolCallResult(
       block: true,
-      reason: 'Each local PNG save requires a current user confirmation.',
+      reason: 'Each tiled upscale call requires a current user confirmation.',
     );
     final tiled = tiledUpscaleToolbox;
     if (tiled == null ||
@@ -258,16 +258,27 @@ class AgentToolPermissionController {
               'or ask the user to attach the original image directly.',
         'tiled_source' =>
           'The source could not be read or decoded. Check the selected file '
-              'or attach a valid single-frame PNG or JPEG.',
+              'or attach a valid single-frame PNG, JPEG, or WebP.',
+        'tiled_auth_required' =>
+          'Sign in to an LFN or NovelAI account before running tiled upscale.',
+        'tiled_model_unavailable' =>
+          'Choose an available img2img model for the active account.',
+        'tiled_protected_source' =>
+          'LFN-signed originals cannot be processed via official NovelAI. '
+              'Switch to an LFN account.',
+        'tiled_insufficient_credits' =>
+          'Account balance is insufficient for the quoted tiled upscale cost.',
+        'tiled_pricing' =>
+          'Live pricing is temporarily unavailable. Try again later.',
         'artifact_gallery_missing' =>
           'Configure the local gallery folder before saving a PNG.',
-        'tiled_size' || 'tiled_geometry' || 'tiled_capacity' =>
+        'tiled_size' =>
           'Choose a smaller input image or a lower upscale factor.',
-        _ => 'Check the image, output size and gallery folder.',
+        _ => 'Check the image, model, parameters, and gallery folder.',
       };
       return BeforeToolCallResult(
         block: true,
-        reason: '$code: No local upscale started. $hint',
+        reason: '$code: No tiled upscale started. $hint',
       );
     }
     final completer = Completer<bool>();
@@ -279,7 +290,7 @@ class AgentToolPermissionController {
     try {
       await writeAudit(
         id: '$id.decision',
-        summary: 'tiled_upscale local enhancement and gallery create',
+        summary: 'tiled_upscale quote confirmation and gallery create',
         result: AgentPermissionDecision.ask,
       );
       if (!_isMounted() ||
@@ -297,6 +308,7 @@ class AgentToolPermissionController {
           toolCallId: id,
           toolName: TiledUpscaleToolbox.name,
           args: item.summary,
+          estimatedAnlas: item.estimatedAnlas,
         ),
       );
       final approved = await completer.future.timeout(
@@ -311,7 +323,7 @@ class AgentToolPermissionController {
           tiled.resolve(item, true);
       await writeAudit(
         id: '$id.approval',
-        summary: 'tiled_upscale one-time local save confirmation',
+        summary: 'tiled_upscale one-time confirmation',
         result: accepted
             ? AgentPermissionDecision.allow
             : AgentPermissionDecision.block,

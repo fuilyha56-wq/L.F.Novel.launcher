@@ -22,8 +22,8 @@ class WatermarkSettingsState {
     this.saveGeneratedCopy = false,
   });
 
-  /// Device-only opt-in. Never reuse the copy/drag privacy preference.
-  static const generatedCopyKey = 'watermark_save_generated_copy';
+  /// Opt-in preference for saving a watermarked copy alongside generated images.
+  static const generatedCopyKey = WatermarkLibraryV2.saveGeneratedCopyKey;
   final bool saveGeneratedCopy;
 
   final WatermarkSettings configuration;

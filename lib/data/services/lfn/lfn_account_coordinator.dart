@@ -194,6 +194,8 @@ class LfnAccountCoordinator {
         displayName: profile.displayName,
         epoch: ++_epoch,
         client: client,
+        revision: profile.lfnRevision,
+        vault: LfnVault(storage),
         onExpired: () {
           if (ref.mounted && identical(_current, session)) expire(session);
         },

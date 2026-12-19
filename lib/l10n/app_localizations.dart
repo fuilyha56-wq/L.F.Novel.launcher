@@ -818,116 +818,155 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledTitle.
   ///
   /// In en, this message translates to:
-  /// **'Tiled upscale & redraw'**
+  /// **'Tiled Upscale'**
   String get lfnTiledTitle;
-
-  /// No description provided for @localTileRedraw.
-  ///
-  /// In en, this message translates to:
-  /// **'Tiled redraw'**
-  String get localTileRedraw;
-
-  /// No description provided for @localTileRedrawStart.
-  ///
-  /// In en, this message translates to:
-  /// **'Start redraw'**
-  String get localTileRedrawStart;
-
-  /// No description provided for @localTileRedrawPick.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose SD 1.5 ONNX folder'**
-  String get localTileRedrawPick;
-
-  /// No description provided for @localTileRedrawError.
-  ///
-  /// In en, this message translates to:
-  /// **'Redraw failed. Check the SD 1.5 model.'**
-  String get localTileRedrawError;
-
-  /// No description provided for @localTileSeedError.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave the seed blank or enter an integer from 0 to 4294967295.'**
-  String get localTileSeedError;
-
-  /// No description provided for @localTileRedrawing.
-  ///
-  /// In en, this message translates to:
-  /// **'Redrawing'**
-  String get localTileRedrawing;
 
   /// No description provided for @lfnTiledScale.
   ///
   /// In en, this message translates to:
-  /// **'Magnification'**
+  /// **'Scale'**
   String get lfnTiledScale;
 
   /// No description provided for @lfnTiledGrid.
   ///
   /// In en, this message translates to:
-  /// **'Tiles'**
+  /// **'Tile grid'**
   String get lfnTiledGrid;
 
   /// No description provided for @lfnTiledSettings.
   ///
   /// In en, this message translates to:
-  /// **'Upscale settings'**
+  /// **'Basic settings'**
   String get lfnTiledSettings;
 
-  /// No description provided for @localTileStart.
+  /// No description provided for @lfnTiledAdvanced.
   ///
   /// In en, this message translates to:
-  /// **'Start upscale'**
-  String get localTileStart;
+  /// **'Advanced settings'**
+  String get lfnTiledAdvanced;
 
-  /// No description provided for @localTileStrength.
+  /// No description provided for @lfnTiledDetailPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Enhancement strength'**
-  String get localTileStrength;
+  /// **'Detail prompt'**
+  String get lfnTiledDetailPrompt;
 
-  /// No description provided for @localTileBuiltIn.
+  /// No description provided for @lfnTiledNegativePrompt.
   ///
   /// In en, this message translates to:
-  /// **'Built-in detail enhancement'**
-  String get localTileBuiltIn;
+  /// **'Negative prompt'**
+  String get lfnTiledNegativePrompt;
 
-  /// No description provided for @localTileChooseModel.
+  /// No description provided for @lfnTiledDenoiseStrength.
   ///
   /// In en, this message translates to:
-  /// **'Choose ONNX model'**
-  String get localTileChooseModel;
+  /// **'Denoise strength'**
+  String get lfnTiledDenoiseStrength;
 
-  /// No description provided for @localTileProtected.
+  /// No description provided for @lfnTiledConcurrency.
   ///
   /// In en, this message translates to:
-  /// **'Tiling is unavailable for signed LFN originals'**
-  String get localTileProtected;
+  /// **'Concurrency'**
+  String get lfnTiledConcurrency;
 
-  /// No description provided for @lfnTiledSourceError.
+  /// No description provided for @lfnTiledConcurrencyAuto.
   ///
   /// In en, this message translates to:
-  /// **'Choose a readable, still PNG, JPEG or WebP image.'**
-  String get lfnTiledSourceError;
+  /// **'Auto (up to {limit})'**
+  String lfnTiledConcurrencyAuto(int limit);
 
-  /// No description provided for @lfnTiledSizeError.
+  /// No description provided for @lfnTiledStepsFixed.
   ///
   /// In en, this message translates to:
-  /// **'Source limit: 128 MiB, 33.55 megapixels, up to 16,384 pixels per side.'**
-  String get lfnTiledSizeError;
+  /// **'Fixed at {steps} steps for this model'**
+  String lfnTiledStepsFixed(int steps);
 
-  /// No description provided for @lfnTiledModelError.
+  /// No description provided for @lfnTiledSeedError.
   ///
   /// In en, this message translates to:
-  /// **'ONNX model failed to load or run'**
-  String get lfnTiledModelError;
+  /// **'Leave blank or enter an integer from 0 to 4294967295.'**
+  String get lfnTiledSeedError;
+
+  /// No description provided for @lfnTiledStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Upscale & Stitch Tiles'**
+  String get lfnTiledStart;
+
+  /// No description provided for @lfnTiledRetryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry failed tiles ({count})'**
+  String lfnTiledRetryFailed(int count);
+
+  /// No description provided for @lfnTiledLoginRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to LFN or NovelAI first.'**
+  String get lfnTiledLoginRequired;
+
+  /// No description provided for @lfnTiledOverlapSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{cols}×{rows} = {tiles} tiles · {overlap}px overlap'**
+  String lfnTiledOverlapSummary(int cols, int rows, int tiles, int overlap);
+
+  /// No description provided for @lfnTiledQuoteFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated free'**
+  String get lfnTiledQuoteFree;
+
+  /// No description provided for @lfnTiledQuoteCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated cost: {cost}'**
+  String lfnTiledQuoteCost(String cost);
+
+  /// No description provided for @lfnTiledConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Tiled Upscale'**
+  String get lfnTiledConfirmTitle;
+
+  /// No description provided for @lfnTiledConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Output: {width}×{height}\nTiles: {cols}×{rows} ({tiles} tiles)\nModel: {model}\nDenoise strength: {strength}\nEstimated cost: {cost}'**
+  String lfnTiledConfirmBody(
+    int width,
+    int height,
+    int cols,
+    int rows,
+    int tiles,
+    String model,
+    String strength,
+    String cost,
+  );
+
+  /// No description provided for @lfnTiledPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing tiles'**
+  String get lfnTiledPreparing;
 
   /// No description provided for @lfnTiledRunning.
   ///
   /// In en, this message translates to:
-  /// **'Upscaling'**
+  /// **'Rendering tiles'**
   String get lfnTiledRunning;
+
+  /// No description provided for @lfnTiledStitching.
+  ///
+  /// In en, this message translates to:
+  /// **'Stitching tiles'**
+  String get lfnTiledStitching;
+
+  /// No description provided for @lfnTiledWatermarking.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing watermark'**
+  String get lfnTiledWatermarking;
 
   /// No description provided for @lfnTiledSaving.
   ///
@@ -938,8 +977,32 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledSaved.
   ///
   /// In en, this message translates to:
-  /// **'Saved'**
+  /// **'Saved to gallery'**
   String get lfnTiledSaved;
+
+  /// No description provided for @lfnTiledWatermarkSigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark signed'**
+  String get lfnTiledWatermarkSigned;
+
+  /// No description provided for @lfnTiledOpenGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Open gallery'**
+  String get lfnTiledOpenGallery;
+
+  /// No description provided for @lfnTiledSaveAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as'**
+  String get lfnTiledSaveAs;
+
+  /// No description provided for @lfnTiledRetryWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate limited, retrying in {seconds}s'**
+  String lfnTiledRetryWait(int seconds);
 
   /// No description provided for @lfnTiledCancelJob.
   ///
@@ -953,11 +1016,83 @@ abstract class AppLocalizations {
   /// **'Cancelled'**
   String get lfnTiledCancelled;
 
+  /// No description provided for @lfnTiledSourceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a readable, still PNG, JPEG or WebP image.'**
+  String get lfnTiledSourceError;
+
+  /// No description provided for @lfnTiledSizeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Source or output size exceeds limits (max 16,384 px per side).'**
+  String get lfnTiledSizeError;
+
+  /// No description provided for @lfnTiledParamError.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid parameters. Check your settings and try again.'**
+  String get lfnTiledParamError;
+
+  /// No description provided for @lfnTiledAuthError.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication required. Please sign in again.'**
+  String get lfnTiledAuthError;
+
+  /// No description provided for @lfnTiledModelError.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected model is unavailable. Choose another model.'**
+  String get lfnTiledModelError;
+
+  /// No description provided for @lfnTiledProtectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN-signed originals cannot be processed via official NovelAI. Switch to an LFN account.'**
+  String get lfnTiledProtectedError;
+
   /// No description provided for @lfnTiledSaveError.
   ///
   /// In en, this message translates to:
   /// **'Save failed. Check the gallery folder and free space.'**
   String get lfnTiledSaveError;
+
+  /// No description provided for @lfnTiledApiError.
+  ///
+  /// In en, this message translates to:
+  /// **'Service temporarily unavailable. Try again later.'**
+  String get lfnTiledApiError;
+
+  /// No description provided for @lfnTiledBalanceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient balance for this tiled upscale.'**
+  String get lfnTiledBalanceError;
+
+  /// No description provided for @lfnTiledRateLimitError.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate limit exceeded. Try again later.'**
+  String get lfnTiledRateLimitError;
+
+  /// No description provided for @lfnTiledPartialError.
+  ///
+  /// In en, this message translates to:
+  /// **'{failed} tile(s) failed. Completed tiles are cached; retry only failed tiles.'**
+  String lfnTiledPartialError(int failed);
+
+  /// No description provided for @lfnTiledPricingError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to fetch live pricing right now.'**
+  String get lfnTiledPricingError;
+
+  /// No description provided for @lfnTiledSessionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Account session changed; task stopped.'**
+  String get lfnTiledSessionError;
 
   /// No description provided for @lfnTiledBusy.
   ///
@@ -968,7 +1103,7 @@ abstract class AppLocalizations {
   /// No description provided for @lfnTiledError.
   ///
   /// In en, this message translates to:
-  /// **'Upscale failed'**
+  /// **'Tiled upscale failed'**
   String get lfnTiledError;
 
   /// No description provided for @lfnAgentDraftLimit.
@@ -986,13 +1121,13 @@ abstract class AppLocalizations {
   /// No description provided for @lfnAgentTiled.
   ///
   /// In en, this message translates to:
-  /// **'Tiled upscale'**
+  /// **'Tiled Upscale'**
   String get lfnAgentTiled;
 
   /// No description provided for @lfnAgentApprove.
   ///
   /// In en, this message translates to:
-  /// **'Save'**
+  /// **'Confirm'**
   String get lfnAgentApprove;
 
   /// No description provided for @lfnCreatorTitle.

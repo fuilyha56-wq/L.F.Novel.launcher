@@ -8,7 +8,7 @@ enum GallerySourceId {
   aiTag('ai_tag', 'AI TAG'),
   quickTagCloud('quick_tag_cloud', 'QuickTagCloud'),
   lfn('lfn', 'Love for nai'),
-  characterAssets('character_assets', '角色素材');
+  characterAssets('character_assets', 'Character Assets');
 
   const GallerySourceId(this.key, this.label);
 

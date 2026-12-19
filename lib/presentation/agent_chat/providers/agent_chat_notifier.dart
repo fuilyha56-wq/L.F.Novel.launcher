@@ -185,6 +185,9 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       });
     }
     ref.onDispose(() {
+      if (_draftControllerInitialized) {
+        _draftController.dispose();
+      }
       _manualCompaction?.abort();
       _autoRetry.requestAbort();
       _sessionControllerValue?.agent?.abort();

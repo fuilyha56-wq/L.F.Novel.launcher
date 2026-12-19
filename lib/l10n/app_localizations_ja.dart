@@ -377,67 +377,117 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnArtifactsBusy => 'この画像を処理中です。しばらくお待ちください。';
 
   @override
-  String get lfnTiledTitle => 'タイル超解像・再描画';
-
-  @override
-  String get localTileRedraw => 'タイル再描画';
-
-  @override
-  String get localTileRedrawStart => '再描画を開始';
-
-  @override
-  String get localTileRedrawPick => 'SD 1.5 ONNX フォルダーを選択';
-
-  @override
-  String get localTileRedrawError => '再描画失敗。SD 1.5 モデルを確認してください。';
-
-  @override
-  String get localTileSeedError => 'シードは空欄または 0～4294967295 の整数を指定してください。';
-
-  @override
-  String get localTileRedrawing => '再描画中';
+  String get lfnTiledTitle => 'タイル超解像';
 
   @override
   String get lfnTiledScale => '拡大倍率';
 
   @override
-  String get lfnTiledGrid => 'タイル数';
+  String get lfnTiledGrid => 'タイル分割';
 
   @override
-  String get lfnTiledSettings => '超解像設定';
+  String get lfnTiledSettings => '基本設定';
 
   @override
-  String get localTileStart => '拡大を開始';
+  String get lfnTiledAdvanced => '詳細設定';
 
   @override
-  String get localTileStrength => '強調の強さ';
+  String get lfnTiledDetailPrompt => 'ディテールプロンプト';
 
   @override
-  String get localTileBuiltIn => '内蔵のディテール強調';
+  String get lfnTiledNegativePrompt => 'ネガティブプロンプト';
 
   @override
-  String get localTileChooseModel => 'ONNX モデルを選択';
+  String get lfnTiledDenoiseStrength => '再描画強度';
 
   @override
-  String get localTileProtected => '署名付き LFN 原本はタイル処理の対象外です';
+  String get lfnTiledConcurrency => '同時実行数';
 
   @override
-  String get lfnTiledSourceError => '読み取り可能な PNG、JPEG、WebP の静止画を選択してください。';
+  String lfnTiledConcurrencyAuto(int limit) {
+    return '自動（上限 $limit）';
+  }
 
   @override
-  String get lfnTiledSizeError => '元画像は 128 MiB、3355 万画素、各辺 16384 ピクセルまでです。';
+  String lfnTiledStepsFixed(int steps) {
+    return 'このモデルは $steps ステップ固定です';
+  }
 
   @override
-  String get lfnTiledModelError => 'ONNX モデルの読み込みまたは推論に失敗しました';
+  String get lfnTiledSeedError => 'シードは空欄または 0〜4294967295 の整数を指定してください。';
 
   @override
-  String get lfnTiledRunning => '拡大中';
+  String get lfnTiledStart => 'タイル再描画して結合';
+
+  @override
+  String lfnTiledRetryFailed(int count) {
+    return '失敗したタイルを再試行（$count）';
+  }
+
+  @override
+  String get lfnTiledLoginRequired => '先に LFN または NovelAI にログインしてください。';
+
+  @override
+  String lfnTiledOverlapSummary(int cols, int rows, int tiles, int overlap) {
+    return '$cols×$rows = $tiles タイル · 重なり ${overlap}px';
+  }
+
+  @override
+  String get lfnTiledQuoteFree => '無料見込み';
+
+  @override
+  String lfnTiledQuoteCost(String cost) {
+    return '予想消費：$cost';
+  }
+
+  @override
+  String get lfnTiledConfirmTitle => 'タイル超解像の確認';
+
+  @override
+  String lfnTiledConfirmBody(
+    int width,
+    int height,
+    int cols,
+    int rows,
+    int tiles,
+    String model,
+    String strength,
+    String cost,
+  ) {
+    return '出力サイズ：$width×$height\nタイル：$cols×$rows（$tiles 枚）\nモデル：$model\n再描画強度：$strength\n予想費用：$cost';
+  }
+
+  @override
+  String get lfnTiledPreparing => 'タイルを準備中';
+
+  @override
+  String get lfnTiledRunning => 'タイルを描画中';
+
+  @override
+  String get lfnTiledStitching => 'タイルを結合中';
+
+  @override
+  String get lfnTiledWatermarking => '透かし署名を付与中';
 
   @override
   String get lfnTiledSaving => '保存中';
 
   @override
-  String get lfnTiledSaved => '保存済み';
+  String get lfnTiledSaved => 'ギャラリーに保存済み';
+
+  @override
+  String get lfnTiledWatermarkSigned => '透かし署名済み';
+
+  @override
+  String get lfnTiledOpenGallery => 'ギャラリーを開く';
+
+  @override
+  String get lfnTiledSaveAs => '名前を付けて保存';
+
+  @override
+  String lfnTiledRetryWait(int seconds) {
+    return 'レート制限のため $seconds 秒後に再試行';
+  }
 
   @override
   String get lfnTiledCancelJob => '処理をキャンセル';
@@ -446,13 +496,52 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnTiledCancelled => 'キャンセル済み';
 
   @override
+  String get lfnTiledSourceError => '読み取り可能な PNG、JPEG、WebP の静止画を選択してください。';
+
+  @override
+  String get lfnTiledSizeError => '元画像または出力サイズが上限を超えています（各辺最大 16,384 px）。';
+
+  @override
+  String get lfnTiledParamError => 'パラメーターが無効です。設定を確認してください。';
+
+  @override
+  String get lfnTiledAuthError => '認証が必要です。再度ログインしてください。';
+
+  @override
+  String get lfnTiledModelError => '選択中のモデルは利用できません。別のモデルを選んでください。';
+
+  @override
+  String get lfnTiledProtectedError =>
+      'LFN 署名済み原本は公式 NovelAI 経由では処理できません。LFN アカウントに切り替えてください。';
+
+  @override
   String get lfnTiledSaveError => '保存失敗。保存先と空き容量を確認してください。';
+
+  @override
+  String get lfnTiledApiError => 'サービスが一時的に利用できません。しばらくしてからお試しください。';
+
+  @override
+  String get lfnTiledBalanceError => '残高不足のためタイル超解像を実行できません。';
+
+  @override
+  String get lfnTiledRateLimitError => 'リクエスト制限に達しました。しばらくしてからお試しください。';
+
+  @override
+  String lfnTiledPartialError(int failed) {
+    return '$failed 枚のタイル描画に失敗しました。完了分はキャッシュ済みのため失敗分のみ再試行できます。';
+  }
+
+  @override
+  String get lfnTiledPricingError => '現在見積もりを取得できません。';
+
+  @override
+  String get lfnTiledSessionError => 'アカウントセッションが切り替わったため中断しました。';
 
   @override
   String get lfnTiledBusy => '処理中です';
 
   @override
-  String get lfnTiledError => '拡大に失敗しました';
+  String get lfnTiledError => 'タイル超解像に失敗しました';
 
   @override
   String get lfnAgentDraftLimit => '下書きの画像は合計 64 MiB までです。';
@@ -464,7 +553,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnAgentTiled => 'タイル超解像';
 
   @override
-  String get lfnAgentApprove => '保存';
+  String get lfnAgentApprove => '実行を確認';
 
   @override
   String get lfnCreatorTitle => 'LFN クリエイタースタジオ';

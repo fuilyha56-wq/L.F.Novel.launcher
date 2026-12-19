@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/services/image_save_as_service.dart';
 import '../../../../core/services/system_gallery_publisher.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../../data/repositories/gallery_folder_repository.dart';
 import '../../../../data/services/lfn/lfn_client.dart';
@@ -227,11 +228,40 @@ class GenerationSaveService {
     );
   }
 
+  static bool _isArtifactVerificationFailure(LfnException error) =>
+      error.code.startsWith('artifact_');
+
   static void _showFailure(BuildContext context, Object error) {
-    if (error is LfnException || error is LfnProtectedImageException) {
-      AppToast.warning(context, context.l10n.lfnArtifactsUnverified);
+    final l10n = context.l10n;
+    if (error is LfnProtectedImageException) {
+      AppToast.warning(context, l10n.lfnArtifactsUnverified);
       return;
     }
-    AppToast.error(context, context.l10n.image_saveFailed(error.toString()));
+    if (error is LfnException) {
+      if (_isArtifactVerificationFailure(error)) {
+        AppToast.warning(context, l10n.lfnArtifactsUnverified);
+        return;
+      }
+      if (error.code == 'cancelled') {
+        AppToast.info(context, l10n.networkError_requestCancelled);
+        return;
+      }
+      AppLogger.w(
+        'Generation save failed (LFN: ${error.code}'
+        '${error.status == null ? '' : ' ${error.status}'})',
+        'GenerationSaveService',
+      );
+      if (error.code == 'timeout') {
+        AppToast.error(context, l10n.image_saveFailed(l10n.api_error_timeout));
+        return;
+      }
+      if (error.code == 'network') {
+        AppToast.error(context, l10n.image_saveFailed(l10n.api_error_network));
+        return;
+      }
+      AppToast.error(context, l10n.lfnArtifactsFailed);
+      return;
+    }
+    AppToast.error(context, l10n.image_saveFailed(error.toString()));
   }
 }

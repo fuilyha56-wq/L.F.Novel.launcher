@@ -7,8 +7,20 @@ import 'package:mocktail/mocktail.dart';
 import 'package:lfn_launcher/core/services/app_installation_service.dart';
 import 'package:lfn_launcher/core/services/update_check_service.dart';
 import 'package:lfn_launcher/core/services/update_installer_service.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/data/models/version/release_asset_info.dart';
 import 'package:lfn_launcher/data/models/version/version_info.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_release.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_runtime_manager.dart';
+import 'package:lfn_launcher/data/services/dlss/dlss_worker.dart';
+import 'package:lfn_launcher/data/services/tiled_upscale/tiled_upscale_service.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/cloud_sync/cloud_sync_provider_wiring.dart';
+import 'package:lfn_launcher/presentation/providers/cloud_sync/cloud_sync_ui_provider.dart';
+import 'package:lfn_launcher/presentation/providers/comfyui/comfyui_provider.dart';
+import 'package:lfn_launcher/presentation/providers/director_tools_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/dlss_provider.dart';
+import 'package:lfn_launcher/presentation/providers/generation/novel_ai_upscale_task_provider.dart';
 import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:lfn_launcher/presentation/providers/queue_execution_provider.dart';
 import 'package:lfn_launcher/presentation/providers/update_provider.dart';
@@ -611,7 +623,255 @@ void main() {
         expect(installer.installCalls, 1);
       },
     );
+
+    test(
+      'hasActiveBackgroundWork never eagerly initializes lazy subsystem providers',
+      () {
+        var initializedCount = 0;
+        final container = ProviderContainer(
+          overrides: [
+            imageGenerationNotifierProvider.overrideWith(() {
+              initializedCount++;
+              return _BusyImageGenerationNotifier(false);
+            }),
+            queueExecutionNotifierProvider.overrideWith(() {
+              initializedCount++;
+              return _TestQueueExecutionNotifier(QueueExecutionStatus.idle);
+            }),
+            dlssProvider.overrideWith(() {
+              initializedCount++;
+              return DlssNotifier(_testDlssController());
+            }),
+            cloudSyncApplicationStateProvider.overrideWith(() {
+              initializedCount++;
+              return CloudSyncApplicationStateNotifier();
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final notifier = container.read(updateStateNotifierProvider.notifier);
+        expect(notifier.hasActiveBackgroundWork(), isFalse);
+        expect(initializedCount, 0);
+        expect(
+          container.read(imageGenerationNotifierProvider.exists),
+          isFalse,
+        );
+        expect(
+          container.read(batchGenerationNotifierProvider.exists),
+          isFalse,
+        );
+        expect(
+          container.read(streamGenerationNotifierProvider.exists),
+          isFalse,
+        );
+        expect(container.read(novelAiUpscaleTaskProvider.exists), isFalse);
+        expect(container.read(tiledUpscaleActivityProvider.exists), isFalse);
+        expect(container.read(directorToolsNotifierProvider.exists), isFalse);
+        expect(container.read(queueExecutionNotifierProvider.exists), isFalse);
+        expect(container.read(comfyUITaskProvider.exists), isFalse);
+        expect(container.read(agentChatNotifierProvider.exists), isFalse);
+        expect(container.read(dlssProvider.exists), isFalse);
+        expect(
+          container.read(cloudSyncApplicationStateProvider.exists),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'silent update defers restart while DLSS work is active',
+      () async {
+        final downloaded = DownloadedUpdate(
+          file: File('update.zip'),
+          asset: windowsAsset,
+          version: stableWindowsInfo.version,
+        );
+        final installer = _CountingInstaller(downloaded: downloaded);
+        final checkService = _MockUpdateCheckService();
+        when(checkService.shouldSilentAutoUpdate).thenReturn(true);
+        when(
+          () => checkService.checkForUpdates(ignoreSkipped: false),
+        ).thenAnswer((_) async => stableWindowsInfo);
+
+        final dlss = _testDlssController()..busy = true;
+        final container = ProviderContainer(
+          overrides: [
+            updateCheckServiceProvider.overrideWithValue(checkService),
+            updateInstallerServiceProvider.overrideWithValue(installer),
+            dlssProvider.overrideWith(() => DlssNotifier(dlss)),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final dlssSub = container.listen(
+          dlssProvider,
+          (_, _) {},
+          fireImmediately: true,
+        );
+        addTearDown(dlssSub.close);
+
+        final notifier = container.read(updateStateNotifierProvider.notifier);
+        await notifier.checkForUpdates();
+
+        expect(installer.downloadCalls, 1);
+        expect(installer.installCalls, 0);
+        expect(
+          container.read(updateStateNotifierProvider).pendingSilentInstall,
+          isTrue,
+        );
+
+        dlss.busy = false;
+        await notifier.tryCompletePendingSilentInstall();
+
+        expect(installer.installCalls, 1);
+        expect(
+          container.read(updateStateNotifierProvider).status,
+          UpdateStatus.installing,
+        );
+      },
+    );
+
+    test(
+      'silent update defers restart while Cloud Sync is active',
+      () async {
+        final downloaded = DownloadedUpdate(
+          file: File('update.zip'),
+          asset: windowsAsset,
+          version: stableWindowsInfo.version,
+        );
+        final installer = _CountingInstaller(downloaded: downloaded);
+        final checkService = _MockUpdateCheckService();
+        when(checkService.shouldSilentAutoUpdate).thenReturn(true);
+        when(
+          () => checkService.checkForUpdates(ignoreSkipped: false),
+        ).thenAnswer((_) async => stableWindowsInfo);
+
+        final container = ProviderContainer(
+          overrides: [
+            updateCheckServiceProvider.overrideWithValue(checkService),
+            updateInstallerServiceProvider.overrideWithValue(installer),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final syncSub = container.listen(
+          cloudSyncApplicationStateProvider,
+          (_, _) {},
+          fireImmediately: true,
+        );
+        addTearDown(syncSub.close);
+        container
+            .read(cloudSyncApplicationStateProvider.notifier)
+            .setUiState(
+              const CloudSyncUiState(
+                activityStatus: CloudSyncActivityStatus.syncing,
+              ),
+            );
+
+        final notifier = container.read(updateStateNotifierProvider.notifier);
+        await notifier.checkForUpdates();
+
+        expect(installer.downloadCalls, 1);
+        expect(installer.installCalls, 0);
+        expect(
+          container.read(updateStateNotifierProvider).pendingSilentInstall,
+          isTrue,
+        );
+
+        container
+            .read(cloudSyncApplicationStateProvider.notifier)
+            .setUiState(const CloudSyncUiState());
+        await notifier.tryCompletePendingSilentInstall();
+
+        expect(installer.installCalls, 1);
+        expect(
+          container.read(updateStateNotifierProvider).status,
+          UpdateStatus.installing,
+        );
+      },
+    );
+
+    test(
+      'silent update defers restart while Tiled Upscale is active',
+      () async {
+        final downloaded = DownloadedUpdate(
+          file: File('update.zip'),
+          asset: windowsAsset,
+          version: stableWindowsInfo.version,
+        );
+        final installer = _CountingInstaller(downloaded: downloaded);
+        final checkService = _MockUpdateCheckService();
+        when(checkService.shouldSilentAutoUpdate).thenReturn(true);
+        when(
+          () => checkService.checkForUpdates(ignoreSkipped: false),
+        ).thenAnswer((_) async => stableWindowsInfo);
+
+        final container = ProviderContainer(
+          overrides: [
+            updateCheckServiceProvider.overrideWithValue(checkService),
+            updateInstallerServiceProvider.overrideWithValue(installer),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final tiledSub = container.listen(
+          tiledUpscaleActivityProvider,
+          (_, _) {},
+          fireImmediately: true,
+        );
+        addTearDown(tiledSub.close);
+        container.read(tiledUpscaleActivityProvider.notifier).beginRun();
+
+        final notifier = container.read(updateStateNotifierProvider.notifier);
+        await notifier.checkForUpdates();
+
+        expect(installer.downloadCalls, 1);
+        expect(installer.installCalls, 0);
+        expect(
+          container.read(updateStateNotifierProvider).pendingSilentInstall,
+          isTrue,
+        );
+
+        container.read(tiledUpscaleActivityProvider.notifier).endRun();
+        await notifier.tryCompletePendingSilentInstall();
+
+        expect(installer.installCalls, 1);
+        expect(
+          container.read(updateStateNotifierProvider).status,
+          UpdateStatus.installing,
+        );
+      },
+    );
   });
+}
+
+DlssController _testDlssController() {
+  final dio = Dio();
+  return DlssController(
+    _DummyLocalStorage(),
+    DlssRuntimeManager(dio: dio),
+    DlssReleaseSource(dio),
+    DlssWorker(),
+  );
+}
+
+class _DummyLocalStorage extends LocalStorageService {
+  final Map<String, Object?> _settings = {};
+
+  @override
+  T? getSetting<T>(String key, {T? defaultValue}) =>
+      (_settings[key] as T?) ?? defaultValue;
+
+  @override
+  Future<void> setSetting<T>(String key, T value) async {
+    _settings[key] = value;
+  }
+
+  @override
+  Future<void> deleteSetting(String key) async {
+    _settings.remove(key);
+  }
 }
 
 class _MockUpdateCheckService extends Mock implements UpdateCheckService {}

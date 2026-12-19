@@ -32,6 +32,7 @@ class BatchGenerationItem {
   final String id;
   final int index;
   final Uint8List? image;
+  final bool preserveOriginalBytesOnSave;
   final bool isCompleted;
   final bool isCancelled;
   final String? error;
@@ -43,6 +44,7 @@ class BatchGenerationItem {
     required this.id,
     required this.index,
     this.image,
+    this.preserveOriginalBytesOnSave = false,
     this.isCompleted = false,
     this.isCancelled = false,
     this.error,
@@ -53,6 +55,7 @@ class BatchGenerationItem {
 
   BatchGenerationItem copyWith({
     Uint8List? image,
+    bool? preserveOriginalBytesOnSave,
     bool? isCompleted,
     bool? isCancelled,
     String? error,
@@ -64,6 +67,8 @@ class BatchGenerationItem {
       id: id,
       index: index,
       image: image ?? this.image,
+      preserveOriginalBytesOnSave:
+          preserveOriginalBytesOnSave ?? this.preserveOriginalBytesOnSave,
       isCompleted: isCompleted ?? this.isCompleted,
       isCancelled: isCancelled ?? this.isCancelled,
       error: error,
@@ -176,6 +181,7 @@ class BatchGenerationState {
       .map(
         (i) => GeneratedImage.create(
           i.image!,
+          preserveOriginalBytesOnSave: i.preserveOriginalBytesOnSave,
           width: batchWidth ?? 832,
           height: batchHeight ?? 1216,
         ),
@@ -442,10 +448,12 @@ class BatchGenerationNotifier extends _$BatchGenerationNotifier {
       if (!_isCurrent(epoch)) return;
 
       if (result.images.isNotEmpty) {
+        final generated = result.images.first;
         _updateItem(
           index,
           (current) => current.copyWith(
-            image: result.images.first.bytes,
+            image: generated.bytes,
+            preserveOriginalBytesOnSave: generated.preserveOriginalBytesOnSave,
             isCompleted: true,
             isCancelled: false,
             endTime: DateTime.now(),

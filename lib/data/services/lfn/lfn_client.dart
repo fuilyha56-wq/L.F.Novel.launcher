@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../core/storage/secure_storage_service.dart';
+import 'auth/lfn_api_key_manager.dart';
+import 'lfn_api_client.dart';
 
 /// Never include request data or upstream text in a log or an exception string.
 class LfnException implements Exception {
@@ -205,15 +207,39 @@ class LfnClient {
     required String mimeType,
     int maxBytes = _downloadLimit,
     CancelToken? cancelToken,
+  }) => postImageWithHeaders(
+    path,
+    data: data,
+    mimeType: mimeType,
+    maxBytes: maxBytes,
+    cancelToken: cancelToken,
+  );
+
+  /// Variant of [postImage] allowing extra non-reserved request headers
+  /// (such as `X-LFN-Export-Source: editor` for `/api/images/editor-export`).
+  Future<({Uint8List bytes, String mimeType})> postImageWithHeaders(
+    String path, {
+    required Uint8List data,
+    required String mimeType,
+    Map<String, String>? headers,
+    int maxBytes = _downloadLimit,
+    CancelToken? cancelToken,
   }) async {
     const types = {'image/png', 'image/jpeg', 'image/webp'};
     if (!types.contains(mimeType)) throw const LfnException('invalid_image_type');
+    final mergedHeaders = <String, String>{
+      if (headers != null)
+        for (final entry in headers.entries)
+          if (entry.key.trim().toLowerCase() != Headers.contentTypeHeader)
+            entry.key: entry.value,
+      Headers.contentTypeHeader: mimeType,
+    };
     final response = await _request(
       'POST',
       path,
       data,
       null,
-      {Headers.contentTypeHeader: mimeType},
+      mergedHeaders,
       cancelToken,
       maxBytes: maxBytes,
     );
@@ -404,6 +430,7 @@ class LfnVault {
   const LfnVault(this.storage);
   final SecureStorageService storage;
   String _key(String id, String revision) => 'lfn.web.$id.$revision';
+  String _apiKey(String id, String revision) => 'lfn.api.$id.$revision';
 
   Future<void> save(
     String id,
@@ -456,8 +483,43 @@ class LfnVault {
     return client;
   }
 
-  Future<void> remove(String id, String revision) =>
-      storage.delete(_key(id, revision));
+  Future<String?> readApiKey(String id, String revision) async {
+    final raw = await storage.read(_apiKey(id, revision));
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
+
+  Future<void> writeApiKey(String id, String revision, String key) {
+    final trimmed = key.trim();
+    if (trimmed.isEmpty) {
+      throw const LfnException('invalid_api_key');
+    }
+    return storage.write(_apiKey(id, revision), trimmed);
+  }
+
+  Future<void> removeApiKey(String id, String revision) =>
+      storage.delete(_apiKey(id, revision));
+
+  Future<void> remove(String id, String revision) async {
+    Object? firstError;
+    StackTrace? firstStack;
+    try {
+      await storage.delete(_key(id, revision));
+    } catch (error, stack) {
+      firstError = error;
+      firstStack = stack;
+    }
+    try {
+      await storage.delete(_apiKey(id, revision));
+    } catch (error, stack) {
+      firstError ??= error;
+      firstStack ??= stack;
+    }
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStack!);
+    }
+  }
 }
 
 /// The object identity is part of the scope. Returning to the same account
@@ -470,6 +532,11 @@ class LfnSession {
     required this.epoch,
     required this.client,
     required void Function() onExpired,
+    this.revision,
+    LfnVault? vault,
+    LfnApiKeyManager? apiKeyManager,
+    LfnApiClient? apiClient,
+    HttpClientAdapter? apiAdapter,
   }) {
     if (client._owner != null || !client.hasSession) {
       throw const LfnException('invalid_session');
@@ -477,14 +544,54 @@ class LfnSession {
     client._owner = ownerId;
     client._expire = onExpired;
     client._cookies.remove(LfnClient._challenge);
+    _apiKeyManager =
+        apiKeyManager ??
+        LfnApiKeyManager(
+          client: client,
+          accountId: accountId,
+          revision: revision,
+          vault: vault,
+          checkCurrent: checkCurrent,
+        );
+    _apiClient =
+        apiClient ??
+        LfnApiClient(
+          origin: client.origin,
+          keyManager: _apiKeyManager,
+          checkCurrent: checkCurrent,
+          adapter: apiAdapter,
+        );
   }
   final String accountId;
   final String ownerId;
   final String displayName;
   final int epoch;
   final LfnClient client;
+  final String? revision;
+  late final LfnApiKeyManager _apiKeyManager;
+  late final LfnApiClient _apiClient;
+
+  LfnApiKeyManager? get apiKeyManager => _apiKeyManager;
+  LfnApiClient? get apiClient => _apiClient;
+
   String get origin => client.origin;
   bool get isCurrent => client.hasSession && client._owner == ownerId;
   void checkCurrent() => client._check();
-  void close() => client.close();
+
+  Future<bool> supportsApiKeys({
+    LfnJson? wallet,
+    CancelToken? cancelToken,
+  }) async {
+    checkCurrent();
+    return _apiKeyManager.checkSupportsApiKeys(
+      wallet: wallet,
+      cancelToken: cancelToken,
+    );
+  }
+
+  void close() {
+    _apiKeyManager.clearMemory();
+    _apiClient.close();
+    client.close();
+  }
 }

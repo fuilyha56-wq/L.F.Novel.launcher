@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/agent/harness/harness_types.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../adaptive/interaction_policy.dart';
@@ -49,6 +50,12 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
   int _slashHighlight = 0;
   String? _observedSlashQuery;
   String? _dismissedSlashQuery;
+  late final ValueNotifier<bool> _hasTextDraft;
+  List<HarnessSkill>? _cachedSkills;
+  AppLocalizations? _cachedL10n;
+  bool? _cachedSessionActionsEnabled;
+  List<AgentChatSlashCommand> _cachedSlashCommands = const [];
+  Set<String> _cachedSlashCommandNames = const {};
 
   AgentChatPanelViewData get viewData => widget.viewData;
   AgentChatPanelCommands get commands => widget.commands;
@@ -57,33 +64,53 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
   @override
   void initState() {
     super.initState();
-    controller.inputController.addListener(_handleSlashQueryChanged);
+    _hasTextDraft = ValueNotifier<bool>(
+      controller.inputController.text.trim().isNotEmpty,
+    );
+    controller.inputController.addListener(_handleInputChanged);
   }
 
   @override
   void didUpdateWidget(AgentChatComposer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.controller, widget.controller)) {
-      oldWidget.controller.inputController.removeListener(
-        _handleSlashQueryChanged,
-      );
-      controller.inputController.addListener(_handleSlashQueryChanged);
+      oldWidget.controller.inputController.removeListener(_handleInputChanged);
+      controller.inputController.addListener(_handleInputChanged);
+      _syncHasTextDraft();
     }
   }
 
   @override
   void dispose() {
-    controller.inputController.removeListener(_handleSlashQueryChanged);
+    controller.inputController.removeListener(_handleInputChanged);
+    _hasTextDraft.dispose();
     super.dispose();
   }
 
-  /// 只负责请求重建，派生状态一律在 build 里同步。
+  void _syncHasTextDraft() {
+    final hasText = controller.inputController.text.trim().isNotEmpty;
+    if (_hasTextDraft.value == hasText) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final latest = controller.inputController.text.trim().isNotEmpty;
+        if (_hasTextDraft.value != latest) {
+          _hasTextDraft.value = latest;
+        }
+      });
+      return;
+    }
+    _hasTextDraft.value = hasText;
+  }
+
+  /// 更新发送按钮草稿态，并在 `/` 片段边界变化时请求重建菜单。
   ///
-  /// 纯文本改动会经由草稿状态让面板重建，但只移动光标不会——而光标进出片段
-  /// 决定菜单开合，所以这里补一次。面板 build 期间的 syncComposerText 也会
-  /// 触发本回调，那时本帧重建已在进行，再标脏就是构建期 setState。
-  void _handleSlashQueryChanged() {
+  /// 常规输入不再触发面板整树重建，只有发送按钮的草稿态与 `/` 菜单开合需要响应。
+  /// 构建期间的 syncComposerText 也会触发本回调，那时本帧重建已在进行，避免构建期 setState。
+  void _handleInputChanged() {
     if (!mounted) return;
+    _syncHasTextDraft();
     final query = parseSlashQuery(controller.inputController.value)?.query;
     if (query == _observedSlashQuery) return;
     if (SchedulerBinding.instance.schedulerPhase ==
@@ -99,7 +126,31 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
 
   void _toggleEditorExpanded() {
     setState(() => _editorExpanded = !_editorExpanded);
-    controller.inputFocus.requestFocus();
+    if (!controller.inputFocus.hasFocus) {
+      controller.inputFocus.requestFocus();
+    }
+  }
+
+  List<AgentChatSlashCommand> _resolveSlashCommands(AppLocalizations l10n) {
+    final skills = viewData.state.skills;
+    final sessionActionsEnabled = viewData.sessionActionsEnabled;
+    if (!identical(_cachedSkills, skills) ||
+        !identical(_cachedL10n, l10n) ||
+        _cachedSessionActionsEnabled != sessionActionsEnabled) {
+      _cachedSkills = skills;
+      _cachedL10n = l10n;
+      _cachedSessionActionsEnabled = sessionActionsEnabled;
+      _cachedSlashCommands = buildSlashCommands(
+        skills: skills,
+        l10n: l10n,
+        sessionActionsEnabled: sessionActionsEnabled,
+      );
+      _cachedSlashCommandNames = {
+        for (final command in _cachedSlashCommands) command.name.toLowerCase(),
+      };
+    }
+    controller.inputController.slashCommandNames = _cachedSlashCommandNames;
+    return _cachedSlashCommands;
   }
 
   void _moveSlashHighlight(int delta, int count) {
@@ -124,14 +175,7 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
-    final slashCommands = buildSlashCommands(
-      skills: viewData.state.skills,
-      l10n: l10n,
-      sessionActionsEnabled: viewData.sessionActionsEnabled,
-    );
-    controller.inputController.slashCommandNames = {
-      for (final command in slashCommands) command.name.toLowerCase(),
-    };
+    final slashCommands = _resolveSlashCommands(l10n);
     final slashQuery = viewData.state.initialized
         ? parseSlashQuery(controller.inputController.value)
         : null;
@@ -155,50 +199,52 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
       padding: AgentChatLayoutContract.composerOuterPadding(viewData.width),
       child: SingleChildScrollView(
         primary: false,
-        child: Container(
-          key: const ValueKey('agent-chat-composer-surface'),
-          decoration: BoxDecoration(
-            color: controlSurfaceColor(theme.colorScheme),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: InkHost(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!viewData.compactWidth &&
-                    viewData.state.queuedMessages.isNotEmpty)
-                  _queuedMessages(theme, l10n),
-                if (controller.isEditingUserMessage)
-                  _messageEditHeader(theme, l10n),
-                if (slashMatches.isNotEmpty)
-                  AgentChatSlashMenu(
-                    commands: slashMatches,
-                    highlightIndex: slashHighlight,
-                    onSelected: (command) =>
-                        _acceptSlashCommand(command, slashQuery!.end),
-                    onHighlightChanged: (index) =>
-                        setState(() => _slashHighlight = index),
+        child: TextFieldTapRegion(
+          child: Container(
+            key: const ValueKey('agent-chat-composer-surface'),
+            decoration: BoxDecoration(
+              color: controlSurfaceColor(theme.colorScheme),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: InkHost(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!viewData.compactWidth &&
+                      viewData.state.queuedMessages.isNotEmpty)
+                    _queuedMessages(theme, l10n),
+                  if (controller.isEditingUserMessage)
+                    _messageEditHeader(theme, l10n),
+                  if (slashMatches.isNotEmpty)
+                    AgentChatSlashMenu(
+                      commands: slashMatches,
+                      highlightIndex: slashHighlight,
+                      onSelected: (command) =>
+                          _acceptSlashCommand(command, slashQuery!.end),
+                      onHighlightChanged: (index) =>
+                          setState(() => _slashHighlight = index),
+                    ),
+                  if (viewData.state.pendingResources.isNotEmpty ||
+                      controller.pendingImages.isNotEmpty)
+                    _attachmentCards(),
+                  _editor(
+                    context,
+                    theme,
+                    l10n,
+                    slashMatches,
+                    slashHighlight,
+                    slashQuery?.end ?? 0,
                   ),
-                if (viewData.state.pendingResources.isNotEmpty ||
-                    controller.pendingImages.isNotEmpty)
-                  _attachmentCards(),
-                _editor(
-                  context,
-                  theme,
-                  l10n,
-                  slashMatches,
-                  slashHighlight,
-                  slashQuery?.end ?? 0,
-                ),
-                if (viewData.compactWidth &&
-                    viewData.state.queuedMessages.isNotEmpty)
-                  _queuedMessages(theme, l10n),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
-                  child: _composerControls(theme, l10n),
-                ),
-              ],
+                  if (viewData.compactWidth &&
+                      viewData.state.queuedMessages.isNotEmpty)
+                    _queuedMessages(theme, l10n),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+                    child: _composerControls(theme, l10n),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -285,6 +331,7 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
                   context.interactionPolicy.shouldExposeTouchAlternatives,
             ),
       style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+      keyboardType: TextInputType.multiline,
       textInputAction: TextInputAction.newline,
       textAlignVertical: TextAlignVertical.top,
       decoration: InputDecoration(
@@ -376,18 +423,21 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
       },
       child: Stack(
         children: [
-          SizedBox(
-            key: const ValueKey('agent-chat-composer-editor'),
-            height: _editorExpanded
-                ? AgentChatComposerLayout.expandedEditorHeight(
-                    availableHeight: availableHeight,
-                    touchOptimized:
-                        context.interactionPolicy.shouldExposeTouchAlternatives,
-                  )
-                : null,
-            child: AgentChatImagePasteScope(
-              onPasteImage: commands.pasteClipboardImage,
-              child: editor,
+          RepaintBoundary(
+            child: SizedBox(
+              key: const ValueKey('agent-chat-composer-editor'),
+              height: _editorExpanded
+                  ? AgentChatComposerLayout.expandedEditorHeight(
+                      availableHeight: availableHeight,
+                      touchOptimized: context
+                          .interactionPolicy
+                          .shouldExposeTouchAlternatives,
+                    )
+                  : null,
+              child: AgentChatImagePasteScope(
+                onPasteImage: commands.pasteClipboardImage,
+                child: editor,
+              ),
             ),
           ),
           Positioned(
@@ -430,17 +480,22 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
         );
         final showContextLabel = constraints.maxWidth >= 900 && textScale < 2;
         final showModelName = constraints.maxWidth >= 340 && textScale < 2;
-        final hasDraft =
-            controller.inputController.text.trim().isNotEmpty ||
-            controller.pendingImages.isNotEmpty;
-        final sendButton = _SendButton(
-          running: viewData.running,
-          enabled: viewData.running || (viewData.canSend && hasDraft),
-          disabledReason: hasDraft
-              ? l10n.agentChat_sendUnavailableHint
-              : l10n.agentChat_sendEmptyHint,
-          onSend: commands.send,
-          onStop: commands.stop,
+        final sendButton = ValueListenableBuilder<bool>(
+          valueListenable: _hasTextDraft,
+          builder: (context, _, _) {
+            final hasDraft =
+                controller.inputController.text.trim().isNotEmpty ||
+                controller.pendingImages.isNotEmpty;
+            return _SendButton(
+              running: viewData.running,
+              enabled: viewData.running || (viewData.canSend && hasDraft),
+              disabledReason: hasDraft
+                  ? l10n.agentChat_sendUnavailableHint
+                  : l10n.agentChat_sendEmptyHint,
+              onSend: commands.send,
+              onStop: commands.stop,
+            );
+          },
         );
         final permissionWidth = showAccessLabels
             ? 116.0

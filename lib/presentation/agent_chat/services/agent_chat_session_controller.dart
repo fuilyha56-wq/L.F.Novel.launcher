@@ -166,7 +166,10 @@ class AgentChatSessionController {
         order: session_types.EntryOrder.oldestFirst,
       ),
     );
-    final context = buildSessionContext(entries);
+    final context = buildSessionContext(
+      entries,
+      agentChatSessionContextBuildOptions(entries),
+    );
     final restoredMessages = _restoreLegacyReadImageDetails(context.messages);
     final usage = calculateAgentChatSessionUsage(entries);
     final latestRequestUsage = restoredMessages.reversed

@@ -7,6 +7,7 @@ import '../../../core/constants/api_constants.dart';
 import '../../../core/network/request_builders/precise_reference_send_filter.dart';
 import '../../../core/services/anlas_calculator.dart';
 import '../../models/image/image_params.dart';
+import 'auth/lfn_api_key_manager.dart';
 import 'generation/lfn_generation.dart';
 import 'generation/lfn_generation_input.dart';
 import 'generation/lfn_vibe_encoding.dart';
@@ -86,6 +87,9 @@ final class LfnBilling {
     final amount = account is Map ? account['balance'] : null;
     return amount is num && amount.isFinite ? amount.toDouble() : null;
   }
+
+  bool? get supportsApiKeys =>
+      LfnApiKeyManager.parseSupportsApiKeysFromWallet(wallet);
 
   double? get personalBalance => _balance('balance');
   double? get packageBalance => _balance('packageBalance');
@@ -253,6 +257,9 @@ Future<List<Uint8List>> submitLfnGeneration({
   required CancelToken cancellation,
   required LfnPaymentApproval approve,
   required bool Function() isCurrent,
+  bool streamPreviewEnabled = true,
+  LfnGenerationPreviewCallback? onPreview,
+  void Function(int sampleIndex)? onFinalizing,
   void Function(Uint8List image, double info, String encoding)? onVibeEncoded,
 }) async {
   void check() {
@@ -319,6 +326,10 @@ Future<List<Uint8List>> submitLfnGeneration({
     cancelToken: cancellation,
     expectedWireId: wireId,
     encodeWithGeneration: quote.encodeWithGeneration,
+    streamPreviewEnabled: streamPreviewEnabled,
+    wallet: live.wallet,
+    onPreview: onPreview,
+    onFinalizing: onFinalizing,
     encodeVibe: (image, {required model, informationExtracted = 1}) async {
       check();
       if (model != params.model ||

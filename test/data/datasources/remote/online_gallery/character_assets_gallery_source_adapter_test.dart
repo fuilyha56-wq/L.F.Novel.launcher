@@ -56,7 +56,7 @@ void main() {
 
   test('source identity and local-only capabilities are independent', () {
     expect(GallerySourceId.fromKey('character_assets'), _source);
-    expect(_source.label, '角色素材');
+    expect(_source.label, 'Character Assets');
     expect(GallerySourceId.fromKey('lfn').label, 'Love for nai');
     expect(repository.adapter(_source), same(adapter));
     expect(adapter.capabilities.supportsLocalFavorites, isTrue);

@@ -369,67 +369,117 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnArtifactsBusy => '正在处理这张图片，请稍候。';
 
   @override
-  String get lfnTiledTitle => '分块超分与重绘';
-
-  @override
-  String get localTileRedraw => '分块重绘';
-
-  @override
-  String get localTileRedrawStart => '开始重绘';
-
-  @override
-  String get localTileRedrawPick => '选择 SD 1.5 ONNX 目录';
-
-  @override
-  String get localTileRedrawError => '重绘失败，请检查 SD 1.5 模型。';
-
-  @override
-  String get localTileSeedError => '种子请留空或输入 0 至 4294967295 的整数。';
-
-  @override
-  String get localTileRedrawing => '正在重绘';
+  String get lfnTiledTitle => '分块超分';
 
   @override
   String get lfnTiledScale => '放大倍率';
 
   @override
-  String get lfnTiledGrid => '分块数';
+  String get lfnTiledGrid => '分块网格';
 
   @override
-  String get lfnTiledSettings => '超分设置';
+  String get lfnTiledSettings => '基础设置';
 
   @override
-  String get localTileStart => '开始超分';
+  String get lfnTiledAdvanced => '高级参数';
 
   @override
-  String get localTileStrength => '增强强度';
+  String get lfnTiledDetailPrompt => '细节提示词';
 
   @override
-  String get localTileBuiltIn => '内置细节增强';
+  String get lfnTiledNegativePrompt => '排除内容';
 
   @override
-  String get localTileChooseModel => '选择 ONNX 模型';
+  String get lfnTiledDenoiseStrength => '重绘强度';
 
   @override
-  String get localTileProtected => 'LFN 签名原图不支持分块处理';
+  String get lfnTiledConcurrency => '并发数';
 
   @override
-  String get lfnTiledSourceError => '请选择可读取的 PNG、JPEG 或 WebP 静态图片。';
+  String lfnTiledConcurrencyAuto(int limit) {
+    return '自动（上限 $limit）';
+  }
 
   @override
-  String get lfnTiledSizeError => '源图上限：128 MiB、3355 万像素，单边不超过 16384 像素。';
+  String lfnTiledStepsFixed(int steps) {
+    return '该模型固定 $steps 步';
+  }
 
   @override
-  String get lfnTiledModelError => 'ONNX 模型加载或推理失败';
+  String get lfnTiledSeedError => '种子请留空或输入 0 至 4294967295 的整数。';
 
   @override
-  String get lfnTiledRunning => '正在超分';
+  String get lfnTiledStart => '分块重绘并拼接';
+
+  @override
+  String lfnTiledRetryFailed(int count) {
+    return '重试失败分块（$count）';
+  }
+
+  @override
+  String get lfnTiledLoginRequired => '请先登录 LFN 或 NovelAI 账号。';
+
+  @override
+  String lfnTiledOverlapSummary(int cols, int rows, int tiles, int overlap) {
+    return '$cols×$rows = $tiles 块 · 重叠 ${overlap}px';
+  }
+
+  @override
+  String get lfnTiledQuoteFree => '本次预计免费';
+
+  @override
+  String lfnTiledQuoteCost(String cost) {
+    return '预计消耗：$cost';
+  }
+
+  @override
+  String get lfnTiledConfirmTitle => '确认分块超分';
+
+  @override
+  String lfnTiledConfirmBody(
+    int width,
+    int height,
+    int cols,
+    int rows,
+    int tiles,
+    String model,
+    String strength,
+    String cost,
+  ) {
+    return '输出尺寸：$width×$height\n分块：$cols×$rows（$tiles 块）\n模型：$model\n重绘强度：$strength\n预计费用：$cost';
+  }
+
+  @override
+  String get lfnTiledPreparing => '正在准备分块';
+
+  @override
+  String get lfnTiledRunning => '正在渲染分块';
+
+  @override
+  String get lfnTiledStitching => '正在无缝拼接';
+
+  @override
+  String get lfnTiledWatermarking => '正在添加签名水印';
 
   @override
   String get lfnTiledSaving => '正在保存';
 
   @override
-  String get lfnTiledSaved => '已保存';
+  String get lfnTiledSaved => '已保存到图库';
+
+  @override
+  String get lfnTiledWatermarkSigned => '已签名水印';
+
+  @override
+  String get lfnTiledOpenGallery => '打开图库';
+
+  @override
+  String get lfnTiledSaveAs => '另存为';
+
+  @override
+  String lfnTiledRetryWait(int seconds) {
+    return '触发限流，$seconds 秒后重试';
+  }
 
   @override
   String get lfnTiledCancelJob => '取消任务';
@@ -438,13 +488,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnTiledCancelled => '已取消';
 
   @override
+  String get lfnTiledSourceError => '请选择可读取的 PNG、JPEG 或 WebP 静态图片。';
+
+  @override
+  String get lfnTiledSizeError => '源图或输出尺寸超出限制（单边最大 16384 像素）。';
+
+  @override
+  String get lfnTiledParamError => '参数无效，请检查设置后重试。';
+
+  @override
+  String get lfnTiledAuthError => '登录状态已失效，请重新登录。';
+
+  @override
+  String get lfnTiledModelError => '当前所选模型不可用，请切换其他模型。';
+
+  @override
+  String get lfnTiledProtectedError =>
+      'LFN 签名原图无法通过官方 NovelAI 通道分块超分，请切换到 LFN 账号。';
+
+  @override
   String get lfnTiledSaveError => '保存失败，请检查画廊目录和剩余空间。';
+
+  @override
+  String get lfnTiledApiError => '接口暂时不可用，请稍后重试。';
+
+  @override
+  String get lfnTiledBalanceError => '余额不足，无法完成此次分块超分。';
+
+  @override
+  String get lfnTiledRateLimitError => '请求过于频繁，请稍后重试。';
+
+  @override
+  String lfnTiledPartialError(int failed) {
+    return '部分分块渲染失败（$failed 块），已完成分块已缓存，可直接重试失败分块。';
+  }
+
+  @override
+  String get lfnTiledPricingError => '暂时无法获取实时报价，请稍后重试。';
+
+  @override
+  String get lfnTiledSessionError => '账号会话已切换，任务已中止。';
 
   @override
   String get lfnTiledBusy => '已有任务在运行';
 
   @override
-  String get lfnTiledError => '超分失败';
+  String get lfnTiledError => '分块超分失败';
 
   @override
   String get lfnAgentDraftLimit => '每条草稿的图片总量上限为 64 MiB。';
@@ -456,7 +545,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnAgentTiled => '分块超分';
 
   @override
-  String get lfnAgentApprove => '确认保存';
+  String get lfnAgentApprove => '确认执行';
 
   @override
   String get lfnCreatorTitle => 'LFN 创作者工作台';
@@ -17207,67 +17296,117 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnArtifactsBusy => '正在處理這張圖片，請稍候。';
 
   @override
-  String get lfnTiledTitle => '分塊超解析與重繪';
-
-  @override
-  String get localTileRedraw => '分塊重繪';
-
-  @override
-  String get localTileRedrawStart => '開始重繪';
-
-  @override
-  String get localTileRedrawPick => '選擇 SD 1.5 ONNX 目錄';
-
-  @override
-  String get localTileRedrawError => '重繪失敗，請檢查 SD 1.5 模型。';
-
-  @override
-  String get localTileSeedError => '種子請留空或輸入 0 至 4294967295 的整數。';
-
-  @override
-  String get localTileRedrawing => '正在重繪';
+  String get lfnTiledTitle => '分塊超分';
 
   @override
   String get lfnTiledScale => '放大倍率';
 
   @override
-  String get lfnTiledGrid => '分塊數';
+  String get lfnTiledGrid => '分塊網格';
 
   @override
-  String get lfnTiledSettings => '超解析設定';
+  String get lfnTiledSettings => '基礎設定';
 
   @override
-  String get localTileStart => '開始超解析';
+  String get lfnTiledAdvanced => '進階參數';
 
   @override
-  String get localTileStrength => '增強強度';
+  String get lfnTiledDetailPrompt => '細節提示詞';
 
   @override
-  String get localTileBuiltIn => '內建細節增強';
+  String get lfnTiledNegativePrompt => '排除內容';
 
   @override
-  String get localTileChooseModel => '選擇 ONNX 模型';
+  String get lfnTiledDenoiseStrength => '重繪強度';
 
   @override
-  String get localTileProtected => 'LFN 簽章原圖不支援分塊處理';
+  String get lfnTiledConcurrency => '並發數';
 
   @override
-  String get lfnTiledSourceError => '請選擇可讀取的 PNG、JPEG 或 WebP 靜態圖片。';
+  String lfnTiledConcurrencyAuto(int limit) {
+    return '自動（上限 $limit）';
+  }
 
   @override
-  String get lfnTiledSizeError => '原圖上限：128 MiB、3355 萬像素，單邊不超過 16384 像素。';
+  String lfnTiledStepsFixed(int steps) {
+    return '此模型固定 $steps 步';
+  }
 
   @override
-  String get lfnTiledModelError => 'ONNX 模型載入或推論失敗';
+  String get lfnTiledSeedError => '種子請留空或輸入 0 至 4294967295 的整數。';
 
   @override
-  String get lfnTiledRunning => '正在超解析';
+  String get lfnTiledStart => '分塊重繪並拼接';
+
+  @override
+  String lfnTiledRetryFailed(int count) {
+    return '重試失敗分塊（$count）';
+  }
+
+  @override
+  String get lfnTiledLoginRequired => '請先登入 LFN 或 NovelAI 帳號。';
+
+  @override
+  String lfnTiledOverlapSummary(int cols, int rows, int tiles, int overlap) {
+    return '$cols×$rows = $tiles 塊 · 重疊 ${overlap}px';
+  }
+
+  @override
+  String get lfnTiledQuoteFree => '本次預計免費';
+
+  @override
+  String lfnTiledQuoteCost(String cost) {
+    return '預計消耗：$cost';
+  }
+
+  @override
+  String get lfnTiledConfirmTitle => '確認分塊超分';
+
+  @override
+  String lfnTiledConfirmBody(
+    int width,
+    int height,
+    int cols,
+    int rows,
+    int tiles,
+    String model,
+    String strength,
+    String cost,
+  ) {
+    return '輸出尺寸：$width×$height\n分塊：$cols×$rows（$tiles 塊）\n模型：$model\n重繪強度：$strength\n預計費用：$cost';
+  }
+
+  @override
+  String get lfnTiledPreparing => '正在準備分塊';
+
+  @override
+  String get lfnTiledRunning => '正在算繪分塊';
+
+  @override
+  String get lfnTiledStitching => '正在無縫拼接';
+
+  @override
+  String get lfnTiledWatermarking => '正在加入簽章浮水印';
 
   @override
   String get lfnTiledSaving => '正在儲存';
 
   @override
-  String get lfnTiledSaved => '已儲存';
+  String get lfnTiledSaved => '已儲存至圖庫';
+
+  @override
+  String get lfnTiledWatermarkSigned => '已簽章浮水印';
+
+  @override
+  String get lfnTiledOpenGallery => '開啟圖庫';
+
+  @override
+  String get lfnTiledSaveAs => '另存新檔';
+
+  @override
+  String lfnTiledRetryWait(int seconds) {
+    return '觸發限流，$seconds 秒後重試';
+  }
 
   @override
   String get lfnTiledCancelJob => '取消任務';
@@ -17276,13 +17415,52 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnTiledCancelled => '已取消';
 
   @override
-  String get lfnTiledSaveError => '儲存失敗，請檢查圖庫目錄和剩餘空間。';
+  String get lfnTiledSourceError => '請選擇可讀取的 PNG、JPEG 或 WebP 靜態圖片。';
+
+  @override
+  String get lfnTiledSizeError => '原圖或輸出尺寸超出限制（單邊最大 16384 像素）。';
+
+  @override
+  String get lfnTiledParamError => '參數無效，請檢查設定後重試。';
+
+  @override
+  String get lfnTiledAuthError => '登入狀態已失效，請重新登入。';
+
+  @override
+  String get lfnTiledModelError => '目前所選模型不可用，請切換其他模型。';
+
+  @override
+  String get lfnTiledProtectedError =>
+      'LFN 簽章原圖無法透過官方 NovelAI 通道分塊超分，請切換至 LFN 帳號。';
+
+  @override
+  String get lfnTiledSaveError => '儲存失敗，請檢查圖庫目錄與剩餘空間。';
+
+  @override
+  String get lfnTiledApiError => '介面暫時不可用，請稍後重試。';
+
+  @override
+  String get lfnTiledBalanceError => '餘額不足，無法完成此次分塊超分。';
+
+  @override
+  String get lfnTiledRateLimitError => '請求過於頻繁，請稍後重試。';
+
+  @override
+  String lfnTiledPartialError(int failed) {
+    return '部分分塊算繪失敗（$failed 塊），已完成分塊已快取，可直接重試失敗分塊。';
+  }
+
+  @override
+  String get lfnTiledPricingError => '暫時無法取得即時報價，請稍後重試。';
+
+  @override
+  String get lfnTiledSessionError => '帳號工作階段已切換，任務已中止。';
 
   @override
   String get lfnTiledBusy => '已有任務在執行';
 
   @override
-  String get lfnTiledError => '超解析失敗';
+  String get lfnTiledError => '分塊超分失敗';
 
   @override
   String get lfnAgentDraftLimit => '每則草稿的圖片總量上限為 64 MiB。';
@@ -17291,10 +17469,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnAgentPrepareFailed => '圖片準備失敗，草稿已保留。';
 
   @override
-  String get lfnAgentTiled => '分塊超解析';
+  String get lfnAgentTiled => '分塊超分';
 
   @override
-  String get lfnAgentApprove => '確認儲存';
+  String get lfnAgentApprove => '確認執行';
 
   @override
   String get lfnCreatorTitle => 'LFN 創作者工作臺';

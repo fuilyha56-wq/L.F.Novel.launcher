@@ -105,9 +105,14 @@ Future<void> refreshCloudSyncRuntime(Ref ref, Set<String> adapterIds) async {
   if (adapterIds.contains('prompt-assistant-profile')) {
     ref.invalidate(promptAssistantConfigProvider);
   }
+  if (adapterIds.contains('watermark-library')) {
+    ref.invalidate(watermarkSettingsProvider);
+    ref.invalidate(watermarkLocalLogoMissingProvider);
+  }
   if (adapterIds.contains('portable-settings') ||
       adapterIds.contains('agent-system-prompt') ||
-      adapterIds.contains('agent-skills')) {
+      adapterIds.contains('agent-skills') ||
+      adapterIds.contains('agent-memory')) {
     ref.invalidate(agentSettingsProvider);
   }
   if (adapterIds.contains('gallery-blacklist')) {

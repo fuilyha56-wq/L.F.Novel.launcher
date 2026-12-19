@@ -3,10 +3,11 @@ import 'dart:convert';
 import 'watermark_preset.dart';
 import 'watermark_settings.dart';
 
-/// Device-local, separate from the portable V1 settings. The contents contain
-/// only style data and immutable asset IDs, never file paths or image bytes.
+/// Multi-preset watermark library V2. Synced via WatermarkLibraryCloudSyncAdapter
+/// alongside its content-addressed logo assets, separate from legacy V1 settings.
 class WatermarkLibraryV2 {
   static const key = 'watermark_library_v2';
+  static const saveGeneratedCopyKey = 'watermark_save_generated_copy';
   static const schemaVersion = 2;
 
   WatermarkLibraryV2({

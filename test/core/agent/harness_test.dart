@@ -673,6 +673,63 @@ void main() {
       expect(details.modifiedFiles, ['new.txt']);
     });
 
+    test(
+      'defaultContextEntryTransform keeps pure upstream Pi compaction semantics',
+      () {
+        final customEntry = MessageEntry(
+          id: 'm0',
+          message: const HarnessCustomMessage(
+            customType: 'agentMemoryBaseline',
+            display: false,
+            textContent: '<system-reminder>memory</system-reminder>',
+            timestamp: 1,
+          ),
+          seq: 1,
+          timestamp: 1,
+        );
+        final compaction = CompactionEntry(
+          id: 'c1',
+          summary: 'summary',
+          retainedTail: [UserMessage.text('tail', timestamp: 2)],
+          tokensBefore: 100,
+          seq: 2,
+          timestamp: 2,
+        );
+        final postEntry = MessageEntry(
+          id: 'm2',
+          message: UserMessage.text('after', timestamp: 3),
+          seq: 3,
+          timestamp: 3,
+        );
+        final pathEntries = <SessionEntry>[customEntry, compaction, postEntry];
+
+        // Pure Pi default transform folds everything before the last compaction.
+        expect(
+          defaultContextEntryTransform(pathEntries),
+          [compaction, postEntry],
+        );
+        final defaultContext = buildSessionContext(pathEntries);
+        expect(
+          defaultContext.messages.whereType<HarnessCustomMessage>(),
+          isEmpty,
+        );
+
+        // Callers can opt into preserving custom anchors via entryTransforms.
+        final customContext = buildSessionContext(
+          pathEntries,
+          SessionContextBuildOptions(
+            entryTransforms: [
+              (entries) => [customEntry, ...entries],
+            ],
+          ),
+        );
+        expect(
+          customContext.messages.whereType<HarnessCustomMessage>().single.textContent,
+          '<system-reminder>memory</system-reminder>',
+        );
+      },
+    );
+
     test('listWithFileInfo reports header metadata and file stat', () async {
       final repo = JsonlSessionRepo(Directory(tmp.path));
       final a = await repo.create();

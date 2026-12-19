@@ -115,4 +115,36 @@ void main() {
       isFalse,
     );
   });
+
+  test('watermark-library and agent-memory follow settings scope and toggle', () {
+    const scope = {CloudSyncDataKind.settings};
+
+    for (final adapterId in const ['watermark-library', 'agent-memory']) {
+      expect(
+        isCloudSyncAdapterInScope(
+          adapterId,
+          scope,
+          const CloudSyncContentSelection(),
+        ),
+        isTrue,
+        reason: adapterId,
+      );
+      expect(
+        isCloudSyncAdapterInScope(
+          adapterId,
+          scope,
+          const CloudSyncContentSelection(includeSettings: false),
+        ),
+        isFalse,
+        reason: adapterId,
+      );
+      expect(
+        isCloudSyncAdapterInScope(adapterId, const {
+          CloudSyncDataKind.galleries,
+        }, const CloudSyncContentSelection()),
+        isFalse,
+        reason: adapterId,
+      );
+    }
+  });
 }

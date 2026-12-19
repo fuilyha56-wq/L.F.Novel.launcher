@@ -2,16 +2,27 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/agent/agent_types.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
+import '../../../core/constants/api_constants.dart';
 import '../../../core/database/database_providers.dart';
-import '../../../core/lfn/tile_layout_v2.dart';
+import '../../../data/datasources/remote/nai_image_generation_api_service.dart';
 import '../../../data/repositories/gallery_folder_repository.dart';
-import '../../../data/services/tiled/local_tile_service.dart';
+import '../../../data/services/auth_provider.dart';
+import '../../../data/services/lfn/lfn_client.dart';
+import '../../../data/services/tiled_upscale/tiled_upscale_backend.dart';
+import '../../../data/services/tiled_upscale/tiled_upscale_exception.dart';
+import '../../../data/services/tiled_upscale/tiled_upscale_plan.dart';
+import '../../../data/services/tiled_upscale/tiled_upscale_request.dart';
+import '../../../data/services/tiled_upscale/tiled_upscale_service.dart';
+import '../../providers/image_generation_provider.dart';
+import '../../providers/lfn_generation_billing.dart';
+import '../../providers/subscription_provider.dart';
 import 'agent_attached_image.dart';
 import 'agent_chat_image_codec.dart';
 import 'agent_resource_resolver.dart';
@@ -19,40 +30,97 @@ import 'defined_agent_tool.dart';
 import 'generation_workspace_path_resolver.dart';
 
 const _sources = {'image_path', 'resource_ref', 'attachment_index'};
-const _defaultStrength = 0.35;
+const _samplers = <String>[
+  Samplers.kEulerAncestral,
+  Samplers.kEuler,
+  Samplers.kDpmpp2sAncestral,
+  Samplers.kDpmpp2m,
+];
 const _properties = <String, dynamic>{
   'resource_ref': AgentChatResourceReferenceCodec.jsonSchema,
   'image_path': {'type': 'string', 'minLength': 1},
   'attachment_index': {'type': 'integer', 'minimum': 1},
-  'factor': {'type': 'integer', 'minimum': 2, 'maximum': 6},
+  'factor': {
+    'type': 'integer',
+    'minimum': TiledUpscalePlan.minScale,
+    'maximum': TiledUpscalePlan.maxScale,
+  },
+  'model': {'type': 'string', 'minLength': 1},
+  'prompt': {'type': 'string'},
+  'negative_prompt': {'type': 'string'},
   'strength': {
     'type': 'number',
     'minimum': 0,
     'maximum': 1,
-    'default': _defaultStrength,
+    'default': TiledUpscaleRequest.defaultStrength,
+  },
+  'steps': {
+    'type': 'integer',
+    'minimum': TiledUpscaleRequest.minSteps,
+    'maximum': TiledUpscaleRequest.maxSteps,
+    'default': TiledUpscaleRequest.defaultSteps,
+  },
+  'cfg': {
+    'type': 'number',
+    'minimum': TiledUpscaleRequest.minCfg,
+    'maximum': TiledUpscaleRequest.maxCfg,
+    'default': TiledUpscaleRequest.defaultCfg,
+  },
+  'sampler': {
+    'type': 'string',
+    'enum': _samplers,
+    'default': TiledUpscaleRequest.defaultSampler,
+  },
+  'seed': {'type': 'integer', 'minimum': 0, 'maximum': 0xFFFFFFFF},
+  'concurrency': {
+    'type': 'integer',
+    'minimum': TiledUpscaleRequest.minConcurrency,
+    'maximum': TiledUpscaleRequest.maxLfnConcurrency,
   },
 };
 
-/// A one-use grant for a frozen input and a specific gallery destination.
+/// A one-use grant for a frozen input, backend, quote, and gallery destination.
 final class TiledApproval {
-  TiledApproval._(
-    this._call,
-    this._args,
-    this._sessionId,
-    this._source,
-    this._plan,
-    this._strength,
-    this._root,
-    this.summary,
-  );
+  TiledApproval._({
+    required String call,
+    required String args,
+    required String sessionId,
+    required TiledUpscaleSource source,
+    required TiledUpscalePlan plan,
+    required TiledUpscaleRequest request,
+    required TiledUpscaleTileBackend backend,
+    required TiledUpscaleQuote quote,
+    required String root,
+    required this.summary,
+  }) : _call = call,
+       _args = args,
+       _sessionId = sessionId,
+       _source = source,
+       _plan = plan,
+       _request = request,
+       _backend = backend,
+       _quote = quote,
+       _root = root;
 
-  final String _call, _args, _sessionId, _root;
-  final LocalTileSource _source;
-  final TileLayoutV2 _plan;
-  final double _strength;
+  final String _call;
+  final String _args;
+  final String _sessionId;
+  final TiledUpscaleSource _source;
+  final TiledUpscalePlan _plan;
+  final TiledUpscaleRequest _request;
+  final TiledUpscaleTileBackend _backend;
+  final TiledUpscaleQuote _quote;
+  final String _root;
   final Map<String, dynamic> summary;
   final _age = Stopwatch()..start();
   bool _approved = false;
+
+  TiledUpscaleQuote get quote => _quote;
+
+  /// Authoritative Anlas estimate for direct NovelAI accounts; `null` for LFN
+  /// accounts where [summary]`['cost']` carries the AFF / NewAPI quote.
+  int? get estimatedAnlas =>
+      _quote.backend == TiledUpscaleBackendKind.nai ? _quote.anlasCost : null;
 
   bool _matches(Map<String, dynamic> args) {
     try {
@@ -73,7 +141,13 @@ final class TiledUpscaleToolbox {
     required this.workspace,
     required this.indexOriginal,
     required this.galleryRoot,
-  });
+    required this.resolveBackend,
+    TiledUpscaleService? service,
+    this.defaultModel,
+    this.onRunStart,
+    this.onRunEnd,
+    this.onBillingDirty,
+  }) : _service = service ?? TiledUpscaleService();
 
   factory TiledUpscaleToolbox.chat({
     required Ref ref,
@@ -88,6 +162,47 @@ final class TiledUpscaleToolbox {
         (await resolver.resolve(reference))?.bytes,
     workspace: GenerationWorkspacePathResolver(workspaceDir: workspaceDir),
     galleryRoot: GalleryFolderRepository.instance.getRootPath,
+    defaultModel: () =>
+        ref.mounted ? ref.read(generationParamsNotifierProvider).model : null,
+    resolveBackend: () {
+      if (!ref.mounted) return null;
+      final auth = ref.read(authNotifierProvider);
+      final lfnSession = auth.lfnSession;
+      if (lfnSession != null && lfnSession.isCurrent) {
+        return LfnTiledUpscaleBackend(lfnSession);
+      }
+      if (auth.isAuthenticated) {
+        final billing = ref.read(subscriptionBillingViewProvider);
+        return NaiTiledUpscaleBackend(
+          ref.read(naiImageGenerationApiServiceProvider),
+          isOpus: billing.isOpus,
+          opusQuotaExhausted: billing.opusQuotaExhausted,
+        );
+      }
+      return null;
+    },
+    onRunStart: () {
+      if (ref.mounted) {
+        ref.read(tiledUpscaleActivityProvider.notifier).beginRun();
+      }
+    },
+    onRunEnd: () {
+      if (ref.mounted) {
+        ref.read(tiledUpscaleActivityProvider.notifier).endRun();
+      }
+    },
+    onBillingDirty: (lfnSession) {
+      if (!ref.mounted) return;
+      if (lfnSession != null) {
+        if (lfnSession.isCurrent) {
+          ref.invalidate(lfnBillingProvider(lfnSession));
+        }
+      } else {
+        ref
+            .read(subscriptionNotifierProvider.notifier)
+            .schedulePostBillingRefresh();
+      }
+    },
     indexOriginal: (path) async {
       final source = (await ref.read(
         databaseManagerProvider.future,
@@ -104,6 +219,12 @@ final class TiledUpscaleToolbox {
   final GenerationWorkspacePathResolver workspace;
   final Future<int?> Function(String) indexOriginal;
   final Future<String?> Function() galleryRoot;
+  final TiledUpscaleTileBackend? Function() resolveBackend;
+  final String? Function()? defaultModel;
+  final void Function()? onRunStart;
+  final void Function()? onRunEnd;
+  final void Function(LfnSession? lfnSession)? onBillingDirty;
+  final TiledUpscaleService _service;
   final _images = AgentChatImageCache();
   String? _imageChat;
   TiledApproval? _pending;
@@ -111,19 +232,21 @@ final class TiledUpscaleToolbox {
 
   AgentTool tool() => DefinedAgentTool(
     name: name,
-    label: 'Local Tiled Upscale',
+    label: 'Tiled Upscale',
     description:
-        'Upscale one image locally by enhancing pixels in tiles. Set factor '
-        'to an integer from 2 to 6 and optional strength to 0–1 (default 0.35). '
-        'Choose one input: a local gallery or generation history resource_ref, '
-        'a workspace image_path, or a 1-based attachment_index. Index inline '
-        'images in user message order; for reference-only messages, prefer '
-        'the exact resource_ref. A clear text follow-up can use the sole '
-        'attachment of the preceding user message if no other image intervened. '
-        'The launcher asks once per call before saving a new PNG in the local '
-        'gallery. Never automatically resubmit.',
+        'Upscale and redraw one image in overlapping 1024×1024 tiles via the '
+        'active LFN or NovelAI account, stitch seamlessly, and save a new PNG '
+        'in the local gallery. Set integer factor 2–6 and optional low '
+        'strength 0–1 (default 0.10), plus optional model, prompt, '
+        'negative_prompt, steps (1–50, default 28; V5 Medium fixed at 14), '
+        'cfg (0–10, default 5.0), sampler, seed, and concurrency. Choose one '
+        'input: a local gallery or generation history resource_ref, a '
+        'workspace image_path, or a 1-based attachment_index. The launcher '
+        'computes a real-time quote and asks once per call before running. '
+        'Never automatically resubmit.',
     parameters: {
-      'type': 'object', 'additionalProperties': false,
+      'type': 'object',
+      'additionalProperties': false,
       'required': const ['factor'],
       // Some text providers reject a root-level oneOf. Enforce it in prepare.
       'properties': _properties,
@@ -132,7 +255,7 @@ final class TiledUpscaleToolbox {
     executeWithControl: _run,
   );
 
-  // Invalidate preparation and grants awaiting an asynchronous gallery check.
+  // Invalidate preparation and grants awaiting an asynchronous check.
   int _grantEpoch = 0;
 
   bool revokePending() {
@@ -161,8 +284,12 @@ final class TiledUpscaleToolbox {
   bool _current(String chat) => chat.isNotEmpty && activeChat() == chat;
 
   void _guard(String chat, AbortController token) {
-    if (token.signal.aborted) throw const LocalTileException('tiled_cancelled');
-    if (!_current(chat)) throw const LocalTileException('session_changed');
+    if (token.signal.aborted) {
+      throw const TiledUpscaleException(TiledUpscaleException.cancelled);
+    }
+    if (!_current(chat)) {
+      throw const TiledUpscaleException(TiledUpscaleException.sessionChanged);
+    }
   }
 
   Future<(Uint8List, String)> _loadReference(
@@ -176,16 +303,16 @@ final class TiledUpscaleToolbox {
         reference.kind == AgentChatResourceKind.generatedImage &&
         reference.source == 'generation_history';
     if (!local && !generated) {
-      throw const LocalTileException('tiled_resource_unavailable');
+      throw const TiledUpscaleException('tiled_resource_unavailable');
     }
     final Uint8List? bytes;
     try {
       bytes = await resolveImage(reference);
     } on FileSystemException {
-      throw const LocalTileException('tiled_resource_unavailable');
+      throw const TiledUpscaleException('tiled_resource_unavailable');
     }
     if (bytes == null || bytes.isEmpty) {
-      throw const LocalTileException('tiled_resource_unavailable');
+      throw const TiledUpscaleException('tiled_resource_unavailable');
     }
     return (bytes, '${reference.source} · ${reference.resourceId}');
   }
@@ -195,7 +322,7 @@ final class TiledUpscaleToolbox {
     List<Message> turnMessages,
     String chat,
   ) async {
-    const missing = LocalTileException('tiled_attachment_missing');
+    const missing = TiledUpscaleException('tiled_attachment_missing');
     if (index is! int || index < 1) throw missing;
     final selected = tiledChatAttachment(turnMessages, index);
     if (selected == null) throw missing;
@@ -211,8 +338,8 @@ final class TiledUpscaleToolbox {
     final source = selected.inline!;
     final data = source.base64Data;
     if (data == null || data.isEmpty) throw missing;
-    if (data.length > ((LocalTileSource.maxBytes + 2) ~/ 3) * 4) {
-      throw const LocalTileException('tiled_size');
+    if (data.length > ((TiledUpscaleSource.maxBytes + 2) ~/ 3) * 4) {
+      throw const TiledUpscaleException(TiledUpscaleException.invalidSize);
     }
     if (_imageChat != chat) {
       _images.clear();
@@ -220,7 +347,7 @@ final class TiledUpscaleToolbox {
     }
     final bytes = await _images.resolve(source);
     if (bytes == null || bytes.isEmpty) {
-      throw const LocalTileException('tiled_source');
+      throw const TiledUpscaleException(TiledUpscaleException.invalidSource);
     }
     return (bytes, label);
   }
@@ -230,7 +357,7 @@ final class TiledUpscaleToolbox {
     String chat,
     List<Message>? turnMessages,
   ) async {
-    const invalid = LocalTileException('tiled_source');
+    const invalid = TiledUpscaleException(TiledUpscaleException.invalidSource);
     if (args.containsKey('attachment_index')) {
       return _loadAttachment(
         args['attachment_index'],
@@ -255,8 +382,8 @@ final class TiledUpscaleToolbox {
   }
 
   Future<(Uint8List, String)> _loadPath(Object? raw) async {
-    const invalid = LocalTileException('tiled_source');
-    const limit = LocalTileSource.maxBytes;
+    const invalid = TiledUpscaleException(TiledUpscaleException.invalidSource);
+    const limit = TiledUpscaleSource.maxBytes;
     if (raw is! String ||
         raw.trim().isEmpty ||
         raw.contains('\x00') ||
@@ -269,7 +396,9 @@ final class TiledUpscaleToolbox {
     final file = File(await workspace.resolveLocalImagePath(path));
     final stat = await file.stat();
     if (stat.type != FileSystemEntityType.file || stat.size <= 0) throw invalid;
-    if (stat.size > limit) throw const LocalTileException('tiled_size');
+    if (stat.size > limit) {
+      throw const TiledUpscaleException(TiledUpscaleException.invalidSize);
+    }
     final handle = await file.open();
     try {
       final bytes = await handle.read(stat.size);
@@ -288,62 +417,112 @@ final class TiledUpscaleToolbox {
   }) async {
     if (_pending case final item? when !_valid(item)) _clearPending();
     if (_active != null || _pending != null) {
-      throw const LocalTileException('tiled_busy');
+      throw const TiledUpscaleException(TiledUpscaleException.busy);
     }
-    final factor = args['factor'];
-    final strength = args['strength'] ?? _defaultStrength;
-    if (id.isEmpty ||
-        factor is! int ||
-        factor < 2 ||
-        factor > 6 ||
-        strength is! num ||
-        !strength.isFinite ||
-        strength < 0 ||
-        strength > 1 ||
-        args.entries.any(
-          (e) => !_properties.containsKey(e.key) || e.value == null,
-        ) ||
-        _sources.where(args.containsKey).length != 1) {
-      throw const LocalTileException('tiled_parameters');
-    }
+    final parsed = _validateArgs(id, args);
     final frozen = jsonEncode(args);
     final epoch = _grantEpoch;
     final chat = activeChat();
     final token = _active = AbortController();
+    final dioCancel = CancelToken();
+    void onTokenAbort(String? _) {
+      if (!dioCancel.isCancelled) dioCancel.cancel('aborted');
+    }
+
+    token.signal.addListener(onTokenAbort);
     signal?.addListener(token.abort);
     try {
       _guard(chat, token);
+      final backend = resolveBackend();
+      if (backend == null) {
+        throw const TiledUpscaleException(TiledUpscaleException.authRequired);
+      }
+
       final (bytes, label) = await _load(args, chat, turnMessages);
       _guard(chat, token);
-      final source = await LocalTileSource.fromBytes(bytes);
+      final source = await TiledUpscaleSource.fromBytes(bytes);
       _guard(chat, token);
-      final plan = source.plan(factor);
+      backend.guardSource(source.bytes);
+
+      final plan = source.plan(parsed.factor);
+      final models = await backend.loadAvailableModels(cancelToken: dioCancel);
+      _guard(chat, token);
+      if (models.isEmpty) {
+        throw const TiledUpscaleException(
+          TiledUpscaleException.modelUnavailable,
+        );
+      }
+      final modelOption = _selectModel(models, parsed.model);
+      final request = TiledUpscaleRequest(
+        scale: parsed.factor,
+        model: modelOption.nativeModelId,
+        prompt: parsed.prompt,
+        negativePrompt: parsed.negativePrompt,
+        strength: parsed.strength,
+        steps: parsed.steps,
+        cfg: parsed.cfg,
+        sampler: parsed.sampler,
+        seed: parsed.seed,
+        concurrency: parsed.concurrency,
+      );
+      request.validate();
+
+      final quote = await backend.quote(
+        plan: plan,
+        request: request,
+        cancelToken: dioCancel,
+      );
+      _guard(chat, token);
+      if (quote.insufficientBalance) {
+        throw const TiledUpscaleException(
+          TiledUpscaleException.insufficientCredits,
+          status: 402,
+        );
+      }
+
       final root = await galleryRoot();
       _guard(chat, token);
       if (root == null || root.trim().isEmpty) {
-        throw const LocalTileException('artifact_gallery_missing');
+        throw const TiledUpscaleException('artifact_gallery_missing');
       }
       if (epoch != _grantEpoch) {
-        throw const LocalTileException('tiled_approval');
+        throw const TiledUpscaleException('tiled_approval');
       }
+
       final item = TiledApproval._(
-        id,
-        frozen,
-        chat,
-        source,
-        plan,
-        strength.toDouble(),
-        root,
-        Map.unmodifiable({
+        call: id,
+        args: frozen,
+        sessionId: chat,
+        source: source,
+        plan: plan,
+        request: request,
+        backend: backend,
+        quote: quote,
+        root: root,
+        summary: Map.unmodifiable(<String, dynamic>{
           'source': _plain(label),
           'sha256': source.digest,
           'gallery': _plain(p.basename(root)),
-          'input': '${source.size.$1}×${source.size.$2}',
-          'factor': factor,
-          'strength': strength.toDouble(),
+          'backend': backend.kind.name,
+          'model': modelOption.label,
+          'model_id': modelOption.nativeModelId,
+          'input': '${source.width}×${source.height}',
+          'factor': parsed.factor,
           'output': '${plan.outputWidth}×${plan.outputHeight}',
           'grid': '${plan.columns}×${plan.rows}',
-          'tiles': plan.count,
+          'tiles': plan.tileCount,
+          'strength': request.strength,
+          'steps': request.effectiveSteps,
+          'cfg': request.cfg,
+          'sampler': request.effectiveSampler,
+          if (request.seed != null) 'seed': request.seed,
+          if (request.concurrency != null) 'concurrency': request.concurrency,
+          if (request.prompt.trim().isNotEmpty)
+            'prompt': _plain(request.prompt.trim()),
+          if (request.negativePrompt.trim().isNotEmpty)
+            'negative_prompt': _plain(request.negativePrompt.trim()),
+          'cost': _formatQuoteCost(quote),
+          'is_free': quote.isFree,
         }),
       );
       _pending = item;
@@ -351,9 +530,136 @@ final class TiledUpscaleToolbox {
       signal?.addListener(_discardOnAbort);
       return item;
     } finally {
+      token.signal.removeListener(onTokenAbort);
       signal?.removeListener(token.abort);
       _active = null;
     }
+  }
+
+  TiledUpscaleModelOption _selectModel(
+    List<TiledUpscaleModelOption> models,
+    String? requestedModel,
+  ) {
+    if (requestedModel != null) {
+      final trimmed = requestedModel.trim();
+      final native = tryResolveTiledUpscaleNativeModel(trimmed);
+      for (final option in models) {
+        if (option.nativeModelId == native ||
+            option.nativeModelId.toLowerCase() == trimmed.toLowerCase() ||
+            option.wireId?.toLowerCase() == trimmed.toLowerCase()) {
+          return option;
+        }
+      }
+      throw const TiledUpscaleException(TiledUpscaleException.modelUnavailable);
+    }
+
+    final preferred = defaultModel?.call();
+    if (preferred != null && preferred.trim().isNotEmpty) {
+      final native = tryResolveTiledUpscaleNativeModel(preferred);
+      for (final option in models) {
+        if (option.nativeModelId == native) return option;
+      }
+    }
+    return models.first;
+  }
+
+  static _ParsedTiledArgs _validateArgs(String id, Map<String, dynamic> args) {
+    const invalid = TiledUpscaleException(
+      TiledUpscaleException.invalidParameters,
+    );
+    if (id.isEmpty ||
+        args.entries.any(
+          (e) => !_properties.containsKey(e.key) || e.value == null,
+        ) ||
+        _sources.where(args.containsKey).length != 1) {
+      throw invalid;
+    }
+
+    final factor = args['factor'];
+    if (factor is! int ||
+        factor < TiledUpscalePlan.minScale ||
+        factor > TiledUpscalePlan.maxScale) {
+      throw invalid;
+    }
+
+    final rawStrength = args['strength'] ?? TiledUpscaleRequest.defaultStrength;
+    if (rawStrength is! num ||
+        !rawStrength.isFinite ||
+        rawStrength < 0 ||
+        rawStrength > 1) {
+      throw invalid;
+    }
+
+    final rawSteps = args['steps'] ?? TiledUpscaleRequest.defaultSteps;
+    if (rawSteps is! int ||
+        rawSteps < TiledUpscaleRequest.minSteps ||
+        rawSteps > TiledUpscaleRequest.maxSteps) {
+      throw invalid;
+    }
+
+    final rawCfg = args['cfg'] ?? TiledUpscaleRequest.defaultCfg;
+    if (rawCfg is! num ||
+        !rawCfg.isFinite ||
+        rawCfg < TiledUpscaleRequest.minCfg ||
+        rawCfg > TiledUpscaleRequest.maxCfg) {
+      throw invalid;
+    }
+
+    final rawSampler = args['sampler'] ?? TiledUpscaleRequest.defaultSampler;
+    if (rawSampler is! String || !_samplers.contains(rawSampler)) {
+      throw invalid;
+    }
+
+    final rawModel = args['model'];
+    if (rawModel != null && (rawModel is! String || rawModel.trim().isEmpty)) {
+      throw invalid;
+    }
+
+    final rawPrompt = args['prompt'] ?? '';
+    if (rawPrompt is! String) throw invalid;
+
+    final rawNegative = args['negative_prompt'] ?? '';
+    if (rawNegative is! String) throw invalid;
+
+    final rawSeed = args['seed'];
+    if (rawSeed != null &&
+        (rawSeed is! int || rawSeed < 0 || rawSeed > 0xFFFFFFFF)) {
+      throw invalid;
+    }
+
+    final rawConcurrency = args['concurrency'];
+    if (rawConcurrency != null &&
+        (rawConcurrency is! int ||
+            rawConcurrency < TiledUpscaleRequest.minConcurrency ||
+            rawConcurrency > TiledUpscaleRequest.maxLfnConcurrency)) {
+      throw invalid;
+    }
+
+    return _ParsedTiledArgs(
+      factor: factor,
+      model: rawModel as String?,
+      prompt: rawPrompt,
+      negativePrompt: rawNegative,
+      strength: rawStrength.toDouble(),
+      steps: rawSteps,
+      cfg: rawCfg.toDouble(),
+      sampler: rawSampler,
+      seed: rawSeed as int?,
+      concurrency: rawConcurrency as int?,
+    );
+  }
+
+  static String _formatQuoteCost(TiledUpscaleQuote quote) {
+    if (quote.isFree) return '0 (free)';
+    if (quote.backend == TiledUpscaleBackendKind.lfn) {
+      if (quote.lfnQuote case final lfnQuote?) {
+        return formatLfnQuote(lfnQuote);
+      }
+      if (quote.totalAff case final aff?) {
+        return formatLfnAff(aff);
+      }
+    }
+    return '${quote.anlasCost} Anlas';
   }
 
   static String _plain(String value) {
@@ -382,6 +688,17 @@ final class TiledUpscaleToolbox {
     return true;
   }
 
+  bool _sameBackend(TiledUpscaleTileBackend expected) {
+    final current = resolveBackend();
+    if (current == null || current.kind != expected.kind) return false;
+    if (expected is LfnTiledUpscaleBackend &&
+        current is LfnTiledUpscaleBackend) {
+      return identical(expected.session, current.session) &&
+          expected.session.isCurrent;
+    }
+    return true;
+  }
+
   Future<AgentToolResult> _run(
     String id,
     Map<String, dynamic> args,
@@ -398,47 +715,76 @@ final class TiledUpscaleToolbox {
         !item._matches(args)) {
       return agentToolError(
         'tiled_approval',
-        'A new confirmation is required to save a local PNG.',
+        'A new confirmation is required to run tiled upscale.',
       );
     }
     final token = _active = AbortController();
+    final dioCancel = CancelToken();
+    void onTokenAbort(String? _) {
+      if (!dioCancel.isCancelled) dioCancel.cancel('aborted');
+    }
+
+    token.signal.addListener(onTokenAbort);
     signal?.addListener(token.abort);
     final chat = item._sessionId;
     final plan = item._plan;
     final epoch = _grantEpoch;
+    final activeLfnSession = item._backend is LfnTiledUpscaleBackend
+        ? item._backend.session
+        : null;
     bool cancelled() => token.signal.aborted || !_current(chat);
+    var runStarted = false;
     try {
       final root = await galleryRoot();
       _guard(chat, token);
       if (root != item._root || epoch != _grantEpoch || !_valid(item)) {
-        throw const LocalTileException('tiled_approval');
+        throw const TiledUpscaleException('tiled_approval');
       }
+      if (!_sameBackend(item._backend)) {
+        throw const TiledUpscaleException(TiledUpscaleException.sessionChanged);
+      }
+
+      onRunStart?.call();
+      runStarted = true;
+
       final timer = Stopwatch()..start();
-      var last = -1;
-      final path = await LocalTileService.run(
+      var lastCompleted = -1;
+      TiledUpscaleStage? lastStage;
+      final runResult = await _service.run(
         source: item._source,
-        scale: plan.scale,
-        strength: item._strength,
-        root: item._root,
-        cancelled: cancelled,
-        onProgress: (completed, total) {
-          if (cancelled() ||
-              completed == last ||
-              (last >= 0 &&
-                  completed != total &&
-                  timer.elapsedMilliseconds < 200)) {
+        request: item._request,
+        backend: item._backend,
+        cancelToken: dioCancel,
+        isCancelled: cancelled,
+        outputDirectory: item._root,
+        onProgress: (progress) {
+          if (cancelled()) return;
+          final changed =
+              progress.stage != lastStage ||
+              progress.completedTiles != lastCompleted;
+          if (!changed) return;
+          if (lastCompleted >= 0 &&
+              progress.stage == lastStage &&
+              progress.completedTiles != progress.totalTiles &&
+              timer.elapsedMilliseconds < 200) {
             return;
           }
-          last = completed;
+          lastStage = progress.stage;
+          lastCompleted = progress.completedTiles;
           timer.reset();
-          onUpdate?.call(agentToolTextResult('$completed / $total'));
+          onUpdate?.call(
+            agentToolTextResult(
+              '${progress.stage.name}: ${progress.completedTiles} / ${progress.totalTiles}',
+            ),
+          );
         },
       );
       _guard(chat, token);
+      final path = runResult.savedPath;
       if (path.isEmpty ||
           !p.isWithin(item._root, path) ||
           !await File(path).exists()) {
-        throw const LocalTileException('tiled_output');
+        throw const TiledUpscaleException('tiled_output');
       }
       _guard(chat, token);
       int? galleryId;
@@ -451,9 +797,12 @@ final class TiledUpscaleToolbox {
       final result = <String, dynamic>{
         'ok': true,
         'delivery': 'saved_local_png',
-        'width': plan.outputWidth,
-        'height': plan.outputHeight,
-        'tiles': plan.count,
+        'width': runResult.width,
+        'height': runResult.height,
+        'tiles': plan.tileCount,
+        'seed': runResult.seed,
+        'model': item._request.nativeModelId,
+        'watermark_signed': runResult.watermarkSigned,
         if (galleryId != null && galleryId > 0)
           'resource_ref': AgentChatResourceReferenceCodec.encodeJsonMap(
             AgentChatResourceReference(
@@ -475,34 +824,77 @@ final class TiledUpscaleToolbox {
     } on Object catch (error) {
       return agentToolError(
         tiledFailureCode(error),
-        'Local upscale was not confirmed. Check the gallery before retrying.',
+        'Tiled upscale did not complete. Check the gallery before retrying.',
       );
     } finally {
+      if (runStarted) {
+        onRunEnd?.call();
+        onBillingDirty?.call(activeLfnSession);
+      }
+      token.signal.removeListener(onTokenAbort);
       signal?.removeListener(token.abort);
       _active = null;
     }
   }
 }
 
+final class _ParsedTiledArgs {
+  const _ParsedTiledArgs({
+    required this.factor,
+    required this.model,
+    required this.prompt,
+    required this.negativePrompt,
+    required this.strength,
+    required this.steps,
+    required this.cfg,
+    required this.sampler,
+    required this.seed,
+    required this.concurrency,
+  });
+
+  final int factor;
+  final String? model;
+  final String prompt;
+  final String negativePrompt;
+  final double strength;
+  final int steps;
+  final double cfg;
+  final String sampler;
+  final int? seed;
+  final int? concurrency;
+}
+
 String tiledFailureCode(Object error) {
-  const publicCodes = {
+  const publicCodes = <String>{
     'tiled_approval',
     'tiled_busy',
     'tiled_cancelled',
     'tiled_attachment_missing',
     'tiled_resource_unavailable',
     'tiled_source',
-    'tiled_protected',
+    'tiled_protected_source',
     'tiled_parameters',
-    'tiled_geometry',
     'tiled_size',
-    'tiled_capacity',
+    'tiled_auth_required',
+    'tiled_model_unavailable',
+    'tiled_insufficient_credits',
+    'tiled_rate_limit',
+    'tiled_partial_failure',
+    'tiled_api_unavailable',
+    'tiled_pricing',
+    'tiled_save_failed',
     'tiled_output',
-    'tiled_save',
+    'tiled_session_changed',
     'session_changed',
     'artifact_gallery_missing',
   };
-  return error is LocalTileException && publicCodes.contains(error.code)
-      ? error.code
-      : 'tiled_failed';
+  if (error is TiledUpscaleException) {
+    if (error.code == TiledUpscaleException.sessionChanged) {
+      return 'session_changed';
+    }
+    if (publicCodes.contains(error.code)) {
+      return error.code;
+    }
+  }
+  return 'tiled_failed';
 }

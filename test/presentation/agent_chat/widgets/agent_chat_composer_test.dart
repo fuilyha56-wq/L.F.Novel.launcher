@@ -10,7 +10,12 @@ import 'package:lfn_launcher/core/agent/agent_types.dart';
 import 'package:lfn_launcher/core/agent/context_usage.dart';
 import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
 import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_header.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_messages.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_panel.dart';
 import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_shared_widgets.dart';
+import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_status.dart';
 import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_notifier.dart';
@@ -22,6 +27,7 @@ import 'package:lfn_launcher/presentation/agent_settings/providers/agent_setting
 import 'package:lfn_launcher/data/models/prompt_assistant/prompt_assistant_models.dart';
 import 'package:lfn_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import 'package:lfn_launcher/presentation/prompt_assistant/providers/web_access_provider.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:lfn_launcher/presentation/themes/core/layered_surface_style.dart';
 import 'package:lfn_launcher/presentation/themes/modules/color/palettes/grunge_palette.dart';
 import 'package:lfn_launcher/presentation/utils/dropped_file_reader.dart';
@@ -1315,6 +1321,284 @@ void main() {
     expect(attached.single.fileName, 'shot.png');
     expect(attached.single.bytes, [0x89, 0x50, 0x4E, 0x47]);
   });
+
+  testWidgets(
+    'expand/collapse button never drops focus or IME client between pointer down and up',
+    (tester) async {
+      final controller = AgentChatPanelController();
+      addTearDown(controller.dispose);
+      await _pumpComposer(
+        tester,
+        width: 520,
+        mobile: false,
+        controller: controller,
+      );
+
+      final expand = find.byKey(const ValueKey('agent-chat-composer-expand'));
+      await tester.tap(_input);
+      await tester.pump();
+      expect(controller.inputFocus.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      var focusDropCount = 0;
+      void onFocusChanged() {
+        if (!controller.inputFocus.hasFocus) focusDropCount++;
+      }
+
+      controller.inputFocus.addListener(onFocusChanged);
+      addTearDown(() => controller.inputFocus.removeListener(onFocusChanged));
+
+      final logStart = tester.testTextInput.log.length;
+      int countTextInput(String method) => tester.testTextInput.log
+          .skip(logStart)
+          .where((call) => call.method == method)
+          .length;
+
+      // Expand: pointer down -> pump -> pointer up -> pump.
+      final expandGesture = await tester.startGesture(tester.getCenter(expand));
+      await tester.pump();
+      expect(controller.inputFocus.hasFocus, isTrue);
+      expect(focusDropCount, 0);
+      expect(countTextInput('TextInput.clearClient'), 0);
+      expect(countTextInput('TextInput.hide'), 0);
+      expect(countTextInput('TextInput.updateConfig'), 0);
+
+      await expandGesture.up();
+      await tester.pump();
+      expect(tester.widget<TextField>(_input).expands, isTrue);
+      expect(controller.inputFocus.hasFocus, isTrue);
+      expect(focusDropCount, 0);
+      expect(countTextInput('TextInput.clearClient'), 0);
+      expect(countTextInput('TextInput.hide'), 0);
+      expect(countTextInput('TextInput.updateConfig'), 0);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      // Collapse: pointer down -> pump -> pointer up -> pump.
+      final collapseGesture = await tester.startGesture(
+        tester.getCenter(expand),
+      );
+      await tester.pump();
+      expect(controller.inputFocus.hasFocus, isTrue);
+      expect(focusDropCount, 0);
+      expect(countTextInput('TextInput.clearClient'), 0);
+      expect(countTextInput('TextInput.hide'), 0);
+      expect(countTextInput('TextInput.updateConfig'), 0);
+
+      await collapseGesture.up();
+      await tester.pump();
+      expect(tester.widget<TextField>(_input).expands, isFalse);
+      expect(controller.inputFocus.hasFocus, isTrue);
+      expect(focusDropCount, 0);
+      expect(countTextInput('TextInput.clearClient'), 0);
+      expect(countTextInput('TextInput.hide'), 0);
+      expect(countTextInput('TextInput.updateConfig'), 0);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      // Clicking outside the composer surface still unfocuses the field.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      expect(controller.inputFocus.hasFocus, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Android compact IME viewport keeps IME connection and config stable on expand/collapse',
+    (tester) async {
+      final controller = AgentChatPanelController();
+      addTearDown(controller.dispose);
+      await _pumpComposer(
+        tester,
+        width: 360,
+        height: 640,
+        viewInsets: const EdgeInsets.only(bottom: 280),
+        mobile: true,
+        controller: controller,
+      );
+
+      final collapsedField = tester.widget<TextField>(_input);
+      expect(collapsedField.minLines, 1);
+      expect(collapsedField.maxLines, greaterThanOrEqualTo(2));
+      expect(collapsedField.keyboardType, TextInputType.multiline);
+
+      await tester.tap(_input);
+      await tester.pump();
+      expect(controller.inputFocus.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      var focusDropCount = 0;
+      void onFocusChanged() {
+        if (!controller.inputFocus.hasFocus) focusDropCount++;
+      }
+
+      controller.inputFocus.addListener(onFocusChanged);
+      addTearDown(() => controller.inputFocus.removeListener(onFocusChanged));
+
+      final logStart = tester.testTextInput.log.length;
+      int countTextInput(String method) => tester.testTextInput.log
+          .skip(logStart)
+          .where((call) => call.method == method)
+          .length;
+
+      final expand = find.byKey(const ValueKey('agent-chat-composer-expand'));
+
+      // Expand under compact IME constraints.
+      final downExpand = await tester.startGesture(tester.getCenter(expand));
+      await tester.pump();
+      expect(controller.inputFocus.hasFocus, isTrue);
+      await downExpand.up();
+      await tester.pump();
+      expect(tester.widget<TextField>(_input).expands, isTrue);
+      expect(controller.inputFocus.hasFocus, isTrue);
+      expect(focusDropCount, 0);
+      expect(countTextInput('TextInput.clearClient'), 0);
+      expect(countTextInput('TextInput.hide'), 0);
+      expect(countTextInput('TextInput.updateConfig'), 0);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      // Collapse under compact IME constraints.
+      final downCollapse = await tester.startGesture(tester.getCenter(expand));
+      await tester.pump();
+      expect(controller.inputFocus.hasFocus, isTrue);
+      await downCollapse.up();
+      await tester.pump();
+      expect(tester.widget<TextField>(_input).expands, isFalse);
+      expect(controller.inputFocus.hasFocus, isTrue);
+      expect(focusDropCount, 0);
+      expect(countTextInput('TextInput.clearClient'), 0);
+      expect(countTextInput('TextInput.hide'), 0);
+      expect(countTextInput('TextInput.updateConfig'), 0);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'typing isolates rebuilds from panel chrome while send button tracks draft state',
+    (tester) async {
+      final notifier = _RebuildIsolationNotifier();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localStorageServiceProvider.overrideWithValue(
+              _ComposerTestMemoryStorage(),
+            ),
+            agentChatNotifierProvider.overrideWith(() => notifier),
+            agentSettingsProvider.overrideWith(_ComposerTestAgentSettings.new),
+            promptAssistantConfigProvider.overrideWith(
+              _ComposerTestAssistantConfig.new,
+            ),
+            webAccessConfigProvider.overrideWith(_ComposerTestWebAccess.new),
+            imageGenerationNotifierProvider.overrideWith(
+              _ComposerTestIdleGeneration.new,
+            ),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SizedBox(width: 520, height: 720, child: AgentChatPanel()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      bool sendEnabled() {
+        final inkWell = tester.widget<InkWell>(
+          find.descendant(
+            of: find.byKey(const ValueKey('agent-chat-send')),
+            matching: find.byType(InkWell),
+          ),
+        );
+        return inkWell.onTap != null;
+      }
+
+      expect(sendEnabled(), isFalse);
+      await tester.tap(_input);
+      await tester.pump();
+
+      final rebuiltTypes = <Type>[];
+      final previousHook = debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (Element element, bool builtOnce) {
+        rebuiltTypes.add(element.widget.runtimeType);
+        previousHook?.call(element, builtOnce);
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
+
+      const isolatedTypes = <Type>[
+        AgentChatPanel,
+        AgentChatHeader,
+        AgentChatMessages,
+        AgentChatStatus,
+        AgentChatComposer,
+      ];
+
+      // First non-whitespace character enables send without rebuilding panel chrome.
+      tester.testTextInput.enterText('h');
+      await tester.pump();
+      expect(notifier.state.composerText, 'h');
+      expect(sendEnabled(), isTrue);
+      for (final type in isolatedTypes) {
+        expect(
+          rebuiltTypes,
+          isNot(contains(type)),
+          reason: '$type must not rebuild on keystroke "h"',
+        );
+      }
+
+      // Subsequent characters rebuild neither panel chrome nor send button.
+      for (final draft in const ['he', 'hel', 'hell', 'hello']) {
+        rebuiltTypes.clear();
+        tester.testTextInput.enterText(draft);
+        await tester.pump();
+        expect(notifier.state.composerText, draft);
+        expect(sendEnabled(), isTrue);
+        for (final type in isolatedTypes) {
+          expect(
+            rebuiltTypes,
+            isNot(contains(type)),
+            reason: '$type must not rebuild on keystroke "$draft"',
+          );
+        }
+        expect(
+          rebuiltTypes,
+          isNot(contains(InkWell)),
+          reason: 'send button must not rebuild while staying non-empty',
+        );
+      }
+
+      // Clearing text disables send without rebuilding panel chrome.
+      rebuiltTypes.clear();
+      tester.testTextInput.enterText('   ');
+      await tester.pump();
+      expect(sendEnabled(), isFalse);
+      for (final type in isolatedTypes) {
+        expect(
+          rebuiltTypes,
+          isNot(contains(type)),
+          reason: '$type must not rebuild when clearing draft',
+        );
+      }
+
+      // External provider updates still synchronize input text and send state.
+      rebuiltTypes.clear();
+      notifier.setComposerText('external draft');
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(_input).controller!.text,
+        'external draft',
+      );
+      expect(sendEnabled(), isTrue);
+
+      await notifier.clearComposerText();
+      await tester.pump();
+      expect(tester.widget<TextField>(_input).controller!.text, isEmpty);
+      expect(sendEnabled(), isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 /// The engine routes IME image commits through performAction; -1 is the
@@ -1570,5 +1854,53 @@ class _ComposerHarnessState extends State<_ComposerHarness> {
       commands: commands,
       controller: controller,
     );
+  }
+}
+
+class _RebuildIsolationNotifier extends AgentChatNotifier {
+  @override
+  AgentChatState build() => const AgentChatState(
+    initialized: true,
+    routeReady: true,
+    activeSessionId: 'session-1',
+    routeLabel: 'Test model',
+  );
+
+  @override
+  Future<void> ensureInitialized() async {}
+}
+
+class _ComposerTestAgentSettings extends AgentSettingsNotifier {
+  @override
+  AgentSettingsState build() => const AgentSettingsState(initialized: true);
+}
+
+class _ComposerTestAssistantConfig extends PromptAssistantConfigNotifier {
+  @override
+  PromptAssistantConfigState build() => PromptAssistantConfigState.defaults();
+}
+
+class _ComposerTestWebAccess extends WebAccessConfigNotifier {
+  @override
+  WebAccessConfigState build() => const WebAccessConfigState(initialized: true);
+}
+
+class _ComposerTestIdleGeneration extends ImageGenerationNotifier {
+  @override
+  ImageGenerationState build() => const ImageGenerationState();
+}
+
+class _ComposerTestMemoryStorage extends LocalStorageService {
+  final Map<String, Object?> _values = {};
+
+  @override
+  T? getSetting<T>(String key, {T? defaultValue}) {
+    final value = _values[key];
+    return value == null ? defaultValue : value as T;
+  }
+
+  @override
+  Future<void> setSetting<T>(String key, T value) async {
+    _values[key] = value;
   }
 }

@@ -327,4 +327,129 @@ void main() {
       expect(find.byType(UpdateCheckDialog), findsNothing);
     },
   );
+
+  testWidgets(
+    'blocked auto-prompt does not permanently wedge and shows once unblocked',
+    (tester) async {
+      final checkService = _MockCheckService();
+      when(checkService.shouldPromptOnUpdateAvailable).thenReturn(true);
+      when(checkService.shouldSilentAutoUpdate).thenReturn(false);
+      when(
+        () => checkService.checkForUpdates(ignoreSkipped: false),
+      ).thenAnswer((_) async => info);
+      final gate = InteractiveWorkGate.forTesting();
+      var blocked = true;
+      late StateSetter setHostState;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [updateCheckServiceProvider.overrideWithValue(checkService)],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: StatefulBuilder(
+              builder: (context, setState) {
+                setHostState = setState;
+                return Scaffold(
+                  body: Stack(
+                    children: [
+                      UpdateNoticeOverlay(
+                        workGate: gate,
+                        isAutoPromptBlocked: () => blocked,
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(UpdateNoticeOverlay)),
+      );
+      // Mark interaction active, start check while unblocked at schedule time
+      // or blocked during idle callback: both must clear scheduled state cleanly.
+      await container.read(updateStateProvider.notifier).checkForUpdates();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateCheckDialog), findsNothing);
+
+      // Unblock and rebuild host (mirrors MainShell clearing _authPromptVisible).
+      setHostState(() => blocked = false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UpdateCheckDialog), findsOneWidget);
+
+      // Dismiss and verify it still shows at most once for this version.
+      Navigator.of(tester.element(find.byType(UpdateCheckDialog))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateCheckDialog), findsNothing);
+
+      setHostState(() {});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateCheckDialog), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'turning promptOnUpdateAvailable on after detection shows UpdateCheckDialog',
+    (tester) async {
+      final checkService = _MockCheckService();
+      var promptEnabled = false;
+      when(checkService.shouldPromptOnUpdateAvailable).thenAnswer(
+        (_) => promptEnabled,
+      );
+      when(() => checkService.setPromptOnUpdateAvailable(any())).thenAnswer((
+        invocation,
+      ) async {
+        promptEnabled = invocation.positionalArguments.first as bool;
+      });
+      when(checkService.shouldSilentAutoUpdate).thenReturn(false);
+      when(
+        () => checkService.checkForUpdates(ignoreSkipped: false),
+      ).thenAnswer((_) async => info);
+      final gate = InteractiveWorkGate.forTesting();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [updateCheckServiceProvider.overrideWithValue(checkService)],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Stack(children: [UpdateNoticeOverlay(workGate: gate)]),
+            ),
+          ),
+        ),
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(UpdateNoticeOverlay)),
+      );
+      final notifier = container.read(updateStateProvider.notifier);
+      await notifier.checkForUpdates();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateCheckDialog), findsNothing);
+
+      await notifier.setPromptOnUpdateAvailable(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateCheckDialog), findsOneWidget);
+
+      Navigator.of(tester.element(find.byType(UpdateCheckDialog))).pop();
+      await tester.pumpAndSettle();
+    },
+  );
 }

@@ -1,21 +1,61 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lfn_launcher/core/lfn/tile_layout_v2.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
 import 'package:lfn_launcher/data/services/lfn/tiled/lfn_tile_quote.dart';
+import 'package:lfn_launcher/data/services/tiled_upscale/tiled_upscale_exception.dart';
+import 'package:lfn_launcher/data/services/tiled_upscale/tiled_upscale_plan.dart';
 
 import 'tile_fixtures.dart';
 
 void main() {
-  test('layout v2 accounts for the source grid and the 1024 tile edge', () {
-    final normal = TileLayoutV2(832, 1216, 2);
-    expect((normal.columns, normal.rows, normal.count), (2, 3, 6));
+  test('seam-free plan accounts for 1024 tile edge and minimum 128px overlap', () {
+    final normal = TiledUpscalePlan.create(
+      sourceWidth: 832,
+      sourceHeight: 1216,
+      scale: 2,
+    );
     expect((normal.outputWidth, normal.outputHeight), (1664, 2432));
-    expect(TileLayoutV2(1025, 1025, 2).count, 9);
-    final large = TileLayoutV2(832, 1216, 6);
-    expect((large.columns, large.rows, large.count), (6, 8, 48));
+    expect((normal.columns, normal.rows, normal.tileCount), (2, 3, 6));
+
+    final twoK = TiledUpscalePlan.create(
+      sourceWidth: 1024,
+      sourceHeight: 1024,
+      scale: 2,
+    );
+    expect((twoK.columns, twoK.rows, twoK.tileCount), (3, 3, 9));
+    expect(twoK.xSegments[1].overlapBefore, greaterThanOrEqualTo(128));
+
+    final large = TiledUpscalePlan.create(
+      sourceWidth: 832,
+      sourceHeight: 1216,
+      scale: 6,
+    );
     expect((large.outputWidth, large.outputHeight), (4992, 7296));
-    expect(() => TileLayoutV2(1, 0, 2), throwsRangeError);
-    expect(() => TileLayoutV2(128, 128, 7), throwsRangeError);
+    expect(large.tileCount, large.columns * large.rows);
+
+    expect(
+      () => TiledUpscalePlan.create(sourceWidth: 1, sourceHeight: 0, scale: 2),
+      throwsA(
+        isA<TiledUpscaleException>().having(
+          (e) => e.code,
+          'code',
+          TiledUpscaleException.invalidSource,
+        ),
+      ),
+    );
+    expect(
+      () => TiledUpscalePlan.create(
+        sourceWidth: 128,
+        sourceHeight: 128,
+        scale: 7,
+      ),
+      throwsA(
+        isA<TiledUpscaleException>().having(
+          (e) => e.code,
+          'code',
+          TiledUpscaleException.invalidParameters,
+        ),
+      ),
+    );
   });
 
   group('pricing', () {

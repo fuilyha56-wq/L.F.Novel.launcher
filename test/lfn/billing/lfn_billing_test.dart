@@ -26,6 +26,8 @@ import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:lfn_launcher/core/lfn/lfn_model_migration.dart';
 import 'package:lfn_launcher/core/constants/api_constants.dart';
 import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/lfn/auth/lfn_api_key_manager.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_api_client.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_billing.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
 
@@ -139,6 +141,10 @@ class _Client extends Fake implements LfnClient {
 class _Session extends Fake implements LfnSession {
   @override
   final _Client client = _Client();
+  @override
+  LfnApiClient? get apiClient => null;
+  @override
+  LfnApiKeyManager? get apiKeyManager => null;
   @override
   String get origin => client.origin;
   @override

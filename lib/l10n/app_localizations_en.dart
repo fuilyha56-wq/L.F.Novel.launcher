@@ -391,71 +391,118 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnArtifactsBusy => 'This image is already being processed.';
 
   @override
-  String get lfnTiledTitle => 'Tiled upscale & redraw';
+  String get lfnTiledTitle => 'Tiled Upscale';
 
   @override
-  String get localTileRedraw => 'Tiled redraw';
+  String get lfnTiledScale => 'Scale';
 
   @override
-  String get localTileRedrawStart => 'Start redraw';
+  String get lfnTiledGrid => 'Tile grid';
 
   @override
-  String get localTileRedrawPick => 'Choose SD 1.5 ONNX folder';
+  String get lfnTiledSettings => 'Basic settings';
 
   @override
-  String get localTileRedrawError => 'Redraw failed. Check the SD 1.5 model.';
+  String get lfnTiledAdvanced => 'Advanced settings';
 
   @override
-  String get localTileSeedError =>
-      'Leave the seed blank or enter an integer from 0 to 4294967295.';
+  String get lfnTiledDetailPrompt => 'Detail prompt';
 
   @override
-  String get localTileRedrawing => 'Redrawing';
+  String get lfnTiledNegativePrompt => 'Negative prompt';
 
   @override
-  String get lfnTiledScale => 'Magnification';
+  String get lfnTiledDenoiseStrength => 'Denoise strength';
 
   @override
-  String get lfnTiledGrid => 'Tiles';
+  String get lfnTiledConcurrency => 'Concurrency';
 
   @override
-  String get lfnTiledSettings => 'Upscale settings';
+  String lfnTiledConcurrencyAuto(int limit) {
+    return 'Auto (up to $limit)';
+  }
 
   @override
-  String get localTileStart => 'Start upscale';
+  String lfnTiledStepsFixed(int steps) {
+    return 'Fixed at $steps steps for this model';
+  }
 
   @override
-  String get localTileStrength => 'Enhancement strength';
+  String get lfnTiledSeedError =>
+      'Leave blank or enter an integer from 0 to 4294967295.';
 
   @override
-  String get localTileBuiltIn => 'Built-in detail enhancement';
+  String get lfnTiledStart => 'Upscale & Stitch Tiles';
 
   @override
-  String get localTileChooseModel => 'Choose ONNX model';
+  String lfnTiledRetryFailed(int count) {
+    return 'Retry failed tiles ($count)';
+  }
 
   @override
-  String get localTileProtected =>
-      'Tiling is unavailable for signed LFN originals';
+  String get lfnTiledLoginRequired => 'Sign in to LFN or NovelAI first.';
 
   @override
-  String get lfnTiledSourceError =>
-      'Choose a readable, still PNG, JPEG or WebP image.';
+  String lfnTiledOverlapSummary(int cols, int rows, int tiles, int overlap) {
+    return '$cols×$rows = $tiles tiles · ${overlap}px overlap';
+  }
 
   @override
-  String get lfnTiledSizeError =>
-      'Source limit: 128 MiB, 33.55 megapixels, up to 16,384 pixels per side.';
+  String get lfnTiledQuoteFree => 'Estimated free';
 
   @override
-  String get lfnTiledModelError => 'ONNX model failed to load or run';
+  String lfnTiledQuoteCost(String cost) {
+    return 'Estimated cost: $cost';
+  }
 
   @override
-  String get lfnTiledRunning => 'Upscaling';
+  String get lfnTiledConfirmTitle => 'Confirm Tiled Upscale';
+
+  @override
+  String lfnTiledConfirmBody(
+    int width,
+    int height,
+    int cols,
+    int rows,
+    int tiles,
+    String model,
+    String strength,
+    String cost,
+  ) {
+    return 'Output: $width×$height\nTiles: $cols×$rows ($tiles tiles)\nModel: $model\nDenoise strength: $strength\nEstimated cost: $cost';
+  }
+
+  @override
+  String get lfnTiledPreparing => 'Preparing tiles';
+
+  @override
+  String get lfnTiledRunning => 'Rendering tiles';
+
+  @override
+  String get lfnTiledStitching => 'Stitching tiles';
+
+  @override
+  String get lfnTiledWatermarking => 'Signing watermark';
 
   @override
   String get lfnTiledSaving => 'Saving';
 
   @override
-  String get lfnTiledSaved => 'Saved';
+  String get lfnTiledSaved => 'Saved to gallery';
+
+  @override
+  String get lfnTiledWatermarkSigned => 'Watermark signed';
+
+  @override
+  String get lfnTiledOpenGallery => 'Open gallery';
+
+  @override
+  String get lfnTiledSaveAs => 'Save as';
+
+  @override
+  String lfnTiledRetryWait(int seconds) {
+    return 'Rate limited, retrying in ${seconds}s';
+  }
 
   @override
   String get lfnTiledCancelJob => 'Cancel task';
@@ -464,14 +511,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnTiledCancelled => 'Cancelled';
 
   @override
+  String get lfnTiledSourceError =>
+      'Choose a readable, still PNG, JPEG or WebP image.';
+
+  @override
+  String get lfnTiledSizeError =>
+      'Source or output size exceeds limits (max 16,384 px per side).';
+
+  @override
+  String get lfnTiledParamError =>
+      'Invalid parameters. Check your settings and try again.';
+
+  @override
+  String get lfnTiledAuthError =>
+      'Authentication required. Please sign in again.';
+
+  @override
+  String get lfnTiledModelError =>
+      'Selected model is unavailable. Choose another model.';
+
+  @override
+  String get lfnTiledProtectedError =>
+      'LFN-signed originals cannot be processed via official NovelAI. Switch to an LFN account.';
+
+  @override
   String get lfnTiledSaveError =>
       'Save failed. Check the gallery folder and free space.';
+
+  @override
+  String get lfnTiledApiError =>
+      'Service temporarily unavailable. Try again later.';
+
+  @override
+  String get lfnTiledBalanceError =>
+      'Insufficient balance for this tiled upscale.';
+
+  @override
+  String get lfnTiledRateLimitError => 'Rate limit exceeded. Try again later.';
+
+  @override
+  String lfnTiledPartialError(int failed) {
+    return '$failed tile(s) failed. Completed tiles are cached; retry only failed tiles.';
+  }
+
+  @override
+  String get lfnTiledPricingError => 'Unable to fetch live pricing right now.';
+
+  @override
+  String get lfnTiledSessionError => 'Account session changed; task stopped.';
 
   @override
   String get lfnTiledBusy => 'Task in progress';
 
   @override
-  String get lfnTiledError => 'Upscale failed';
+  String get lfnTiledError => 'Tiled upscale failed';
 
   @override
   String get lfnAgentDraftLimit =>
@@ -482,10 +575,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Image preparation failed. Your draft is still here.';
 
   @override
-  String get lfnAgentTiled => 'Tiled upscale';
+  String get lfnAgentTiled => 'Tiled Upscale';
 
   @override
-  String get lfnAgentApprove => 'Save';
+  String get lfnAgentApprove => 'Confirm';
 
   @override
   String get lfnCreatorTitle => 'LFN Creator Studio';

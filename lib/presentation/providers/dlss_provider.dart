@@ -104,8 +104,12 @@ class DlssController extends ChangeNotifier {
   Object? enhancementError;
   CancelToken? _download;
   Future<void>? _activeOperation;
+  int _activeEnhancements = 0;
   bool _disposed = false;
   final _presetLock = Lock();
+
+  bool get isEnhancing => _activeEnhancements > 0;
+  bool get hasActiveWork => busy || _activeEnhancements > 0;
 
   bool get preferenceEnabled =>
       storage.getSetting<bool>('dlss_enabled', defaultValue: true) ?? true;
@@ -359,6 +363,8 @@ class DlssController extends ChangeNotifier {
         }),
       );
     }
+    _activeEnhancements++;
+    _notify();
     try {
       return await manager.lock.synchronized(() async {
         if (wasCancelled) throw const DlssCancelled();
@@ -400,7 +406,9 @@ class DlssController extends ChangeNotifier {
         }
       });
     } finally {
+      _activeEnhancements--;
       finished = true;
+      _notify();
     }
   }
 

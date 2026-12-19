@@ -153,6 +153,7 @@ final class LfnGenerationRequest {
     return LfnGenerationRequest._({
       'operation': operationFor(p),
       'response_format': 'b64_json',
+      '_lfnSkipServerHistory': true,
       'prompt': request.requestData['input'],
       'negative_prompt': request.effectiveNegativePrompt,
       'qualityToggle': false,

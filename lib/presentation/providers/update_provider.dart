@@ -9,9 +9,12 @@ import '../../core/services/update_installer_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../../data/models/version/release_asset_info.dart';
 import '../../data/models/version/version_info.dart';
+import '../../data/services/tiled_upscale/tiled_upscale_service.dart';
 import '../agent_chat/providers/agent_chat_notifier.dart';
+import 'cloud_sync/cloud_sync_provider_wiring.dart';
 import 'comfyui/comfyui_provider.dart';
 import 'director_tools_notifier.dart';
+import 'dlss_provider.dart';
 import 'generation/novel_ai_upscale_task_provider.dart';
 import 'image_generation_provider.dart';
 import 'queue_execution_provider.dart';
@@ -300,6 +303,13 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
   Future<void> setPromptOnUpdateAvailable(bool value) async {
     final service = ref.read(updateCheckServiceProvider);
     await service.setPromptOnUpdateAvailable(value);
+    if (value &&
+        ref.mounted &&
+        state.status == UpdateStatus.available &&
+        state.notificationVisible &&
+        state.autoDetectedVersion != null) {
+      state = state.copyWith();
+    }
   }
 
   bool getPromptOnUpdateAvailable() {
@@ -309,14 +319,16 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
   Future<void> setSilentAutoUpdate(bool value) async {
     final service = ref.read(updateCheckServiceProvider);
     await service.setSilentAutoUpdate(value);
-    if (value &&
-        !ref.mounted) {
-      return;
-    }
+    if (!ref.mounted) return;
     if (value &&
         state.status == UpdateStatus.available &&
         state.versionInfo != null) {
       await _maybeRunSilentAutoUpdate(service, state.versionInfo!);
+    } else if (!value &&
+        state.status == UpdateStatus.available &&
+        state.notificationVisible &&
+        state.autoDetectedVersion != null) {
+      state = state.copyWith();
     }
   }
 
@@ -324,8 +336,8 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
     return ref.read(updateCheckServiceProvider).shouldSilentAutoUpdate();
   }
 
-  /// 判断当前是否适合自动弹出更新确认对话框，并在消费后标记该版本已在本次会话弹窗。
-  bool consumeAutoPromptEligibility(String version) {
+  /// 只读检查当前是否满足自动弹窗条件（不消费一次性标记）。
+  bool canAutoPrompt(String version) {
     if (_autoPromptedVersions.contains(version)) return false;
     final checkService = ref.read(updateCheckServiceProvider);
     if (!checkService.shouldPromptOnUpdateAvailable()) return false;
@@ -338,6 +350,12 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
         (state.versionInfo?.supportsSilentAutoUpdate ?? false)) {
       return false;
     }
+    return true;
+  }
+
+  /// 判断当前是否适合自动弹出更新确认对话框，并在消费后标记该版本已在本次会话弹窗。
+  bool consumeAutoPromptEligibility(String version) {
+    if (!canAutoPrompt(version)) return false;
     _autoPromptedVersions.add(version);
     return true;
   }
@@ -382,36 +400,95 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
     }
   }
 
-  /// 检查当前是否存在正在执行的生图、批量、流式、放大、队列或 Agent 任务。
+  bool _checkActive(bool Function() predicate) {
+    try {
+      return predicate();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 检查当前是否存在正在执行的生图、批量、流式、放大、DLSS、云同步、队列或 Agent 任务。
+  /// 仅读取已初始化的 Provider，避免轮询提前拉起懒加载子系统。
   bool hasActiveBackgroundWork() {
-    try {
-      if (ref.read(imageGenerationNotifierProvider).isBusy) return true;
-    } catch (_) {}
-    try {
-      if (ref.read(batchGenerationNotifierProvider).isGenerating) return true;
-    } catch (_) {}
-    try {
-      if (ref.read(streamGenerationNotifierProvider).isGenerating) return true;
-    } catch (_) {}
-    try {
-      if (ref.read(novelAiUpscaleTaskProvider).isRunning) return true;
-    } catch (_) {}
-    try {
-      if (ref.read(directorToolsNotifierProvider).isRunning) return true;
-    } catch (_) {}
-    try {
+    if (_checkActive(
+      () =>
+          ref.read(imageGenerationNotifierProvider.exists) &&
+          ref.read(imageGenerationNotifierProvider).isBusy,
+    )) {
+      return true;
+    }
+    if (_checkActive(
+      () =>
+          ref.read(batchGenerationNotifierProvider.exists) &&
+          ref.read(batchGenerationNotifierProvider).isGenerating,
+    )) {
+      return true;
+    }
+    if (_checkActive(
+      () =>
+          ref.read(streamGenerationNotifierProvider.exists) &&
+          ref.read(streamGenerationNotifierProvider).isGenerating,
+    )) {
+      return true;
+    }
+    if (_checkActive(
+      () =>
+          ref.read(novelAiUpscaleTaskProvider.exists) &&
+          ref.read(novelAiUpscaleTaskProvider).isRunning,
+    )) {
+      return true;
+    }
+    if (_checkActive(
+      () =>
+          ref.read(tiledUpscaleActivityProvider.exists) &&
+          ref.read(tiledUpscaleActivityProvider) > 0,
+    )) {
+      return true;
+    }
+    if (_checkActive(
+      () =>
+          ref.read(directorToolsNotifierProvider.exists) &&
+          ref.read(directorToolsNotifierProvider).isRunning,
+    )) {
+      return true;
+    }
+    if (_checkActive(() {
+      if (!ref.read(queueExecutionNotifierProvider.exists)) return false;
       final queue = ref.read(queueExecutionNotifierProvider);
-      if (queue.isRunning || queue.isReady) return true;
-    } catch (_) {}
-    try {
-      if (ref.read(comfyUITaskProvider).isRunning) return true;
-    } catch (_) {}
-    try {
-      if (ref.read(agentChatNotifierProvider).status ==
-          AgentChatRunStatus.running) {
-        return true;
-      }
-    } catch (_) {}
+      return queue.isRunning || queue.isReady;
+    })) {
+      return true;
+    }
+    if (_checkActive(
+      () =>
+          ref.read(comfyUITaskProvider.exists) &&
+          ref.read(comfyUITaskProvider).isRunning,
+    )) {
+      return true;
+    }
+    if (_checkActive(
+      () =>
+          ref.read(agentChatNotifierProvider.exists) &&
+          ref.read(agentChatNotifierProvider).status ==
+              AgentChatRunStatus.running,
+    )) {
+      return true;
+    }
+    if (_checkActive(
+      () =>
+          ref.read(dlssProvider.exists) &&
+          ref.read(dlssProvider).hasActiveWork,
+    )) {
+      return true;
+    }
+    if (_checkActive(
+      () =>
+          ref.read(cloudSyncApplicationStateProvider.exists) &&
+          ref.read(cloudSyncApplicationStateProvider).isBusy,
+    )) {
+      return true;
+    }
     return false;
   }
 

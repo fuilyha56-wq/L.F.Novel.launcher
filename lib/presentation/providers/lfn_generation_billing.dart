@@ -236,7 +236,13 @@ PaidImageRequest bindLfnGeneration(
       ref.mounted &&
       identical(ref.read(lfnSessionProvider), session) &&
       session.isCurrent;
-  return (params, cancel) async {
+  return (
+    params,
+    cancel, {
+    bool streamPreviewEnabled = true,
+    PaidImagePreviewCallback? onPreview,
+    void Function(int sampleIndex)? onFinalizing,
+  }) async {
     if (!current()) throw const LfnException('session_changed');
     try {
       final needsEncoding =
@@ -270,6 +276,9 @@ PaidImageRequest bindLfnGeneration(
         cancellation: cancel,
         approve: reviewCost,
         isCurrent: current,
+        streamPreviewEnabled: streamPreviewEnabled,
+        onPreview: onPreview,
+        onFinalizing: onFinalizing,
         onVibeEncoded: (image, info, value) {
           if (notifier == null ||
               !current() ||

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -879,14 +880,19 @@ class UpdateCheckDialog extends ConsumerWidget {
     }
   }
 
-  static bool _isShowing = false;
+  static final ValueNotifier<bool> _isShowingNotifier = ValueNotifier<bool>(
+    false,
+  );
 
   /// 当前是否已有更新弹窗处于打开状态。
-  static bool get isShowing => _isShowing;
+  static bool get isShowing => _isShowingNotifier.value;
+
+  /// 供外层更新提示条监听弹窗显隐，弹窗关闭后可重新检查自动弹窗资格。
+  static ValueListenable<bool> get isShowingListenable => _isShowingNotifier;
 
   /// 显示更新检查弹窗
   static Future<void> show(BuildContext context) async {
-    _isShowing = true;
+    _isShowingNotifier.value = true;
     try {
       await AdaptivePresenter.showForm<void>(
         context: context,
@@ -897,7 +903,7 @@ class UpdateCheckDialog extends ConsumerWidget {
             const UpdateCheckDialog(presentationManaged: true),
       );
     } finally {
-      _isShowing = false;
+      _isShowingNotifier.value = false;
     }
   }
 }

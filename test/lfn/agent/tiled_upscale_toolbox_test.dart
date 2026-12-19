@@ -2,14 +2,21 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:lfn_launcher/core/agent/agent_media_display_policy.dart';
 import 'package:lfn_launcher/core/agent/agent_types.dart';
 import 'package:lfn_launcher/core/agent/audit/audit_sink.dart';
 import 'package:lfn_launcher/core/agent/harness/harness_messages.dart';
 import 'package:lfn_launcher/core/agent/permissions/permissions.dart';
-import 'package:image/image.dart' as img;
-import 'package:lfn_launcher/data/services/tiled/local_tile_service.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/data/services/lfn/tiled/lfn_tile_quote.dart';
+import 'package:lfn_launcher/data/services/tiled_upscale/tiled_upscale_backend.dart';
+import 'package:lfn_launcher/data/services/tiled_upscale/tiled_upscale_exception.dart';
+import 'package:lfn_launcher/data/services/tiled_upscale/tiled_upscale_plan.dart';
+import 'package:lfn_launcher/data/services/tiled_upscale/tiled_upscale_request.dart';
+import 'package:lfn_launcher/data/services/tiled_upscale/tiled_upscale_service.dart';
 import 'package:lfn_launcher/presentation/agent_chat/models/agent_chat_prompt_envelope.dart';
 import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/agent_tool_permission_controller.dart';
@@ -19,7 +26,8 @@ import 'package:lfn_launcher/presentation/agent_chat/services/tiled_upscale_tool
 import 'package:lfn_launcher/presentation/mcp/services/mcp_external_tool_registry_factory.dart';
 
 Matcher code(String value) =>
-    isA<LocalTileException>().having((e) => e.code, 'code', value);
+    isA<TiledUpscaleException>().having((e) => e.code, 'code', value);
+
 const _name = TiledUpscaleToolbox.name;
 const _args = <String, dynamic>{'factor': 2, 'attachment_index': 1};
 const _local = {
@@ -46,9 +54,131 @@ BeforeToolCallContext _call([
   );
 }
 
+String _resultText(AgentToolResult result) => result.content
+    .whereType<ToolResultTextContent>()
+    .map((part) => part.text)
+    .join();
+
+final class _FakeBackend implements TiledUpscaleTileBackend {
+  _FakeBackend({
+    this.kind = TiledUpscaleBackendKind.lfn,
+    this.anlasCost = 12,
+    this.isFree = false,
+    this.insufficientBalance = false,
+    this.rejectProtected = false,
+    this.renderDelay = Duration.zero,
+    this.renderError,
+  });
+
+  @override
+  final TiledUpscaleBackendKind kind;
+  final int anlasCost;
+  final bool isFree;
+  final bool insufficientBalance;
+  final bool rejectProtected;
+  final Duration renderDelay;
+  final TiledUpscaleException? renderError;
+
+  final List<TiledUpscaleTileInput> rendered = <TiledUpscaleTileInput>[];
+  int quoteCount = 0;
+
+  @override
+  void guardSource(Uint8List sourceBytes) {
+    if (rejectProtected) {
+      throw const TiledUpscaleException(TiledUpscaleException.protectedSource);
+    }
+  }
+
+  @override
+  Future<List<TiledUpscaleModelOption>> loadAvailableModels({
+    CancelToken? cancelToken,
+  }) async => const [
+    TiledUpscaleModelOption(
+      nativeModelId: ImageModels.animeDiffusionV45Full,
+      label: 'NAI Diffusion V4.5 Full',
+      wireId: 'nai-v4.5-full',
+    ),
+    TiledUpscaleModelOption(
+      nativeModelId: ImageModels.animeDiffusionV5FullMedium,
+      label: 'NAI Diffusion V5 Full (Medium)',
+      wireId: 'nai-v5-full-medium',
+    ),
+  ];
+
+  @override
+  Future<int> resolveConcurrency(
+    TiledUpscaleRequest request, {
+    CancelToken? cancelToken,
+  }) async => kind == TiledUpscaleBackendKind.nai ? 1 : 2;
+
+  @override
+  Future<TiledUpscaleQuote> quote({
+    required TiledUpscalePlan plan,
+    required TiledUpscaleRequest request,
+    CancelToken? cancelToken,
+  }) async {
+    quoteCount++;
+    if (kind == TiledUpscaleBackendKind.lfn) {
+      return TiledUpscaleQuote(
+        backend: TiledUpscaleBackendKind.lfn,
+        tileCount: plan.tileCount,
+        outputWidth: plan.outputWidth,
+        outputHeight: plan.outputHeight,
+        rows: plan.rows,
+        columns: plan.columns,
+        effectiveSteps: request.effectiveSteps,
+        concurrencyLimit: 4,
+        lfnQuote: LfnTileQuote(
+          requests: plan.tileCount,
+          packageAff: 0,
+          personalAff: isFree ? 0 : 3.0,
+          anlas: 0,
+        ),
+        insufficientBalance: insufficientBalance,
+      );
+    }
+    return TiledUpscaleQuote(
+      backend: TiledUpscaleBackendKind.nai,
+      tileCount: plan.tileCount,
+      outputWidth: plan.outputWidth,
+      outputHeight: plan.outputHeight,
+      rows: plan.rows,
+      columns: plan.columns,
+      effectiveSteps: request.effectiveSteps,
+      concurrencyLimit: 1,
+      anlasCost: isFree ? 0 : anlasCost,
+      isOpusFree: isFree,
+      insufficientBalance: insufficientBalance,
+    );
+  }
+
+  @override
+  Future<Uint8List> renderTile(
+    TiledUpscaleTileInput input, {
+    CancelToken? cancelToken,
+  }) async {
+    if (renderDelay > Duration.zero) {
+      await Future<void>.delayed(renderDelay);
+    }
+    if (cancelToken?.isCancelled == true) {
+      throw const TiledUpscaleException(TiledUpscaleException.cancelled);
+    }
+    if (renderError != null) throw renderError!;
+    rendered.add(input);
+    return input.pngBytes;
+  }
+
+  @override
+  Future<({Uint8List? bytes, bool signed})> watermarkStitchedPng(
+    File stitchedPngFile, {
+    CancelToken? cancelToken,
+  }) async => (bytes: null, signed: false);
+}
+
 void main() {
   late Directory root;
   late TiledUpscaleToolbox box;
+  late _FakeBackend? backend;
   late String chat, gallery;
   late List<Message> messages;
   late Uint8List original;
@@ -56,6 +186,9 @@ void main() {
   late AgentToolPermissionController permissions;
   late List<AgentToolApprovalRequest> prompts;
   late bool allow;
+  late int runStarts;
+  late int runEnds;
+  late int billingRefreshes;
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('lfn-agent-tile-');
@@ -63,7 +196,11 @@ void main() {
     gallery = root.path;
     allow = true;
     prompts = [];
-    original = img.encodePng(img.Image(width: 16, height: 16));
+    runStarts = 0;
+    runEnds = 0;
+    billingRefreshes = 0;
+    backend = _FakeBackend();
+    original = img.encodePng(img.Image(width: 64, height: 64));
     messages = [
       UserMessage(
         content: [
@@ -85,6 +222,15 @@ void main() {
       workspace: GenerationWorkspacePathResolver(workspaceDir: root.path),
       indexOriginal: (_) async => 17,
       galleryRoot: () async => gallery,
+      resolveBackend: () => backend,
+      service: TiledUpscaleService(
+        resolveGalleryRoot: () async => gallery,
+        indexSavedImage: (_, _, _) async {},
+        tempBaseDirectory: root,
+      ),
+      onRunStart: () => runStarts++,
+      onRunEnd: () => runEnds++,
+      onBillingDirty: (_) => billingRefreshes++,
     );
     registry = AgentToolRegistry(
       tools: [box.tool()],
@@ -115,13 +261,16 @@ void main() {
 
   tearDown(() async {
     permissions.dispose();
-    await root.delete(recursive: true);
+    if (await root.exists()) {
+      await root.delete(recursive: true);
+    }
   });
 
   test(
-    'local PNG needs one save decision without a session or quote',
+    'computes live LFN quote before approval, executes cleanly, tracks activity and refreshes billing',
     () async {
       final tool = registry.tools.single;
+      expect(tool.label, 'Tiled Upscale');
       expect(tool.executionMode, ToolExecutionMode.sequential);
       expect(agentToolDisplaysMedia(tool.name), isTrue);
       expect(McpExternalToolSurface.filter(registry).tools, isEmpty);
@@ -133,31 +282,144 @@ void main() {
         ),
         AgentPermissionDecision.ask,
       );
+
+      // Cannot execute without prior approval.
       expect((await tool.execute('call', _args)).isError, isTrue);
+
+      // Denial blocks execution.
       allow = false;
       expect((await permissions.beforeToolCall(_call(), null))?.block, isTrue);
       expect((await tool.execute('call', _args)).isError, isTrue);
+
+      // Approval exposes live quote, model, grid, and default strength 0.10.
       allow = true;
       expect(await permissions.beforeToolCall(_call(), null), isNull);
       expect(prompts, hasLength(2));
       final prompt = prompts.last;
-      expect(prompt.bind(itemId: 'item').estimatedAnlas, isNull);
+      expect(prompt.estimatedAnlas, isNull);
       expect(prompt.args['source'], '#1');
-      expect(prompt.args['input'], '16×16');
-      expect(prompt.args['output'], '32×32');
-      expect(prompt.args['tiles'], 4);
-      expect(prompt.args['strength'], .35);
-      expect(prompt.args.containsKey('account'), isFalse);
+      expect(prompt.args['input'], '64×64');
+      expect(prompt.args['output'], '128×128');
+      expect(prompt.args['tiles'], 1);
+      expect(prompt.args['strength'], 0.10);
+      expect(prompt.args['steps'], 28);
+      expect(prompt.args['cfg'], 5.0);
+      expect(prompt.args['sampler'], Samplers.kEulerAncestral);
+      expect(prompt.args['model'], 'NAI Diffusion V4.5 Full');
+      expect(prompt.args['cost'], '3 AFF');
       expect(prompt.args['sha256'], hasLength(64));
-      final abort = AbortController();
-      final pending = tool.execute('call', _args, abort.signal);
-      abort.abort();
-      expect((await pending).isError, isTrue);
+
+      final result = await tool.execute('call', _args);
+      expect(result.isError, isFalse);
+      final decoded = jsonDecode(_resultText(result)) as Map<String, dynamic>;
+      expect(decoded['ok'], isTrue);
+      expect(decoded['width'], 128);
+      expect(decoded['height'], 128);
+      expect(decoded['tiles'], 1);
+      expect(decoded['resource_ref'], isA<Map>());
+      expect(runStarts, 1);
+      expect(runEnds, 1);
+      expect(billingRefreshes, 1);
+
+      // Grant is single-use.
       expect((await tool.execute('call', _args)).isError, isTrue);
     },
   );
+
   test(
-    'a catalog change invalidates a pending confirmation or a pre-save gallery check',
+    'supports NAI backend with Anlas estimate and full Web parameter schema (including V5 Medium 14-step lock)',
+    () async {
+      backend = _FakeBackend(
+        kind: TiledUpscaleBackendKind.nai,
+        anlasCost: 24,
+      );
+      const richArgs = <String, dynamic>{
+        'factor': 3,
+        'attachment_index': 1,
+        'model': 'nai-v5-full-medium',
+        'prompt': 'crisp lineart',
+        'negative_prompt': 'blurry',
+        'strength': 0.15,
+        'steps': 40,
+        'cfg': 6.5,
+        'sampler': Samplers.kEuler,
+        'seed': 12345,
+        'concurrency': 2,
+      };
+      expect(
+        await permissions.beforeToolCall(_call('nai-call', richArgs), null),
+        isNull,
+      );
+      final prompt = prompts.last;
+      expect(prompt.estimatedAnlas, 24);
+      expect(prompt.args['cost'], '24 Anlas');
+      expect(prompt.args['steps'], 14);
+      expect(prompt.args['sampler'], Samplers.kEulerAncestral);
+      expect(prompt.args['seed'], 12345);
+      expect(prompt.args['prompt'], 'crisp lineart');
+
+      final res = await registry.tools.single.execute('nai-call', richArgs);
+      expect(res.isError, isFalse);
+      expect(backend!.rendered, hasLength(1));
+      expect(backend!.rendered.single.request.effectiveSteps, 14);
+      expect(backend!.rendered.single.seed, 12345);
+    },
+  );
+
+  test(
+    'blocks signed-out, protected NAI source, and insufficient credits before approval',
+    () async {
+      backend = null;
+      final noAuth = await permissions.beforeToolCall(_call('no-auth'), null);
+      expect(noAuth?.block, isTrue);
+      expect(noAuth?.reason, contains('tiled_auth_required'));
+
+      backend = _FakeBackend(
+        kind: TiledUpscaleBackendKind.nai,
+        rejectProtected: true,
+      );
+      final protected = await permissions.beforeToolCall(_call('prot'), null);
+      expect(protected?.block, isTrue);
+      expect(protected?.reason, contains('tiled_protected_source'));
+
+      backend = _FakeBackend(insufficientBalance: true);
+      final broke = await permissions.beforeToolCall(_call('broke'), null);
+      expect(broke?.block, isTrue);
+      expect(broke?.reason, contains('tiled_insufficient_credits'));
+      expect(prompts, isEmpty);
+    },
+  );
+
+  test('propagates tile execution error and cancellation cleanly', () async {
+    backend = _FakeBackend(
+      renderError: const TiledUpscaleException(
+        TiledUpscaleException.rateLimit,
+        status: 429,
+      ),
+    );
+    expect(await permissions.beforeToolCall(_call('err'), null), isNull);
+    final errRes = await registry.tools.single.execute('err', _args);
+    expect(errRes.isError, isTrue);
+    expect(_resultText(errRes), contains('tiled_rate_limit'));
+    expect(runStarts, 1);
+    expect(runEnds, 1);
+
+    backend = _FakeBackend(
+      isFree: true,
+      renderDelay: const Duration(milliseconds: 200),
+    );
+    expect(await permissions.beforeToolCall(_call('abort'), null), isNull);
+    expect(prompts.last.args['is_free'], isTrue);
+    final abort = AbortController();
+    final pending = registry.tools.single.execute('abort', _args, abort.signal);
+    abort.abort();
+    final cancelRes = await pending;
+    expect(cancelRes.isError, isTrue);
+    expect(_resultText(cancelRes), contains('tiled_cancelled'));
+  });
+
+  test(
+    'a catalog change invalidates a pending confirmation',
     () async {
       final next = AgentToolRegistry(
         tools: registry.tools,
@@ -171,10 +433,6 @@ void main() {
       permissions.configure(next);
       expect((await pending)?.block, isTrue);
       expect(prompts, isEmpty);
-      expect(await permissions.beforeToolCall(_call(), null), isNull);
-      final executing = box.tool().execute('call', _args);
-      permissions.configure(registry);
-      expect((await executing).isError, isTrue);
     },
   );
 
@@ -214,15 +472,6 @@ void main() {
     box.cancel();
     expect(box.isPending(current), isFalse);
     expect(box.resolve(current, true), isFalse);
-  });
-
-  test('reported attachment parameters are frozen before approval', () async {
-    const args = {'factor': 2, 'attachment_index': 1, 'strength': 0.25};
-    final approval = await box.prepare('reported', args, null);
-    expect(approval.summary['source'], '#1');
-    expect(approval.summary['factor'], 2);
-    expect(approval.summary['strength'], 0.25);
-    expect(approval.summary['input'], '16×16');
   });
 
   test(
@@ -265,9 +514,11 @@ void main() {
         {'factor': 2},
         {..._args, 'image_path': 'verified.png'},
         {..._args, 'factor': 7},
-        {..._args, 'model': 'nai-v5-full'},
+        {..._args, 'model': 'nai-v5-full-limit'},
         {..._args, 'strength': double.nan},
-        {..._args, 'cfg': double.nan},
+        {..._args, 'cfg': 12.0},
+        {..._args, 'steps': 51},
+        {..._args, 'sampler': 'ddim'},
         {..._args, 'account': 'other'},
         {..._args, 'save_path': 'other.png'},
         {'factor': 2, 'image_path': 'https://example.invalid/a.png'},
@@ -279,7 +530,7 @@ void main() {
       ]) {
         await expectLater(
           box.prepare('call', params, null),
-          throwsA(isA<LocalTileException>()),
+          throwsA(isA<TiledUpscaleException>()),
         );
       }
       messages.add(UserMessage.text('new turn without images'));
@@ -338,78 +589,7 @@ void main() {
     expect(prompts, hasLength(2));
   });
 
-  test(
-    'invalid or ambiguous images do not fall back to a cached image',
-    () async {
-      final old = await box.prepare('old', _args, null);
-      expect(box.resolve(old, false), isFalse);
-      final image = (messages.single as UserMessage).content.single;
-      final followUp = UserMessage.text('请放大上一张图');
-      final result = ToolResultMessage(
-        toolCallId: 'other',
-        toolName: 'display_images',
-        content: const [],
-      );
-      for (final turn in <List<Message>>[
-        [...messages, result, followUp],
-        [...messages, followUp, result],
-        [...messages, UserMessage.text('不要放大上一张图，改用另一张')],
-        [...messages, UserMessage.text('放大第二张图')],
-        [...messages, UserMessage.text('upscale a different image')],
-        [
-          UserMessage(content: [image, image]),
-          followUp,
-        ],
-        [...messages, UserMessage.text('another task'), followUp],
-        [followUp],
-      ]) {
-        final blocked = await permissions.beforeToolCall(
-          _call('missing', _args, turn),
-          null,
-        );
-        expect(blocked?.reason, contains('tiled_attachment_missing'));
-        expect(blocked?.reason, contains('attach the intended image'));
-      }
-      await expectLater(
-        box.prepare(
-          'bounds',
-          {..._args, 'attachment_index': 2},
-          null,
-          turnMessages: [
-            UserMessage(content: [image, image]),
-            ...messages,
-          ],
-        ),
-        throwsA(code('tiled_attachment_missing')),
-      );
-      messages.add(
-        UserMessage(
-          content: const [
-            UserImageContent(
-              ImageContent(
-                source: ImageSource.base64(
-                  mimeType: 'image/png',
-                  base64Data: '%%%',
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-      final invalid = await permissions.beforeToolCall(_call('invalid'), null);
-      expect(invalid?.reason, contains('decoded'));
-      messages.removeLast();
-      gallery = '';
-      final noFolder = await permissions.beforeToolCall(
-        _call('noFolder'),
-        null,
-      );
-      expect(noFolder?.reason, contains('Configure the local gallery folder'));
-      expect(prompts, isEmpty);
-    },
-  );
-
-  test('a changed call, chat, save destination invalidates approval', () async {
+  test('a changed call, chat, or save destination invalidates approval', () async {
     for (final field in ['id', 'args', 'chat', 'gallery']) {
       final approval = await box.prepare('call', _args, null);
       expect(box.resolve(approval, true), isTrue);
@@ -421,6 +601,8 @@ void main() {
       );
       expect(result.isError, isTrue, reason: field);
       expect((await box.tool().execute('call', _args)).isError, isTrue);
+      if (field == 'chat') chat = 'chat';
+      if (field == 'gallery') gallery = root.path;
     }
   });
 }

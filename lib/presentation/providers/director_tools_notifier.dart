@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/lfn/lfn_image_container.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/encoded_image_dimensions.dart';
 import '../../core/services/anlas_calculator.dart';
@@ -16,6 +17,7 @@ import '../../data/models/director/director_prompt_params.dart';
 import '../../data/models/director/director_tool_output.dart';
 import '../../data/models/director/director_tool_type.dart';
 import '../../data/services/auth_provider.dart';
+import '../../data/services/lfn/lfn_session.dart';
 import 'image_generation_provider.dart';
 import 'subscription_provider.dart';
 
@@ -338,10 +340,14 @@ class DirectorToolsNotifier extends Notifier<DirectorToolsState> {
       );
     } catch (e) {
       if (!ref.mounted) return;
-      state = state.copyWith(error: e.toString(), isRunning: false);
+      state = state.copyWith(
+        error: e.toString(),
+        errorCause: e,
+        isRunning: false,
+      );
     } finally {
       await releaseForeground();
-      if (ref.mounted) {
+      if (ref.mounted && ref.read(authNotifierProvider).lfnSession == null) {
         ref
             .read(subscriptionNotifierProvider.notifier)
             .schedulePostBillingRefresh();
@@ -414,8 +420,12 @@ class DirectorToolsNotifier extends Notifier<DirectorToolsState> {
     final createdAt = DateTime.now();
     final failedIndices = <int>{};
     // 历史按登记先后倒排，逆序登记才能让第 0 张排在最前。
+    final isLfnSession = _hasLfnSession();
     for (var index = results.length - 1; index >= 0; index--) {
       final image = results[index];
+      final preserveOriginal =
+          LfnImageContainer.inspect(image.bytes).hasMarker ||
+          (!state.selectedTool.runsLocally && isLfnSession);
       try {
         final savedPath = await generation.registerExternalImage(
           image.bytes,
@@ -426,6 +436,7 @@ class DirectorToolsNotifier extends Notifier<DirectorToolsState> {
           // 与 DLSS 增强、NovelAI 超分一致：加工结果顶替当前展示图，
           // 否则它只进历史，会排在仍占着当前区的原图下面。
           replaceCurrentDisplay: index == selectedIndex,
+          embedNaiMetadata: !preserveOriginal,
         );
         // 落盘失败只在保存层记日志，返回的路径为空是唯一信号。
         if (savedPath == null) failedIndices.add(index);
@@ -444,6 +455,16 @@ class DirectorToolsNotifier extends Notifier<DirectorToolsState> {
       selectedIndex: selectedIndex,
       failedIndices: Set.unmodifiable(failedIndices),
     );
+  }
+
+  bool _hasLfnSession() {
+    if (ref.read(lfnSessionProvider.exists)) {
+      return ref.read(lfnSessionProvider) != null;
+    }
+    if (ref.read(authNotifierProvider.exists)) {
+      return ref.read(authNotifierProvider).lfnSession != null;
+    }
+    return false;
   }
 
   void applyResultAsSource() {

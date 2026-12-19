@@ -11,6 +11,7 @@ import '../../../../core/utils/localization_extension.dart';
 import '../../../../data/services/auth_provider.dart';
 import '../../../../data/services/lfn/lfn_session.dart';
 import '../../../providers/cost_estimate_provider.dart';
+import '../../../providers/lfn_generation_billing.dart';
 import '../../../widgets/common/horizontal_segmented_control.dart';
 import 'img2img_novel_ai_upscale_controls.dart';
 import '../../../router/app_routes.dart';
@@ -123,7 +124,19 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
       ),
     );
     final isNai = settings.backend == UpscaleBackend.novelai;
-    final useLfn = ref.watch(lfnSessionProvider) != null && isNai;
+    final lfnSession = ref.watch(lfnSessionProvider);
+    final isLfnNai = lfnSession != null && isNai;
+    final lfnBilling = isLfnNai
+        ? ref.watch(lfnBillingProvider(lfnSession))
+        : null;
+    final lfnBillingData = lfnBilling?.asData?.value;
+    final lfnSupportsApiKeys =
+        lfnBillingData?.supportsApiKeys ??
+        lfnSession?.apiKeyManager?.cachedSupportsApiKeys ??
+        (lfnBillingData != null && lfnBillingData.wallet['newApi'] is Map
+            ? true
+            : null);
+    final lfnUnavailable = isLfnNai && lfnSupportsApiKeys == false;
     final auth = ref.watch(authNotifierProvider);
     final official = ref
         .watch(naiApiEndpointServiceProvider)
@@ -131,12 +144,12 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
         .isOfficial;
     final overLimit =
         isNai &&
-        !useLfn &&
+        !isLfnNai &&
         hasSource &&
         ref.watch(estimatedCostProvider) == AnlasCalculator.invalidCost;
     final insufficient =
         isNai &&
-        !useLfn &&
+        !isLfnNai &&
         hasSource &&
         auth.isAuthenticated &&
         ref.watch(isBalanceInsufficientProvider);
@@ -166,7 +179,8 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
         ? hasSource &&
               !naiTask.isRunning &&
               !auth.isLoading &&
-              !useLfn &&
+              !lfnUnavailable &&
+              (!isLfnNai || lfnSupportsApiKeys == true) &&
               !overLimit &&
               !insufficient &&
               (settings.novelAiScale == 2 || official)
@@ -218,7 +232,7 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
             ),
           ),
           const SizedBox(height: 12),
-          if (useLfn)
+          if (lfnUnavailable)
             Text(
               context.l10n.img2img_novelAiUpscaleOfficialOnly,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -391,7 +405,7 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
                 ),
               ),
           ],
-          if (naiTask.isRunning && !useLfn) ...[
+          if (naiTask.isRunning && !lfnUnavailable) ...[
             const SizedBox(height: 8),
             Text(
               context.l10n.img2img_novelAiUpscalePass(
@@ -407,7 +421,7 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
                 label: Text(context.l10n.common_cancel),
               ),
           ] else if (isNai &&
-              !useLfn &&
+              !lfnUnavailable &&
               naiTask.status == NovelAiUpscaleTaskStatus.failed &&
               naiTask.errorMessage != null) ...[
             const SizedBox(height: 8),
@@ -424,7 +438,7 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
             icon: const Icon(Icons.grid_view_rounded),
             label: Text(context.l10n.lfnTiledTitle),
           ),
-          if (!useLfn) ...[
+          if (!lfnUnavailable) ...[
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: canStart ? _run : null,
@@ -434,7 +448,7 @@ class _Img2ImgUpscaleSectionState extends ConsumerState<Img2ImgUpscaleSection> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(context.l10n.img2img_startUpscale),
-                  if (isNai && !overLimit)
+                  if (isNai && !isLfnNai && !overLimit)
                     AnlasCostBadge(
                       key: const ValueKey('upscale_anlas_cost_badge'),
                       isGenerating: naiTask.isRunning,

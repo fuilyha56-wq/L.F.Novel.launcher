@@ -29,6 +29,7 @@ import '../../../data/services/precise_ref_library_storage_service.dart';
 import '../../../data/services/tag_library_io_service.dart';
 import '../../../data/services/vibe_library_storage_service.dart';
 import '../online_gallery_local_favorites_provider.dart';
+import '../watermark_settings_provider.dart';
 import '../../agent_settings/providers/agent_settings_provider.dart';
 import 'cloud_sync_application_service.dart';
 import 'cloud_sync_runtime_refresh.dart';
@@ -120,13 +121,21 @@ final cloudSyncApplicationServiceProvider =
         },
         coordinatorFactory:
             (backend, scope, contentSelection, connection) async {
-              final skillContext = await ref
-                  .read(agentSettingsProvider.notifier)
+              final agentSettingsNotifier = ref.read(
+                agentSettingsProvider.notifier,
+              );
+              final skillContext = await agentSettingsNotifier
                   .skillBackupContext();
+              final memoryStore = await agentSettingsNotifier
+                  .resolveMemoryStore();
               final agentSkills = AgentSkillsCloudSyncAdapter(
                 roots: skillContext.roots,
                 localEntries: skillContext.entries,
                 selectedSkillIds: contentSelection.selectedSkillIds,
+              );
+              final agentMemory = AgentMemoryCloudSyncAdapter(
+                storage: local,
+                memoryStore: memoryStore,
               );
               final all = createAppCloudSyncAdapterRegistry(
                 localStorage: local,
@@ -164,7 +173,9 @@ final cloudSyncApplicationServiceProvider =
                       contentSelection.includeFixedTagUsage &&
                       scope.contains(CloudSyncDataKind.galleries),
                 ),
+                watermarkAssets: ref.read(watermarkAssetsProvider),
                 agentSkills: agentSkills,
+                agentMemory: agentMemory,
               );
               final registry = CloudSyncDataAdapterRegistry(
                 all.adapters,
@@ -243,6 +254,10 @@ bool isCloudSyncAdapterInScope(
 ) {
   if (id == 'agent-system-prompt') {
     return contentSelection.includeAgentSystemPrompt;
+  }
+  if (id == 'agent-memory' || id == 'watermark-library') {
+    return contentSelection.includeSettings &&
+        scope.contains(CloudSyncDataKind.settings);
   }
   if (id == 'agent-skills') return contentSelection.includeSkills;
   if (id == 'vibe-library') return contentSelection.includeVibes;

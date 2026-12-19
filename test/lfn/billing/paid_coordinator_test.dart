@@ -28,11 +28,18 @@ void main() {
     final second = Uint8List.fromList([3, 4]);
     final coordinator = ImageGenerationCoordinator(
       apiService: _Unused(),
-      paidRequest: (params, token) async {
-        calls.add(params.nSamples);
-        if (calls.length == 1) return [first, second];
-        throw const LfnException('generation_outcome_unknown', status: 504);
-      },
+      paidRequest:
+          (
+            params,
+            token, {
+            streamPreviewEnabled = true,
+            onPreview,
+            onFinalizing,
+          }) async {
+            calls.add(params.nSamples);
+            if (calls.length == 1) return [first, second];
+            throw const LfnException('generation_outcome_unknown', status: 504);
+          },
       delay: (_) => fail('paid request was retried'),
     );
     final command = _command();
@@ -57,10 +64,17 @@ void main() {
       var charges = 0;
       final coordinator = ImageGenerationCoordinator(
         apiService: _Unused(),
-        paidRequest: (params, token) async {
-          charges++;
-          return [Uint8List(1)];
-        },
+        paidRequest:
+            (
+              params,
+              token, {
+              streamPreviewEnabled = true,
+              onPreview,
+              onFinalizing,
+            }) async {
+              charges++;
+              return [Uint8List(1)];
+            },
       );
       final command = _command();
       final events = await coordinator
@@ -82,11 +96,18 @@ void main() {
     var calls = 0;
     final coordinator = ImageGenerationCoordinator(
       apiService: _Unused(),
-      paidRequest: (params, token) async {
-        if (++calls == 1) return [Uint8List(2), Uint8List(3)];
-        token.cancel();
-        throw const LfnException('cancelled');
-      },
+      paidRequest:
+          (
+            params,
+            token, {
+            streamPreviewEnabled = true,
+            onPreview,
+            onFinalizing,
+          }) async {
+            if (++calls == 1) return [Uint8List(2), Uint8List(3)];
+            token.cancel();
+            throw const LfnException('cancelled');
+          },
     );
     final command = _command();
     final events = await coordinator
@@ -106,10 +127,17 @@ void main() {
       var calls = 0;
       final coordinator = ImageGenerationCoordinator(
         apiService: _Unused(),
-        paidRequest: (params, token) async {
-          calls++;
-          return List.generate(count, (_) => Uint8List(1));
-        },
+        paidRequest:
+            (
+              params,
+              token, {
+              streamPreviewEnabled = true,
+              onPreview,
+              onFinalizing,
+            }) async {
+              calls++;
+              return List.generate(count, (_) => Uint8List(1));
+            },
       );
       final command = _command();
       final events = await coordinator
@@ -126,12 +154,19 @@ void main() {
     var charges = 0;
     final coordinator = ImageGenerationCoordinator(
       apiService: _Unused(),
-      paidRequest: (params, token) async {
-        charges++;
-        started.complete();
-        await token.whenCancel;
-        throw const LfnException('cancelled');
-      },
+      paidRequest:
+          (
+            params,
+            token, {
+            streamPreviewEnabled = true,
+            onPreview,
+            onFinalizing,
+          }) async {
+            charges++;
+            started.complete();
+            await token.whenCancel;
+            throw const LfnException('cancelled');
+          },
     );
     final command = _command();
     final handle = coordinator.start(command);
@@ -148,11 +183,18 @@ void main() {
       var approvals = 0;
       final coordinator = ImageGenerationCoordinator(
         apiService: _Unused(),
-        paidRequest: (params, token) async {
-          approvals++;
-          token.cancel();
-          throw const LfnException('cancelled');
-        },
+        paidRequest:
+            (
+              params,
+              token, {
+              streamPreviewEnabled = true,
+              onPreview,
+              onFinalizing,
+            }) async {
+              approvals++;
+              token.cancel();
+              throw const LfnException('cancelled');
+            },
       );
       final command = _command();
       final events = await coordinator
@@ -161,6 +203,58 @@ void main() {
       expect(events.whereType<GenerationRequestFailed>(), isEmpty);
       expect(events.last, isA<GenerationCancelled>());
       expect(approvals, 1);
+    },
+  );
+
+  test(
+    'paid streaming emits live previews and finalizing without retries or fallback',
+    () async {
+      final preview = Uint8List.fromList([10, 20, 30]);
+      final finalImage = Uint8List.fromList([40, 50, 60]);
+      var calls = 0;
+      bool? receivedStreamFlag;
+      final coordinator = ImageGenerationCoordinator(
+        apiService: _Unused(),
+        paidRequest:
+            (
+              params,
+              token, {
+              streamPreviewEnabled = false,
+              onPreview,
+              onFinalizing,
+            }) async {
+              calls++;
+              receivedStreamFlag = streamPreviewEnabled;
+              onPreview?.call(
+                preview,
+                0.5,
+                sampleIndex: 0,
+                currentStep: 14,
+                totalSteps: 28,
+              );
+              onFinalizing?.call(0);
+              return [finalImage];
+            },
+        delay: (_) => fail('paid request must never retry'),
+      );
+      final command = _command(batches: 1, size: 1);
+      final events = await coordinator
+          .execute(command, coordinator.start(command))
+          .toList();
+      expect(calls, 1);
+      expect(receivedStreamFlag, isTrue);
+      final previews = events.whereType<GenerationPreviewReceived>().toList();
+      expect(previews, hasLength(1));
+      expect(previews.single.bytes, orderedEquals(preview));
+      expect(previews.single.progress, 0.5);
+      expect(previews.single.currentStep, 14);
+      expect(previews.single.totalSteps, 28);
+      expect(events.whereType<GenerationImageFinalizing>(), hasLength(1));
+      expect(
+        events.whereType<GenerationRequestCompleted>().single.images.single,
+        same(finalImage),
+      );
+      expect(events.last, isA<GenerationCompleted>());
     },
   );
 }

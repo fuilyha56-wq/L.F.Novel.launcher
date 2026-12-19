@@ -60,6 +60,28 @@ class AgentChatInputController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
+    final slashEnd = _slashTokenEnd;
+    if (_imageCount == 0 && slashEnd == 0) {
+      if (!withComposing ||
+          !value.isComposingRangeValid ||
+          value.composing.isCollapsed) {
+        return TextSpan(style: style, text: text);
+      }
+      final composing = value.composing;
+      final composingStyle = (style ?? const TextStyle()).copyWith(
+        decoration: TextDecoration.underline,
+      );
+      return TextSpan(
+        style: style,
+        children: <TextSpan>[
+          if (composing.start > 0) TextSpan(text: composing.textBefore(text)),
+          TextSpan(style: composingStyle, text: composing.textInside(text)),
+          if (composing.end < text.length)
+            TextSpan(text: composing.textAfter(text)),
+        ],
+      );
+    }
+
     final theme = Theme.of(context);
     final tokenStyle = (style ?? const TextStyle()).copyWith(
       color: theme.colorScheme.primary,
@@ -76,7 +98,7 @@ class AgentChatInputController extends TextEditingController {
         : null;
 
     final children = <InlineSpan>[];
-    for (final segment in _segments()) {
+    for (final segment in _segments(slashEnd)) {
       final segmentStyle = segment.token ? tokenStyle : style;
       final imageNumber = segment.imageNumber;
       for (final (start, end) in segment.split(composing)) {
@@ -105,33 +127,34 @@ class AgentChatInputController extends TextEditingController {
   }
 
   /// 把当前文本切成样式统一的片段：开头的命令、有效的图片引用，其余为普通文本。
-  List<_InputSegment> _segments() {
+  List<_InputSegment> _segments(int slashEnd) {
     final segments = <_InputSegment>[];
     var cursor = 0;
-    final slashEnd = _slashTokenEnd;
     if (slashEnd > 0) {
       segments.add(_InputSegment(0, slashEnd, token: true));
       cursor = slashEnd;
     }
-    for (final match in imagePattern.allMatches(text)) {
-      if (match.start < cursor) continue;
-      if (match.start > cursor) {
-        segments.add(_InputSegment(cursor, match.start));
+    if (_imageCount > 0) {
+      for (final match in imagePattern.allMatches(text)) {
+        if (match.start < cursor) continue;
+        if (match.start > cursor) {
+          segments.add(_InputSegment(cursor, match.start));
+        }
+        final imageNumber = int.tryParse(match.group(1) ?? '');
+        final resolved =
+            imageNumber != null && imageNumber >= 1 && imageNumber <= _imageCount
+            ? imageNumber
+            : null;
+        segments.add(
+          _InputSegment(
+            match.start,
+            match.end,
+            token: resolved != null,
+            imageNumber: resolved,
+          ),
+        );
+        cursor = match.end;
       }
-      final imageNumber = int.tryParse(match.group(1) ?? '');
-      final resolved =
-          imageNumber != null && imageNumber >= 1 && imageNumber <= _imageCount
-          ? imageNumber
-          : null;
-      segments.add(
-        _InputSegment(
-          match.start,
-          match.end,
-          token: resolved != null,
-          imageNumber: resolved,
-        ),
-      );
-      cursor = match.end;
     }
     if (cursor < text.length) {
       segments.add(_InputSegment(cursor, text.length));

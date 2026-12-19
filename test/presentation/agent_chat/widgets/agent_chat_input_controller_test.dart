@@ -47,8 +47,18 @@ void main() {
       style: const TextStyle(fontSize: 14),
       withComposing: withComposing,
     );
+    final children = span.children;
+    if (children == null) {
+      return <(String, bool, bool)>[
+        (
+          span.text ?? '',
+          span.style?.backgroundColor != null,
+          span.style?.decoration == TextDecoration.underline,
+        ),
+      ];
+    }
     return <(String, bool, bool)>[
-      for (final child in span.children!.cast<TextSpan>())
+      for (final child in children.cast<TextSpan>())
         (
           child.text!,
           child.style?.backgroundColor != null,
@@ -153,9 +163,49 @@ void main() {
   ) async {
     await pumpHost(tester);
 
+    final zeroImageController = _controller(
+      text: 'see [image3]',
+      commands: const {},
+    );
+    final fastPathSpan = zeroImageController.buildTextSpan(
+      context: context,
+      style: const TextStyle(fontSize: 14),
+      withComposing: true,
+    );
+    expect(fastPathSpan.children, isNull);
+    expect(fastPathSpan.text, 'see [image3]');
+    expect(render(zeroImageController), const [('see [image3]', false, false)]);
+
     expect(
-      render(_controller(text: 'see [image3]', commands: const {})),
+      render(
+        _controller(text: 'see [image3]', commands: const {}, imageCount: 1),
+      ),
       const [('see ', false, false), ('[image3]', false, false)],
     );
+  });
+
+  testWidgets('fast-path plain text preserves composing underline', (
+    tester,
+  ) async {
+    await pumpHost(tester);
+
+    final controller = _controller(
+      text: 'hello world',
+      composing: const TextRange(start: 6, end: 11),
+      commands: const {'art-prompt'},
+      imageCount: 0,
+    );
+    expect(render(controller), const [
+      ('hello ', false, false),
+      ('world', false, true),
+    ]);
+
+    final withoutComposing = controller.buildTextSpan(
+      context: context,
+      style: const TextStyle(fontSize: 14),
+      withComposing: false,
+    );
+    expect(withoutComposing.children, isNull);
+    expect(withoutComposing.text, 'hello world');
   });
 }

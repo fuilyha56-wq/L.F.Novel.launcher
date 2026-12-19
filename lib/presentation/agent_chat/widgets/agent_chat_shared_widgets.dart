@@ -32,7 +32,7 @@ abstract final class AgentChatComposerLayout {
   }) {
     if (touchOptimized &&
         (availableHeight < 400 || (availableHeight < 500 && textScale > 1.4))) {
-      return 1;
+      return 2;
     }
     return touchOptimized ? defaultMobileMaxLines : defaultDesktopMaxLines;
   }
@@ -55,11 +55,9 @@ abstract final class AgentChatComposerLayout {
   }
 
   static double availableViewportHeight(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return (media.size.height - media.viewInsets.bottom).clamp(
-      0,
-      double.infinity,
-    );
+    return (MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom)
+        .clamp(0.0, double.infinity);
   }
 }
 
@@ -87,28 +85,30 @@ class AgentChatComposerExpandButton extends StatelessWidget {
     final size = touchOptimized
         ? policyExtent.clamp(48.0, double.infinity).toDouble()
         : policyExtent;
-    return Semantics(
-      button: true,
-      toggled: expanded,
-      label: label,
-      child: Tooltip(
-        message: label,
-        child: Material(
-          key: const ValueKey('agent-chat-composer-expand-surface'),
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          clipBehavior: Clip.antiAlias,
-          child: IconButton(
-            onPressed: onPressed,
-            icon: Icon(
-              expanded
-                  ? Icons.close_fullscreen_rounded
-                  : Icons.open_in_full_rounded,
+    return TextFieldTapRegion(
+      child: Semantics(
+        button: true,
+        toggled: expanded,
+        label: label,
+        child: Tooltip(
+          message: label,
+          child: Material(
+            key: const ValueKey('agent-chat-composer-expand-surface'),
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: IconButton(
+              onPressed: onPressed,
+              icon: Icon(
+                expanded
+                    ? Icons.close_fullscreen_rounded
+                    : Icons.open_in_full_rounded,
+              ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              iconSize: touchOptimized ? 20 : 18,
+              padding: EdgeInsets.zero,
+              constraints: BoxConstraints.tightFor(width: size, height: size),
             ),
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            iconSize: touchOptimized ? 20 : 18,
-            padding: EdgeInsets.zero,
-            constraints: BoxConstraints.tightFor(width: size, height: size),
           ),
         ),
       ),

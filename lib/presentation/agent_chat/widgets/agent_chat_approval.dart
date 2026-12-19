@@ -76,19 +76,40 @@ class _AgentChatApprovalCardState extends State<AgentChatApprovalCard> {
         : agentToolLabel(context, widget.toolName);
     final args = tiled ? _sanitizedArgs as Map<String, Object?> : widget.args;
     final description = tiled
-        ? '${args['source']} · ${args['input']} → ${args['output']} (${args['factor']}×)\n'
-              '${l10n.lfnTiledGrid}: ${args['grid']} = ${args['tiles']} · ${l10n.localTileStrength}: ${args['strength']}\n'
-              '→ ${args['gallery']}'
+        ? [
+            '${args['source']} · ${args['input']} → ${args['output']} (${args['factor']}×)',
+            '${l10n.lfnTiledGrid}: ${args['grid']} = ${args['tiles']}'
+                '${args['model'] != null ? ' · ${args['model']}' : ''}'
+                ' · ${l10n.lfnTiledDenoiseStrength}: ${args['strength']}',
+            if (args['gallery'] != null) '→ ${args['gallery']}',
+          ].join('\n')
         : widget.toolName.toLowerCase().contains('delete')
         ? l10n.common_deleteItemConfirm(toolLabel)
         : l10n.agentChat_approvalDescription;
+    final String? costLabel;
+    if (tiled) {
+      final rawCost = args['cost'];
+      if (args['is_free'] == true) {
+        costLabel = l10n.lfnTiledQuoteFree;
+      } else if (rawCost is String && rawCost.isNotEmpty) {
+        costLabel = l10n.lfnTiledQuoteCost(rawCost);
+      } else if (widget.estimatedAnlas != null) {
+        costLabel = l10n.agentChat_approvalEstimatedAnlas(
+          widget.estimatedAnlas!,
+        );
+      } else {
+        costLabel = null;
+      }
+    } else {
+      costLabel = widget.estimatedAnlas == null
+          ? null
+          : l10n.agentChat_approvalEstimatedAnlas(widget.estimatedAnlas!);
+    }
     final surface = AgentChatApprovalSurface(
       title: l10n.agentChat_approvalTitle(toolLabel),
       description: description,
       details: _details,
-      costLabel: tiled || widget.estimatedAnlas == null
-          ? null
-          : l10n.agentChat_approvalEstimatedAnlas(widget.estimatedAnlas!),
+      costLabel: costLabel,
       fileTargetLabel: widget.fileTargets.isEmpty
           ? null
           : l10n.agentChat_approvalFileTarget(widget.fileTargets.join('\n')),

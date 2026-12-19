@@ -16,6 +16,7 @@ import '../services/fixed_tag/fixed_tag_usage_record_store.dart';
 import '../services/precise_ref_library_storage_service.dart';
 import '../services/tag_library_io_service.dart';
 import '../services/vibe_library_storage_service.dart';
+import '../services/watermark/watermark_assets.dart';
 import '../repositories/online_gallery_local_favorites_repository.dart';
 import '../repositories/online_gallery_blacklist_repository.dart';
 import '../services/gallery/gallery_album_sidecar_service.dart';
@@ -31,6 +32,7 @@ import 'precise_ref_cloud_sync_adapter.dart';
 import 'strict_hive_cloud_sync_adapter.dart';
 import 'vibe_library_cloud_sync_adapter.dart';
 import 'user_tag_library_cloud_sync_adapter.dart';
+import 'watermark_library_cloud_sync_adapter.dart';
 
 GalleryAlbum galleryAlbumFromRecord(GalleryAlbumRecord record) {
   return GalleryAlbum(
@@ -55,7 +57,9 @@ CloudSyncDataAdapterRegistry createAppCloudSyncAdapterRegistry({
   required bool Function() isFfdkjInstalled,
   required Future<void> Function() recordPendingFfdkjInstallIntent,
   required CloudSyncContentSelection contentSelection,
+  WatermarkAssets? watermarkAssets,
   AgentSkillsCloudSyncAdapter? agentSkills,
+  AgentMemoryCloudSyncAdapter? agentMemory,
 }) {
   final galleryDataSource = GalleryDataSource();
   Future<List<GalleryAlbumRecord>> galleryAlbumRecords() =>
@@ -69,7 +73,10 @@ CloudSyncDataAdapterRegistry createAppCloudSyncAdapterRegistry({
       includeOnlineGallerySettings:
           contentSelection.includeOnlineGallerySettings,
     ),
+    if (watermarkAssets != null)
+      WatermarkLibraryCloudSyncAdapter(localStorage, watermarkAssets),
     AgentSystemPromptCloudSyncAdapter(localStorage),
+    if (agentMemory != null) agentMemory,
     if (agentSkills != null) agentSkills,
     GalleryBlacklistCloudSyncAdapter(
       OnlineGalleryBlacklistRepository(localStorage),

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../../core/agent/memory/agent_memory.dart';
+import '../../core/agent/memory/agent_memory_store.dart';
 import '../../core/agent/skill_archive_service.dart';
 import '../../core/agent/skill_catalog.dart';
 import '../../core/constants/storage_keys.dart';
@@ -127,6 +129,177 @@ class AgentSystemPromptCloudSyncAdapter extends ValidatingCloudSyncDataAdapter {
     }
     final settings = _jsonMap(jsonDecode(raw), 'Agent settings');
     return _jsonMap(settings['chat'], 'Agent chat settings');
+  }
+}
+
+class AgentMemoryCloudSyncAdapter extends ValidatingCloudSyncDataAdapter {
+  AgentMemoryCloudSyncAdapter({
+    required LocalStorageService storage,
+    required AgentMemoryStore memoryStore,
+  }) : _storage = storage,
+       _memoryStore = memoryStore;
+
+  static const _settingsRecordId = 'settings';
+  static const _memoryRecordPrefix = 'memory:';
+  static const _maxMemoryIdLength = 128;
+
+  final LocalStorageService _storage;
+  final AgentMemoryStore _memoryStore;
+
+  @override
+  String get id => 'agent-memory';
+
+  @override
+  Set<String> get allowedKinds => const {'configuration', 'memory'};
+
+  @override
+  Stream<PortableSyncRecord> exportRecords() async* {
+    final raw = _storage.getSetting<String>(StorageKeys.agentSettingsJson);
+    final settings = raw == null || raw.isEmpty
+        ? const AgentSettings()
+        : AgentSettings.decode(raw);
+    yield PortableSyncRecord(
+      adapterId: id,
+      id: _settingsRecordId,
+      kind: 'configuration',
+      data: {'version': 1, 'memoryEnabled': settings.chat.memoryEnabled},
+    );
+
+    final memories = (await _memoryStore.list()).toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    for (final entry in memories) {
+      yield PortableSyncRecord(
+        adapterId: id,
+        id: '$_memoryRecordPrefix${entry.id}',
+        kind: 'memory',
+        data: {'version': 1, ...entry.toJson()},
+      );
+    }
+  }
+
+  @override
+  Future<void> preflight(List<PortableSyncRecord> records) async {
+    await super.preflight(records);
+    final liveMemories = records
+        .where((record) => record.kind == 'memory' && !record.deleted)
+        .length;
+    if (liveMemories > _memoryStore.maxEntries) {
+      throw const CloudSyncPreflightException(
+        'Agent memory backup exceeds the maximum entry limit',
+      );
+    }
+  }
+
+  @override
+  void validateRecord(PortableSyncRecord record) {
+    if (record.kind == 'configuration') {
+      if (record.deleted) {
+        if (record.id != _settingsRecordId ||
+            record.resource != null ||
+            record.data.isNotEmpty) {
+          throw const CloudSyncPreflightException(
+            'Invalid Agent memory configuration tombstone',
+          );
+        }
+        return;
+      }
+      if (record.id != _settingsRecordId ||
+          record.resource != null ||
+          record.data.keys.toSet().difference(const {
+            'version',
+            'memoryEnabled',
+          }).isNotEmpty ||
+          record.data['version'] != 1 ||
+          record.data['memoryEnabled'] is! bool) {
+        throw const CloudSyncPreflightException(
+          'Invalid Agent memory configuration backup',
+        );
+      }
+      return;
+    }
+
+    if (!record.id.startsWith(_memoryRecordPrefix)) {
+      throw const CloudSyncPreflightException(
+        'Invalid Agent memory record identity',
+      );
+    }
+    final memoryId = record.id.substring(_memoryRecordPrefix.length);
+    if (memoryId.isEmpty ||
+        memoryId != memoryId.trim() ||
+        memoryId.length > _maxMemoryIdLength) {
+      throw const CloudSyncPreflightException('Invalid Agent memory identity');
+    }
+    if (record.deleted) {
+      if (record.resource != null || record.data.isNotEmpty) {
+        throw const CloudSyncPreflightException(
+          'Invalid Agent memory tombstone',
+        );
+      }
+      return;
+    }
+    if (record.resource != null ||
+        record.data.keys.toSet().difference(const {
+          'version',
+          'id',
+          'kind',
+          'key',
+          'content',
+          'contentDigest',
+          'pinned',
+          'updatedAt',
+        }).isNotEmpty ||
+        record.data['version'] != 1 ||
+        record.data['id'] != memoryId) {
+      throw const CloudSyncPreflightException('Invalid Agent memory backup');
+    }
+    try {
+      AgentMemory.fromJson(record.data);
+    } on FormatException {
+      throw const CloudSyncPreflightException(
+        'Agent memory entry failed schema validation',
+      );
+    }
+  }
+
+  @override
+  Future<void> apply(List<PortableSyncRecord> records) async {
+    if (records.isEmpty) return;
+    final upserts = <AgentMemory>[];
+    final deletedIds = <String>{};
+    bool? memoryEnabled;
+
+    for (final record in records) {
+      if (record.kind == 'configuration') {
+        memoryEnabled = record.deleted
+            ? false
+            : record.data['memoryEnabled']! as bool;
+      } else if (record.kind == 'memory') {
+        final memoryId = record.id.substring(_memoryRecordPrefix.length);
+        if (record.deleted) {
+          deletedIds.add(memoryId);
+        } else {
+          upserts.add(AgentMemory.fromJson(record.data));
+        }
+      }
+    }
+
+    if (memoryEnabled != null) {
+      final raw = _storage.getSetting<String>(StorageKeys.agentSettingsJson);
+      final current = raw == null || raw.isEmpty
+          ? const AgentSettings()
+          : AgentSettings.decode(raw);
+      final updated = current.copyWith(
+        chat: current.chat.copyWith(memoryEnabled: memoryEnabled),
+      );
+      await _storage.setSetting(StorageKeys.agentSettingsJson, updated.encode());
+    }
+
+    if (upserts.isNotEmpty || deletedIds.isNotEmpty) {
+      await _memoryStore.applySyncedEntries(
+        upserts: upserts,
+        deletedIds: deletedIds,
+      );
+    }
   }
 }
 

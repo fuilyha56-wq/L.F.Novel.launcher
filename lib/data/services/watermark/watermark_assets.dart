@@ -97,6 +97,23 @@ class WatermarkAssets {
 
   Future<String> importLogo(String path, WatermarkAssetLease lease) async {
     final bytes = await logos.readValidated(path);
+    return _importValidatedBytes(bytes, lease);
+  }
+
+  /// Imports already-loaded logo bytes after validating format, size and pixels.
+  Future<String> importBytes(
+    Uint8List bytes,
+    WatermarkAssetLease lease, {
+    String? expectedExtension,
+  }) async {
+    await logos.validate(bytes, expectedExtension: expectedExtension);
+    return _importValidatedBytes(bytes, lease);
+  }
+
+  Future<String> _importValidatedBytes(
+    Uint8List bytes,
+    WatermarkAssetLease lease,
+  ) {
     final id = identify(bytes);
     return _serial(() async {
       lease.retain([id]);
@@ -106,7 +123,7 @@ class WatermarkAssets {
           await read(id);
           return id;
         } on WatermarkLogoException {
-          // The user re-selected the original asset; atomically repair it.
+          // The user re-selected or restored the asset; atomically repair it.
         }
       }
       await target.parent.create(recursive: true);
@@ -124,6 +141,21 @@ class WatermarkAssets {
       }
     });
   }
+
+  /// Deletes the stored V2 library and collects any unreferenced logo assets.
+  Future<void> deleteLibrary() => _serial(() async {
+    const key = WatermarkLibraryV2.key;
+    final previous = storage.getSetting<Object?>(key);
+    if (previous is String) {
+      try {
+        _retired.addAll(WatermarkLibraryV2.decode(previous).assetIds);
+      } on FormatException {
+        // Keep damaged library's assets untouched on disk.
+      }
+    }
+    await storage.deleteSetting(key);
+    await _collect();
+  });
 
   /// Compare-and-set the exact stored revision and check the canonical encoding
   /// both before and after the write. Never overwrite a newer active preset.

@@ -75,10 +75,12 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
   @override
   void initState() {
     super.initState();
+    final initialState = ref.read(agentChatNotifierProvider);
     _controller = AgentChatPanelController(
       viewportStore: ref.read(_agentChatViewportStoreProvider),
-      initialSessionId: ref.read(agentChatNotifierProvider).activeSessionId,
+      initialSessionId: initialState.activeSessionId,
     )..addListener(_refresh);
+    _controller.syncComposerText(initialState.composerText);
     _controller.inputController.addListener(_syncComposerDraft);
     _coordinator = AgentChatPanelCoordinator(
       ref: ref,
@@ -163,6 +165,10 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String>(
+      agentChatNotifierProvider.select((state) => state.composerText),
+      (_, next) => _controller.syncComposerText(next),
+    );
     final config = ref.watch(promptAssistantConfigProvider);
     final agentSettings = ref.watch(agentSettingsProvider);
     final webAccess = ref.watch(webAccessConfigProvider);
@@ -180,7 +186,10 @@ class _AgentChatPanelState extends ConsumerState<AgentChatPanel> {
     final ownerChanged = _owner != null && _owner != owner;
     _owner = owner;
     _seenImages = ref.watch(agentImageDraftProvider);
-    final state = ref.watch(agentChatNotifierProvider);
+    ref.watch(
+      agentChatNotifierProvider.select(_selectPanelStateWithoutComposerText),
+    );
+    final state = ref.read(agentChatNotifierProvider);
     _controller
       ..attachOverlayContext(context)
       ..observe(state)
@@ -404,3 +413,48 @@ class _AgentChatStatusViewport extends StatelessWidget {
     ),
   );
 }
+
+/// Watches every [AgentChatState] field except [AgentChatState.composerText],
+/// which is synchronized imperatively via `ref.listen` so typing never rebuilds
+/// the panel shell, header, transcript, or composer chrome.
+Object _selectPanelStateWithoutComposerText(AgentChatState state) => (
+  (
+    state.initialized,
+    state.status,
+    state.messages,
+    state.streamingMessage,
+    state.activities,
+    state.queuedMessages,
+    state.workPhase,
+    state.sessions,
+    state.activeSessionId,
+    state.skills,
+    state.routeLabel,
+  ),
+  (
+    state.routeReady,
+    state.routeError,
+    state.error,
+    state.errorRetryAttempts,
+    state.retryStatus,
+    state.compacting,
+    state.sessionTransitioning,
+    state.sessionContentLoading,
+    state.approvalRequest,
+    state.questionRequest,
+    state.totalUsage,
+  ),
+  (
+    state.lastRequestUsage,
+    state.contextUsage,
+    state.thinkingLevel,
+    state.availableThinkingLevels,
+    state.pendingResources,
+    state.unavailableResourceKeys,
+    state.turns,
+    state.hasEarlierTurns,
+    state.historyLoading,
+    state.historyCursor,
+    state.prependAnchorEntryId,
+  ),
+);

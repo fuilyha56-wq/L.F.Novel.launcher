@@ -43,19 +43,46 @@ String detailGenerationError(BuildContext context, String message) {
   final l10n = context.l10n;
   if (message.startsWith('LFN: ')) {
     final code = message.substring(5).split(' ').first;
+    if (code == 'cancelled' || code == 'request_cancelled') {
+      return (l10n.generation_cancelGeneration, null);
+    }
     final hint = switch (code) {
       'original' || 'protected_input' => l10n.lfnArtifactsProtected,
       'focused_crop' => l10n.lfnPayCrop,
-      'model_unavailable' => l10n.lfnModelsSelect,
-      'tiled_pricing' => l10n.lfnPayUnavailable,
-      'tiled_balance' || 'insufficient_balance' => l10n.lfnPayInsufficient,
+      'model_unavailable' ||
+      'model_disabled' ||
+      'lfn_key_model_forbidden' => l10n.lfnModelsSelect,
+      'tiled_pricing' ||
+      'lfn_billing_unavailable' ||
+      'lfn_risk_unavailable' ||
+      'lfn_account_service_unavailable' ||
+      'account_unavailable' ||
+      'upstream_unavailable' ||
+      'job_unavailable' ||
+      'unsupported_operation' => l10n.lfnPayUnavailable,
+      'tiled_balance' ||
+      'insufficient_balance' ||
+      'lfn_insufficient_credits' => l10n.lfnPayInsufficient,
       'quote_changed' => l10n.lfnPayChanged,
-      'unsupported_parameters' => l10n.lfnPayUnsupported,
+      'unsupported_parameters' ||
+      'lfn_invalid_reference_request' ||
+      'invalid_native_request' ||
+      'invalid_idempotency_key' ||
+      'invalid_json' ||
+      'request_too_large' => l10n.lfnPayUnsupported,
+      'rate_limit_exceeded' ||
+      'lfn_risk_rate_limited' => l10n.networkError_rateLimited,
+      'forbidden' ||
+      'risk_blocked' ||
+      'lfn_risk_blocked' => l10n.networkError_forbidden,
+      'timeout' => l10n.api_error_timeout_hint,
+      'network' => l10n.api_error_network_hint,
       'save_failed' => l10n.lfnPaySaveFailed,
       'partial_generation' => l10n.lfnPayPartial,
       'unauthenticated' ||
       'expired' ||
-      'session_changed' => l10n.settings_goToLoginPage,
+      'session_changed' ||
+      'invalid_api_key' => l10n.settings_goToLoginPage,
       _ => l10n.lfnPayUnknown,
     };
     return (l10n.generation_generationFailed, hint);

@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:mocktail/mocktail.dart' show Mock, when;
 import 'package:lfn_launcher/core/comfyui/seedvr2_support.dart';
 import 'package:lfn_launcher/core/utils/focused_inpaint_utils.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_billing.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/presentation/providers/comfyui/comfyui_provider.dart';
@@ -13,6 +17,7 @@ import 'package:lfn_launcher/presentation/providers/cost_estimate_provider.dart'
 import 'package:lfn_launcher/presentation/providers/generation/image_workflow_controller.dart';
 import 'package:lfn_launcher/presentation/providers/generation/generation_params_notifier.dart';
 import 'package:lfn_launcher/presentation/providers/generation/novel_ai_upscale_task_provider.dart';
+import 'package:lfn_launcher/presentation/providers/lfn_generation_billing.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/presentation/screens/generation/widgets/img2img_upscale_section.dart';
 import 'package:lfn_launcher/presentation/screens/generation/widgets/img2img_panel.dart';
@@ -603,7 +608,149 @@ void main() {
 
       expectNoUnreadableLightText(tester, panelName: 'Img2ImgPanel（重绘模式）');
     });
+
+    testWidgets('LFN NewAPI 账号允许 NovelAI 2×/4× 超分并跳过 NAI 点数检查', (tester) async {
+      final session = _MockLfnSession();
+      when(() => session.apiKeyManager).thenReturn(null);
+      when(() => session.isCurrent).thenReturn(true);
+      const billing = LfnBilling(
+        {},
+        {
+          'capabilities': {
+            'auth': {'provider': 'newapi'},
+            'apiKeys': {'supported': true},
+          },
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(
+            _MemoryLocalStorageService(),
+          ),
+          authNotifierProvider.overrideWith(
+            () => _AuthenticatedLfnAuthNotifier(session),
+          ),
+          lfnBillingProvider(session).overrideWith((ref) => Stream.value(billing)),
+          estimatedCostProvider.overrideWith(
+            (ref) => throw StateError('LFN upscale must skip NAI cost estimate'),
+          ),
+          isBalanceInsufficientProvider.overrideWith(
+            (ref) => throw StateError('LFN upscale must skip NAI balance check'),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(
+        imageWorkflowControllerProvider.notifier,
+      );
+      controller.replaceSourceImage(_testImageBytes);
+      controller.updateUpscaleBackend(UpscaleBackend.novelai);
+      controller.enterUpscaleMode();
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: Consumer(
+                  builder: (context, ref, _) => Img2ImgUpscaleSection(
+                    workflow: ref.watch(imageWorkflowControllerProvider),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('2×'), findsOneWidget);
+      expect(find.text('4×'), findsOneWidget);
+      expect(find.text('分块超分'), findsOneWidget);
+      expect(find.byKey(const ValueKey('upscale_anlas_cost_badge')), findsNothing);
+      final startButton = find.widgetWithText(FilledButton, '开始超分');
+      expect(startButton, findsOneWidget);
+      expect(tester.widget<FilledButton>(startButton).onPressed, isNotNull);
+    });
+
+    testWidgets('LFN 本地认证账号不支持 API Key 时隐藏 NovelAI 超分并保留分块超分入口', (
+      tester,
+    ) async {
+      final session = _MockLfnSession();
+      when(() => session.apiKeyManager).thenReturn(null);
+      when(() => session.isCurrent).thenReturn(true);
+      const billing = LfnBilling(
+        {},
+        {
+          'capabilities': {
+            'auth': {'provider': 'local'},
+            'apiKeys': {'supported': false},
+          },
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(
+            _MemoryLocalStorageService(),
+          ),
+          authNotifierProvider.overrideWith(
+            () => _AuthenticatedLfnAuthNotifier(session),
+          ),
+          lfnBillingProvider(session).overrideWith((ref) => Stream.value(billing)),
+        ],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(
+        imageWorkflowControllerProvider.notifier,
+      );
+      controller.replaceSourceImage(_testImageBytes);
+      controller.updateUpscaleBackend(UpscaleBackend.novelai);
+      controller.enterUpscaleMode();
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: Consumer(
+                  builder: (context, ref, _) => Img2ImgUpscaleSection(
+                    workflow: ref.watch(imageWorkflowControllerProvider),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('2×'), findsNothing);
+      expect(find.widgetWithText(FilledButton, '开始超分'), findsNothing);
+      expect(find.text('分块超分'), findsOneWidget);
+    });
   });
+}
+
+class _MockLfnSession extends Mock implements LfnSession {}
+
+class _AuthenticatedLfnAuthNotifier extends AuthNotifier {
+  _AuthenticatedLfnAuthNotifier(this.session);
+
+  final LfnSession session;
+
+  @override
+  AuthState build() => AuthState(
+    status: AuthStatus.authenticated,
+    lfnSession: session,
+  );
 }
 
 final Uint8List _testImageBytes = Uint8List.fromList(

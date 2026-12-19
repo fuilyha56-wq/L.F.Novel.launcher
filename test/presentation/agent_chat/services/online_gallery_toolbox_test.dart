@@ -475,7 +475,7 @@ void main() {
   });
 
   test(
-    'source capabilities keep date_range without adding date inputs',
+    'source list declares no date range the browse tool cannot set',
     () async {
       final result = await tool(
         'list_online_gallery_sources',
@@ -486,7 +486,7 @@ void main() {
       expect(properties.keys, isNot(contains('date_end')));
       for (final source in (result.details['sources'] as List).cast<Map>()) {
         final id = GallerySourceId.fromKey(source['source'] as String);
-        expect(source['date_range'], id.capabilities.supportsDateRange);
+        expect(source.containsKey('date_range'), isFalse);
         expect(source['prompt_query'], id.capabilities.supportsPromptQuery);
         expect(id, isNot(GallerySourceId.lfn));
       }

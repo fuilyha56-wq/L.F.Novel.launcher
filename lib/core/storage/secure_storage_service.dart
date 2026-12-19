@@ -112,13 +112,21 @@ class SecureStorageService {
 
   /// 检查 Token 是否有效
   Future<bool> isTokenValid() async {
-    final token = await getAccessToken();
-    if (token == null) return false;
+    try {
+      final token = await getAccessToken();
+      if (token == null) return false;
 
-    final expiry = await getTokenExpiry();
-    if (expiry == null) return false;
+      final expiry = await getTokenExpiry();
+      if (expiry == null) return false;
 
-    return expiry.isAfter(DateTime.now());
+      return expiry.isAfter(DateTime.now());
+    } on SecureStorageUnavailableException catch (e) {
+      AppLogger.w(
+        'Secure storage unavailable while checking token validity: ${e.runtimeType}',
+        'SecureStorage',
+      );
+      return false;
+    }
   }
 
   // ==================== User Email ====================

@@ -88,7 +88,9 @@ class _PromptModes extends StatelessWidget {
               PromptTypeButton(
                 key: ValueKey('lfn-tile-mode-$negative'),
                 icon: negative ? Icons.block : Icons.auto_awesome,
-                label: negative ? t.prompt_negative : t.prompt_positive,
+                label: negative
+                    ? t.lfnTiledNegativePrompt
+                    : t.lfnTiledDetailPrompt,
                 count: negative
                     ? prompt.negativePromptCount
                     : prompt.promptCount,

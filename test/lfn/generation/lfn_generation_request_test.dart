@@ -53,6 +53,7 @@ void main() {
       expect(body['n_samples'], body['n']);
       expect(body['prompt'], contains('masterpiece'));
       expect(body['qualityToggle'], isFalse);
+      expect(body['_lfnSkipServerHistory'], isTrue);
       expect(body['ucPreset'], UcPresets.noneApiValue);
       for (final key in [
         'parameters',

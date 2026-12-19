@@ -182,6 +182,37 @@ final class AgentMemoryStore {
     });
   }
 
+  /// Atomically applies cloud-synced memory upserts and deletions while
+  /// preserving remote ids/timestamps and enforcing uniqueness and capacity.
+  Future<void> applySyncedEntries({
+    required List<AgentMemory> upserts,
+    required Set<String> deletedIds,
+  }) {
+    if (upserts.isEmpty && deletedIds.isEmpty) return Future.value();
+    return _serialized(() async {
+      final entries = await _readEntries();
+      if (deletedIds.isNotEmpty) {
+        entries.removeWhere((entry) => deletedIds.contains(entry.id));
+      }
+      for (final incoming in upserts) {
+        entries.removeWhere(
+          (entry) =>
+              entry.id == incoming.id ||
+              entry.normalizedKey == incoming.normalizedKey ||
+              entry.contentDigest == incoming.contentDigest,
+        );
+        entries.add(incoming);
+      }
+      if (entries.length > maxEntries) {
+        final ordered = _sortForDisplay(entries);
+        entries
+          ..clear()
+          ..addAll(ordered.take(maxEntries));
+      }
+      await _writeEntries(_sortForDisplay(entries));
+    });
+  }
+
   Future<List<AgentMemorySearchMatch>> search(
     String query, {
     int limit = 20,

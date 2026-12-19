@@ -10,7 +10,9 @@ import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
 import '../../../data/models/image/image_params.dart';
+import '../../../data/services/auth_provider.dart';
 import '../../../data/services/lfn/generation/lfn_generation_input.dart';
+import '../../../data/services/lfn/lfn_session.dart';
 import '../comfyui/comfyui_provider.dart';
 import '../image_generation_provider.dart';
 import '../image_save_settings_provider.dart';
@@ -127,15 +129,28 @@ base class ImageUpscaleCoordinator {
     );
   }
 
+  LfnSession? _activeLfnSession() {
+    if (ref.read(lfnSessionProvider.exists)) {
+      return ref.read(lfnSessionProvider);
+    }
+    if (ref.read(authNotifierProvider.exists)) {
+      return ref.read(authNotifierProvider).lfnSession;
+    }
+    return null;
+  }
+
   Future<ImageUpscaleResult> execute(
     ImageUpscaleRequest request, {
     required ImageUpscaleAdopter adopt,
   }) async {
     // Keep legacy NovelAI input checks ahead of authentication and billing.
-    // A local ComfyUI derivative only needs an unambiguous carrier.
+    // An active LFN session routes through /ai/upscale which issues a new
+    // signed original, whereas legacy NovelAI cannot verify/re-sign carriers.
+    final lfnSession = _activeLfnSession();
     final container = LfnImageContainer.inspect(request.source);
     if (container == LfnImageContainer.suspect ||
         (request.settings.backend == UpscaleBackend.novelai &&
+            lfnSession == null &&
             container == LfnImageContainer.carrier)) {
       return const ImageUpscaleRejected(
         ImageUpscaleFailure.requestFailed,
@@ -447,6 +462,10 @@ base class ImageUpscaleCoordinator {
     await generation.ensureGenerationHistoryRestored();
     if (!ref.mounted || request.cancelToken?.isCancelled == true) return;
     final saveSettings = ref.read(imageSaveSettingsNotifierProvider);
+    final preserveLfnOriginal =
+        output.kind == ImageUpscaleKind.novelAi &&
+        (_activeLfnSession() != null ||
+            LfnImageContainer.inspect(output.bytes).hasMarker);
     await generation.registerExternalImage(
       output.bytes,
       params: params,
@@ -455,7 +474,9 @@ base class ImageUpscaleCoordinator {
       comparisonSourceImage: request.source,
       saveToLocal: saveSettings.autoSave,
       replaceCurrentDisplay: true,
-      embedNaiMetadata: output.kind.isSeedVr2
+      embedNaiMetadata: preserveLfnOriginal
+          ? false
+          : output.kind.isSeedVr2
           ? request.settings.seedvr2EmbedNaiMetadata
           : true,
     );

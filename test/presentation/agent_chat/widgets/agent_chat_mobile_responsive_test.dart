@@ -195,6 +195,8 @@ void main() {
       find.byKey(const ValueKey('agent-chat-session-loading')),
       findsOneWidget,
     );
+    // Flush the 300ms debounced draft save timer before FakeAsync teardown.
+    await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
   });
 }

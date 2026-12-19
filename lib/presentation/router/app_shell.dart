@@ -415,6 +415,9 @@ class _MainShellState extends ConsumerState<MainShell> {
     } finally {
       ref.read(authPromptRequestProvider.notifier).consume(request.id);
       _authPromptVisible = false;
+      if (mounted) {
+        setState(() {});
+      }
       final pending = ref.read(authPromptRequestProvider);
       if (pending != null && mounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {

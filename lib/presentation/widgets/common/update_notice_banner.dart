@@ -32,46 +32,85 @@ class _UpdateNoticeOverlayState extends ConsumerState<UpdateNoticeOverlay> {
   String? _scheduledAutoPromptVersion;
   bool _autoPromptOpen = false;
 
-  void _scheduleAutoPromptIfEligible(UpdateState state) {
+  @override
+  void initState() {
+    super.initState();
+    UpdateCheckDialog.isShowingListenable.addListener(_handleDialogVisibility);
+  }
+
+  @override
+  void dispose() {
+    UpdateCheckDialog.isShowingListenable.removeListener(
+      _handleDialogVisibility,
+    );
+    super.dispose();
+  }
+
+  void _handleDialogVisibility() {
+    if (!mounted || UpdateCheckDialog.isShowing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _scheduleAutoPromptIfEligible(ref.read(updateStateProvider));
+      }
+    });
+  }
+
+  bool _canScheduleAutoPrompt(UpdateState state) {
     final version = state.autoDetectedVersion;
     if (version == null ||
         state.status != UpdateStatus.available ||
         !state.notificationVisible ||
         _autoPromptOpen ||
         _scheduledAutoPromptVersion == version ||
-        UpdateCheckDialog.isShowing) {
-      return;
+        UpdateCheckDialog.isShowing ||
+        widget.isAutoPromptBlocked?.call() == true) {
+      return false;
     }
+    return ref.read(updateStateProvider.notifier).canAutoPrompt(version);
+  }
+
+  void _scheduleAutoPromptIfEligible(UpdateState state) {
+    if (!_canScheduleAutoPrompt(state)) return;
+    final version = state.autoDetectedVersion!;
 
     _scheduledAutoPromptVersion = version;
     final gate = widget.workGate ?? InteractiveWorkGate.instance;
     unawaited(
-      gate.runWhenIdle(
-        priority: InteractiveWorkPriority.userVisible,
-        quietPeriod: Duration.zero,
-        pollInterval: const Duration(milliseconds: 50),
-        action: () async {
-          if (!mounted) return;
-          if (_autoPromptOpen ||
-              UpdateCheckDialog.isShowing ||
-              widget.isAutoPromptBlocked?.call() == true) {
-            return;
-          }
-          final notifier = ref.read(updateStateProvider.notifier);
-          if (!notifier.consumeAutoPromptEligibility(version)) {
-            return;
-          }
-          _autoPromptOpen = true;
-          try {
-            await UpdateCheckDialog.show(context);
-          } finally {
-            _autoPromptOpen = false;
+      gate
+          .runWhenIdle(
+            priority: InteractiveWorkPriority.userVisible,
+            quietPeriod: Duration.zero,
+            pollInterval: const Duration(milliseconds: 50),
+            action: () async {
+              try {
+                if (!mounted) return;
+                if (_autoPromptOpen ||
+                    UpdateCheckDialog.isShowing ||
+                    widget.isAutoPromptBlocked?.call() == true) {
+                  return;
+                }
+                final notifier = ref.read(updateStateProvider.notifier);
+                if (!notifier.consumeAutoPromptEligibility(version)) {
+                  return;
+                }
+                _autoPromptOpen = true;
+                try {
+                  await UpdateCheckDialog.show(context);
+                } finally {
+                  _autoPromptOpen = false;
+                }
+              } finally {
+                if (_scheduledAutoPromptVersion == version) {
+                  _scheduledAutoPromptVersion = null;
+                }
+              }
+            },
+          )
+          .whenComplete(() {
             if (_scheduledAutoPromptVersion == version) {
               _scheduledAutoPromptVersion = null;
             }
-          }
-        },
-      ),
+          }),
     );
   }
 
@@ -81,10 +120,7 @@ class _UpdateNoticeOverlayState extends ConsumerState<UpdateNoticeOverlay> {
       _scheduleAutoPromptIfEligible(next);
     });
     final current = ref.read(updateStateProvider);
-    if (current.autoDetectedVersion != null &&
-        current.status == UpdateStatus.available &&
-        current.notificationVisible &&
-        _scheduledAutoPromptVersion != current.autoDetectedVersion) {
+    if (_canScheduleAutoPrompt(current)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _scheduleAutoPromptIfEligible(ref.read(updateStateProvider));
       });

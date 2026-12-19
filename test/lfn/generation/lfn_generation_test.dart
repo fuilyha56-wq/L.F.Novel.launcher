@@ -8,7 +8,9 @@ import 'package:lfn_launcher/core/lfn/lfn_model_migration.dart';
 import 'package:lfn_launcher/core/utils/nai_resolution_adapter.dart';
 import 'package:lfn_launcher/core/constants/api_constants.dart';
 import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/services/lfn/auth/lfn_api_key_manager.dart';
 import 'package:lfn_launcher/data/services/lfn/generation/lfn_generation.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_api_client.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
 
 import '../artifacts/artifact_fixtures.dart';
@@ -86,6 +88,10 @@ class _Session extends Fake implements LfnSession {
   @override
   final _Client client = _Client();
   @override
+  LfnApiClient? get apiClient => null;
+  @override
+  LfnApiKeyManager? get apiKeyManager => null;
+  @override
   final accountId = 'local-id';
   @override
   final ownerId = '123';
@@ -133,6 +139,7 @@ void main() {
       ]);
       expect(client.cancellation, same(token));
       expect(client.purchases.single['model'], 'nai-v5-full');
+      expect(client.purchases.single['_lfnSkipServerHistory'], isTrue);
       expect(images.single, same(client.originals.single));
       expect(images.single, orderedEquals(original));
       expect(() => images.single[0] = 0, throwsUnsupportedError);

@@ -258,4 +258,43 @@ void main() {
     expect(find.textContaining('cannot be undone'), findsOneWidget);
     expect(find.textContaining('Anlas'), findsNothing);
   });
+
+  testWidgets('tiled_upscale approval displays model, grid, strength, cost and stays bounded at 320px/3x', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      app(
+        width: 320,
+        textScaler: const TextScaler.linear(3),
+        child: AgentChatApprovalCard(
+          toolName: 'tiled_upscale',
+          args: const {
+            'source': '#1',
+            'input': '832×1216',
+            'output': '1664×2432',
+            'factor': 2,
+            'grid': '2×3',
+            'tiles': 6,
+            'model': 'NAI Diffusion V4.5 Full',
+            'strength': 0.1,
+            'gallery': 'Gallery',
+            'cost': '4.5 AFF',
+            'is_free': false,
+          },
+          estimatedAnlas: null,
+          fileTargets: const [],
+          onResolve: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining('Tiled Upscale'), findsOneWidget);
+    expect(find.textContaining('NAI Diffusion V4.5 Full'), findsOneWidget);
+    expect(find.textContaining('2×3 = 6'), findsOneWidget);
+    expect(find.textContaining('4.5 AFF'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

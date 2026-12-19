@@ -8,7 +8,7 @@ import 'package:lfn_launcher/data/datasources/remote/nai_image_enhancement_api_s
 import 'package:lfn_launcher/data/models/user/user_subscription.dart';
 import 'package:lfn_launcher/data/services/auth_provider.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
-import 'package:mocktail/mocktail.dart' show Mock;
+import 'package:mocktail/mocktail.dart' show Mock, any, when;
 import 'package:lfn_launcher/presentation/providers/generation/novel_ai_upscale_task_provider.dart';
 import 'package:lfn_launcher/presentation/providers/subscription_provider.dart';
 
@@ -16,26 +16,57 @@ class _MockLfnSession extends Mock implements LfnSession {}
 
 void main() {
   test(
-    'LFN sessions never dispatch an official upscale or prompt for login',
+    'LFN sessions without API key support skip without dispatching or prompting login',
     () async {
       final api = _BlockingEnhancementApiService()..complete(Uint8List(1));
       final container = _createContainer(api);
       addTearDown(container.dispose);
       final auth =
           container.read(authNotifierProvider.notifier) as _TestAuthNotifier;
-      auth.simulateLfnLogin();
+      auth.simulateLfnLogin(supportsApiKeys: false);
       for (final scale in [2, 4]) {
         final outcome = await container
             .read(novelAiUpscaleTaskProvider.notifier)
             .execute(
               sourceImage: Uint8List(1),
               scale: scale,
-              adopt: (_) async => fail('LFN must not adopt an official result'),
+              adopt: (_) async => fail('local LFN must not dispatch upscale'),
             );
         expect(outcome, isA<NovelAiUpscaleSkipped>());
       }
       expect(api.requestCount, 0);
       expect(container.read(authPromptRequestProvider), isNull);
+    },
+  );
+
+  test(
+    'LFN sessions with API key support run upscale and skip NAI subscription refresh',
+    () async {
+      final api = _BlockingEnhancementApiService();
+      final container = _createContainer(api);
+      addTearDown(container.dispose);
+      final auth =
+          container.read(authNotifierProvider.notifier) as _TestAuthNotifier;
+      auth.simulateLfnLogin(supportsApiKeys: true);
+      Uint8List? adopted;
+      final task = container
+          .read(novelAiUpscaleTaskProvider.notifier)
+          .execute(
+            sourceImage: Uint8List.fromList([1, 2, 3]),
+            scale: 2,
+            adopt: (result) async => adopted = result,
+          );
+      await pumpEventQueue();
+      expect(api.requestCount, 1);
+      expect(api.requestedScale, 2);
+      api.complete(Uint8List.fromList([7, 8, 9]));
+      final outcome = await task;
+      expect(outcome, isA<NovelAiUpscaleCompleted>());
+      expect(adopted, Uint8List.fromList([7, 8, 9]));
+      final subscriptionNotifier =
+          container.read(subscriptionNotifierProvider.notifier)
+              as _TestSubscriptionNotifier;
+      expect(subscriptionNotifier.refreshScheduleCount, 0);
     },
   );
 
@@ -263,10 +294,19 @@ class _TestAuthNotifier extends AuthNotifier {
   @override
   AuthState build() => AuthState(status: authStatus);
 
-  void simulateLfnLogin() {
+  void simulateLfnLogin({bool supportsApiKeys = false}) {
+    final lfn = _MockLfnSession();
+    when(() => lfn.apiKeyManager).thenReturn(null);
+    when(() => lfn.isCurrent).thenReturn(true);
+    when(
+      () => lfn.supportsApiKeys(
+        wallet: any(named: 'wallet'),
+        cancelToken: any(named: 'cancelToken'),
+      ),
+    ).thenAnswer((_) async => supportsApiKeys);
     state = AuthState(
       status: AuthStatus.authenticated,
-      lfnSession: _MockLfnSession(),
+      lfnSession: lfn,
     );
   }
 

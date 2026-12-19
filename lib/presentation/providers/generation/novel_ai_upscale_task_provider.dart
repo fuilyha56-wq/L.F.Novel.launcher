@@ -7,6 +7,7 @@ import '../../../core/services/android_foreground_task_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/datasources/remote/nai_image_enhancement_api_service.dart';
 import '../../../data/services/auth_provider.dart';
+import '../lfn_generation_billing.dart';
 import '../subscription_provider.dart';
 
 enum NovelAiUpscaleTaskStatus { idle, running, completed, failed, cancelled }
@@ -89,11 +90,12 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
     CancelToken? cancelToken,
     void Function(int current, int total)? onPass,
   }) async {
-    if (state.isRunning) {
+    if (state.isRunning || _active != null) {
       return const NovelAiUpscaleSkipped(NovelAiUpscaleSkipReason.busy);
     }
     final session = ref.read(authNotifierProvider);
-    if (session.lfnSession != null ||
+    final lfnSession = session.lfnSession;
+    if (lfnSession == null &&
         !requireAuthenticatedAction(ref, AuthPromptReason.novelAiUpscale)) {
       return const NovelAiUpscaleSkipped(
         NovelAiUpscaleSkipReason.unauthenticated,
@@ -108,6 +110,54 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
     bool current() => ref.mounted && identical(_active, token);
     bool sameSession() =>
         current() && identical(session, ref.read(authNotifierProvider));
+
+    if (lfnSession != null) {
+      final cachedSupported = lfnSession.apiKeyManager?.cachedSupportsApiKeys;
+      if (cachedSupported == false) {
+        auth.close();
+        if (current()) _active = null;
+        return const NovelAiUpscaleSkipped(
+          NovelAiUpscaleSkipReason.unauthenticated,
+        );
+      }
+      if (cachedSupported != true) {
+        final bool supported;
+        try {
+          supported = await lfnSession.supportsApiKeys(cancelToken: token);
+        } catch (error, stackTrace) {
+          auth.close();
+          if (!sameSession() || token.isCancelled) {
+            if (current()) _active = null;
+            return const NovelAiUpscaleCancelled();
+          }
+          if (current()) _active = null;
+          state = NovelAiUpscaleTaskState(
+            status: NovelAiUpscaleTaskStatus.failed,
+            errorMessage: error.toString(),
+          );
+          AppLogger.e(
+            'LFN upscale capability check failed',
+            error,
+            stackTrace,
+            _tag,
+          );
+          return NovelAiUpscaleFailed(error.toString());
+        }
+        if (!sameSession() || token.isCancelled) {
+          auth.close();
+          if (current()) _active = null;
+          return const NovelAiUpscaleCancelled();
+        }
+        if (!supported) {
+          auth.close();
+          if (current()) _active = null;
+          return const NovelAiUpscaleSkipped(
+            NovelAiUpscaleSkipReason.unauthenticated,
+          );
+        }
+      }
+    }
+
     final passes = scale == 4 ? 2 : 1;
     state = NovelAiUpscaleTaskState(
       status: NovelAiUpscaleTaskStatus.running,
@@ -160,9 +210,15 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
     } finally {
       auth.close();
       if (sameSession()) {
-        ref
-            .read(subscriptionNotifierProvider.notifier)
-            .schedulePostBillingRefresh();
+        if (lfnSession != null) {
+          if (lfnSession.isCurrent) {
+            ref.invalidate(lfnBillingProvider(lfnSession));
+          }
+        } else {
+          ref
+              .read(subscriptionNotifierProvider.notifier)
+              .schedulePostBillingRefresh();
+        }
       }
       if (current()) _active = null;
     }

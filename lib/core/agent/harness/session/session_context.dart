@@ -85,24 +85,7 @@ List<SessionEntry> defaultContextEntryTransform(
   if (compaction == null) {
     return List.of(pathEntries);
   }
-  // Preserve the session's initial memory baseline anchor across compaction so
-  // long conversations never drop loaded user memories.
-  MessageEntry? memoryBaselineEntry;
-  for (var index = 0; index < compactionIndex; index++) {
-    final entry = pathEntries[index];
-    if (entry is MessageEntry &&
-        entry.message is HarnessCustomMessage &&
-        (entry.message as HarnessCustomMessage).customType ==
-            'agentMemoryBaseline') {
-      memoryBaselineEntry = entry;
-      break;
-    }
-  }
-  final tailAfterCompaction = pathEntries.sublist(compactionIndex + 1);
-  if (memoryBaselineEntry == null) {
-    return [compaction, ...tailAfterCompaction];
-  }
-  return [memoryBaselineEntry, compaction, ...tailAfterCompaction];
+  return [compaction, ...pathEntries.sublist(compactionIndex + 1)];
 }
 
 List<SessionEntry> buildContextEntries(
