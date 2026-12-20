@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../core/constants/nai_model_source_fingerprints.dart';
 import '../../../core/lfn/lfn_model_migration.dart';
 
 /// Structured generation info extracted from aitag.win `ai_json` / `prompt_text`.
@@ -268,10 +269,21 @@ class AiTagGenerationInfo {
         : label;
   }
 
+  /// [model] 里放的是 NovelAI 图片的 Source 原文且命中官网指纹时，对应的模型 ID。
+  ///
+  /// 比 `extra['Model ID']` 可靠：旧缓存里的 Model ID 可能是指纹表补全前认错的值。
+  String? get fingerprintedModel {
+    final source = model;
+    return source == null ? null : NaiModelSourceFingerprints.modelOf(source);
+  }
+
   /// Compact model label for gallery badges without rewriting raw metadata.
   String modelBadgeLabel({String? fallbackType}) {
     if (hasExcludedModel || isRetiredLfnModel(fallbackType ?? '')) {
       return '';
+    }
+    if (fingerprintedModel case final modelId?) {
+      return _novelAiBadgeLabel(modelId);
     }
     final descriptor = [
       fallbackType,
@@ -283,22 +295,7 @@ class AiTagGenerationInfo {
 
     if (normalized.contains('novelai') ||
         RegExp(r'\bnai\b').hasMatch(normalized)) {
-      final versionMatch = RegExp(
-        r'(?:novelai(?:\s+diffusion)?|nai(?:[-_\s]+diffusion)?)'
-        r'[-_\s]*v?[-_\s]*(5|4(?:[._-]5)?|4|3)',
-        caseSensitive: false,
-      ).firstMatch(descriptor);
-      final version = versionMatch?.group(1)?.replaceAll(RegExp(r'[_-]'), '.');
-      final variant = normalized.contains('curated')
-          ? 'Curated'
-          : normalized.contains('full')
-          ? 'Full'
-          : null;
-      return [
-        'NAI',
-        if (version != null) 'V$version',
-        if (variant != null) variant,
-      ].join(' ');
+      return _novelAiBadgeLabel(descriptor);
     }
 
     if (normalized.contains('stable diffusion xl') ||
@@ -319,6 +316,27 @@ class AiTagGenerationInfo {
       return fallbackSoftware;
     }
     return model?.trim() ?? '';
+  }
+
+  /// 从模型 ID 或拼接的描述里读出 NAI 版本与变体，例如 `NAI V5 Full Medium`。
+  static String _novelAiBadgeLabel(String descriptor) {
+    final normalized = descriptor.toLowerCase();
+    final versionMatch = RegExp(
+      r'(?:novelai(?:\s+diffusion)?|nai(?:[-_\s]+diffusion)?)'
+      r'[-_\s]*v?[-_\s]*(5|4(?:[._-]5)?|4|3)',
+      caseSensitive: false,
+    ).firstMatch(descriptor);
+    final version = versionMatch?.group(1)?.replaceAll(RegExp(r'[_-]'), '.');
+    final variant = normalized.contains('curated')
+        ? 'Curated'
+        : normalized.contains('full')
+        ? (normalized.contains('medium') ? 'Full Medium' : 'Full')
+        : null;
+    return [
+      'NAI',
+      if (version != null) 'V$version',
+      if (variant != null) variant,
+    ].join(' ');
   }
 
   /// Human-readable sampler label including scheduler when present.
