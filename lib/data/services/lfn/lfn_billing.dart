@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_constants.dart';
+import '../../../core/network/request_builders/nai_image_request_builder.dart';
 import '../../../core/network/request_builders/precise_reference_send_filter.dart';
 import '../../../core/services/anlas_calculator.dart';
 import '../../models/image/image_params.dart';
@@ -249,6 +250,15 @@ typedef LfnPaymentApproval =
       LfnTileQuote quote,
     );
 
+typedef LfnGenerationExecute =
+    Future<List<Uint8List>> Function({
+      required ImageParams frozenParams,
+      required String expectedWireId,
+      required bool encodeWithGeneration,
+      required LfnJson wallet,
+      required EncodeVibeFn encodeVibe,
+    });
+
 /// One approved batch, including any separately priced Vibe encodings.
 /// Never retry a paid operation or fall back to another account.
 Future<List<Uint8List>> submitLfnGeneration({
@@ -261,6 +271,7 @@ Future<List<Uint8List>> submitLfnGeneration({
   LfnGenerationPreviewCallback? onPreview,
   void Function(int sampleIndex)? onFinalizing,
   void Function(Uint8List image, double info, String encoding)? onVibeEncoded,
+  LfnGenerationExecute? execute,
 }) async {
   void check() {
     if (cancellation.isCancelled) throw const LfnException('cancelled');
@@ -321,36 +332,50 @@ Future<List<Uint8List>> submitLfnGeneration({
     throw const LfnException('quote_changed');
   }
   var remaining = quote.vibeEncodings;
-  final images = await LfnGeneration(session).generate(
-    params,
-    cancelToken: cancellation,
-    expectedWireId: wireId,
-    encodeWithGeneration: quote.encodeWithGeneration,
-    streamPreviewEnabled: streamPreviewEnabled,
-    wallet: live.wallet,
-    onPreview: onPreview,
-    onFinalizing: onFinalizing,
-    encodeVibe: (image, {required model, informationExtracted = 1}) async {
-      check();
-      if (model != params.model ||
-          remaining-- <= 0 ||
-          resolveLfnModel(params, await loadLfnModels(session)) != wireId) {
-        throw const LfnException('model_unavailable');
-      }
-      check();
-      final encoding = await LfnVibeEncoding.encode(
-        session: session,
-        wireId: wireId,
-        image: image,
-        informationExtracted: informationExtracted,
-        check: check,
-        cancellation: cancellation,
-      );
-      check();
-      onVibeEncoded?.call(image, informationExtracted, encoding);
-      return encoding;
-    },
-  );
+  Future<String> encodeVibe(
+    Uint8List image, {
+    required String model,
+    double informationExtracted = 1,
+  }) async {
+    check();
+    if (model != params.model ||
+        remaining-- <= 0 ||
+        resolveLfnModel(params, await loadLfnModels(session)) != wireId) {
+      throw const LfnException('model_unavailable');
+    }
+    check();
+    final encoding = await LfnVibeEncoding.encode(
+      session: session,
+      wireId: wireId,
+      image: image,
+      informationExtracted: informationExtracted,
+      check: check,
+      cancellation: cancellation,
+    );
+    check();
+    onVibeEncoded?.call(image, informationExtracted, encoding);
+    return encoding;
+  }
+
+  final images = execute != null
+      ? await execute(
+          frozenParams: params,
+          expectedWireId: wireId,
+          encodeWithGeneration: quote.encodeWithGeneration,
+          wallet: live.wallet,
+          encodeVibe: encodeVibe,
+        )
+      : await LfnGeneration(session).generate(
+          params,
+          cancelToken: cancellation,
+          expectedWireId: wireId,
+          encodeWithGeneration: quote.encodeWithGeneration,
+          streamPreviewEnabled: streamPreviewEnabled,
+          wallet: live.wallet,
+          onPreview: onPreview,
+          onFinalizing: onFinalizing,
+          encodeVibe: encodeVibe,
+        );
   check();
   return images;
 }

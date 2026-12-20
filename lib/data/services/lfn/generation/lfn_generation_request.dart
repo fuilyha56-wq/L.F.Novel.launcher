@@ -19,10 +19,11 @@ import 'lfn_vibe_encoding.dart';
 /// Translate a completed LFN request to the signed website's flat API.
 /// All model-dependent choices and image preparation belong to the builder.
 final class LfnGenerationRequest {
-  LfnGenerationRequest._(this._fields);
+  LfnGenerationRequest._(this._fields, {required this.buildResult});
 
   String get path => '/api/images/operate';
   final LfnJson _fields;
+  final NAIImageRequestBuildResult buildResult;
   static const _unsupported = LfnException('unsupported_parameters');
 
   // One approval covers one upstream batch, not multiple website jobs.
@@ -73,6 +74,7 @@ final class LfnGenerationRequest {
     ImageParams input, {
     bool encodeWithGeneration = false,
     EncodeVibeFn? encodeVibe,
+    bool useNormalizedInpaintInputs = false,
   }) async {
     final p = effectivePromptParams(input);
     validateParameters(p);
@@ -113,9 +115,14 @@ final class LfnGenerationRequest {
         sampler: Samplers.resolveForModel(p.sampler, p.model),
       );
       if (failed case final error?) throw error;
-      return _fromNative(builder.params, request, encodeWithGeneration);
+      return _fromNative(
+        builder.params,
+        request,
+        encodeWithGeneration,
+        useNormalizedInpaintInputs: useNormalizedInpaintInputs,
+      );
     } on EmptyInpaintMaskException {
-      throw _unsupported;
+      rethrow;
     } on ArgumentError {
       throw _unsupported;
     } on FormatException {
@@ -126,8 +133,9 @@ final class LfnGenerationRequest {
   static LfnGenerationRequest _fromNative(
     ImageParams p,
     NAIImageRequestBuildResult request,
-    bool encodeWithGeneration,
-  ) {
+    bool encodeWithGeneration, {
+    required bool useNormalizedInpaintInputs,
+  }) {
     final parameters = request.requestParameters;
     final director = parameters['director_reference_images'] as List?;
     final vibes = parameters['reference_image_multiple'] as List?;
@@ -173,7 +181,12 @@ final class LfnGenerationRequest {
             }.contains(entry.key))
           entry.key: entry.value,
       if (request.normalizedSourceImageBytes case final normalized?)
-        ..._sourceFields(p, normalized, request.inpaintMaskArtifacts),
+        ..._sourceFields(
+          p,
+          normalized,
+          request.inpaintMaskArtifacts,
+          useNormalizedInpaintInputs: useNormalizedInpaintInputs,
+        ),
       if (director != null)
         'references': [
           for (var i = 0; i < director.length; i++)
@@ -188,17 +201,24 @@ final class LfnGenerationRequest {
         'reference_information_extracted_multiple': [
           for (final ref in p.enabledVibeReferencesV4) ref.infoExtracted,
         ],
-    });
+    }, buildResult: request);
   }
 
   static LfnJson _sourceFields(
     ImageParams p,
     Uint8List normalized,
-    NovelAiInpaintMaskArtifacts? artifacts,
-  ) {
+    NovelAiInpaintMaskArtifacts? artifacts, {
+    required bool useNormalizedInpaintInputs,
+  }) {
     final source = p.sourceImage!;
-    // The site composites the full-resolution mask and signs the result.
-    // Preserve a signed source byte-for-byte, never upload a latent mask.
+    if (useNormalizedInpaintInputs && artifacts != null) {
+      return {
+        'image': _image(normalized),
+        'mask': _image(artifacts.requestMaskBytes),
+      };
+    }
+    // Preserve a signed source byte-for-byte, never upload a latent mask on
+    // non-focused /operate requests unless morphological pre-passes ran.
     final original =
         LfnImageContainer.inspect(source).hasMarker ||
         (artifacts != null &&

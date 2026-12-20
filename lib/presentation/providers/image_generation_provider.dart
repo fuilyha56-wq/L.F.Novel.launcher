@@ -507,14 +507,6 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         error: LfnGenerationInput.protectedError,
       );
     }
-    if (invocation.session != null &&
-        focused.inputFor(effectiveParams) != null) {
-      return (
-        params: effectiveParams,
-        focused: focused,
-        error: 'LFN: focused_crop',
-      );
-    }
     final error = await _requestResolutionError(effectiveParams, focused);
     return (params: effectiveParams, focused: focused, error: error);
   }
@@ -854,8 +846,12 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         state = state.copyWith(
           currentImages: current,
           displayImages: invocation.session == null ? null : current,
-          displayWidth: invocation.session == null ? null : params.width,
-          displayHeight: invocation.session == null ? null : params.height,
+          displayWidth: invocation.session == null
+              ? null
+              : (current.isEmpty ? params.width : current.first.width),
+          displayHeight: invocation.session == null
+              ? null
+              : (current.isEmpty ? params.height : current.first.height),
           history: history,
           progress: (startImage - 1 + images.length) / totalImages,
           completionPreviews: _captureCompletionPreviews(

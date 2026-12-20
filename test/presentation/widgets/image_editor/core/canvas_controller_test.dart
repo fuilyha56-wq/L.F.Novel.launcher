@@ -98,44 +98,6 @@ void main() {
     }
   });
 
-  for (final mirrored in [false, true]) {
-    test('双指缩放旋转锁定局部焦点且只通知一次 镜像=$mirrored', () {
-      final frame = _frames.last;
-      const from = Offset(75, 156);
-      const to = Offset(93, 128);
-      final controller = _controller(
-        scale: 1.5,
-        offset: const Offset(21, -37),
-        degrees: 30,
-        mirrored: mirrored,
-      );
-      final anchor = controller.screenToCanvas(from, frame: frame);
-      var notifications = 0;
-      controller.addListener(() => notifications++);
-
-      controller.applyGestureTransform(
-        frame: frame,
-        previousFocalPoint: from,
-        focalPoint: to,
-        scale: 48,
-        rotation: -0.4,
-      );
-
-      expect(controller.canvasToScreen(anchor, frame: frame), _near(to, 1e-8));
-      expect(controller.scale, CanvasController.maxScale);
-      expect(controller.rotation, -0.4);
-      expect(notifications, 1);
-      controller.applyGestureTransform(
-        frame: frame,
-        previousFocalPoint: to,
-        focalPoint: to,
-        scale: 48,
-        rotation: -0.4,
-      );
-      expect(notifications, 1);
-    });
-  }
-
   group('viewportBounds', () {
     const viewport = Size(400, 300);
 

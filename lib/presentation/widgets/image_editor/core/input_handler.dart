@@ -1,11 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../tools/closed_region_fill_tool.dart';
-import '../tools/tool_base.dart' show EditorTool;
 import 'editor_state.dart';
 import 'editor_view_action.dart';
 
@@ -88,43 +85,24 @@ class GestureState {
   /// 初始缩放比例
   double initialScale = 1.0;
 
-  /// 旋转只在首次越过死区时扣除阈值，随后跟随手指的相对角度。
-  static const _rotationDeadzone = 0.06; // 约 3.4°
-  double initialRotation = 0.0;
-  double _lastRotation = 0.0;
-  double _rotationOrigin = 0.0;
-  bool _rotationUnlocked = false;
-
-  double canvasRotation(double rotation) {
-    // atan2 在 ±π 处换边；跨界的小幅抖动不应解锁旋转。
-    final step = rotation - _lastRotation;
-    if (step.abs() > math.pi) _rotationOrigin += step.sign * 2 * math.pi;
-    _lastRotation = rotation;
-    final delta = rotation - _rotationOrigin;
-    if (!_rotationUnlocked) {
-      if (delta.abs() <= _rotationDeadzone) return initialRotation;
-      _rotationOrigin += delta.sign * _rotationDeadzone;
-      _rotationUnlocked = true;
-    }
-    return initialRotation + (rotation - _rotationOrigin);
-  }
-
   /// 光标位置
   Offset? cursorPosition;
 
-  /// 双指第一帧确定归属。未接管时，整段手势只改变视图。
-  bool multiTouchDecided = false;
-  EditorTool? multiTouchOwner;
+  /// 本次双指手势是否交给工具；null 表示尚未决定
+  bool? toolMultiTouch;
+
+  /// 工具接管后抬起了一根手指，剩下的手指既不平移也不作画
+  bool toolMultiTouchEnded = false;
+
+  /// 工具接管时的缩放与旋转基准，之后的数值都相对于它
   double toolMultiTouchBaseScale = 1.0;
   double toolMultiTouchBaseRotation = 0.0;
 
-  void resetMultiTouch({double rotation = 0.0}) {
-    multiTouchDecided = false;
-    multiTouchOwner = null;
+  void resetMultiTouch() {
+    toolMultiTouch = null;
+    toolMultiTouchEnded = false;
     toolMultiTouchBaseScale = 1.0;
     toolMultiTouchBaseRotation = 0.0;
-    _rotationUnlocked = false;
-    _lastRotation = _rotationOrigin = rotation;
   }
 
   /// 重置状态
@@ -137,7 +115,6 @@ class GestureState {
     brushSizeStartPosition = null;
     initialBrushSize = 0;
     initialScale = 1.0;
-    initialRotation = 0.0;
     resetMultiTouch();
   }
 }
@@ -156,14 +133,8 @@ class InputHandler {
   final KeyboardState keyboard = KeyboardState();
   final GestureState gesture = GestureState();
   final Set<int> _activeTouchPointers = <int>{};
-  bool _waitingForLift = false;
   int? _drawingPointerId;
   PointerDeviceKind? _drawingPointerKind;
-  EditorTool? _drawingTool;
-
-  // 工具切换会停用旧工具，余下的移动和抬指不应交给新工具。
-  EditorTool? get _drawingOwner =>
-      identical(_drawingTool, state.currentTool) ? _drawingTool : null;
 
   /// 焦点节点引用（用于检查焦点状态）
   final FocusNode focusNode;
@@ -198,27 +169,10 @@ class InputHandler {
     }
   }
 
-  static bool _isStylus(PointerDeviceKind? kind) =>
-      kind == PointerDeviceKind.stylus ||
-      kind == PointerDeviceKind.invertedStylus;
-
-  /// 触控笔可以替换先落下的单指；掌触、第三指和其他设备不加入已有手势。
-  bool _acceptsPointer(PointerDownEvent event) {
-    if (_waitingForLift || gesture.isBrushSizeMode || gesture.isMiddleButtonPanning) {
-      return false;
-    }
-    if (event.kind == PointerDeviceKind.touch) {
-      return _activeTouchPointers.length < 2 &&
-          (_drawingPointerKind == null ||
-              _drawingPointerKind == PointerDeviceKind.touch);
-    }
-    if (_isStylus(event.kind) && _drawingPointerKind == PointerDeviceKind.touch) {
-      return true;
-    }
-    return _activeTouchPointers.isEmpty && _drawingPointerId == null;
-  }
-
-  /// 复位笔刷尺寸模式和中键平移。
+  /// 复位只能靠 pointerUp 退出的瞬时手势状态。
+  ///
+  /// 指针被画布按坐标抑制时收不到成对的 up，不兜底会让笔刷尺寸模式和中键平移永久卡住；
+  /// 平移与绘制指针另有 scaleEnd / pointerCancel 出口，这里不动，避免误伤并发手势。
   void cancelTransientGestures() {
     var changed = false;
     if (gesture.isBrushSizeMode) {
@@ -414,20 +368,26 @@ class InputHandler {
     }
   }
 
-  /// 接收后才允许该指针进入缩放识别器。
-  bool handlePointerDown(PointerDownEvent event) {
-    if (!_acceptsPointer(event)) return false;
+  /// 处理指针按下
+  void handlePointerDown(PointerDownEvent event) {
     keyboard.syncFromHardware();
 
     if (event.kind == PointerDeviceKind.touch) {
       _activeTouchPointers.add(event.pointer);
-      if (_activeTouchPointers.length == 2) {
-        _cancelDrawingPointer(handoffToMultiTouch: true);
-        // 部分平台加指后只发 update，不能沿用上一段手势的旋转基准。
-        _beginPan(null);
-        return true;
+      if (_drawingPointerKind == PointerDeviceKind.stylus ||
+          _drawingPointerKind == PointerDeviceKind.invertedStylus) {
+        return;
       }
-    } else if (_isStylus(event.kind) &&
+      if (_activeTouchPointers.length > 1) {
+        _cancelDrawingPointer(handoffToMultiTouch: true);
+        gesture.isPanning = true;
+        gesture.lastPanPosition = null;
+        gesture.initialScale = state.canvasController.scale;
+        onStateChanged();
+        return;
+      }
+    } else if ((event.kind == PointerDeviceKind.stylus ||
+            event.kind == PointerDeviceKind.invertedStylus) &&
         _drawingPointerKind == PointerDeviceKind.touch) {
       _cancelDrawingPointer();
     }
@@ -439,12 +399,12 @@ class InputHandler {
       gesture.isMiddleButtonPanning = true;
       gesture.lastPanPosition = event.position;
       onStateChanged();
-      return true;
+      return;
     }
 
     // 右键 - 不触发绘画
     if (event.buttons == kSecondaryMouseButton) {
-      return true;
+      return;
     }
 
     // Shift + 左键 - 笔刷大小调整
@@ -456,7 +416,7 @@ class InputHandler {
         gesture.brushSizeStartPosition = event.localPosition;
         gesture.initialBrushSize = state.brushSize;
         onStateChanged();
-        return true;
+        return;
       }
     }
 
@@ -470,29 +430,23 @@ class InputHandler {
         );
         _drawingPointerId = event.pointer;
         _drawingPointerKind = event.kind;
-        _drawingTool = tool;
         tool.onPointerDown(
           PointerDownEvent(position: canvasPosition, kind: event.kind),
           state,
         );
       }
     }
-    return true;
-  }
-
-  // Listener 先于识别器处理 up/cancel。首指离开即结束双指，避免识别器
-  // 把 cancel 当作普通 scaleEnd 提交，或在短暂双指点按后卡在平移模式。
-  void _releaseTouch(int pointer, {required bool cancelled}) {
-    if (!_activeTouchPointers.remove(pointer)) return;
-    _waitingForLift = _activeTouchPointers.isNotEmpty;
-    if (gesture.isPanning) _endPan(cancelled: cancelled);
   }
 
   /// 处理指针抬起
   void handlePointerUp(PointerUpEvent event) {
     if (event.kind == PointerDeviceKind.touch) {
-      _releaseTouch(event.pointer, cancelled: false);
-      if (_isStylus(_drawingPointerKind)) return;
+      _activeTouchPointers.remove(event.pointer);
+      if ((_drawingPointerKind == PointerDeviceKind.stylus ||
+              _drawingPointerKind == PointerDeviceKind.invertedStylus) &&
+          _drawingPointerId != event.pointer) {
+        return;
+      }
     }
 
     // 结束中键平移
@@ -514,7 +468,7 @@ class InputHandler {
     // 直接调用工具的 onPointerUp（使用原始指针事件，避免 GestureDetector 延迟）
     final finishesDrawing = _drawingPointerId == event.pointer;
     if (finishesDrawing && !gesture.isPanning) {
-      final tool = _drawingOwner;
+      final tool = state.currentTool;
       if (tool != null) {
         final canvasPosition = state.canvasController.screenToCanvas(
           event.localPosition,
@@ -526,18 +480,41 @@ class InputHandler {
         );
       }
     }
-    if (finishesDrawing) _clearDrawingPointer();
+    if (finishesDrawing) {
+      _drawingPointerId = null;
+      _drawingPointerKind = null;
+      gesture.isPrimaryButtonDown = false;
+    }
   }
 
   /// 处理被系统取消的指针，避免残留半条笔画或卡住平移状态。
   void handlePointerCancel(PointerCancelEvent event) {
     if (event.kind == PointerDeviceKind.touch) {
-      _releaseTouch(event.pointer, cancelled: true);
-      if (_isStylus(_drawingPointerKind)) return;
+      _activeTouchPointers.remove(event.pointer);
     }
-    if (_drawingPointerId == event.pointer) _cancelDrawingPointer();
-    cancelTransientGestures();
-    if (gesture.isPanning) _endPan(cancelled: true);
+    if (_drawingPointerId == event.pointer) {
+      _cancelDrawingPointer();
+    }
+    // 笔刷尺寸模式和中键平移只在 pointerUp 里退出，取消事件不兜底就会永久卡住
+    if (gesture.isBrushSizeMode) {
+      gesture.isBrushSizeMode = false;
+      gesture.brushSizeStartPosition = null;
+      onStateChanged();
+    }
+    if (gesture.isMiddleButtonPanning) {
+      gesture.isMiddleButtonPanning = false;
+      gesture.lastPanPosition = null;
+      onStateChanged();
+    }
+    if (_activeTouchPointers.isEmpty) {
+      // 系统取消的双指手势不提交，交给工具撤回预览
+      if (gesture.toolMultiTouch == true && !gesture.toolMultiTouchEnded) {
+        state.currentTool?.onPointerCancel(state);
+      }
+      gesture.resetMultiTouch();
+      gesture.isPanning = false;
+      gesture.lastPanPosition = null;
+    }
   }
 
   /// 处理指针移动
@@ -564,9 +541,9 @@ class InputHandler {
     }
 
     if (event.kind == PointerDeviceKind.touch &&
-        (_waitingForLift ||
-            _activeTouchPointers.length > 1 ||
-            _isStylus(_drawingPointerKind))) {
+        (_activeTouchPointers.length > 1 ||
+            (_drawingPointerKind == PointerDeviceKind.stylus ||
+                _drawingPointerKind == PointerDeviceKind.invertedStylus))) {
       return;
     }
 
@@ -578,7 +555,7 @@ class InputHandler {
         gesture.isPrimaryButtonDown &&
         !gesture.isPanning &&
         !keyboard.isSpacePressed) {
-      final tool = _drawingOwner;
+      final tool = state.currentTool;
       if (tool != null) {
         final canvasPosition = state.canvasController.screenToCanvas(
           event.localPosition,
@@ -598,109 +575,140 @@ class InputHandler {
     _setCursorPosition(null);
   }
 
-  bool get _ignoreScale =>
-      _waitingForLift ||
-      gesture.isMiddleButtonPanning ||
-      gesture.isBrushSizeMode ||
-      _drawingPointerId != null;
-
-  void _beginPan(Offset? focalPoint, {double rotation = 0, double scale = 1}) {
-    final wasPanning = gesture.isPanning;
-    gesture.resetMultiTouch(rotation: rotation);
-    gesture.isPanning = true;
-    gesture.lastPanPosition = focalPoint;
-    gesture.initialScale = state.canvasController.scale / scale;
-    gesture.initialRotation = state.canvasController.rotation;
-    if (!wasPanning) onStateChanged();
-  }
-
-  void _endPan({required bool cancelled}) {
-    final owner = gesture.multiTouchOwner;
-    gesture.resetMultiTouch();
-    gesture.isPanning = false;
-    gesture.lastPanPosition = null;
-    if (owner != null && identical(owner, state.currentTool)) {
-      if (cancelled) {
-        owner.onPointerCancel(state);
-      } else {
-        owner.onMultiTouchEnd(state);
-      }
-    }
-    onStateChanged();
-  }
-
   /// 处理缩放/平移手势开始
   void handleScaleStart(ScaleStartDetails details) {
-    if (_ignoreScale || gesture.multiTouchDecided) return;
-    if (keyboard.isSpacePressed || details.pointerCount > 1) {
-      _beginPan(details.localFocalPoint);
+    // 笔刷大小调整模式
+    if (gesture.isBrushSizeMode) {
+      return;
     }
+
+    keyboard.syncFromHardware();
+
+    // Shift + 点击进入笔刷大小调整模式
+    if (HardwareKeyboard.instance.isShiftPressed) {
+      final tool = state.currentTool;
+      if (tool != null && (tool.id == 'brush' || tool.id == 'eraser')) {
+        gesture.isBrushSizeMode = true;
+        gesture.brushSizeStartPosition = details.localFocalPoint;
+        gesture.initialBrushSize = state.brushSize;
+        onStateChanged();
+        return;
+      }
+    }
+
+    // 空格或多指 - 平移模式
+    if (keyboard.isSpacePressed || details.pointerCount > 1) {
+      gesture.isPanning = true;
+      gesture.lastPanPosition = details.focalPoint;
+      gesture.initialScale = state.canvasController.scale;
+      onStateChanged();
+      return;
+    }
+
+    // 更新光标位置
+    _setCursorPosition(details.localFocalPoint);
+    // 工具事件已移至 handlePointerDown 直接处理
   }
 
   /// 处理缩放/平移手势更新
   void handleScaleUpdate(ScaleUpdateDetails details) {
-    if (_ignoreScale) return;
-    final focal = details.localFocalPoint;
-    if (details.pointerCount < 2) {
-      if (gesture.isPanning &&
-          keyboard.isSpacePressed &&
-          _activeTouchPointers.length < 2 &&
-          !gesture.multiTouchDecided) {
-        final last = gesture.lastPanPosition;
-        if (last != null) state.canvasController.pan(focal - last);
-        gesture.lastPanPosition = focal;
+    // 有些平台不会在第二根手指落下时重新发送 scale start。
+    if (!gesture.isPanning && details.pointerCount > 1) {
+      _cancelDrawingPointer(handoffToMultiTouch: true);
+      gesture.isPanning = true;
+      gesture.lastPanPosition = null;
+      gesture.initialScale = state.canvasController.scale;
+      onStateChanged();
+    }
+
+    // 笔刷大小调整模式
+    if (gesture.isBrushSizeMode) {
+      if (gesture.brushSizeStartPosition != null) {
+        final deltaX =
+            details.localFocalPoint.dx - gesture.brushSizeStartPosition!.dx;
+        final sizeFactor = 1.0 + deltaX / 200.0;
+        final newSize = (gesture.initialBrushSize * sizeFactor).clamp(
+          1.0,
+          500.0,
+        );
+        state.setBrushSize(newSize);
+        _setCursorPosition(gesture.brushSizeStartPosition, forceRepaint: true);
       }
       return;
     }
-    if (!details.scale.isFinite ||
-        details.scale <= 0 ||
-        !details.rotation.isFinite ||
-        !focal.isFinite) {
+
+    if (gesture.isPanning) {
+      if (_routeMultiTouchToTool(details)) return;
+
+      // 平移
+      if (gesture.lastPanPosition != null) {
+        final delta = details.focalPoint - gesture.lastPanPosition!;
+        state.canvasController.pan(delta);
+      }
+      gesture.lastPanPosition = details.focalPoint;
+
+      // 双指缩放
+      if (details.pointerCount > 1 && details.scale != 1.0) {
+        final newScale = gesture.initialScale * details.scale;
+        state.canvasController.setScale(
+          newScale,
+          focalPoint: details.localFocalPoint,
+        );
+      }
       return;
     }
 
-    // 加指时未收到 scaleStart，第一帧只建立基准，避免沿用旧的角度或倍率。
-    if (!gesture.isPanning || gesture.lastPanPosition == null) {
-      _beginPan(focal, rotation: details.rotation, scale: details.scale);
-    }
-    if (_routeMultiTouchToTool(details)) return;
-
-    state.canvasController.applyGestureTransform(
-      frame: state.frame,
-      previousFocalPoint: gesture.lastPanPosition!,
-      focalPoint: focal,
-      scale: gesture.initialScale * details.scale,
-      rotation: gesture.canvasRotation(details.rotation),
-    );
-    gesture.lastPanPosition = focal;
+    // 更新光标位置
+    _setCursorPosition(details.localFocalPoint);
+    // 工具事件已移至 handlePointerMove 直接处理
   }
 
+  /// 处理缩放/平移手势结束
   void handleScaleEnd(ScaleEndDetails details) {
-    // 加指会结束识别器的上一段手势。触屏由原始 up/cancel 收尾。
-    if (_activeTouchPointers.isEmpty && gesture.isPanning) {
-      _endPan(cancelled: false);
+    // 笔刷大小调整模式
+    if (gesture.isBrushSizeMode) {
+      return;
     }
+
+    if (gesture.toolMultiTouch == true && !gesture.toolMultiTouchEnded) {
+      state.currentTool?.onMultiTouchEnd(state);
+    }
+    gesture.resetMultiTouch();
+
+    if (gesture.isPanning) {
+      gesture.isPanning = false;
+      gesture.lastPanPosition = null;
+      onStateChanged();
+      return;
+    }
+    // 工具事件已移至 handlePointerUp 直接处理
   }
 
-  /// 只把真实触屏双指交给工具；触控板始终操作视图。
+  /// 触屏双指在第一帧决定归属；工具接管后不再平移缩放画布，直到手指全部抬起
   bool _routeMultiTouchToTool(ScaleUpdateDetails details) {
-    if (!gesture.multiTouchDecided) {
-      gesture.multiTouchDecided = true;
-      final tool = state.currentTool;
-      if (_activeTouchPointers.length == 2 &&
-          tool != null &&
-          tool.onMultiTouchStart(state, _toCanvas(details.localFocalPoint))) {
-        gesture.multiTouchOwner = tool;
-        gesture.toolMultiTouchBaseScale = details.scale;
-        gesture.toolMultiTouchBaseRotation = details.rotation;
-        return true;
-      }
-      return false;
-    }
-    final tool = gesture.multiTouchOwner;
+    final tool = state.currentTool;
     if (tool == null) return false;
-    // 途中切换工具，既不把余下的事件转给新工具，也不回落到画布。
-    if (!identical(tool, state.currentTool)) return true;
+    final decided = gesture.toolMultiTouch;
+    if (decided == null) {
+      if (details.pointerCount < 2 || _activeTouchPointers.length < 2) {
+        return false;
+      }
+      final claimed = tool.onMultiTouchStart(
+        state,
+        _toCanvas(details.localFocalPoint),
+      );
+      gesture.toolMultiTouch = claimed;
+      gesture.toolMultiTouchBaseScale = details.scale;
+      gesture.toolMultiTouchBaseRotation = details.rotation;
+      return claimed;
+    }
+    if (!decided) return false;
+    if (gesture.toolMultiTouchEnded) return true;
+    if (details.pointerCount < 2) {
+      gesture.toolMultiTouchEnded = true;
+      tool.onMultiTouchEnd(state);
+      return true;
+    }
     final turn = details.rotation - gesture.toolMultiTouchBaseRotation;
     tool.onMultiTouchUpdate(
       state,
@@ -716,20 +724,18 @@ class InputHandler {
       state.canvasController.screenToCanvas(localPosition, frame: state.frame);
 
   void _cancelDrawingPointer({bool handoffToMultiTouch = false}) {
-    final tool = _drawingOwner;
-    _clearDrawingPointer();
-    if (tool == null) return;
-    if (handoffToMultiTouch) {
-      tool.onPointerHandoffToMultiTouch(state);
-    } else {
-      tool.onPointerCancel(state);
+    if (_drawingPointerId != null) {
+      final tool = state.currentTool;
+      if (tool == null) {
+        state.cancelStroke();
+      } else if (handoffToMultiTouch) {
+        tool.onPointerHandoffToMultiTouch(state);
+      } else {
+        tool.onPointerCancel(state);
+      }
     }
-  }
-
-  void _clearDrawingPointer() {
     _drawingPointerId = null;
     _drawingPointerKind = null;
-    _drawingTool = null;
     gesture.isPrimaryButtonDown = false;
   }
 

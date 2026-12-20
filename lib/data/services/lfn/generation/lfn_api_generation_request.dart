@@ -21,8 +21,9 @@ import 'lfn_vibe_encoding.dart';
 ///   source/mask/reference inputs.
 /// - Removes `parameters['controlnet_strength']` so LFN package free allowance
 ///   checks in `compat-api.ts` are not falsely disqualified.
-/// - Forces `parameters['add_original_image'] = true` on inpainting so the
-///   server composites before Ed25519 signing and the watermark stays intact.
+/// - Preserves `NAIImageRequestBuilder`'s exact `'add_original_image': false`
+///   for infill so client-side Gaussian-feathered compositing matches official
+///   NovelAI and is re-signed losslessly via `/api/images/editor-export`.
 /// - Sets `parameters['stream'] = 'msgpack'` for streaming or omits `stream`
 ///   for buffered ZIP mode.
 /// - Strips `cache_secret_key` and `*_cached` fields so only inline base64
@@ -31,6 +32,7 @@ final class LfnApiGenerationRequest {
   LfnApiGenerationRequest._({
     required this.stream,
     required this.model,
+    required this.buildResult,
     required LfnJson body,
     required LfnJson parameters,
   }) : _body = body,
@@ -44,6 +46,7 @@ final class LfnApiGenerationRequest {
   /// `nai-diffusion-5-full`). LFN translates it via `modelAlias()` for billing
   /// and forwards it verbatim to the native upstream.
   final String model;
+  final NAIImageRequestBuildResult buildResult;
   final LfnJson _body;
   final LfnJson _parameters;
 
@@ -118,7 +121,7 @@ final class LfnApiGenerationRequest {
         encodeWithGeneration: encodeWithGeneration,
       );
     } on EmptyInpaintMaskException {
-      throw _unsupported;
+      rethrow;
     } on ArgumentError {
       throw _unsupported;
     } on FormatException {
@@ -158,12 +161,6 @@ final class LfnApiGenerationRequest {
     // compat-api.ts where any truthy `controlnet_*` sets `hasPaidExtras`.
     sanitizedParams.remove('controlnet_strength');
 
-    // CRITICAL: server composites inpainting before Ed25519 signing so the
-    // launcher never needs client-side compositing that would break the proof.
-    if (p.isInpainting) {
-      sanitizedParams['add_original_image'] = true;
-    }
-
     if (stream) {
       sanitizedParams['stream'] = 'msgpack';
     } else {
@@ -192,6 +189,7 @@ final class LfnApiGenerationRequest {
     return LfnApiGenerationRequest._(
       stream: stream,
       model: requestModel,
+      buildResult: built,
       body: sanitizedBody,
       parameters: sanitizedParams,
     );

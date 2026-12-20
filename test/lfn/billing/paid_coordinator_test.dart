@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
 import 'package:lfn_launcher/data/models/image/image_params.dart';
+import 'package:lfn_launcher/data/models/image/image_stream_chunk.dart';
 import 'package:lfn_launcher/data/services/lfn/lfn_client.dart';
 import 'package:lfn_launcher/presentation/providers/generation/generation_command.dart';
 import 'package:lfn_launcher/presentation/providers/generation/image_generation_coordinator.dart';
@@ -33,6 +35,10 @@ void main() {
             params,
             token, {
             streamPreviewEnabled = true,
+            focusedInpaintEnabled = false,
+            minimumContextMegaPixels = 88.0,
+            focusedSelectionRect,
+            focusedContextCrop,
             onPreview,
             onFinalizing,
           }) async {
@@ -69,6 +75,10 @@ void main() {
               params,
               token, {
               streamPreviewEnabled = true,
+              focusedInpaintEnabled = false,
+              minimumContextMegaPixels = 88.0,
+              focusedSelectionRect,
+              focusedContextCrop,
               onPreview,
               onFinalizing,
             }) async {
@@ -101,6 +111,10 @@ void main() {
             params,
             token, {
             streamPreviewEnabled = true,
+            focusedInpaintEnabled = false,
+            minimumContextMegaPixels = 88.0,
+            focusedSelectionRect,
+            focusedContextCrop,
             onPreview,
             onFinalizing,
           }) async {
@@ -132,6 +146,10 @@ void main() {
               params,
               token, {
               streamPreviewEnabled = true,
+              focusedInpaintEnabled = false,
+              minimumContextMegaPixels = 88.0,
+              focusedSelectionRect,
+              focusedContextCrop,
               onPreview,
               onFinalizing,
             }) async {
@@ -159,6 +177,10 @@ void main() {
             params,
             token, {
             streamPreviewEnabled = true,
+            focusedInpaintEnabled = false,
+            minimumContextMegaPixels = 88.0,
+            focusedSelectionRect,
+            focusedContextCrop,
             onPreview,
             onFinalizing,
           }) async {
@@ -188,6 +210,10 @@ void main() {
               params,
               token, {
               streamPreviewEnabled = true,
+              focusedInpaintEnabled = false,
+              minimumContextMegaPixels = 88.0,
+              focusedSelectionRect,
+              focusedContextCrop,
               onPreview,
               onFinalizing,
             }) async {
@@ -220,6 +246,10 @@ void main() {
               params,
               token, {
               streamPreviewEnabled = false,
+              focusedInpaintEnabled = false,
+              minimumContextMegaPixels = 88.0,
+              focusedSelectionRect,
+              focusedContextCrop,
               onPreview,
               onFinalizing,
             }) async {
@@ -254,6 +284,81 @@ void main() {
         events.whereType<GenerationRequestCompleted>().single.images.single,
         same(finalImage),
       );
+      expect(events.last, isA<GenerationCompleted>());
+    },
+  );
+
+  test(
+    'paid streaming forwards focused inpaint parameters and focusedPreviewPlacement',
+    () async {
+      final preview = Uint8List.fromList([11, 22, 33]);
+      final finalImage = Uint8List.fromList([44, 55, 66]);
+      final placement = FocusedStreamPreviewPlacement(
+        sourceImage: Uint8List.fromList([1, 2, 3]),
+        maskImage: Uint8List.fromList([4, 5, 6]),
+        xPercent: 0.25,
+        yPercent: 0.125,
+        widthPercent: 0.5,
+        heightPercent: 0.75,
+      );
+      bool? receivedFocused;
+      double? receivedMinContext;
+      Rect? receivedSelection;
+      Rect? receivedCrop;
+
+      final coordinator = ImageGenerationCoordinator(
+        apiService: _Unused(),
+        paidRequest:
+            (
+              params,
+              token, {
+              streamPreviewEnabled = false,
+              focusedInpaintEnabled = false,
+              minimumContextMegaPixels = 88.0,
+              focusedSelectionRect,
+              focusedContextCrop,
+              onPreview,
+              onFinalizing,
+            }) async {
+              receivedFocused = focusedInpaintEnabled;
+              receivedMinContext = minimumContextMegaPixels;
+              receivedSelection = focusedSelectionRect;
+              receivedCrop = focusedContextCrop;
+              onPreview?.call(
+                preview,
+                0.4,
+                sampleIndex: 0,
+                currentStep: 8,
+                totalSteps: 20,
+                focusedPreviewPlacement: placement,
+              );
+              onFinalizing?.call(0);
+              return [finalImage];
+            },
+      );
+      const selection = Rect.fromLTWH(16, 32, 128, 128);
+      const crop = Rect.fromLTWH(0, 0, 512, 512);
+      final command = GenerationCommand(
+        runId: 2,
+        params: const ImageParams(prompt: 'flower', seed: 8),
+        batchCount: 1,
+        batchSize: 1,
+        requestEachImage: true,
+        prepareBatch: (_, params) async => params,
+        focusedInpaintEnabled: true,
+        minimumContextMegaPixels: 112.0,
+        focusedSelectionRect: selection,
+        focusedContextCrop: crop,
+      );
+      final events = await coordinator
+          .execute(command, coordinator.start(command))
+          .toList();
+      expect(receivedFocused, isTrue);
+      expect(receivedMinContext, 112.0);
+      expect(receivedSelection, selection);
+      expect(receivedCrop, crop);
+      final previewEvent = events.whereType<GenerationPreviewReceived>().single;
+      expect(previewEvent.focusedPreviewPlacement, same(placement));
       expect(events.last, isA<GenerationCompleted>());
     },
   );

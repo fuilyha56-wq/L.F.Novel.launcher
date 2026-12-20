@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:lfn_launcher/core/constants/api_constants.dart';
 import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
 import 'package:lfn_launcher/data/models/image/image_params.dart';
 import 'package:lfn_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:lfn_launcher/data/services/lfn/generation/lfn_api_generation_request.dart';
@@ -71,7 +72,7 @@ void main() {
   );
 
   test(
-    'inpainting forces add_original_image=true and allows LFN-signed inputs',
+    'inpainting keeps add_original_image=false, retains buildResult, and allows LFN-signed inputs',
     () async {
       final signedSource = signedPng('inpaint-source');
       final maskImg = img.Image(width: 64, height: 64);
@@ -90,7 +91,7 @@ void main() {
         action: ImageGenerationAction.infill,
         sourceImage: signedSource,
         maskImage: mask,
-        addOriginalImage: false,
+        addOriginalImage: true,
       );
 
       final request = await LfnApiGenerationRequest.prepare(
@@ -102,10 +103,41 @@ void main() {
       expect(body['action'], 'infill');
 
       final parameters = body['parameters'] as Map<String, dynamic>;
-      expect(parameters['add_original_image'], isTrue);
+      expect(parameters['add_original_image'], isFalse);
       expect(parameters['image'], isA<String>());
       expect(parameters['mask'], isA<String>());
       expect(parameters.containsKey('controlnet_strength'), isFalse);
+      expect(request.buildResult.normalizedSourceImageBytes, isNotNull);
+      expect(request.buildResult.inpaintMaskArtifacts, isNotNull);
+      expect(
+        request.buildResult.inpaintMaskArtifacts!.compositeMaskBytes,
+        isNotEmpty,
+      );
+      expect(
+        request.buildResult.inpaintMaskArtifacts!.isLatentMaskEmpty,
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'empty inpaint mask propagates EmptyInpaintMaskException directly',
+    () async {
+      final emptyMask = Uint8List.fromList(
+        img.encodePng(img.Image(width: 64, height: 64)),
+      );
+      final params = baseParams.copyWith(
+        width: 64,
+        height: 64,
+        action: ImageGenerationAction.infill,
+        sourceImage: signedPng('inpaint-empty-mask'),
+        maskImage: emptyMask,
+      );
+
+      await expectLater(
+        LfnApiGenerationRequest.prepare(params, stream: true),
+        throwsA(isA<EmptyInpaintMaskException>()),
+      );
     },
   );
 

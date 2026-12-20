@@ -118,7 +118,7 @@ class ImageExporterNew {
     canvas.save();
     canvas.translate(-region.left, -region.top);
     for (final layer in visibleLayers) {
-      _drawIsolatedMaskLayer(canvas, layer, hardMaskRegion: forceHardEdges ? region : null);
+      _drawIsolatedMaskLayer(canvas, layer, forceHardEdges: forceHardEdges);
     }
 
     if (selectionPath != null) {
@@ -203,7 +203,7 @@ class ImageExporterNew {
       Paint(),
     );
     canvas.translate(-region.left, -region.top);
-    _drawMaskLayer(canvas, layer, hardMaskRegion: region);
+    _drawMaskLayer(canvas, layer, forceHardEdges: true);
     canvas.restore();
     final decoded = await InpaintMaskUtils.decodeBinaryMaskAsync(
       await encodePictureAsPng(recorder.endRecording(), width, height),
@@ -273,13 +273,13 @@ class ImageExporterNew {
   static void _drawIsolatedMaskLayer(
     Canvas canvas,
     Layer layer, {
-    required Rect? hardMaskRegion,
+    required bool forceHardEdges,
   }) {
     final isolated = _hasEraser(layer);
     if (isolated) {
       canvas.saveLayer(null, Paint());
     }
-    _drawMaskLayer(canvas, layer, hardMaskRegion: hardMaskRegion);
+    _drawMaskLayer(canvas, layer, forceHardEdges: forceHardEdges);
     if (isolated) {
       canvas.restore();
     }
@@ -301,21 +301,21 @@ class ImageExporterNew {
   static void _drawMaskLayer(
     Canvas canvas,
     Layer layer, {
-    required Rect? hardMaskRegion,
+    bool forceHardEdges = false,
   }) {
     if (layer.baseImage != null) {
       canvas.drawImage(layer.baseImage!, layer.baseImageOffset, Paint());
     }
 
     for (final stroke in layer.strokes) {
-      _drawMaskStroke(canvas, stroke, hardMaskRegion: hardMaskRegion);
+      _drawMaskStroke(canvas, stroke, forceHardEdges: forceHardEdges);
     }
   }
 
   static void _drawMaskStroke(
     Canvas canvas,
     StrokeData stroke, {
-    required Rect? hardMaskRegion,
+    bool forceHardEdges = false,
   }) {
     final paint = Paint()..color = Colors.white;
     if (stroke.isEraser) {
@@ -327,10 +327,7 @@ class ImageExporterNew {
       stroke.points,
       paint,
       size: stroke.size,
-      hardness: stroke.hardness,
-      shape: stroke.shape,
-      hardMask: hardMaskRegion != null,
-      maskRegion: hardMaskRegion,
+      hardness: forceHardEdges ? 1.0 : stroke.hardness,
     );
   }
 }

@@ -1583,9 +1583,6 @@
     }
   },
   "editor_brushPresets": "Brush Presets",
-  "editor_brushShape": "Shape",
-  "editor_brushShapeRound": "Round",
-  "editor_brushShapeSquare": "Square",
   "editor_size": "Size",
   "editor_opacity": "Opacity",
   "editor_hardness": "Hardness",

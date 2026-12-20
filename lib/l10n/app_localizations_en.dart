@@ -3975,15 +3975,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editor_brushPresets => 'Brush Presets';
 
   @override
-  String get editor_brushShape => 'Shape';
-
-  @override
-  String get editor_brushShapeRound => 'Round';
-
-  @override
-  String get editor_brushShapeSquare => 'Square';
-
-  @override
   String get editor_size => 'Size';
 
   @override

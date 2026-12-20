@@ -3785,15 +3785,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editor_brushPresets => '笔刷预设';
 
   @override
-  String get editor_brushShape => '形状';
-
-  @override
-  String get editor_brushShapeRound => '圆形';
-
-  @override
-  String get editor_brushShapeSquare => '方形';
-
-  @override
   String get editor_size => '大小';
 
   @override
@@ -20712,15 +20703,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get editor_brushPresets => '筆刷預設';
-
-  @override
-  String get editor_brushShape => '形狀';
-
-  @override
-  String get editor_brushShapeRound => '圓形';
-
-  @override
-  String get editor_brushShapeSquare => '方形';
 
   @override
   String get editor_size => '大小';

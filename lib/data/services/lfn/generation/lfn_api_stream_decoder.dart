@@ -3,13 +3,18 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
 
+import '../../../../core/lfn/lfn_image_container.dart';
 import '../../../../core/utils/image_file_signature.dart';
 import '../../../../core/utils/zip_utils.dart';
+import '../../../datasources/remote/nai_generation_response_processor.dart';
+import '../../../models/image/image_stream_chunk.dart';
 import '../artifacts/lfn_artifacts.dart';
 import '../lfn_api_client.dart';
 import '../lfn_client.dart';
+import 'lfn_composited_png_utils.dart';
 import 'lfn_generation_response.dart';
 
 typedef LfnGenerationPreviewCallback =
@@ -19,11 +24,16 @@ typedef LfnGenerationPreviewCallback =
       int sampleIndex,
       int? currentStep,
       int? totalSteps,
+      FocusedStreamPreviewPlacement? focusedPreviewPlacement,
     });
 
+typedef LfnVerifyOriginalFn =
+    Future<Uint8List> Function(LfnSession session, Uint8List bytes);
+
 /// Decodes LFN native API image responses (`/ai/generate-image-stream` and
-/// `/ai/generate-image`) without any client-side pixel compositing or
-/// re-encoding, verifying every final image with [LfnArtifacts.verifyOriginal].
+/// `/ai/generate-image`). When client-side inpaint / focused compositing runs,
+/// the composited PNG is re-signed losslessly via `/api/images/editor-export`
+/// before verifying every final image with [LfnArtifacts.verifyOriginal].
 abstract final class LfnApiStreamDecoder {
   static const int maxBufferedBytes = 64 * 1024 * 1024;
   static const int _maxSseBlockBytes = 64 * 1024 * 1024;
@@ -33,6 +43,11 @@ abstract final class LfnApiStreamDecoder {
     required Uint8List bytes,
     required int expectedSamples,
     required void Function() check,
+    NaiGenerationResponseContext? responseContext,
+    NaiGenerationResponseProcessor? responseProcessor,
+    CancelToken? cancelToken,
+    LfnVerifyOriginalFn? verifyOriginal,
+    @visibleForTesting int maxSignedBytes = LfnArtifacts.maxOriginalBytes,
   }) async {
     check();
     if (expectedSamples < 1 || expectedSamples > 8 || bytes.isEmpty) {
@@ -50,7 +65,16 @@ abstract final class LfnApiStreamDecoder {
     if (rawImages.isEmpty || rawImages.length > expectedSamples) {
       throw const LfnException('invalid_generation_result');
     }
-    return _verifyAll(session, rawImages, check);
+    return finalizeImages(
+      session: session,
+      rawImages: rawImages,
+      check: check,
+      responseContext: responseContext,
+      responseProcessor: responseProcessor,
+      cancelToken: cancelToken,
+      verifyOriginal: verifyOriginal,
+      maxSignedBytes: maxSignedBytes,
+    );
   }
 
   static Future<List<Uint8List>> decodeStream({
@@ -62,6 +86,10 @@ abstract final class LfnApiStreamDecoder {
     CancelToken? cancelToken,
     LfnGenerationPreviewCallback? onPreview,
     void Function(int sampleIndex)? onFinalizing,
+    NaiGenerationResponseContext? responseContext,
+    NaiGenerationResponseProcessor? responseProcessor,
+    LfnVerifyOriginalFn? verifyOriginal,
+    @visibleForTesting int maxSignedBytes = LfnArtifacts.maxOriginalBytes,
   }) async {
     check();
     if (expectedSamples < 1 || expectedSamples > 8) {
@@ -75,8 +103,13 @@ abstract final class LfnApiStreamDecoder {
         expectedSamples: expectedSamples,
         totalSteps: totalSteps,
         check: check,
+        cancelToken: cancelToken,
         onPreview: onPreview,
         onFinalizing: onFinalizing,
+        responseContext: responseContext,
+        responseProcessor: responseProcessor,
+        verifyOriginal: verifyOriginal,
+        maxSignedBytes: maxSignedBytes,
       );
     }
     if (contentType.contains('zip')) {
@@ -86,6 +119,11 @@ abstract final class LfnApiStreamDecoder {
         bytes: bytes,
         expectedSamples: expectedSamples,
         check: check,
+        responseContext: responseContext,
+        responseProcessor: responseProcessor,
+        cancelToken: cancelToken,
+        verifyOriginal: verifyOriginal,
+        maxSignedBytes: maxSignedBytes,
       );
     }
     if (contentType.contains('application/json')) {
@@ -95,7 +133,16 @@ abstract final class LfnApiStreamDecoder {
         expectedSamples,
       );
       check();
-      return _verifyAll(session, rawImages, check);
+      return finalizeImages(
+        session: session,
+        rawImages: rawImages,
+        check: check,
+        responseContext: responseContext,
+        responseProcessor: responseProcessor,
+        cancelToken: cancelToken,
+        verifyOriginal: verifyOriginal,
+        maxSignedBytes: maxSignedBytes,
+      );
     }
     if (contentType.startsWith('image/')) {
       final bytes = await _collectStream(response.stream, check);
@@ -104,6 +151,11 @@ abstract final class LfnApiStreamDecoder {
         bytes: bytes,
         expectedSamples: expectedSamples,
         check: check,
+        responseContext: responseContext,
+        responseProcessor: responseProcessor,
+        cancelToken: cancelToken,
+        verifyOriginal: verifyOriginal,
+        maxSignedBytes: maxSignedBytes,
       );
     }
     return _decodeMsgPackStream(
@@ -112,8 +164,13 @@ abstract final class LfnApiStreamDecoder {
       expectedSamples: expectedSamples,
       totalSteps: totalSteps,
       check: check,
+      cancelToken: cancelToken,
       onPreview: onPreview,
       onFinalizing: onFinalizing,
+      responseContext: responseContext,
+      responseProcessor: responseProcessor,
+      verifyOriginal: verifyOriginal,
+      maxSignedBytes: maxSignedBytes,
     );
   }
 
@@ -123,9 +180,19 @@ abstract final class LfnApiStreamDecoder {
     required int expectedSamples,
     required int totalSteps,
     required void Function() check,
+    CancelToken? cancelToken,
     LfnGenerationPreviewCallback? onPreview,
     void Function(int sampleIndex)? onFinalizing,
+    NaiGenerationResponseContext? responseContext,
+    NaiGenerationResponseProcessor? responseProcessor,
+    LfnVerifyOriginalFn? verifyOriginal,
+    int maxSignedBytes = LfnArtifacts.maxOriginalBytes,
   }) async {
+    final processor = responseProcessor ?? NaiGenerationResponseProcessor();
+    final verify = verifyOriginal ?? LfnArtifacts.verifyOriginal;
+    final previewPlacement = responseContext == null
+        ? null
+        : processor.previewPlacement(responseContext);
     final frames = _LengthPrefixedFrameBuffer(maxFrameBytes: maxBufferedBytes);
     final verifiedBySample = <int, Uint8List>{};
     final safeTotalSteps = totalSteps > 0 ? totalSteps : 1;
@@ -143,7 +210,16 @@ abstract final class LfnApiStreamDecoder {
       }
       onFinalizing?.call(sampleIndex);
       try {
-        final verified = await LfnArtifacts.verifyOriginal(session, imageBytes);
+        final verified = await _finalizeSample(
+          session: session,
+          rawImage: imageBytes,
+          check: check,
+          responseContext: responseContext,
+          responseProcessor: processor,
+          cancelToken: cancelToken,
+          verifyOriginal: verify,
+          maxSignedBytes: maxSignedBytes,
+        );
         check();
         verifiedBySample[sampleIndex] = verified;
         return true;
@@ -211,6 +287,7 @@ abstract final class LfnApiStreamDecoder {
             sampleIndex: sampleIndex,
             currentStep: currentStep,
             totalSteps: safeTotalSteps,
+            focusedPreviewPlacement: previewPlacement,
           );
         }
       }
@@ -228,6 +305,11 @@ abstract final class LfnApiStreamDecoder {
           bytes: remaining,
           expectedSamples: expectedSamples,
           check: check,
+          responseContext: responseContext,
+          responseProcessor: processor,
+          cancelToken: cancelToken,
+          verifyOriginal: verify,
+          maxSignedBytes: maxSignedBytes,
         );
       }
       if (verifiedBySample.isEmpty) {
@@ -252,9 +334,19 @@ abstract final class LfnApiStreamDecoder {
     required int expectedSamples,
     required int totalSteps,
     required void Function() check,
+    CancelToken? cancelToken,
     LfnGenerationPreviewCallback? onPreview,
     void Function(int sampleIndex)? onFinalizing,
+    NaiGenerationResponseContext? responseContext,
+    NaiGenerationResponseProcessor? responseProcessor,
+    LfnVerifyOriginalFn? verifyOriginal,
+    int maxSignedBytes = LfnArtifacts.maxOriginalBytes,
   }) async {
+    final processor = responseProcessor ?? NaiGenerationResponseProcessor();
+    final verify = verifyOriginal ?? LfnArtifacts.verifyOriginal;
+    final previewPlacement = responseContext == null
+        ? null
+        : processor.previewPlacement(responseContext);
     final verifiedBySample = <int, Uint8List>{};
     final safeTotalSteps = totalSteps > 0 ? totalSteps : 1;
     var pending = '';
@@ -270,7 +362,16 @@ abstract final class LfnApiStreamDecoder {
       if (verifiedBySample.containsKey(sampleIndex)) return true;
       onFinalizing?.call(sampleIndex);
       try {
-        final verified = await LfnArtifacts.verifyOriginal(session, imageBytes);
+        final verified = await _finalizeSample(
+          session: session,
+          rawImage: imageBytes,
+          check: check,
+          responseContext: responseContext,
+          responseProcessor: processor,
+          cancelToken: cancelToken,
+          verifyOriginal: verify,
+          maxSignedBytes: maxSignedBytes,
+        );
         check();
         verifiedBySample[sampleIndex] = verified;
         return true;
@@ -397,6 +498,7 @@ abstract final class LfnApiStreamDecoder {
           sampleIndex: index,
           currentStep: step,
           totalSteps: safeSteps,
+          focusedPreviewPlacement: previewPlacement,
         );
       }
     }
@@ -450,16 +552,34 @@ abstract final class LfnApiStreamDecoder {
     return builder.takeBytes();
   }
 
-  static Future<List<Uint8List>> _verifyAll(
-    LfnSession session,
-    List<Uint8List> images,
-    void Function() check,
-  ) async {
+  static Future<List<Uint8List>> finalizeImages({
+    required LfnSession session,
+    required List<Uint8List> rawImages,
+    required void Function() check,
+    NaiGenerationResponseContext? responseContext,
+    NaiGenerationResponseProcessor? responseProcessor,
+    CancelToken? cancelToken,
+    LfnVerifyOriginalFn? verifyOriginal,
+    @visibleForTesting int maxSignedBytes = LfnArtifacts.maxOriginalBytes,
+  }) async {
+    final processor = responseProcessor ?? NaiGenerationResponseProcessor();
+    final verify = verifyOriginal ?? LfnArtifacts.verifyOriginal;
     final originals = <Uint8List>[];
     LfnException? rejected;
-    for (final image in images) {
+    for (final image in rawImages) {
       try {
-        originals.add(await LfnArtifacts.verifyOriginal(session, image));
+        originals.add(
+          await _finalizeSample(
+            session: session,
+            rawImage: image,
+            check: check,
+            responseContext: responseContext,
+            responseProcessor: processor,
+            cancelToken: cancelToken,
+            verifyOriginal: verify,
+            maxSignedBytes: maxSignedBytes,
+          ),
+        );
       } on LfnException catch (error) {
         check();
         if (error.status == 401 ||
@@ -476,6 +596,76 @@ abstract final class LfnApiStreamDecoder {
     check();
     if (originals.isEmpty && rejected != null) throw rejected;
     return List<Uint8List>.unmodifiable(originals);
+  }
+
+  static Future<Uint8List> _finalizeSample({
+    required LfnSession session,
+    required Uint8List rawImage,
+    required void Function() check,
+    required NaiGenerationResponseContext? responseContext,
+    required NaiGenerationResponseProcessor responseProcessor,
+    required CancelToken? cancelToken,
+    required LfnVerifyOriginalFn verifyOriginal,
+    required int maxSignedBytes,
+  }) async {
+    check();
+    if (rawImage.isEmpty ||
+        LfnImageContainer.inspect(rawImage) != LfnImageContainer.carrier) {
+      throw const LfnException('artifact_signature_missing');
+    }
+
+    if (responseContext == null) {
+      final verified = await verifyOriginal(session, rawImage);
+      check();
+      return verified;
+    }
+
+    final artifact = await responseProcessor.composeImage(
+      rawImage,
+      responseContext,
+    );
+    check();
+
+    final wasLocallyComposited = !identical(
+      artifact.displayImageBytes,
+      rawImage,
+    );
+    if (!wasLocallyComposited) {
+      final verified = await verifyOriginal(session, rawImage);
+      check();
+      return verified;
+    }
+
+    final uploadLimit =
+        maxSignedBytes > LfnCompositedPngUtils.watermarkChunkReserveBytes
+        ? maxSignedBytes - LfnCompositedPngUtils.watermarkChunkReserveBytes
+        : maxSignedBytes;
+    final toSign = await LfnCompositedPngUtils.ensureWithinByteLimit(
+      artifact.displayImageBytes,
+      maxBytes: uploadLimit,
+    );
+    check();
+    if (toSign.length > maxSignedBytes) {
+      throw const LfnException('artifact_too_large', status: 413);
+    }
+
+    final signed = await session.client.postImageWithHeaders(
+      '/api/images/editor-export',
+      data: toSign,
+      mimeType: 'image/png',
+      headers: const <String, String>{'X-LFN-Export-Source': 'editor'},
+      maxBytes: maxSignedBytes,
+      cancelToken: cancelToken,
+    );
+    check();
+    if (signed.bytes.isEmpty ||
+        detectImageExtensionFromHeader(signed.bytes) != '.png') {
+      throw const LfnException('artifact_invalid_signature');
+    }
+
+    final verified = await verifyOriginal(session, signed.bytes);
+    check();
+    return verified;
   }
 
   static Map<String, dynamic>? _decodeMsgPackMap(Uint8List bytes) {

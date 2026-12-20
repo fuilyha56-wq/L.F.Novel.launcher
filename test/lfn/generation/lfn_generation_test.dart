@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
+import 'package:archive/archive.dart' show getCrc32;
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:lfn_launcher/core/lfn/lfn_model_migration.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
 import 'package:lfn_launcher/core/utils/nai_resolution_adapter.dart';
 import 'package:lfn_launcher/core/constants/api_constants.dart';
 import 'package:lfn_launcher/data/models/image/image_params.dart';
@@ -17,6 +20,49 @@ import '../artifacts/artifact_fixtures.dart';
 
 String _png(Uint8List image) => 'data:image/png;base64,${base64Encode(image)}';
 
+Uint8List _resignPng(Uint8List pngBytes, String proof) {
+  final view = ByteData.sublistView(pngBytes);
+  final out = BytesBuilder(copy: false)..add(Uint8List.sublistView(pngBytes, 0, 8));
+  var offset = 8;
+  var inserted = false;
+  void writeCarrier() {
+    final payload = latin1.encode('LFN-Watermark\x00$proof');
+    final typeBytes = latin1.encode('tEXt');
+    final len = ByteData(4)..setUint32(0, payload.length);
+    final crcInput = Uint8List(4 + payload.length)
+      ..setRange(0, 4, typeBytes)
+      ..setRange(4, 4 + payload.length, payload);
+    final crc = ByteData(4)..setUint32(0, getCrc32(crcInput));
+    out
+      ..add(len.buffer.asUint8List())
+      ..add(typeBytes)
+      ..add(payload)
+      ..add(crc.buffer.asUint8List());
+  }
+
+  while (offset + 12 <= pngBytes.length) {
+    final size = view.getUint32(offset);
+    final type = latin1.decode(Uint8List.sublistView(pngBytes, offset + 4, offset + 8));
+    final end = offset + 12 + size;
+    if (end > pngBytes.length) break;
+    if (type == 'tEXt') {
+      final data = Uint8List.sublistView(pngBytes, offset + 8, offset + 8 + size);
+      final sep = data.indexOf(0);
+      if (sep > 0 && latin1.decode(data.sublist(0, sep)) == 'LFN-Watermark') {
+        offset = end;
+        continue;
+      }
+    }
+    if (!inserted && type == 'IDAT') {
+      writeCarrier();
+      inserted = true;
+    }
+    out.add(Uint8List.sublistView(pngBytes, offset, end));
+    offset = end;
+  }
+  return out.takeBytes();
+}
+
 Matcher _fails(String code) =>
     throwsA(isA<LfnException>().having((e) => e.code, 'code', code));
 
@@ -26,6 +72,7 @@ class _Client extends Fake implements LfnClient {
   List<String> ids = ['nai-v5-full'];
   final paths = <String>[];
   final originals = <Uint8List>[];
+  final editorExports = <Uint8List>[];
   final purchases = <LfnJson>[];
   String result = '{}';
   LfnException? failure;
@@ -65,6 +112,23 @@ class _Client extends Fake implements LfnClient {
     onSubmit?.call();
     if (failure != null) throw failure!;
     return utf8.encode(result);
+  }
+
+  @override
+  Future<({Uint8List bytes, String mimeType})> postImageWithHeaders(
+    String path, {
+    required Uint8List data,
+    required String mimeType,
+    Map<String, String>? headers,
+    int maxBytes = 128 * 1024 * 1024,
+    CancelToken? cancelToken,
+  }) async {
+    paths.add(path);
+    expect(path, '/api/images/editor-export');
+    expect(mimeType, 'image/png');
+    expect(headers?['X-LFN-Export-Source'], 'editor');
+    editorExports.add(data);
+    return (bytes: _resignPng(data, 'cookie-editor-export'), mimeType: 'image/png');
   }
 
   @override
@@ -213,12 +277,66 @@ void main() {
       client.onCatalog = () => source[0] = 0;
       await service.generate(params);
       expect(client.paths, contains('/api/images/operate'));
+      expect(client.paths, contains('/api/images/editor-export'));
+      expect(client.paths.last, '/api/images/verify-watermark');
       final body = client.purchases.single;
       expect(body['model'], 'nai-v5-inpaint');
       expect(body['operation'], 'inpainting');
       expect(body['mask'], _png(mask));
       expect(body['image'], expected);
       expect(body['inpaintImg2ImgStrength'], 0.42);
+    },
+  );
+
+  test(
+    'cookie fallback focused inpaint sends cropped target, composites onto full canvas and signs via editor-export',
+    () async {
+      client.ids = ['nai-v5-inpaint'];
+      final sourceCanvas = img.Image(width: 512, height: 512, numChannels: 4);
+      img.fill(sourceCanvas, color: img.ColorRgba8(10, 180, 30, 255));
+      final source = Uint8List.fromList(img.encodePng(sourceCanvas, level: 1));
+      final maskCanvas = img.Image(width: 512, height: 512, numChannels: 4);
+      img.fill(maskCanvas, color: img.ColorRgba8(0, 0, 0, 255));
+      img.fillRect(
+        maskCanvas,
+        x1: 200,
+        y1: 200,
+        x2: 300,
+        y2: 300,
+        color: img.ColorRgba8(255, 255, 255, 255),
+      );
+      final mask = Uint8List.fromList(img.encodePng(maskCanvas, level: 1));
+      final generatedCanvas = img.Image(width: 1024, height: 1024, numChannels: 4);
+      img.fill(generatedCanvas, color: img.ColorRgba8(220, 40, 190, 255));
+      client.result = jsonEncode({
+        'image': _png(
+          _resignPng(
+            Uint8List.fromList(img.encodePng(generatedCanvas, level: 1)),
+            'cookie-focused-raw',
+          ),
+        ),
+      });
+
+      final images = await service.generate(
+        _params.copyWith(
+          action: ImageGenerationAction.infill,
+          width: 512,
+          height: 512,
+          sourceImage: source,
+          maskImage: mask,
+        ),
+        focusedInpaintEnabled: true,
+        focusedSelectionRect: const Rect.fromLTWH(200, 200, 100, 100),
+        minimumContextMegaPixels: 64.0,
+      );
+
+      expect(client.editorExports, hasLength(1));
+      final decoded = img.decodePng(images.single)!;
+      expect((decoded.width, decoded.height), (512, 512));
+      final corner = decoded.getPixel(10, 10);
+      expect((corner.r, corner.g, corner.b), (10, 180, 30));
+      final center = decoded.getPixel(250, 250);
+      expect((center.r, center.g, center.b), (220, 40, 190));
     },
   );
 
@@ -235,7 +353,7 @@ void main() {
           maskImage: img.encodePng(img.Image(width: 2, height: 1)),
         ),
       ),
-      _fails('unsupported_parameters'),
+      throwsA(isA<EmptyInpaintMaskException>()),
     );
     expect(client.paths, isEmpty);
   });

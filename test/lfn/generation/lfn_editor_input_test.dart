@@ -78,7 +78,10 @@ void _expectCarrier(Uint8List png, String proof) {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+  });
   final blocked = throwsA(isA<LfnProtectedImageException>());
 
   testWidgets('imports show the localized warning before decoding', (
@@ -110,8 +113,12 @@ void main() {
   ) async {
     final edit = _editor(source: jpeg(markers: 2), mode: ImageEditorMode.edit);
     await expectLater(edit.exportResult(), blocked);
+    final suspectInpaint = _editor(source: jpeg(markers: 2));
+    await expectLater(suspectInpaint.exportResult(), blocked);
+    await expectLater(suspectInpaint.buildFocusOutpaintResult(), blocked);
     final mask = _editor(source: ordinaryPng(), mask: webp());
     await expectLater(mask.exportResult(), blocked);
+    await expectLater(mask.buildFocusOutpaintResult(), blocked);
     final normal = _editor(source: ordinaryPng(), mode: ImageEditorMode.edit);
     expect((await normal.exportResult()).modifiedImage, isNull);
   });
@@ -144,7 +151,7 @@ void main() {
     expect(original, orderedEquals(signedPng('layer-proof')));
   });
 
-  test('crop is local only, not a signed inpaint source', () async {
+  test('crop preserves carrier in edit and inpaint modes', () async {
     const crop = Rect.fromLTWH(0, 0, 1, 1);
     final editor = _editor(source: signedPng(), mode: ImageEditorMode.edit);
     await _loadSource(editor);
@@ -160,7 +167,13 @@ void main() {
     final inpaint = _editor(source: signedPng());
     await _loadSource(inpaint);
     inpaint.editorState.setFrame(crop);
-    await expectLater(inpaint.exportResult(), blocked);
+    final inpaintResult = await inpaint.exportResult();
+    expect(inpaintResult.hasOutpaintChanges, isTrue);
+    expect(inpaintResult.inpaintSourceImage, isNull);
+    final cropped = inpaintResult.outpaintSourceImage!;
+    _expectCarrier(cropped, 'fake-proof');
+    final croppedImage = img.decodePng(cropped)!;
+    expect((croppedImage.width, croppedImage.height), (1, 1));
   });
 
   test('local compression carries JPEG provenance into PNG', () async {
@@ -216,22 +229,68 @@ void main() {
     expect(mask.getPixel(1, 0).r, 0);
   });
 
-  testWidgets('inpaint blocks source edits, normalization and outpaint', (
-    _,
-  ) async {
-    final editor = _editor(source: signedPng());
-    await expectLater(editor.buildFocusOutpaintResult(), blocked);
-    editor.session.sourceWasNormalized = true;
-    editor.session.inpaintWorkingSourceImage = ordinaryPng();
-    await expectLater(editor.exportResult(), blocked);
-    editor.session.sourceWasNormalized = false;
-    editor.session.compressionTarget = const EditorCompressionTarget(
-      width: 1,
-      height: 1,
-    );
-    await expectLater(editor.exportResult(), blocked);
-    editor.session.compressionTarget = null;
-    editor.editorState.layerManager.addLayer();
-    await expectLater(editor.exportResult(), blocked);
-  });
+  test(
+    'inpaint preserves carrier across focus outpaint, normalization, compression and edits',
+    () async {
+      final focusNoMask = _editor(source: signedPng('focus-proof'));
+      await _loadSource(focusNoMask);
+      focusNoMask.frameController.supportsPasteBack = true;
+      focusNoMask.editorState.setFrame(const Rect.fromLTWH(0, 0, 1, 1));
+      final noMaskResult = await focusNoMask.buildFocusOutpaintResult();
+      expect(noMaskResult.maskImage, isNull);
+      expect(noMaskResult.focusOutpaint, isNull);
+      _expectCarrier(noMaskResult.inpaintSourceImage!, 'focus-proof');
+
+      final focusOutpaint = _editor(source: signedPng('outpaint-proof'));
+      await _loadSource(focusOutpaint);
+      focusOutpaint.frameController.supportsPasteBack = true;
+      focusOutpaint.editorState.setFrame(const Rect.fromLTWH(1, 0, 2, 1));
+      final outpaintResult = await focusOutpaint.buildFocusOutpaintResult();
+      expect(outpaintResult.maskImage, isNotNull);
+      expect(outpaintResult.focusOutpaint, isNotNull);
+      _expectCarrier(
+        outpaintResult.focusOutpaint!.sourceImage,
+        'outpaint-proof',
+      );
+      final outpaintImage = img.decodePng(
+        outpaintResult.focusOutpaint!.sourceImage,
+      )!;
+      expect((outpaintImage.width, outpaintImage.height), (3, 1));
+
+      final editor = _editor(source: signedPng('inpaint-proof'));
+      await _loadSource(editor);
+      editor.session.sourceWasNormalized = true;
+      editor.session.inpaintWorkingSourceImage = ordinaryPng();
+      final normalized = await editor.exportResult();
+      expect(normalized.sourceWasNormalized, isTrue);
+      _expectCarrier(normalized.inpaintSourceImage!, 'inpaint-proof');
+
+      editor.session.sourceWasNormalized = false;
+      editor.session.compressionTarget = const EditorCompressionTarget(
+        width: 1,
+        height: 1,
+      );
+      final compressed = await editor.exportResult();
+      expect(compressed.compressionApplied, isTrue);
+      expect((compressed.outputWidth, compressed.outputHeight), (1, 1));
+      _expectCarrier(compressed.inpaintSourceImage!, 'inpaint-proof');
+      final compressedImage = img.decodePng(compressed.inpaintSourceImage!)!;
+      expect((compressedImage.width, compressedImage.height), (1, 1));
+
+      editor.session.compressionTarget = null;
+      final overlay = img.Image(width: 1, height: 1)
+        ..setPixelRgb(0, 0, 0, 255, 0);
+      await editor.editorState.layerManager.addLayerFromImage(
+        img.encodePng(overlay),
+        index: 0,
+      );
+      final edited = await editor.exportResult();
+      expect(edited.hasSourceImageChanges, isTrue);
+      _expectCarrier(edited.inpaintSourceImage!, 'inpaint-proof');
+      final editedImage = img.decodePng(edited.inpaintSourceImage!)!;
+      expect((editedImage.width, editedImage.height), (2, 1));
+      final pixel = editedImage.getPixel(0, 0);
+      expect((pixel.r, pixel.g, pixel.b), (0, 255, 0));
+    },
+  );
 }

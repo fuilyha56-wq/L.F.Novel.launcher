@@ -3841,15 +3841,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editor_brushPresets => 'ブラシ プリセット';
 
   @override
-  String get editor_brushShape => '形状';
-
-  @override
-  String get editor_brushShapeRound => '円形';
-
-  @override
-  String get editor_brushShapeSquare => '四角';
-
-  @override
   String get editor_size => 'サイズ';
 
   @override

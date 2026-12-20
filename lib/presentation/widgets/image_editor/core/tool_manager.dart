@@ -21,8 +21,6 @@ import 'tool_settings_manager.dart';
 class ToolManager extends ChangeNotifier {
   /// 工具设置管理器
   final ToolSettingsManager settingsManager = ToolSettingsManager();
-  late final Future<void> settingsReady;
-  bool _disposed = false;
 
   /// 可用工具列表
   final List<EditorTool> _tools;
@@ -59,17 +57,15 @@ class ToolManager extends ChangeNotifier {
       toolNotifier.value = _currentTool?.id;
     }
     // 异步加载持久化设置
-    settingsReady = _loadSettingsAsync();
+    _loadSettingsAsync();
   }
 
-  /// 异步加载时面板可能已经打开，只通知工具设置监听者，不重绘图层。
+  /// 异步加载持久化设置
   Future<void> _loadSettingsAsync() async {
     await settingsManager.load();
-    if (_disposed) return;
-    final tool = _toolBeforeTemporaryColorPicker ?? _currentTool;
-    if (tool != null && settingsManager.getToolSettings(tool.id) != null) {
-      _restoreToolSettings(tool);
-      notifyListeners();
+    // 恢复当前工具的设置
+    if (_currentTool != null) {
+      _restoreToolSettings(_currentTool!);
     }
   }
 
@@ -105,13 +101,9 @@ class ToolManager extends ChangeNotifier {
         tool.selectedPresetIndex,
       );
       settingsManager.setSetting(tool.id, 'maskSize', tool.maskSize);
-      settingsManager.setSetting(tool.id, 'maskShape', tool.maskShape.name);
     } else if (tool is EraserTool) {
       settingsManager.setSetting(tool.id, 'size', tool.size);
-      settingsManager.setSetting(tool.id, 'maskSize', tool.maskSize);
       settingsManager.setSetting(tool.id, 'hardness', tool.hardness);
-      settingsManager.setSetting(tool.id, 'shape', tool.shape.name);
-      settingsManager.setSetting(tool.id, 'maskShape', tool.maskShape.name);
     } else if (tool is MagicWandTool) {
       settingsManager.setSetting(tool.id, 'tolerance', tool.tolerance);
       settingsManager.setSetting(tool.id, 'invert', tool.invert);
@@ -139,30 +131,14 @@ class ToolManager extends ChangeNotifier {
       if (maskSize is num) {
         tool.setMaskSize(maskSize.toDouble());
       }
-      final maskShape = settings['maskShape'];
-      if (maskShape != null) {
-        tool.setMaskShape(BrushShape.fromName(maskShape));
-      }
     } else if (tool is EraserTool) {
       final size = settings['size'];
       if (size is num) {
         tool.setSize(size.toDouble());
       }
-      final maskSize = settings['maskSize'] ?? size;
-      if (maskSize is num) {
-        tool.setMaskSize(maskSize.toDouble());
-      }
       final hardness = settings['hardness'];
       if (hardness is num) {
         tool.setHardness(hardness.toDouble());
-      }
-      final shape = settings['shape'];
-      if (shape != null) {
-        tool.setShape(BrushShape.fromName(shape));
-      }
-      final maskShape = settings['maskShape'];
-      if (maskShape != null) {
-        tool.setMaskShape(BrushShape.fromName(maskShape));
       }
     } else if (tool is MagicWandTool) {
       final tolerance = settings['tolerance'];
@@ -187,8 +163,13 @@ class ToolManager extends ChangeNotifier {
 
   /// 切回上一个工具
   void switchToPreviousTool() {
-    final previous = _previousTool;
-    if (previous != null) setTool(previous);
+    if (_previousTool != null) {
+      final temp = _currentTool;
+      _currentTool = _previousTool;
+      _previousTool = temp;
+      // 只通知工具切换，不触发画布重绘
+      _setToolNotifierValue(_currentTool?.id);
+    }
   }
 
   /// 进入临时拾色器模式（Alt 按下）
@@ -288,11 +269,9 @@ class ToolManager extends ChangeNotifier {
 
   @override
   void dispose() {
-    _disposed = true;
-    // Alt 临时取色期间关闭，也要保存原工具的笔头配置。
-    final toolToSave = _toolBeforeTemporaryColorPicker ?? _currentTool;
-    if (toolToSave != null) {
-      _saveToolSettings(toolToSave);
+    // 保存当前工具设置
+    if (_currentTool != null) {
+      _saveToolSettings(_currentTool!);
     }
     for (final tool in _tools) {
       tool.dispose();

@@ -4,28 +4,49 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
+import 'package:archive/archive.dart' show getCrc32;
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/lfn/lfn_image_container.dart';
 import 'package:lfn_launcher/core/lfn/lfn_model_migration.dart';
 import 'package:lfn_launcher/core/agent/agent_types.dart';
 import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
 import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference_codec.dart';
+import 'package:lfn_launcher/core/services/android_foreground_task_service.dart';
 import 'package:lfn_launcher/core/services/anlas_calculator.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/core/utils/display_thumbnail_utils.dart';
 import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart' as ui;
 import 'package:lfn_launcher/data/models/image/image_params.dart';
 import 'package:lfn_launcher/data/models/inpaint/inpaint_draft.dart';
 import 'package:lfn_launcher/data/models/inpaint/inpaint_draft_status.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
 import 'package:lfn_launcher/data/services/inpaint_draft_file_repository.dart';
+import 'package:lfn_launcher/data/services/lfn/auth/lfn_api_key_manager.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_api_client.dart';
+import 'package:lfn_launcher/data/services/lfn/lfn_session.dart';
+import 'package:lfn_launcher/data/services/metadata/image_metadata_container_codec.dart';
+import 'package:lfn_launcher/data/services/statistics_cache_service.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/agent_image_observation_ledger.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/manual_inpaint_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/manual_inpaint_toolbox_serialization.dart';
+import 'package:lfn_launcher/presentation/providers/character_prompt_provider.dart';
 import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:lfn_launcher/presentation/providers/generation/image_workflow_controller.dart';
+import 'package:lfn_launcher/presentation/providers/image_save_settings_provider.dart';
+import 'package:lfn_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:lfn_launcher/presentation/providers/lfn_generation_billing.dart';
+import 'package:lfn_launcher/presentation/services/generation_history_storage_service.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/image_editor_types.dart';
 
 import '../../../helpers/exif_orientation_fixture.dart';
+import '../../../helpers/memory_local_storage.dart';
+import '../../../lfn/tiled/tile_fixtures.dart' show balance, pricing;
 
 final _refProvider = Provider<Ref>((ref) => ref);
 
@@ -34,6 +55,7 @@ const _observationGuidance =
     'full-resolution image.';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
   late ProviderContainer container;
   late InpaintDraftFileRepository repository;
@@ -164,7 +186,12 @@ void main() {
         expect(submitted.isError, isFalse);
         expect((_json(submitted)['draft'] as Map)['status'], 'submitting');
         expect(_json(submitted)['asynchronous'], isTrue);
-        await _waitForStatus(repository, id, InpaintDraftStatus.submitted);
+        await _waitForStatus(
+          repository,
+          id,
+          InpaintDraftStatus.submitted,
+          maxAttempts: 1000,
+        );
         expect(updates, contains(('session-a', InpaintDraftStatus.submitted)));
         expect(
           (await repository.get(id))!.status,
@@ -1359,6 +1386,161 @@ void main() {
         512,
       ), reason: 'without focus the whole outpainted canvas is priced');
     });
+
+    test(
+      'expand_inpaint_canvas preserves LFN carrier and rejects suspect containers',
+      () async {
+        final toolbox = buildToolbox(paidAbovePixels: 1 << 30);
+        final tools = {for (final tool in toolbox.tools()) tool.name: tool};
+
+        final carrierSource = ImageMetadataContainerCodec.embedTextChunkOnly(
+          _png(value: 80, width: 128, height: 128),
+          'LFN-Watermark',
+          'agent-outpaint-carrier',
+        );
+        final carrierFile = File('${root.path}/carrier_source.png');
+        await carrierFile.writeAsBytes(carrierSource);
+
+        final expandedResult = await tools['expand_inpaint_canvas']!.execute(
+          'expand-carrier',
+          {
+            'source_image': carrierFile.path,
+            'prompt': 'extend forest',
+            'edges': const {'right': 64},
+            'preview': false,
+          },
+        );
+        expect(expandedResult.isError, isFalse);
+        final draftId =
+            (expandedResult.details['draft'] as Map)['draftId'] as String;
+        final storedSource = await repository.readSource(draftId);
+        expect(
+          LfnImageContainer.inspect(storedSource),
+          LfnImageContainer.carrier,
+        );
+
+        // Suspect source (duplicate LFN-Watermark markers) must throw.
+        final truncatedSuspect = Uint8List.sublistView(
+          carrierSource,
+          0,
+          carrierSource.length - 5,
+        );
+        expect(
+          LfnImageContainer.inspect(truncatedSuspect),
+          LfnImageContainer.suspect,
+        );
+        final suspectFile = File('${root.path}/suspect_source.png');
+        await suspectFile.writeAsBytes(truncatedSuspect);
+        await expectLater(
+          tools['expand_inpaint_canvas']!.execute('expand-suspect', {
+            'source_image': suspectFile.path,
+            'prompt': 'extend forest',
+            'edges': const {'right': 64},
+            'preview': false,
+          }),
+          throwsA(isA<LfnProtectedImageException>()),
+        );
+      },
+    );
+
+    test(
+      'Agent create_inpaint_mask(focus: auto) + submit_manual_inpaint_draft succeeds end-to-end under LFN',
+      () async {
+        final lfnSession = _LfnAgentSession();
+        addTearDown(() => lfnSession.isCurrent = false);
+        final storage = MemoryLocalStorage()
+          ..values.addAll({
+            StorageKeys.protectionMode: false,
+            StorageKeys.autoSaveImages: false,
+          });
+        final lfnContainer = ProviderContainer(
+          overrides: [
+            localStorageServiceProvider.overrideWithValue(storage),
+            authNotifierProvider.overrideWith(
+              () => _LfnAuthNotifier(lfnSession),
+            ),
+            lfnSessionProvider.overrideWithValue(lfnSession),
+            lfnHighAnlasWarningProvider.overrideWithValue((_, _) async => true),
+            generationSessionPersistenceEnabledProvider.overrideWithValue(
+              false,
+            ),
+            generationParamsNotifierProvider.overrideWith(
+              _TestGenerationParamsNotifier.new,
+            ),
+            characterPromptNotifierProvider.overrideWithBuild(
+              (_, _) => const ui.CharacterPromptConfig(),
+            ),
+            naiImageGenerationApiServiceProvider.overrideWithValue(
+              _UnusedApiService(),
+            ),
+            androidForegroundTaskServiceProvider.overrideWithValue(
+              _NoopForegroundService(),
+            ),
+            generationHistoryStorageServiceProvider.overrideWithValue(
+              GenerationHistoryStorageService(enabled: false),
+            ),
+            localGalleryNotifierProvider.overrideWith(
+              _NoopLocalGalleryNotifier.new,
+            ),
+            statisticsCacheServiceProvider.overrideWithValue(
+              _NoopStatisticsCache(),
+            ),
+            imageSaveSettingsNotifierProvider.overrideWith(
+              _NoAutoSaveSettingsNotifier.new,
+            ),
+          ],
+        );
+        addTearDown(lfnContainer.dispose);
+
+        // > 1024x1024 triggers focused='auto' in InpaintMaskAuthoring.
+        final sourceBytes = _png(value: 40, width: 1280, height: 1280);
+        final sourceFile = File('${root.path}/lfn_focus_source.png');
+        await sourceFile.writeAsBytes(sourceBytes);
+
+        final toolbox = ManualInpaintToolbox(
+          lfnContainer.read(_refProvider),
+          supportDirectory: root,
+          anlasEstimator: (_, _) => 0,
+          workspaceDir: root.path,
+          repository: repository,
+        );
+        final tools = {for (final tool in toolbox.tools()) tool.name: tool};
+
+        final created = await tools['create_inpaint_mask']!.execute('mask', {
+          'source_image': sourceFile.path,
+          'prompt': 'fix eyes',
+          'focused': 'auto',
+          'preview': false,
+          'regions': const [
+            {'shape': 'rect', 'x': 0.45, 'y': 0.45, 'width': 0.1, 'height': 0.1},
+          ],
+        });
+        expect(created.isError, isFalse);
+        expect(created.details['focusedInpaint'], isTrue);
+        final id = (created.details['draft'] as Map)['draftId'] as String;
+
+        final submitted = await tools['submit_manual_inpaint_draft']!.execute(
+          'submit',
+          {'draft_id': id, 'confirm': true},
+        );
+        expect(submitted.isError, isFalse);
+
+        await _waitForStatus(
+          repository,
+          id,
+          InpaintDraftStatus.submitted,
+          maxAttempts: 1000,
+        );
+        expect(lfnSession.client.orders, hasLength(1));
+        expect(lfnSession.client.editorExports, hasLength(1));
+        expect(lfnSession.client.verifications, 1);
+
+        final genState = lfnContainer.read(imageGenerationNotifierProvider);
+        expect(genState.status, GenerationStatus.completed);
+        expect(genState.displayImages, hasLength(1));
+        expect((genState.displayWidth, genState.displayHeight), (1280, 1280));
+      },
+    );
   });
 }
 
@@ -1369,13 +1551,18 @@ Map<String, dynamic> _json(AgentToolResult result) =>
 Future<void> _waitForStatus(
   InpaintDraftFileRepository repository,
   String id,
-  InpaintDraftStatus expected,
-) async {
-  for (var attempt = 0; attempt < 50; attempt++) {
+  InpaintDraftStatus expected, {
+  int maxAttempts = 50,
+}) async {
+  for (var attempt = 0; attempt < maxAttempts; attempt++) {
     if ((await repository.get(id))?.status == expected) return;
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
-  fail('Draft $id did not reach ${expected.name}.');
+  final current = await repository.get(id);
+  fail(
+    'Draft $id did not reach ${expected.name} '
+    '(status=${current?.status.name}, error=${current?.failureMessage}).',
+  );
 }
 
 Uint8List _png({int value = 128, int width = 8, int height = 8}) {
@@ -1445,4 +1632,202 @@ class _RecordingImageGenerationNotifier extends ImageGenerationNotifier {
     }
     return outcome;
   }
+}
+
+Uint8List _resignAgentPng(Uint8List pngBytes, String proof) {
+  final view = ByteData.sublistView(pngBytes);
+  final out = BytesBuilder(copy: false)
+    ..add(Uint8List.sublistView(pngBytes, 0, 8));
+  var offset = 8;
+  var inserted = false;
+  void writeCarrier() {
+    final payload = latin1.encode('LFN-Watermark\x00$proof');
+    final typeBytes = latin1.encode('tEXt');
+    final len = ByteData(4)..setUint32(0, payload.length);
+    final crcInput = Uint8List(4 + payload.length)
+      ..setRange(0, 4, typeBytes)
+      ..setRange(4, 4 + payload.length, payload);
+    final crc = ByteData(4)..setUint32(0, getCrc32(crcInput));
+    out
+      ..add(len.buffer.asUint8List())
+      ..add(typeBytes)
+      ..add(payload)
+      ..add(crc.buffer.asUint8List());
+  }
+
+  while (offset + 12 <= pngBytes.length) {
+    final size = view.getUint32(offset);
+    final type = latin1.decode(
+      Uint8List.sublistView(pngBytes, offset + 4, offset + 8),
+    );
+    final end = offset + 12 + size;
+    if (end > pngBytes.length) break;
+    if (type == 'tEXt') {
+      final data = Uint8List.sublistView(
+        pngBytes,
+        offset + 8,
+        offset + 8 + size,
+      );
+      final sep = data.indexOf(0);
+      if (sep > 0 && latin1.decode(data.sublist(0, sep)) == 'LFN-Watermark') {
+        offset = end;
+        continue;
+      }
+    }
+    if (!inserted && type == 'IDAT') {
+      writeCarrier();
+      inserted = true;
+    }
+    out.add(Uint8List.sublistView(pngBytes, offset, end));
+    offset = end;
+  }
+  return out.takeBytes();
+}
+
+class _LfnAgentClient extends Fake implements LfnClient {
+  @override
+  final origin = 'https://agent-lfn.invalid';
+  final wallet = balance();
+  final prices = pricing();
+  final orders = <LfnJson>[];
+  final editorExports = <Uint8List>[];
+  int verifications = 0;
+
+  @override
+  Future<({String ownerId, String name})> identity() async =>
+      (ownerId: '77', name: 'AgentTester');
+
+  @override
+  Future<LfnJson> get(
+    String path, {
+    LfnJson? query,
+    Map<String, String>? headers,
+    CancelToken? cancelToken,
+  }) async {
+    return switch (path) {
+      '/api/public/credit-pricing' => prices,
+      '/api/wallet' => wallet,
+      '/api/models' => {
+        'items': [
+          {'id': 'nai-v5-full', 'kind': '图像模型'},
+          {'id': 'nai-v5-inpaint', 'kind': '图像模型'},
+          {'id': 'nai-v4.5-full', 'kind': '图像模型'},
+          {'id': 'nai-v4.5-inpaint', 'kind': '图像模型'},
+        ],
+      },
+      _ => throw StateError('Unexpected GET $path'),
+    };
+  }
+
+  @override
+  Future<Uint8List> postBytes(
+    String path, {
+    Object? data,
+    CancelToken? cancelToken,
+  }) async {
+    expect(path, '/api/images/operate');
+    final body = data! as LfnJson;
+    orders.add(body);
+    final w = body['width'] as int;
+    final h = body['height'] as int;
+    final patch = _resignAgentPng(
+      _png(value: 200, width: w, height: h),
+      'agent-server-patch',
+    );
+    return utf8.encode(
+      jsonEncode({'image': 'data:image/png;base64,${base64Encode(patch)}'}),
+    );
+  }
+
+  @override
+  Future<({Uint8List bytes, String mimeType})> postImageWithHeaders(
+    String path, {
+    required Uint8List data,
+    required String mimeType,
+    Map<String, String>? headers,
+    int maxBytes = 128 * 1024 * 1024,
+    CancelToken? cancelToken,
+  }) async {
+    expect(path, '/api/images/editor-export');
+    expect(headers?['X-LFN-Export-Source'], 'editor');
+    editorExports.add(data);
+    return (
+      bytes: _resignAgentPng(data, 'agent-editor-export'),
+      mimeType: 'image/png',
+    );
+  }
+
+  @override
+  Future<LfnJson> post(
+    String path, {
+    Object? data,
+    LfnJson? query,
+    Map<String, String>? headers,
+    CancelToken? cancelToken,
+  }) async {
+    expect(path, '/api/images/verify-watermark');
+    verifications++;
+    return {'valid': true, 'shaMatch': true};
+  }
+}
+
+class _LfnAgentSession extends Fake implements LfnSession {
+  @override
+  final _LfnAgentClient client = _LfnAgentClient();
+  @override
+  LfnApiClient? get apiClient => null;
+  @override
+  LfnApiKeyManager? get apiKeyManager => null;
+  @override
+  String get origin => client.origin;
+  @override
+  final accountId = 'agent-acc';
+  @override
+  final ownerId = '77';
+  @override
+  final displayName = 'AgentTester';
+  @override
+  final epoch = 1;
+  @override
+  bool isCurrent = true;
+  @override
+  void checkCurrent() {
+    if (!isCurrent) throw const LfnException('session_changed');
+  }
+}
+
+class _LfnAuthNotifier extends AuthNotifier {
+  _LfnAuthNotifier(this._session);
+  final LfnSession _session;
+
+  @override
+  AuthState build() => AuthState(
+    status: AuthStatus.authenticated,
+    accountId: _session.accountId,
+    displayName: _session.displayName,
+    subscriptionUnsupported: true,
+    lfnSession: _session,
+  );
+}
+
+class _UnusedApiService extends Fake implements NAIImageGenerationApiService {}
+
+class _NoopForegroundService extends AndroidForegroundTaskService {
+  @override
+  Future<Future<void> Function()> acquire() async => () async {};
+}
+
+class _NoopLocalGalleryNotifier extends LocalGalleryNotifier {
+  @override
+  LocalGalleryState build() => const LocalGalleryState(isInitialized: true);
+}
+
+class _NoopStatisticsCache extends Fake implements StatisticsCacheService {
+  @override
+  Future<void> incrementImageCount([int count = 1]) async {}
+}
+
+class _NoAutoSaveSettingsNotifier extends ImageSaveSettingsNotifier {
+  @override
+  ImageSaveSettings build() => const ImageSaveSettings(autoSave: false);
 }

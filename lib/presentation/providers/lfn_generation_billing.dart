@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/network/request_builders/precise_reference_send_filter.dart';
 import '../../core/services/anlas_calculator.dart';
 import '../../core/services/character_conversion_service.dart';
 import '../../core/utils/byte_content.dart';
+import '../../data/datasources/remote/nai_generation_response_processor.dart';
 import '../../data/models/image/image_params.dart';
+import '../../data/services/lfn/generation/lfn_generation.dart';
+import '../../data/services/lfn/generation/lfn_generation_input.dart';
 import '../../data/services/lfn/lfn_billing.dart';
 import '../../data/services/lfn/lfn_new_api_pricing.dart';
 import '../../data/services/lfn/lfn_session.dart';
@@ -16,6 +22,7 @@ import '../router/app_router_config.dart';
 import '../utils/asset_protection_guard.dart';
 import 'character_prompt_provider.dart';
 import 'generation/generation_params_notifier.dart';
+import 'generation/generation_request_resolution.dart';
 import 'generation/generation_settings_notifiers.dart';
 import 'generation/image_generation_coordinator.dart';
 import 'generation/image_workflow_controller.dart';
@@ -99,9 +106,10 @@ final _lfnDraftProvider = FutureProvider.autoDispose<ImageParams?>((ref) async {
     ),
   );
   if (workflow.upscale) return null;
-  if (workflow.focused && params.isInpainting) {
-    throw const LfnException('focused_crop');
-  }
+  final geometry = workflow.focused && params.isInpainting
+      ? await ref.watch(generationPageRequestGeometryProvider.future)
+      : null;
+  if (!ref.mounted) return null;
 
   final ready = Completer<void>();
   final timer = Timer(const Duration(milliseconds: 180), ready.complete);
@@ -116,6 +124,8 @@ final _lfnDraftProvider = FutureProvider.autoDispose<ImageParams?>((ref) async {
     resolveAliases: false,
   );
   return params.copyWith(
+    width: geometry?.requestWidth ?? params.width,
+    height: geometry?.requestHeight ?? params.height,
     nSamples: samples,
     characters: characters.characters,
     useCoords: characters.useCoords,
@@ -240,9 +250,14 @@ PaidImageRequest bindLfnGeneration(
     params,
     cancel, {
     bool streamPreviewEnabled = true,
+    bool focusedInpaintEnabled = false,
+    double minimumContextMegaPixels = 88.0,
+    Rect? focusedSelectionRect,
+    Rect? focusedContextCrop,
     PaidImagePreviewCallback? onPreview,
     void Function(int sampleIndex)? onFinalizing,
   }) async {
+    if (cancel.isCancelled) throw const LfnException('cancelled');
     if (!current()) throw const LfnException('session_changed');
     try {
       final needsEncoding =
@@ -270,9 +285,48 @@ PaidImageRequest bindLfnGeneration(
               .toList(growable: false),
         );
       }
+      Uint8List freeze(Uint8List value) =>
+          Uint8List.fromList(value).asUnmodifiableView();
+      final frozenParams = params.copyWith(
+        sourceImage:
+            params.sourceImage == null ? null : freeze(params.sourceImage!),
+        maskImage: params.maskImage == null ? null : freeze(params.maskImage!),
+        characters: List.unmodifiable(params.characters),
+        preciseReferences: [
+          for (final ref in resolveSendablePreciseReferences(params))
+            ref.copyWith(image: LfnGenerationInput.freezeReference(ref.image)),
+        ],
+        vibeReferencesV4: [
+          if (AnlasCalculator.usesVibeReferences(params))
+            for (final ref in params.enabledVibeReferencesV4)
+              ref.copyWith(
+                thumbnail: null,
+                rawImageData:
+                    ref.rawImageData != null &&
+                        (!params.capabilities.supportsEncodedVibeTransfer ||
+                            ref.needsEncodingForModel(params.model))
+                    ? freeze(ref.rawImageData!)
+                    : null,
+              ),
+        ],
+      );
+      final responseProcessor = NaiGenerationResponseProcessor();
+      final focusedRequest = await responseProcessor.prepareFocusedInpaint(
+        frozenParams,
+        enabled: focusedInpaintEnabled,
+        minimumContextMegaPixels: minimumContextMegaPixels,
+        focusedSelectionRect: focusedSelectionRect,
+        focusedContextCrop: focusedContextCrop,
+      );
+      if (cancel.isCancelled) throw const LfnException('cancelled');
+      if (!current()) throw const LfnException('session_changed');
+      final quoteParams = responseProcessor.applyFocusedRequest(
+        frozenParams,
+        focusedRequest,
+      );
       return await submitLfnGeneration(
         session: session,
-        params: params,
+        params: quoteParams,
         cancellation: cancel,
         approve: reviewCost,
         isCurrent: current,
@@ -291,11 +345,11 @@ PaidImageRequest bindLfnGeneration(
           notifier.storeVibeEncodingInCache(
             image,
             value,
-            model: params.model,
+            model: frozenParams.model,
             informationExtracted: info,
           );
           final live = ref.read(generationParamsNotifierProvider);
-          if (live.model != params.model) return;
+          if (live.model != frozenParams.model) return;
           for (final (index, vibe) in live.vibeReferencesV4.indexed) {
             if (vibe.enabled &&
                 vibe.needsEncodingForModel(live.model) &&
@@ -305,6 +359,28 @@ PaidImageRequest bindLfnGeneration(
             }
           }
         },
+        execute: ({
+          required frozenParams,
+          required expectedWireId,
+          required encodeWithGeneration,
+          required wallet,
+          required encodeVibe,
+        }) => LfnGeneration(session).generate(
+          frozenParams,
+          cancelToken: cancel,
+          expectedWireId: expectedWireId,
+          encodeWithGeneration: encodeWithGeneration,
+          encodeVibe: encodeVibe,
+          streamPreviewEnabled: streamPreviewEnabled,
+          focusedInpaintEnabled: focusedRequest != null,
+          minimumContextMegaPixels: minimumContextMegaPixels,
+          focusedSelectionRect: focusedSelectionRect,
+          focusedContextCrop: focusedContextCrop,
+          preparedFocusedRequest: focusedRequest,
+          wallet: wallet,
+          onPreview: onPreview,
+          onFinalizing: onFinalizing,
+        ),
       );
     } on LfnException catch (error) {
       if (current() && error.code == 'model_unavailable') {

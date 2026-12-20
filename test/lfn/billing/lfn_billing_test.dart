@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
+import 'package:archive/archive.dart' show getCrc32;
 import 'package:dio/dio.dart' show CancelToken, Dio;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
@@ -9,8 +11,13 @@ import 'package:lfn_launcher/core/network/dio_client.dart';
 import 'package:lfn_launcher/core/services/android_foreground_task_service.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:lfn_launcher/data/models/character/character_prompt.dart' as ui;
 import 'package:lfn_launcher/data/services/vibe_library_storage_service.dart';
+import 'package:lfn_launcher/presentation/providers/character_prompt_provider.dart';
 import 'package:lfn_launcher/presentation/providers/generation/batch_generation_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_params_notifier.dart';
+import 'package:lfn_launcher/presentation/providers/generation/generation_settings_notifiers.dart';
+import 'package:lfn_launcher/presentation/providers/generation/image_workflow_controller.dart';
 import 'package:lfn_launcher/presentation/providers/generation/vibe_reference_service.dart';
 import 'package:lfn_launcher/presentation/utils/asset_protection_guard.dart';
 import 'package:lfn_launcher/data/datasources/remote/nai_image_enhancement_api_service.dart';
@@ -38,6 +45,49 @@ import '../../helpers/memory_local_storage.dart';
 import '../artifacts/artifact_fixtures.dart';
 import '../tiled/tile_fixtures.dart' show balance, code, pricing;
 
+Uint8List _resignBillingPng(Uint8List pngBytes, String proof) {
+  final view = ByteData.sublistView(pngBytes);
+  final out = BytesBuilder(copy: false)..add(Uint8List.sublistView(pngBytes, 0, 8));
+  var offset = 8;
+  var inserted = false;
+  void writeCarrier() {
+    final payload = latin1.encode('LFN-Watermark\x00$proof');
+    final typeBytes = latin1.encode('tEXt');
+    final len = ByteData(4)..setUint32(0, payload.length);
+    final crcInput = Uint8List(4 + payload.length)
+      ..setRange(0, 4, typeBytes)
+      ..setRange(4, 4 + payload.length, payload);
+    final crc = ByteData(4)..setUint32(0, getCrc32(crcInput));
+    out
+      ..add(len.buffer.asUint8List())
+      ..add(typeBytes)
+      ..add(payload)
+      ..add(crc.buffer.asUint8List());
+  }
+
+  while (offset + 12 <= pngBytes.length) {
+    final size = view.getUint32(offset);
+    final type = latin1.decode(Uint8List.sublistView(pngBytes, offset + 4, offset + 8));
+    final end = offset + 12 + size;
+    if (end > pngBytes.length) break;
+    if (type == 'tEXt') {
+      final data = Uint8List.sublistView(pngBytes, offset + 8, offset + 8 + size);
+      final sep = data.indexOf(0);
+      if (sep > 0 && latin1.decode(data.sublist(0, sep)) == 'LFN-Watermark') {
+        offset = end;
+        continue;
+      }
+    }
+    if (!inserted && type == 'IDAT') {
+      writeCarrier();
+      inserted = true;
+    }
+    out.add(Uint8List.sublistView(pngBytes, offset, end));
+    offset = end;
+  }
+  return out.takeBytes();
+}
+
 class _Client extends Fake implements LfnClient {
   @override
   final origin = 'https://billing.invalid';
@@ -45,14 +95,17 @@ class _Client extends Fake implements LfnClient {
   final prices = pricing();
   double? upstreamPrice = .125;
   int pricingReads = 0;
-  final result = signedPng('billing');
+  Uint8List result = signedPng('billing');
   String id = 'nai-v5-full';
   int charges = 0, checks = 0, verifications = 0, reads = 0;
   bool timeout = false;
   bool failEncoding = false;
   final encodes = <LfnJson>[];
   final orders = <LfnJson>[];
+  final editorExports = <Uint8List>[];
+  Uint8List? _lastSignedExport;
   String? expectedImage;
+  bool checkExpectedImage = true;
   void Function()? onIdentity;
   Future<void> Function(int order)? onOrder;
   @override
@@ -115,12 +168,32 @@ class _Client extends Fake implements LfnClient {
     expect(path, '/api/images/operate');
     final body = orders.last;
     expect(body['model'], id);
-    expect(body['image'], expectedImage);
+    if (checkExpectedImage) {
+      expect(body['image'], expectedImage);
+    }
     if (timeout) throw const LfnException('timeout');
     await onOrder?.call(charges);
     return utf8.encode(
       jsonEncode({'image': 'data:image/png;base64,${base64Encode(result)}'}),
     );
+  }
+
+  @override
+  Future<({Uint8List bytes, String mimeType})> postImageWithHeaders(
+    String path, {
+    required Uint8List data,
+    required String mimeType,
+    Map<String, String>? headers,
+    int maxBytes = 128 * 1024 * 1024,
+    CancelToken? cancelToken,
+  }) async {
+    expect(path, '/api/images/editor-export');
+    expect(mimeType, 'image/png');
+    expect(headers?['X-LFN-Export-Source'], 'editor');
+    editorExports.add(data);
+    final signed = _resignBillingPng(data, 'billing-editor-export');
+    _lastSignedExport = signed;
+    return (bytes: signed, mimeType: 'image/png');
   }
 
   @override
@@ -132,7 +205,7 @@ class _Client extends Fake implements LfnClient {
     CancelToken? cancelToken,
   }) async {
     expect(path, '/api/images/verify-watermark');
-    expect(data, orderedEquals(result));
+    expect(data, orderedEquals(_lastSignedExport ?? result));
     verifications++;
     return {'valid': true, 'shaMatch': true};
   }
@@ -980,4 +1053,148 @@ void main() {
       },
     );
   }
+
+  test(
+    'lfnAffEstimateProvider quotes focused geometry without focused_crop error',
+    () async {
+      client.id = 'nai-v5-inpaint';
+      final sourceCanvas = img.Image(width: 2048, height: 2048, numChannels: 4);
+      img.fill(sourceCanvas, color: img.ColorRgba8(20, 40, 80, 255));
+      final source = Uint8List.fromList(img.encodePng(sourceCanvas, level: 1));
+      final maskCanvas = img.Image(width: 2048, height: 2048, numChannels: 4);
+      img.fill(maskCanvas, color: img.ColorRgba8(0, 0, 0, 255));
+      img.fillRect(
+        maskCanvas,
+        x1: 960,
+        y1: 960,
+        x2: 1087,
+        y2: 1087,
+        color: img.ColorRgba8(255, 255, 255, 255),
+      );
+      final mask = Uint8List.fromList(img.encodePng(maskCanvas, level: 1));
+      final focusedParams = params.copyWith(
+        action: ImageGenerationAction.infill,
+        width: 2048,
+        height: 2048,
+        sourceImage: source,
+        maskImage: mask,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          lfnSessionProvider.overrideWithValue(session),
+          generationParamsNotifierProvider.overrideWithBuild(
+            (_, _) => focusedParams,
+          ),
+          imagesPerRequestProvider.overrideWithBuild((_, _) => 1),
+          characterPromptNotifierProvider.overrideWithBuild(
+            (_, _) => const ui.CharacterPromptConfig(),
+          ),
+          imageWorkflowControllerProvider.overrideWithBuild(
+            (_, _) => const ImageWorkflowState(
+              mode: ImageWorkflowMode.inpaint,
+              focusedInpaintEnabled: true,
+              focusedSelectionRect: Rect.fromLTWH(960, 960, 128, 128),
+              minimumContextMegaPixels: 64.0,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final settled = Completer<AsyncValue<LfnAffEstimate?>>();
+      final sub = container.listen(lfnAffEstimateProvider, (_, next) {
+        if (!next.isLoading && !settled.isCompleted) {
+          settled.complete(next);
+        }
+      }, fireImmediately: true);
+      addTearDown(sub.close);
+
+      final state = await settled.future.timeout(const Duration(seconds: 15));
+      expect(state.hasError, isFalse, reason: '${state.error}');
+      final estimate = state.requireValue!;
+      // Cropped focused request fits within 1024x1024 (small), costing 0 Anlas
+      // vs 2048x2048 which is > 3.14 MP and far costlier.
+      expect(estimate.charge.anlas, 0);
+      expect(estimate.totalAff, 2);
+    },
+  );
+
+  test(
+    'bindLfnGeneration quotes cropped focused geometry for >3.14MP source and returns composited full-size signed image',
+    () async {
+      client.id = 'nai-v5-inpaint';
+      client.checkExpectedImage = false;
+      final sourceCanvas = img.Image(width: 2048, height: 2048, numChannels: 4);
+      img.fill(sourceCanvas, color: img.ColorRgba8(30, 190, 50, 255));
+      final source = Uint8List.fromList(img.encodePng(sourceCanvas, level: 1));
+      final maskCanvas = img.Image(width: 2048, height: 2048, numChannels: 4);
+      img.fill(maskCanvas, color: img.ColorRgba8(0, 0, 0, 255));
+      img.fillRect(
+        maskCanvas,
+        x1: 960,
+        y1: 960,
+        x2: 1087,
+        y2: 1087,
+        color: img.ColorRgba8(255, 255, 255, 255),
+      );
+      final mask = Uint8List.fromList(img.encodePng(maskCanvas, level: 1));
+      final serverPatch = img.Image(width: 1024, height: 1024, numChannels: 4);
+      img.fill(serverPatch, color: img.ColorRgba8(240, 30, 120, 255));
+      client.result = _resignBillingPng(
+        Uint8List.fromList(img.encodePng(serverPatch, level: 1)),
+        'focused-patch',
+      );
+
+      final storage = MemoryLocalStorage()
+        ..values.addAll({
+          StorageKeys.protectionMode: true,
+          StorageKeys.protectionWarnHighAnlasCost: true,
+          StorageKeys.protectionHighAnlasCostThreshold: 10,
+        });
+      var warnings = 0;
+      final container = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(storage),
+          lfnSessionProvider.overrideWithValue(session),
+          lfnHighAnlasWarningProvider.overrideWithValue((_, _) async {
+            warnings++;
+            return true;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final request = container.read(
+        Provider((ref) => bindLfnGeneration(ref, session)),
+      );
+      final images = await request(
+        params.copyWith(
+          action: ImageGenerationAction.infill,
+          width: 2048,
+          height: 2048,
+          sourceImage: source,
+          maskImage: mask,
+        ),
+        token,
+        focusedInpaintEnabled: true,
+        minimumContextMegaPixels: 64.0,
+      );
+
+      // Quoted at <= 1MP cropped size (0 Anlas < threshold 10), so no warning!
+      expect(warnings, 0);
+      expect(client.orders, hasLength(1));
+      final reqWidth = client.orders.single['width'] as int;
+      final reqHeight = client.orders.single['height'] as int;
+      expect(reqWidth * reqHeight, lessThanOrEqualTo(1048576));
+      expect(client.editorExports, hasLength(1));
+      expect(client.verifications, 1);
+
+      final decoded = img.decodePng(images.single)!;
+      expect((decoded.width, decoded.height), (2048, 2048));
+      final corner = decoded.getPixel(16, 16);
+      expect((corner.r, corner.g, corner.b), (30, 190, 50));
+      final center = decoded.getPixel(1024, 1024);
+      expect((center.r, center.g, center.b), (240, 30, 120));
+    },
+  );
 }

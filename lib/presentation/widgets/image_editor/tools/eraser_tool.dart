@@ -16,17 +16,8 @@ class EraserTool extends EditorTool {
   double _size = 20.0;
   double get size => _size;
 
-  double _maskSize = 20.0;
-  double get maskSize => _maskSize;
-
   double _hardness = 1.0;
   double get hardness => _hardness;
-
-  BrushShape _shape = BrushShape.round;
-  BrushShape get shape => _shape;
-
-  BrushShape _maskShape = BrushShape.round;
-  BrushShape get maskShape => _maskShape;
 
   @override
   String get id => 'eraser';
@@ -51,43 +42,9 @@ class EraserTool extends EditorTool {
     _size = size.clamp(1.0, 500.0);
   }
 
-  void setMaskSize(double size) {
-    _maskSize = size.clamp(1.0, 500.0);
-  }
-
-  double sizeFor(EditorState state) => state.isMaskLayerActive ? _maskSize : _size;
-
-  void setSizeFor(EditorState state, double size) {
-    if (state.isMaskLayerActive) {
-      setMaskSize(size);
-    } else {
-      setSize(size);
-    }
-  }
-
   /// 设置硬度
   void setHardness(double hardness) {
     _hardness = hardness.clamp(0.0, 1.0);
-  }
-
-  /// 设置形状
-  void setShape(BrushShape shape) {
-    _shape = shape;
-  }
-
-  void setMaskShape(BrushShape shape) {
-    _maskShape = shape;
-  }
-
-  BrushShape shapeFor(EditorState state) =>
-      state.isMaskLayerActive ? _maskShape : _shape;
-
-  void setShapeFor(EditorState state, BrushShape shape) {
-    if (state.isMaskLayerActive) {
-      setMaskShape(shape);
-    } else {
-      setShape(shape);
-    }
   }
 
   /// 导出时残留的半透明像素仍算蒙版，软边擦不干净，蒙版层上固定硬边
@@ -101,11 +58,11 @@ class EraserTool extends EditorTool {
 
     // 如果上一个笔画还在进行中（快速连续点击），先提交它
     if (state.isDrawing && state.currentStrokePoints.isNotEmpty) {
-      state.commitActiveStroke();
+      _commitCurrentStroke(state);
     }
 
     // 坐标已由 EditorCanvas 统一转换为画布坐标
-    state.startStroke(event.localPosition, source: this);
+    state.startStroke(event.localPosition);
   }
 
   @override
@@ -128,7 +85,7 @@ class EraserTool extends EditorTool {
     }
 
     if (state.isDrawing && state.currentStrokePoints.isNotEmpty) {
-      state.commitActiveStroke();
+      _commitCurrentStroke(state);
     } else {
       state.endStroke();
     }
@@ -137,14 +94,28 @@ class EraserTool extends EditorTool {
   /// 当前图层上由 [points] 构成的一笔，提交与涂抹中的实时擦除共用
   StrokeData strokeFor(EditorState state, List<Offset> points) {
     return StrokeData(
-      points: points,
-      size: sizeFor(state),
+      points: List.of(points),
+      size: _size,
       color: Colors.transparent,
       opacity: 1.0,
       hardness: hardnessFor(state),
       isEraser: true,
-      shape: shapeFor(state),
     );
+  }
+
+  /// 提交当前笔画（抽取公共逻辑，供 onPointerDown 和 onPointerUp 调用）
+  void _commitCurrentStroke(EditorState state) {
+    final activeLayer = state.layerManager.activeLayer;
+    if (activeLayer != null && !activeLayer.locked) {
+      state.historyManager.execute(
+        AddStrokeAction(
+          layerId: activeLayer.id,
+          stroke: strokeFor(state, state.currentStrokePoints),
+        ),
+        state,
+      );
+    }
+    state.endStroke();
   }
 
   /// Alt 模式下取色并应用
@@ -157,17 +128,14 @@ class EraserTool extends EditorTool {
   }
 
   @override
-  double getCursorRadius(EditorState state) => sizeFor(state) / 2;
+  double getCursorRadius(EditorState state) => _size / 2;
 
   @override
   Widget buildSettingsPanel(BuildContext context, EditorState state) {
     // 切换图层时硬度一行随之显隐
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        state.layerManager.activeLayerNotifier,
-        state.toolManager,
-      ]),
-      builder: (context, _) => _EraserSettingsPanel(
+    return ValueListenableBuilder<String?>(
+      valueListenable: state.layerManager.activeLayerNotifier,
+      builder: (context, _, _) => _EraserSettingsPanel(
         tool: this,
         state: state,
         onSettingsChanged: state.requestUiUpdate,
@@ -192,16 +160,14 @@ class _EraserSettingsPanel extends StatefulWidget {
 }
 
 class _EraserSettingsPanelState extends State<_EraserSettingsPanel> {
-  String get _sizeText => widget.tool.sizeFor(widget.state).round().toString();
-
-  late final _sizeController = TextEditingController(text: _sizeText);
+  late TextEditingController _sizeController;
 
   @override
-  void didUpdateWidget(_EraserSettingsPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (_sizeController.text != _sizeText) {
-      _sizeController.text = _sizeText;
-    }
+  void initState() {
+    super.initState();
+    _sizeController = TextEditingController(
+      text: widget.tool.size.round().toString(),
+    );
   }
 
   @override
@@ -231,26 +197,17 @@ class _EraserSettingsPanelState extends State<_EraserSettingsPanel> {
 
         ToolSettingRows(
           rows: [
-            ToolSettingRow.brushShape(
-              context,
-              shape: widget.tool.shapeFor(widget.state),
-              onChanged: (shape) {
-                setState(() => widget.tool.setShapeFor(widget.state, shape));
-                widget.onSettingsChanged();
-              },
-            ),
-
             // 大小
             ToolSettingRow.slider(
               label: context.l10n.editor_size,
-              value: widget.tool.sizeFor(widget.state),
+              value: widget.tool.size,
               min: 1,
               max: 500,
               controller: _sizeController,
               onChanged: (value) {
                 setState(() {
-                  widget.tool.setSizeFor(widget.state, value);
-                  _sizeController.text = _sizeText;
+                  widget.tool.setSize(value);
+                  _sizeController.text = value.round().toString();
                 });
                 widget.onSettingsChanged();
               },

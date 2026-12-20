@@ -87,39 +87,6 @@ class CanvasController extends ChangeNotifier {
     }
   }
 
-  /// 一帧内平移、缩放、旋转，保持两指下的文档点不变。焦点均为视口局部坐标。
-  void applyGestureTransform({
-    required Rect frame,
-    required Offset previousFocalPoint,
-    required Offset focalPoint,
-    required double scale,
-    required double rotation,
-  }) {
-    if (!previousFocalPoint.isFinite ||
-        !focalPoint.isFinite ||
-        !scale.isFinite ||
-        !rotation.isFinite) {
-      return;
-    }
-    runBatch(() {
-      setOffset(_offset + (focalPoint - previousFocalPoint));
-      setScale(scale, focalPoint: focalPoint);
-      if (rotation == _rotation) return;
-
-      // 渲染仍绕取景框中心旋转；把中心也绕焦点转过同一个角度即可补偿偏移。
-      final delta = rotation - _rotation;
-      final cos = math.cos(delta);
-      final sin = math.sin(delta);
-      final arm = _offset + _pivotFor(frame) - focalPoint;
-      final rotated = Offset(
-        arm.dx * cos - arm.dy * sin,
-        arm.dx * sin + arm.dy * cos,
-      );
-      setOffset(_offset + (rotated - arm));
-      setRotation(rotation);
-    });
-  }
-
   /// 增加缩放
   void zoomIn({Offset? focalPoint}) {
     setScale(_scale * 1.25, focalPoint: focalPoint);
@@ -219,14 +186,6 @@ class CanvasController extends ChangeNotifier {
       (_viewportSize.width - frame.width * _scale) / 2 - frame.left * _scale,
       (_viewportSize.height - frame.height * _scale) / 2 - frame.top * _scale,
     );
-  }
-
-  /// 设置旋转（弧度）
-  void setRotation(double rotation) {
-    if (_rotation != rotation) {
-      _rotation = rotation;
-      _notifyChanged();
-    }
   }
 
   /// 向左旋转（默认15度）

@@ -16,7 +16,6 @@ typedef BrushStrokeStyle = ({
   Color color,
   double opacity,
   double hardness,
-  BrushShape shape,
 });
 
 /// 笔刷预设
@@ -109,12 +108,9 @@ class BrushTool extends EditorTool {
   int _selectedPresetIndex = 2; // Default to "Standard Brush".
   int get selectedPresetIndex => _selectedPresetIndex;
 
-  /// 蒙版笔只有大小与形状可调，与图片笔刷各自记忆
+  /// 蒙版笔只有大小可调，与图片笔刷各自记忆
   double _maskSize = 40.0;
   double get maskSize => _maskSize;
-
-  BrushShape _maskShape = BrushShape.round;
-  BrushShape get maskShape => _maskShape;
 
   @override
   String get id => 'brush';
@@ -141,7 +137,7 @@ class BrushTool extends EditorTool {
 
   /// 应用预设
   void applyPreset(BrushPreset preset, int index) {
-    _settings = preset.toSettings().copyWith(shape: _settings.shape);
+    _settings = preset.toSettings();
     _selectedPresetIndex = index;
   }
 
@@ -165,32 +161,12 @@ class BrushTool extends EditorTool {
     _settings = _settings.copyWith(hardness: hardness.clamp(0.0, 1.0));
   }
 
-  /// 设置形状
-  void setShape(BrushShape shape) {
-    _settings = _settings.copyWith(shape: shape);
-  }
-
   void setMaskSize(double size) {
     _maskSize = size.clamp(1.0, 500.0);
   }
 
-  void setMaskShape(BrushShape shape) {
-    _maskShape = shape;
-  }
-
   double sizeFor(EditorState state) =>
       state.isMaskLayerActive ? _maskSize : _settings.size;
-
-  BrushShape shapeFor(EditorState state) =>
-      state.isMaskLayerActive ? _maskShape : _settings.shape;
-
-  void setShapeFor(EditorState state, BrushShape shape) {
-    if (state.isMaskLayerActive) {
-      setMaskShape(shape);
-    } else {
-      setShape(shape);
-    }
-  }
 
   /// 当前图层上一笔实际使用的样式，提交与实时预览共用
   BrushStrokeStyle strokeStyleFor(EditorState state) {
@@ -200,7 +176,6 @@ class BrushTool extends EditorTool {
       color: state.paintColor,
       opacity: paintsMask ? MaskPaintStyle.opacity : _settings.opacity,
       hardness: paintsMask ? MaskPaintStyle.hardness : _settings.hardness,
-      shape: shapeFor(state),
     );
   }
 
@@ -219,11 +194,11 @@ class BrushTool extends EditorTool {
 
     // 如果上一个笔画还在进行中（快速连续点击），先提交它
     if (state.isDrawing && state.currentStrokePoints.isNotEmpty) {
-      state.commitActiveStroke();
+      _commitCurrentStroke(state);
     }
 
     // 坐标已由 EditorCanvas 统一转换为画布坐标
-    state.startStroke(event.localPosition, source: this);
+    state.startStroke(event.localPosition);
   }
 
   @override
@@ -246,7 +221,7 @@ class BrushTool extends EditorTool {
     }
 
     if (state.isDrawing && state.currentStrokePoints.isNotEmpty) {
-      state.commitActiveStroke();
+      _commitCurrentStroke(state);
     } else {
       state.endStroke();
     }
@@ -256,14 +231,29 @@ class BrushTool extends EditorTool {
   StrokeData strokeFor(EditorState state, List<Offset> points) {
     final style = strokeStyleFor(state);
     return StrokeData(
-      points: points,
+      points: List.of(points),
       size: style.size,
       color: style.color,
       opacity: style.opacity,
       hardness: style.hardness,
       isEraser: false,
-      shape: style.shape,
     );
+  }
+
+  /// 提交当前笔画（抽取公共逻辑，供 onPointerDown 和 onPointerUp 调用）
+  void _commitCurrentStroke(EditorState state) {
+    final activeLayer = state.layerManager.activeLayer;
+    if (activeLayer != null && !activeLayer.locked) {
+      // 执行添加笔画操作
+      state.historyManager.execute(
+        AddStrokeAction(
+          layerId: activeLayer.id,
+          stroke: strokeFor(state, state.currentStrokePoints),
+        ),
+        state,
+      );
+    }
+    state.endStroke();
   }
 
   /// Alt 模式下取色并应用
@@ -281,12 +271,9 @@ class BrushTool extends EditorTool {
   @override
   Widget buildSettingsPanel(BuildContext context, EditorState state) {
     // 切换图层时蒙版笔与图片笔刷的面板随之互换
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        state.layerManager.activeLayerNotifier,
-        state.toolManager,
-      ]),
-      builder: (context, _) {
+    return ValueListenableBuilder<String?>(
+      valueListenable: state.layerManager.activeLayerNotifier,
+      builder: (context, _, _) {
         if (state.isMaskLayerActive) {
           return _MaskBrushSettingsPanel(
             tool: this,
@@ -302,7 +289,7 @@ class BrushTool extends EditorTool {
   }
 }
 
-/// 蒙版笔只调大小与形状，颜色、不透明度与硬度固定。
+/// 蒙版笔只调大小：颜色、不透明度与硬度对蒙版结果没有影响
 class _MaskBrushSettingsPanel extends StatefulWidget {
   const _MaskBrushSettingsPanel({
     required this.tool,
@@ -355,14 +342,6 @@ class _MaskBrushSettingsPanelState extends State<_MaskBrushSettingsPanel> {
         const ThemedDivider(height: 1),
         ToolSettingRows(
           rows: [
-            ToolSettingRow.brushShape(
-              context,
-              shape: widget.tool.maskShape,
-              onChanged: (shape) {
-                setState(() => widget.tool.setMaskShape(shape));
-                widget.onSettingsChanged();
-              },
-            ),
             ToolSettingRow.slider(
               label: context.l10n.editor_size,
               value: widget.tool.maskSize,
@@ -487,15 +466,6 @@ class _BrushSettingsPanelState extends State<_BrushSettingsPanel> {
 
         ToolSettingRows(
           rows: [
-            ToolSettingRow.brushShape(
-              context,
-              shape: settings.shape,
-              onChanged: (shape) {
-                setState(() => widget.tool.setShape(shape));
-                widget.onSettingsChanged();
-              },
-            ),
-
             // 大小
             ToolSettingRow.slider(
               label: context.l10n.editor_size,

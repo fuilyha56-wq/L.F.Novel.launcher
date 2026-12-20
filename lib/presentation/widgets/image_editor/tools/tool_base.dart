@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/utils/hard_edge_mask_exporter.dart' show BrushShape;
 import '../core/editor_state.dart';
 import '../layers/layer_role.dart';
-
-export '../../../../core/utils/hard_edge_mask_exporter.dart' show BrushShape;
 
 /// 同组内同族的工具在工具栏里收进一个按钮
 enum EditorToolFamily {
@@ -146,15 +143,11 @@ class BrushSettings {
   /// 画笔间距 (0.01-1)
   final double spacing;
 
-  /// 笔刷形状
-  final BrushShape shape;
-
   const BrushSettings({
     this.size = 20.0,
     this.opacity = 1.0,
     this.hardness = 0.8,
     this.spacing = 0.1,
-    this.shape = BrushShape.round,
   });
 
   BrushSettings copyWith({
@@ -162,14 +155,12 @@ class BrushSettings {
     double? opacity,
     double? hardness,
     double? spacing,
-    BrushShape? shape,
   }) {
     return BrushSettings(
       size: size ?? this.size,
       opacity: opacity ?? this.opacity,
       hardness: hardness ?? this.hardness,
       spacing: spacing ?? this.spacing,
-      shape: shape ?? this.shape,
     );
   }
 
@@ -179,7 +170,6 @@ class BrushSettings {
       'opacity': opacity,
       'hardness': hardness,
       'spacing': spacing,
-      'shape': shape.name,
     };
   }
 
@@ -189,7 +179,6 @@ class BrushSettings {
       opacity: (json['opacity'] as num?)?.toDouble() ?? 1.0,
       hardness: (json['hardness'] as num?)?.toDouble() ?? 0.8,
       spacing: (json['spacing'] as num?)?.toDouble() ?? 0.1,
-      shape: BrushShape.fromName(json['shape']),
     );
   }
 }

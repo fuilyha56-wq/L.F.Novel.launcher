@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:dio/dio.dart';
 
@@ -9,6 +10,8 @@ import '../../../data/datasources/remote/nai_generation_transport.dart';
 import '../../../data/datasources/remote/nai_image_generation_api_service.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/models/image/image_postprocess_phase.dart';
+import '../../../data/models/image/image_stream_chunk.dart'
+    show FocusedStreamPreviewPlacement;
 import 'generation_command.dart';
 import 'generation_error_classifier.dart';
 
@@ -19,6 +22,7 @@ typedef PaidImagePreviewCallback =
       int sampleIndex,
       int? currentStep,
       int? totalSteps,
+      FocusedStreamPreviewPlacement? focusedPreviewPlacement,
     });
 
 typedef PaidImageRequest =
@@ -26,6 +30,10 @@ typedef PaidImageRequest =
       ImageParams params,
       CancelToken cancellation, {
       bool streamPreviewEnabled,
+      bool focusedInpaintEnabled,
+      double minimumContextMegaPixels,
+      Rect? focusedSelectionRect,
+      Rect? focusedContextCrop,
       PaidImagePreviewCallback? onPreview,
       void Function(int sampleIndex)? onFinalizing,
     });
@@ -551,12 +559,17 @@ class ImageGenerationCoordinator {
               params,
               cancellation,
               streamPreviewEnabled: command.streamPreviewEnabled,
+              focusedInpaintEnabled: command.focusedInpaintEnabled,
+              minimumContextMegaPixels: command.minimumContextMegaPixels,
+              focusedSelectionRect: command.focusedSelectionRect,
+              focusedContextCrop: command.focusedContextCrop,
               onPreview: (
                 imageBytes,
                 progress, {
                 sampleIndex = 0,
                 currentStep,
                 totalSteps,
+                focusedPreviewPlacement,
               }) {
                 final sample = sampleIndex.clamp(0, params.nSamples - 1);
                 emitEvent(
@@ -569,6 +582,7 @@ class ImageGenerationCoordinator {
                     bytes: Uint8List.fromList(imageBytes),
                     currentStep: currentStep,
                     totalSteps: totalSteps,
+                    focusedPreviewPlacement: focusedPreviewPlacement,
                   ),
                 );
               },

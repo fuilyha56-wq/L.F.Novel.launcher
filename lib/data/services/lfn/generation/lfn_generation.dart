@@ -1,11 +1,14 @@
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/lfn/lfn_model_migration.dart';
 import '../../../../core/network/request_builders/nai_image_request_builder.dart';
+import '../../../../core/utils/focused_inpaint_utils.dart';
+import '../../../datasources/remote/nai_generation_response_processor.dart';
 import '../../../models/image/image_params.dart';
-import '../artifacts/lfn_artifacts.dart';
 import '../lfn_api_client.dart';
 import '../lfn_client.dart';
 import '../models/lfn_models.dart';
@@ -44,6 +47,11 @@ final class LfnGeneration {
     bool encodeWithGeneration = false,
     EncodeVibeFn? encodeVibe,
     bool streamPreviewEnabled = true,
+    bool focusedInpaintEnabled = false,
+    double minimumContextMegaPixels = 88.0,
+    Rect? focusedSelectionRect,
+    Rect? focusedContextCrop,
+    FocusedInpaintRequest? preparedFocusedRequest,
     LfnJson? wallet,
     LfnGenerationPreviewCallback? onPreview,
     void Function(int sampleIndex)? onFinalizing,
@@ -56,10 +64,29 @@ final class LfnGeneration {
     }
 
     check();
-    LfnGenerationRequest.validateParameters(params);
-    if (params.action == ImageGenerationAction.generate &&
-        params.prompt.trim().isEmpty &&
-        !params.characters.any((c) => c.prompt.trim().isNotEmpty)) {
+    if (params.model.trim().isEmpty || isRetiredLfnModel(params.model)) {
+      throw const LfnException('model_unavailable');
+    }
+
+    final responseProcessor = NaiGenerationResponseProcessor();
+    final focusedRequest =
+        preparedFocusedRequest ??
+        await responseProcessor.prepareFocusedInpaint(
+          params,
+          enabled: focusedInpaintEnabled,
+          minimumContextMegaPixels: minimumContextMegaPixels,
+          focusedSelectionRect: focusedSelectionRect,
+          focusedContextCrop: focusedContextCrop,
+        );
+    check();
+    final effectiveParams = responseProcessor.applyFocusedRequest(
+      params,
+      focusedRequest,
+    );
+    LfnGenerationRequest.validateParameters(effectiveParams);
+    if (effectiveParams.action == ImageGenerationAction.generate &&
+        effectiveParams.prompt.trim().isEmpty &&
+        !effectiveParams.characters.any((c) => c.prompt.trim().isNotEmpty)) {
       throw const LfnException('unsupported_parameters');
     }
 
@@ -77,7 +104,10 @@ final class LfnGeneration {
     if (useApi) {
       return _generateViaApi(
         apiClient: apiClient,
-        params: params,
+        originalParams: params,
+        effectiveParams: effectiveParams,
+        focusedRequest: focusedRequest,
+        responseProcessor: responseProcessor,
         cancelToken: cancelToken,
         expectedWireId: expectedWireId,
         encodeWithGeneration: encodeWithGeneration,
@@ -90,7 +120,10 @@ final class LfnGeneration {
     }
 
     return _generateViaCookieOperate(
-      params: params,
+      originalParams: params,
+      effectiveParams: effectiveParams,
+      focusedRequest: focusedRequest,
+      responseProcessor: responseProcessor,
       cancelToken: cancelToken,
       expectedWireId: expectedWireId,
       encodeWithGeneration: encodeWithGeneration,
@@ -101,7 +134,10 @@ final class LfnGeneration {
 
   Future<List<Uint8List>> _generateViaApi({
     required LfnApiClient apiClient,
-    required ImageParams params,
+    required ImageParams originalParams,
+    required ImageParams effectiveParams,
+    required FocusedInpaintRequest? focusedRequest,
+    required NaiGenerationResponseProcessor responseProcessor,
     required CancelToken? cancelToken,
     required String? expectedWireId,
     required bool encodeWithGeneration,
@@ -112,7 +148,7 @@ final class LfnGeneration {
     required void Function() check,
   }) async {
     final request = await LfnApiGenerationRequest.prepare(
-      params,
+      effectiveParams,
       stream: streamPreviewEnabled,
       encodeWithGeneration: encodeWithGeneration,
       encodeVibe: encodeVibe,
@@ -120,7 +156,7 @@ final class LfnGeneration {
     check();
     final available = await loadLfnModels(session);
     check();
-    final wireModel = resolveLfnModel(params, available);
+    final wireModel = resolveLfnModel(effectiveParams, available);
     if (expectedWireId != null && expectedWireId != wireModel) {
       throw const LfnException('model_unavailable');
     }
@@ -129,6 +165,11 @@ final class LfnGeneration {
       'Accept': request.acceptHeader,
       'Idempotency-Key': _uuid.v4(),
     };
+    final responseContext = NaiGenerationResponseContext(
+      originalParams: originalParams,
+      focusedRequest: focusedRequest,
+      requestBuildResult: request.buildResult,
+    );
     check();
 
     try {
@@ -143,12 +184,14 @@ final class LfnGeneration {
         return await LfnApiStreamDecoder.decodeStream(
           session: session,
           response: streamResponse,
-          expectedSamples: params.nSamples,
-          totalSteps: params.effectiveSteps,
+          expectedSamples: effectiveParams.nSamples,
+          totalSteps: effectiveParams.effectiveSteps,
           check: check,
           cancelToken: cancelToken,
           onPreview: onPreview,
           onFinalizing: onFinalizing,
+          responseContext: responseContext,
+          responseProcessor: responseProcessor,
         );
       }
 
@@ -162,8 +205,11 @@ final class LfnGeneration {
       return await LfnApiStreamDecoder.decodeBuffered(
         session: session,
         bytes: bytesResponse.bytes,
-        expectedSamples: params.nSamples,
+        expectedSamples: effectiveParams.nSamples,
         check: check,
+        cancelToken: cancelToken,
+        responseContext: responseContext,
+        responseProcessor: responseProcessor,
       );
     } on LfnException catch (e) {
       throw _normalizeGenerationError(e, cancelToken);
@@ -171,7 +217,10 @@ final class LfnGeneration {
   }
 
   Future<List<Uint8List>> _generateViaCookieOperate({
-    required ImageParams params,
+    required ImageParams originalParams,
+    required ImageParams effectiveParams,
+    required FocusedInpaintRequest? focusedRequest,
+    required NaiGenerationResponseProcessor responseProcessor,
     required CancelToken? cancelToken,
     required String? expectedWireId,
     required bool encodeWithGeneration,
@@ -179,50 +228,40 @@ final class LfnGeneration {
     required void Function() check,
   }) async {
     final request = await LfnGenerationRequest.prepare(
-      params,
+      effectiveParams,
       encodeWithGeneration: encodeWithGeneration,
       encodeVibe: encodeVibe,
+      useNormalizedInpaintInputs: focusedRequest != null,
     );
     check();
     final available = await loadLfnModels(session);
     check();
-    final model = resolveLfnModel(params, available);
+    final model = resolveLfnModel(effectiveParams, available);
     if (expectedWireId != null && expectedWireId != model) {
       throw const LfnException('model_unavailable');
     }
     final body = request.forModel(model);
+    final responseContext = NaiGenerationResponseContext(
+      originalParams: originalParams,
+      focusedRequest: focusedRequest,
+      requestBuildResult: request.buildResult,
+    );
     check();
     final response = await _submitCookieOperate(request.path, body, cancelToken);
     check();
     final images = await LfnGenerationResponse.decode(
       response,
-      params.nSamples,
+      effectiveParams.nSamples,
     );
     check();
-    final originals = <Uint8List>[];
-    LfnException? rejected;
-    for (final image in images) {
-      try {
-        originals.add(await LfnArtifacts.verifyOriginal(session, image));
-      } on LfnException catch (error) {
-        check();
-        // Proofs are independent. A damaged slot must not discard the other
-        // paid originals. A short batch stops the coordinator before charging
-        // again. Identity changes invalidate the entire response instead.
-        if (error.status == 401 ||
-            error.code == 'artifact_scope_changed' ||
-            error.code == 'session_changed' ||
-            error.code == 'cancelled') {
-          rethrow;
-        }
-        rejected ??= error;
-        if (!error.code.startsWith('artifact_')) break;
-      }
-      check();
-    }
-    check();
-    if (originals.isEmpty && rejected != null) throw rejected;
-    return List<Uint8List>.unmodifiable(originals);
+    return LfnApiStreamDecoder.finalizeImages(
+      session: session,
+      rawImages: images,
+      check: check,
+      cancelToken: cancelToken,
+      responseContext: responseContext,
+      responseProcessor: responseProcessor,
+    );
   }
 
   Future<Uint8List> _submitCookieOperate(

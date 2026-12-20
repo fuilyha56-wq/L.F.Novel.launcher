@@ -1572,9 +1572,6 @@
     }
   },
   "editor_brushPresets": "ブラシ プリセット",
-  "editor_brushShape": "形状",
-  "editor_brushShapeRound": "円形",
-  "editor_brushShapeSquare": "四角",
   "editor_size": "サイズ",
   "editor_opacity": "不透明度",
   "editor_hardness": "硬度",

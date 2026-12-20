@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/canvas/editor_canvas.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/canvas/transform_overlay_painter.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:lfn_launcher/presentation/widgets/image_editor/core/input_handler.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/tools/move_tool.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,181 +106,6 @@ void main() {
     expect(layer.contentBounds.size, const Size(150, 150));
   });
 
-  testWidgets('rotation crosses the dead zone smoothly in both directions', (
-    tester,
-  ) async {
-    final (state, _) = await _pumpCanvas(tester);
-    final input = _inputFor(state);
-    final view = state.canvasController;
-    const focal = Offset(115, 75);
-    view.setRotation(0.4);
-    expect(state.layerTransformer.begin(), isTrue);
-    for (final sign in [1.0, -1.0]) {
-      final initial = view.rotation;
-      final anchor = view.screenToCanvas(focal, frame: state.frame);
-      // No touch pointers: a trackpad controls the view even in transform mode.
-      input.handleScaleStart(ScaleStartDetails(focalPoint: focal, pointerCount: 2));
-      void turn(double radians, {double scale = 1}) => input.handleScaleUpdate(
-        ScaleUpdateDetails(
-          focalPoint: focal,
-          pointerCount: 2,
-          rotation: sign * radians,
-          scale: scale,
-        ),
-      );
-
-      turn(0.059, scale: 1.5);
-      expect(view.rotation, initial);
-      expect(view.scale, closeTo(1.5, 1e-9));
-      turn(0.06);
-      expect(view.rotation, initial);
-      expect(view.scale, closeTo(1, 1e-9));
-      turn(0.061);
-      expect(view.rotation, closeTo(initial + sign * 0.001, 1e-9));
-      turn(0.058);
-      expect(view.rotation, closeTo(initial - sign * 0.002, 1e-9));
-      expect((_screen(state, anchor) - focal).distance, lessThan(1e-8));
-      expect(state.layerTransformer.isDragging, isFalse);
-      input.handleScaleEnd(ScaleEndDetails());
-    }
-  });
-
-  testWidgets('an update without start rebases scale and unwraps rotation', (
-    tester,
-  ) async {
-    final (state, _) = await _pumpCanvas(tester);
-    final input = _inputFor(state);
-    final view = state.canvasController
-      ..setScale(2)
-      ..setRotation(-0.3);
-    void update(double angle, double scale) => input.handleScaleUpdate(
-      ScaleUpdateDetails(
-        focalPoint: const Offset(130, 100),
-        pointerCount: 2,
-        rotation: angle,
-        scale: scale,
-      ),
-    );
-
-    update(math.pi - 0.015, 1.5);
-    expect(view.scale, closeTo(2, 1e-9));
-    expect(view.rotation, -0.3);
-    update(-math.pi + 0.005, 1.5);
-    expect(view.rotation, -0.3);
-    update(-math.pi + 0.065, 3);
-    expect(view.rotation, closeTo(-0.28, 1e-9));
-    expect(view.scale, closeTo(4, 1e-9));
-    input.handleScaleEnd(ScaleEndDetails());
-  });
-
-  testWidgets('mirrored tool pinch keeps fine rotation outside the view filter', (
-    tester,
-  ) async {
-    final (state, _) = await _pumpCanvas(tester);
-    state.canvasController.toggleMirrorHorizontal();
-    expect(state.layerTransformer.begin(), isTrue);
-    final input = _inputFor(state);
-    final focal = _screen(state, _layerRect.center);
-    for (final pointer in [1, 2]) {
-      input.handlePointerDown(
-        PointerDownEvent(
-          pointer: pointer,
-          kind: PointerDeviceKind.touch,
-          position: focal + Offset(pointer == 1 ? -15 : 15, 0),
-        ),
-      );
-    }
-    input.handleScaleStart(ScaleStartDetails(focalPoint: focal, pointerCount: 2));
-    for (final rotation in [0.2, 0.22]) {
-      input.handleScaleUpdate(
-        ScaleUpdateDetails(
-          focalPoint: focal,
-          pointerCount: 2,
-          rotation: rotation,
-        ),
-      );
-    }
-    expect(state.layerTransformer.params!.rotation, closeTo(-0.02, 1e-9));
-    expect(state.canvasController.rotation, 0);
-    expect(state.canvasController.offset, Offset.zero);
-    input.handlePointerCancel(const PointerCancelEvent(pointer: 2));
-    input.handlePointerUp(const PointerUpEvent(pointer: 1));
-    expect(state.layerTransformer.isDragging, isFalse);
-  });
-
-  testWidgets('cancel rolls back the tool pinch and ignores the remaining finger', (
-    tester,
-  ) async {
-    final (state, layer) = await _pumpCanvas(tester);
-    expect(state.layerTransformer.begin(), isTrue);
-    final before = state.historyManager.undoStackSize;
-    final a = await tester.startGesture(const Offset(80, 100), pointer: 1);
-    final b = await tester.startGesture(const Offset(120, 100), pointer: 2);
-    for (var step = 0; step < 3; step++) {
-      await a.moveBy(const Offset(-20, 0));
-      await b.moveBy(const Offset(20, 0));
-      await tester.pump();
-    }
-    expect(state.layerTransformer.isDragging, isTrue);
-    expect(state.layerTransformer.params!.scaleX, greaterThan(1));
-    await b.cancel();
-    await a.moveBy(const Offset(60, 40));
-    await a.up();
-    await tester.pump();
-    expect(state.layerTransformer.isDragging, isFalse);
-    expect(state.layerTransformer.params!.scaleX, 1);
-    expect(state.historyManager.undoStackSize, before);
-    expect(layer.contentBounds, _layerRect);
-    expect(state.canvasController.scale, 1);
-    expect(state.canvasController.offset, Offset.zero);
-  });
-
-  testWidgets('edge controls and palm touches never join a canvas pinch', (
-    tester,
-  ) async {
-    final (state, _) = await _pumpCanvas(tester, suppress: (p) => p.dx >= 300);
-    for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.stylus]) {
-      final first = await tester.startGesture(
-        const Offset(100, 100),
-        pointer: 1,
-        kind: kind,
-      );
-      final other = await tester.startGesture(
-        Offset(kind == PointerDeviceKind.touch ? 320 : 220, 100),
-        pointer: 2,
-      );
-      await other.moveBy(const Offset(-40, 30));
-      await other.moveBy(const Offset(-30, 40));
-      await tester.pump();
-      await other.up();
-      await first.up();
-      await tester.pump();
-      expect(state.canvasController.scale, 1);
-      expect(state.canvasController.offset, Offset.zero);
-      expect(state.canvasController.rotation, 0);
-    }
-  });
-
-  testWidgets('a two-finger tap releases the view before the next drag', (
-    tester,
-  ) async {
-    final (state, layer) = await _pumpCanvas(tester);
-    final a = await tester.startGesture(const Offset(190, 200), pointer: 1);
-    final b = await tester.startGesture(const Offset(210, 200), pointer: 2);
-    await b.up();
-    await a.up();
-    await tester.pump();
-
-    expect(state.layerTransformer.begin(), isTrue);
-    final start = _screen(state, _layerRect.center);
-    final drag = await tester.startGesture(start, pointer: 3);
-    await drag.moveBy(const Offset(30, 0));
-    await drag.up();
-    await tester.pump();
-    expect(layer.contentBounds, _layerRect.shift(const Offset(30, 0)));
-    expect(state.canvasController.offset, Offset.zero);
-  });
-
   testWidgets('two fingers zoom the view until a transform is open', (
     tester,
   ) async {
@@ -331,16 +153,7 @@ void main() {
   });
 }
 
-InputHandler _inputFor(EditorState state) {
-  final focusNode = FocusNode();
-  addTearDown(focusNode.dispose);
-  return InputHandler(state: state, focusNode: focusNode, onStateChanged: () {});
-}
-
-Future<(EditorState, Layer)> _pumpCanvas(
-  WidgetTester tester, {
-  bool Function(Offset)? suppress,
-}) async {
+Future<(EditorState, Layer)> _pumpCanvas(WidgetTester tester) async {
   final state = EditorState()..setCanvasSize(const Size(400, 400));
   addTearDown(state.dispose);
   final layer = state.layerManager.addLayer(name: 'layer');
@@ -361,7 +174,7 @@ Future<(EditorState, Layer)> _pumpCanvas(
         body: SizedBox(
           width: 400,
           height: 400,
-          child: EditorCanvas(state: state, shouldSuppressPointerInput: suppress),
+          child: EditorCanvas(state: state),
         ),
       ),
     ),

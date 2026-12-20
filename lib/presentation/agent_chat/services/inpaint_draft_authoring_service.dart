@@ -6,6 +6,8 @@ import '../../../core/agent/agent_types.dart';
 import '../../../core/agent/harness/tools/image.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
+import '../../../core/lfn/lfn_image_carrier.dart';
+import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/decoded_image_size.dart';
 import '../../../core/utils/inpaint_mask/inpaint_mask_geometry.dart';
@@ -206,6 +208,11 @@ class InpaintDraftAuthoringService {
     if (resolutionError != null) return resolutionError;
     final resource = resolution.resource!;
 
+    final sourceContainer = LfnImageContainer.inspect(resource.bytes);
+    if (sourceContainer == LfnImageContainer.suspect) {
+      throw const LfnProtectedImageException();
+    }
+
     final OutpaintExpansionResult expanded;
     try {
       expanded = await InpaintOutpaintUtils.expandAsync(
@@ -215,6 +222,10 @@ class InpaintDraftAuthoringService {
     } on Object catch (error) {
       return agentToolError('expand_failed', '$error');
     }
+
+    final expandedSource = sourceContainer == LfnImageContainer.carrier
+        ? LfnImageCarrier.preserve(resource.bytes, expanded.sourceImage)
+        : expanded.sourceImage;
 
     final decodedMask =
         await InpaintMaskUtils.decodeBinaryMaskWithCoverageAsync(
@@ -228,7 +239,7 @@ class InpaintDraftAuthoringService {
     }
 
     return _commit(
-      source: expanded.sourceImage,
+      source: expandedSource,
       maskBinary: decodedMask.mask,
       maskedPixels: decodedMask.maskedPixels,
       width: decodedMask.width,

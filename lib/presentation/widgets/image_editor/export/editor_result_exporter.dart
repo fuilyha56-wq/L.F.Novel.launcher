@@ -66,30 +66,24 @@ class EditorResultExporter {
   }
 
   // Use the pre-decoding session inputs: editor layers may already have been
-  // resized and re-encoded. Mask-only inpainting must keep the exact source
-  // for the generation provider, even when the account changes after editing.
-  Uint8List? _protectedOriginal({required bool focusOutpaint}) {
+  // resized and re-encoded. Mask-only inpainting keeps the exact source, while
+  // edited/outpainted/compressed/normalized outputs preserve the LFN carrier
+  // so LFN accounts remain usable and legacy providers stay blocked.
+  Uint8List? _protectedOriginal() {
     final mask = config.existingMask;
     if (mask != null) LfnImageContainer.guardLegacyOutput(mask);
     final original = config.initialImage;
     if (original == null) return null;
     final container = LfnImageContainer.inspect(original);
     if (!container.hasMarker) return null;
-    if (container != LfnImageContainer.carrier || focusOutpaint) {
-      throw const LfnProtectedImageException();
-    }
-    if (_isInpaintMode &&
-        (session.sourceWasNormalized ||
-            imageSource.hasChanges ||
-            frameController.hasOutpaintChanges ||
-            compressionController.compressionApplied)) {
+    if (container != LfnImageContainer.carrier) {
       throw const LfnProtectedImageException();
     }
     return original.asUnmodifiableView();
   }
 
   Future<ImageEditorResult> buildEditorResult() async {
-    final original = _protectedOriginal(focusOutpaint: false);
+    final original = _protectedOriginal();
     final target = compressionController.activeTarget;
     final compressionApplied = compressionController.compressionApplied;
     // 载入底图后已有空白绘制层；本地载体原图用图层基线和画框识别改动。
@@ -149,10 +143,24 @@ class EditorResultExporter {
       focusedSelection: useFocusedSelectionAsMask ? workFocusAreaRect : null,
     );
 
-    final inpaintSource = _isInpaintMode
-        ? original ?? await _prepareInpaintSourceAtCompressionTarget()
-        : null;
     final hasOutpaintChanges = frameController.hasOutpaintChanges;
+    Uint8List? inpaintSource;
+    if (_isInpaintMode) {
+      final canReuseOriginalInpaintSource =
+          original != null &&
+          !session.sourceWasNormalized &&
+          !imageSource.hasChanges &&
+          !hasOutpaintChanges &&
+          !compressionApplied;
+      if (canReuseOriginalInpaintSource) {
+        inpaintSource = original;
+      } else {
+        final prepared = await _prepareInpaintSourceAtCompressionTarget();
+        inpaintSource = original != null && prepared != null
+            ? LfnImageCarrier.preserve(original, prepared)
+            : prepared;
+      }
+    }
 
     return ImageEditorResult(
       modifiedImage: modifiedImage,
@@ -220,7 +228,7 @@ class EditorResultExporter {
 
   /// 不裁切时交出整张画布：生成页只送取景框，结果按蒙版贴回
   Future<ImageEditorResult> buildFocusOutpaintResult() async {
-    _protectedOriginal(focusOutpaint: true);
+    final original = _protectedOriginal();
     final target = compressionController.activeTarget;
     final compressionApplied = compressionController.compressionApplied;
     final canvas = frameController.pasteBackCanvas;
@@ -248,6 +256,9 @@ class EditorResultExporter {
           'masked=${maskImage != null}, compressionApplied=$compressionApplied',
       'ImageEditor',
     );
+    final sourceImage = original == null
+        ? export.sourceImage
+        : LfnImageCarrier.preserve(original, export.sourceImage);
     final sourceWasNormalized =
         session.sourceWasNormalized || compressionApplied;
     if (maskImage == null) {
@@ -255,7 +266,7 @@ class EditorResultExporter {
       return ImageEditorResult(
         minimumContextMegaPixels: session.minimumContextMegaPixels,
         hasSourceImageChanges: imageSource.hasChanges,
-        inpaintSourceImage: export.sourceImage,
+        inpaintSourceImage: sourceImage,
         inpaintSourceWidth: export.width,
         inpaintSourceHeight: export.height,
         sourceWasNormalized: sourceWasNormalized,
@@ -271,7 +282,7 @@ class EditorResultExporter {
       minimumContextMegaPixels: session.minimumContextMegaPixels,
       focusedInpaintEnabled: true,
       focusOutpaint: FocusOutpaintResult(
-        sourceImage: export.sourceImage,
+        sourceImage: sourceImage,
         width: export.width,
         height: export.height,
         crop: export.crop,

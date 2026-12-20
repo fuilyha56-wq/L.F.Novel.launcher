@@ -8,6 +8,7 @@ import 'package:lfn_launcher/core/enums/image_model_mode.dart';
 import 'package:lfn_launcher/core/enums/precise_ref_type.dart';
 import 'package:lfn_launcher/core/network/request_builders/nai_image_request_builder.dart';
 import 'package:lfn_launcher/core/network/request_builders/precise_reference_limit_exception.dart';
+import 'package:lfn_launcher/core/utils/inpaint_mask_utils.dart';
 import 'package:lfn_launcher/core/utils/nai_api_utils.dart';
 import 'package:lfn_launcher/core/utils/prompt_effective_params.dart';
 import 'package:lfn_launcher/data/models/image/image_params.dart';
@@ -354,6 +355,29 @@ void main() {
       ]) {
         await expectLater(_operate(bad), _unsupported);
       }
+      await expectLater(
+        LfnGenerationRequest.prepare(
+          edit.copyWith(
+            maskImage: img.encodePng(img.Image(width: 64, height: 64)),
+          ),
+        ),
+        throwsA(isA<EmptyInpaintMaskException>()),
+      );
+      final normalizedReq = await LfnGenerationRequest.prepare(
+        edit,
+        useNormalizedInpaintInputs: true,
+      );
+      expect(normalizedReq.buildResult.normalizedSourceImageBytes, isNotNull);
+      expect(normalizedReq.buildResult.inpaintMaskArtifacts, isNotNull);
+      final normalizedBody = normalizedReq.forModel('wire-id');
+      expect(
+        normalizedBody['image'],
+        'data:image/png;base64,${base64Encode(normalizedReq.buildResult.normalizedSourceImageBytes!)}',
+      );
+      expect(
+        normalizedBody['mask'],
+        'data:image/png;base64,${base64Encode(normalizedReq.buildResult.inpaintMaskArtifacts!.requestMaskBytes)}',
+      );
     },
   );
 

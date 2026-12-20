@@ -1488,9 +1488,6 @@
     }
   },
   "editor_brushPresets": "筆刷預設",
-  "editor_brushShape": "形狀",
-  "editor_brushShapeRound": "圓形",
-  "editor_brushShapeSquare": "方形",
   "editor_size": "大小",
   "editor_opacity": "不透明度",
   "editor_hardness": "硬度",

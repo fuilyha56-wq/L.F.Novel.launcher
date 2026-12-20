@@ -6,7 +6,6 @@ import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state
 import 'package:lfn_launcher/presentation/widgets/image_editor/core/layer_role_policy.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/layers/layer_role.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/tools/eraser_tool.dart';
-import 'package:lfn_launcher/presentation/widgets/image_editor/tools/tool_base.dart';
 import 'package:lfn_launcher/presentation/widgets/image_editor/tools/tool_setting_rows.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -88,9 +87,7 @@ void main() {
       role: LayerRole.mask,
     );
     state.setRolePolicy(LayerRolePolicy.inpaint(protectedLayerId: image.id));
-    final eraser = state.tools.whereType<EraserTool>().single
-      ..setSize(18)
-      ..setMaskSize(32);
+    final eraser = state.tools.whereType<EraserTool>().single;
     state.setTool(eraser);
     state.layerManager.setActiveLayer(mask.id);
 
@@ -111,30 +108,12 @@ void main() {
       matching: find.text('Hardness'),
     );
 
-    final selector = find.byType(SegmentedButton<BrushShape>);
-    Set<BrushShape> selected() =>
-        tester.widget<SegmentedButton<BrushShape>>(selector).selected;
-    String sizeText() =>
-        tester.widget<EditableText>(find.byType(EditableText)).controller.text;
-
     expect(hardness, findsNothing);
-    expect(sizeText(), '32');
-    expect(selected(), {BrushShape.round});
-    await tester.tap(find.byIcon(Icons.square_outlined));
-    await tester.pumpAndSettle();
-    expect(selected(), {BrushShape.square});
-    expect(eraser.maskShape, BrushShape.square);
 
     state.layerManager.setActiveLayer(image.id);
     await tester.pump();
-    expect(hardness, findsOneWidget);
-    expect(sizeText(), '18');
-    expect(selected(), {BrushShape.round});
 
-    state.layerManager.setActiveLayer(mask.id);
-    await tester.pump();
-    expect(sizeText(), '32');
-    expect(selected(), {BrushShape.square});
+    expect(hardness, findsOneWidget);
   });
 
   testWidgets('橡皮擦大小输入越界时回显钳制后的值', (tester) async {

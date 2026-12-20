@@ -7121,24 +7121,6 @@ abstract class AppLocalizations {
   /// **'Brush Presets'**
   String get editor_brushPresets;
 
-  /// No description provided for @editor_brushShape.
-  ///
-  /// In en, this message translates to:
-  /// **'Shape'**
-  String get editor_brushShape;
-
-  /// No description provided for @editor_brushShapeRound.
-  ///
-  /// In en, this message translates to:
-  /// **'Round'**
-  String get editor_brushShapeRound;
-
-  /// No description provided for @editor_brushShapeSquare.
-  ///
-  /// In en, this message translates to:
-  /// **'Square'**
-  String get editor_brushShapeSquare;
-
   /// No description provided for @editor_size.
   ///
   /// In en, this message translates to:
