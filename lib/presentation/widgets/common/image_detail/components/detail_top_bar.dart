@@ -78,7 +78,8 @@ class DetailTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final metadata = currentImage.metadata;
-    final model = metadata?.effectiveModel;
+    // 与详情面板同一取值：Source 指纹优先，旧缓存里可能写错的 model 只作退路
+    final displayModel = metadata?.effectiveModel ?? metadata?.source;
 
     return Container(
       padding: EdgeInsets.only(
@@ -122,10 +123,10 @@ class DetailTopBar extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  if (model != null &&
+                  if (displayModel?.isNotEmpty == true &&
                       MediaQuery.textScalerOf(context).scale(1) <= 1.1)
                     Text(
-                      model,
+                      displayModel!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
