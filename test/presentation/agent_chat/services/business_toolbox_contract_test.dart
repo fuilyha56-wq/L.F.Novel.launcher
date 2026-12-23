@@ -9,6 +9,7 @@ import 'package:lfn_launcher/core/agent/harness/env/dart_io_execution_env.dart';
 import 'package:lfn_launcher/core/agent/validate_tool_arguments.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/agent_resource_resolver.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/application_context_toolbox.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/cloud_sync_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/fixed_tags_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/gallery_toolbox.dart';
 import 'package:lfn_launcher/presentation/agent_chat/services/generation_image_favorite_toolbox.dart';
@@ -138,6 +139,7 @@ void main() {
           clipboardWriter: (_) async {},
         ),
       ).tools(),
+      ...CloudSyncToolbox(ref).tools(),
     ];
     final names = tools.map((tool) => tool.name).toList();
 
@@ -181,6 +183,7 @@ void main() {
         'save_generated_image',
         'copy_generated_image_to_clipboard',
         'send_generated_image_to_krita',
+        'cloud_sync_push',
       ]),
     );
     for (final oldPreviewTool in const [

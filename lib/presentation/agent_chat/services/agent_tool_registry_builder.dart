@@ -18,6 +18,7 @@ import 'agent_attached_image.dart';
 import 'agent_image_source_loader.dart';
 import 'agent_resource_resolver.dart';
 import 'application_context_toolbox.dart';
+import 'cloud_sync_toolbox.dart';
 import 'execution_toolbox.dart';
 import 'fixed_tags_toolbox.dart';
 import 'gallery_toolbox.dart';
@@ -298,6 +299,7 @@ class AgentToolRegistryBuilder {
       if (tiledUpscaleToolbox case final tiled?) tiled.tool(),
       ...GenerationImageFavoriteToolbox(_ref).tools(),
       ...ImageResourceActionToolbox(imageActionService).tools(),
+      ...CloudSyncToolbox(_ref).tools(),
       if (_memoryStore case final memoryStore? when settings.chat.memoryEnabled)
         ...MemoryToolbox(_ref, memoryStore).tools(),
       if (settings.chat.webAccessEnabled)
