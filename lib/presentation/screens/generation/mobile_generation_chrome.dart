@@ -212,6 +212,7 @@ class MobileGenerationChrome extends ConsumerWidget {
                           icon: const Icon(Icons.playlist_add_rounded),
                           tooltip: context.l10n.queue_addCurrentTask,
                         ),
+<<<<<<< HEAD
                       ],
                     ),
                   ],
@@ -230,6 +231,39 @@ class MobileGenerationChrome extends ConsumerWidget {
                 ),
               ],
             ),
+=======
+                      IconButton(
+                        key: const ValueKey('generation-add-current-to-queue'),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size.square(44),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.standard,
+                        ),
+                        onPressed: () =>
+                            controller.addCurrentPromptToQueue(context),
+                        icon: const Icon(Icons.playlist_add_rounded),
+                        tooltip: context.l10n.queue_addCurrentTask,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              _MobileGenerateButton(
+                isGenerating: data.isGenerating,
+                showCancel: data.isLauncherGenerating,
+                cancelAllowed: data.cancelAllowed,
+                batchStatus: data.batchStatus,
+                cooldownRemainingSeconds: data.cooldownRemainingSeconds,
+                onGenerate: () => controller.generate(context),
+                onCancel: controller.cancelGeneration,
+                onSkipCurrent: controller.skipCurrentRequest,
+                showCost: !data.isUpscaleMode,
+                requiresLogin: data.requiresLogin,
+              ),
+            ],
+>>>>>>> af2a44bd2 (fix(generation): 429 后不再自动重发，取消生成改为默认关闭的设置 (#559))
           ),
         ),
       ),
@@ -296,6 +330,7 @@ class _MobileGenerateButton extends StatelessWidget {
   const _MobileGenerateButton({
     required this.isGenerating,
     required this.showCancel,
+    required this.cancelAllowed,
     required this.batchStatus,
     required this.cooldownRemainingSeconds,
     required this.onGenerate,
@@ -307,6 +342,7 @@ class _MobileGenerateButton extends StatelessWidget {
 
   final bool isGenerating;
   final bool showCancel;
+  final bool cancelAllowed;
   final GenerationButtonViewData batchStatus;
   final int cooldownRemainingSeconds;
   final VoidCallback onGenerate;
@@ -323,7 +359,9 @@ class _MobileGenerateButton extends StatelessWidget {
   /// 已提交但还没开跑，此时按钮必须立刻反馈，否则点击会被静默吞掉。
   bool get _isPreparing => batchStatus.isPreparing;
 
-  bool get _showCancelAction => showCancel || _isPreparing;
+  bool get _showCancelAction => cancelAllowed && (showCancel || _isPreparing);
+
+  bool get _isBusy => isGenerating || _isPreparing;
 
   @override
   Widget build(BuildContext context) {
@@ -337,7 +375,7 @@ class _MobileGenerateButton extends StatelessWidget {
       ),
     );
     // Krita 占用时启动器自身没有可取消的任务，只能转圈禁用等待。
-    final isLoading = isGenerating && !_showCancelAction;
+    final isLoading = _isBusy && !_showCancelAction;
     final primaryButton = AnimatedTheme(
       data: _showCancelAction ? cancelTheme : theme,
       duration: MediaQuery.disableAnimationsOf(context)
@@ -349,7 +387,7 @@ class _MobileGenerateButton extends StatelessWidget {
             ? onCancel
             : requiresLogin
             ? onGenerate
-            : isGenerating || cooldownRemainingSeconds > 0
+            : _isBusy || cooldownRemainingSeconds > 0
             ? null
             : onGenerate,
         isLoading: isLoading,
@@ -358,11 +396,11 @@ class _MobileGenerateButton extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             GenerationActionLabel(
-              label: showCancel
+              label: showCancel && cancelAllowed
                   ? context.l10n.generation_generate
                   : requiresLogin
                   ? context.l10n.auth_login
-                  : isGenerating
+                  : _isBusy
                   ? context.l10n.generation_generating
                   : cooldownRemainingSeconds > 0
                   ? context.l10n.generation_cooldownRemaining(

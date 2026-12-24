@@ -39,6 +39,7 @@ import 'watermark_settings_provider.dart';
 import 'dlss_provider.dart';
 import 'character_prompt_provider.dart';
 import 'fixed_tags_provider.dart';
+import 'generation/generation_cancel_setting_provider.dart';
 import 'generation/generation_command.dart';
 import 'generation/generation_cooldown_provider.dart';
 import 'generation/generation_error_classifier.dart';
@@ -66,6 +67,7 @@ import 'uc_preset_provider.dart';
 
 export 'generation/generation_models.dart';
 export 'generation/generation_outcome.dart';
+export 'generation/generation_cancel_setting_provider.dart';
 export 'generation/generation_cooldown_provider.dart';
 export 'generation/generation_params_notifier.dart';
 export 'generation/generation_auxiliary_notifiers.dart';
@@ -1225,6 +1227,13 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     if (!skipped) return;
     _previewPublication.clear();
     state = state.copyWith(clearStreamPreview: true);
+  }
+
+  /// 用户、智能体与外部插件的取消入口；设置关闭时请求照常跑完。
+  bool cancelIfAllowed() {
+    if (!ref.read(generationCancelAllowedProvider)) return false;
+    cancel();
+    return true;
   }
 
   void cancel() {

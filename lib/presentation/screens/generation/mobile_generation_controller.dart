@@ -352,7 +352,7 @@ class MobileGenerationController extends ChangeNotifier {
   }
 
   void cancelGeneration() =>
-      ref.read(imageGenerationNotifierProvider.notifier).cancel();
+      ref.read(imageGenerationNotifierProvider.notifier).cancelIfAllowed();
 
   void skipCurrentRequest() =>
       ref.read(imageGenerationNotifierProvider.notifier).skipCurrentRequest();

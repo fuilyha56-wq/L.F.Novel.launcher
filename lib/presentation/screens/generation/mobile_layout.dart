@@ -94,6 +94,7 @@ class _MobileGenerationLayoutState
       imageGenerationNotifierProvider.select(selectGenerationButtonViewData),
     );
     final cooldownState = ref.watch(generationCooldownProvider);
+    final cancelAllowed = ref.watch(generationCancelAllowedProvider);
     final isAuthenticated = ref.watch(
       authNotifierProvider.select((state) => state.isAuthenticated),
     );
@@ -169,6 +170,7 @@ class _MobileGenerationLayoutState
           keyboardVisible: keyboardVisible,
           isGenerating: isGenerating,
           isLauncherGenerating: isLauncherGenerating,
+          cancelAllowed: cancelAllowed,
           requiresLogin: !isAuthenticated && !isGenerating,
           showRandomTools: showRandomTools,
           isUpscaleMode: isUpscaleMode,

@@ -10,6 +10,7 @@ import 'package:lfn_launcher/presentation/widgets/common/anlas_cost_badge.dart';
 class GenerateButtonWithCost extends ConsumerWidget {
   final bool isGenerating;
   final bool showCancel;
+  final bool cancelAllowed;
   final GenerationButtonViewData batchStatus;
   final int cooldownRemainingSeconds;
   final VoidCallback onGenerate;
@@ -26,6 +27,7 @@ class GenerateButtonWithCost extends ConsumerWidget {
     super.key,
     required this.isGenerating,
     required this.showCancel,
+    required this.cancelAllowed,
     required this.batchStatus,
     this.cooldownRemainingSeconds = 0,
     required this.onGenerate,
@@ -45,7 +47,9 @@ class GenerateButtonWithCost extends ConsumerWidget {
   /// 已提交但还没开跑，此时按钮必须立刻反馈，否则点击会被静默吞掉。
   bool get _isPreparing => batchStatus.isPreparing;
 
-  bool get _showCancelAction => showCancel || _isPreparing;
+  bool get _showCancelAction => cancelAllowed && (showCancel || _isPreparing);
+
+  bool get _isBusy => isGenerating || _isPreparing;
 
   String _progressText() =>
       '${batchStatus.currentImage}/${batchStatus.totalImages}';
@@ -123,7 +127,7 @@ class GenerateButtonWithCost extends ConsumerWidget {
       ),
     );
     // Krita 占用时启动器自身没有可取消的任务，只能转圈禁用等待。
-    final isLoading = isGenerating && !_showCancelAction;
+    final isLoading = _isBusy && !_showCancelAction;
 
     final buttonTheme = _showCancelAction ? cancelTheme : theme;
     final effectiveTheme = compact
@@ -155,7 +159,7 @@ class GenerateButtonWithCost extends ConsumerWidget {
             ? onCancel
             : requiresLogin
             ? onGenerate
-            : isGenerating || cooldownRemainingSeconds > 0
+            : _isBusy || cooldownRemainingSeconds > 0
             ? null
             : onGenerate,
         isLoading: isLoading,
@@ -164,7 +168,7 @@ class GenerateButtonWithCost extends ConsumerWidget {
           alignment: Alignment.center,
           children: [
             GenerationActionLabel(
-              label: showCancel
+              label: showCancel && cancelAllowed
                   ? context.l10n.generation_generate
                   : _generateLabelText(context),
               isLoading: isLoading,
