@@ -23,7 +23,7 @@ final generationHistoryStorageServiceProvider =
         enabled: ref.watch(generationSessionPersistenceEnabledProvider),
         firstPageByteBudget: PlatformCapabilities.current.isMobile
             ? 4 << 20
-            : null,
+            : 16 << 20,
         boxStorage: ref.watch(generationHistoryBoxStorageProvider),
       ),
     );

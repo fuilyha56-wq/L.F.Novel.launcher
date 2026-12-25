@@ -16,6 +16,7 @@ import '../utils/app_logger.dart';
 class ConnectionPool {
   final String dbPath;
   final int maxConnections;
+  final int initialConnections;
   final Future<Database> Function()? _connectionFactory;
 
   final Queue<Database> _availableConnections = Queue<Database>();
@@ -44,8 +45,14 @@ class ConnectionPool {
   ConnectionPool({
     required this.dbPath,
     this.maxConnections = 10,
+    int? initialConnections,
     Future<Database> Function()? connectionFactory,
-  }) : _connectionFactory = connectionFactory;
+  }) : assert(maxConnections > 0, 'maxConnections must be positive'),
+       initialConnections = (initialConnections ?? maxConnections).clamp(
+         1,
+         maxConnections,
+       ),
+       _connectionFactory = connectionFactory;
 
   /// 初始化连接池
   Future<void> initialize() async {
@@ -54,14 +61,14 @@ class ConnectionPool {
       throw StateError('ConnectionPool has been disposed');
     }
 
-    for (var i = 0; i < maxConnections; i++) {
+    for (var i = 0; i < initialConnections; i++) {
       final db = await _createConnection();
       _availableConnections.add(db);
     }
 
     _initialized = true;
     AppLogger.i(
-      'Created $maxConnections database connections',
+      'Created $initialConnections/$maxConnections initial database connections',
       'ConnectionPool',
     );
   }
@@ -154,16 +161,15 @@ class ConnectionPool {
         return db;
       }
 
-      // 创建临时连接（超出池大小）
+      // 懒扩容：连接池尚未达到上限时按需创建连接并纳入池管理
       final db = await _createConnection();
+      _inUseConnections.add(db);
 
-      // Log metrics for temporary connection
       stopwatch.stop();
       _logMetrics(
         availableBefore: availableBefore,
         inUseBefore: inUseBefore,
         acquisitionTimeMs: stopwatch.elapsedMilliseconds,
-        isTemporary: true,
       );
 
       return db;
@@ -331,7 +337,8 @@ class ConnectionPool {
 
     final currentPoolSize =
         _availableConnections.length + _inUseConnections.length;
-    return currentPoolSize < maxConnections;
+    return currentPoolSize < initialConnections ||
+        (_waiters.isNotEmpty && currentPoolSize < maxConnections);
   }
 
   /// 通知等待的获取者有连接可用

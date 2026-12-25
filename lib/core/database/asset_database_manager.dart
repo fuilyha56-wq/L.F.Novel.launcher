@@ -111,13 +111,6 @@ class AssetDatabaseManager {
     var existingUsable = false;
     if (await target.exists()) {
       try {
-        await _validateDatabase(
-          target.path,
-          requiredTables: requiredTables,
-          verifyIntegrity: false,
-        );
-        existingUsable = true;
-
         final expectedSize = metadata['size'] as int;
         if (await _stateMatches(
           state,
@@ -134,6 +127,13 @@ class AssetDatabaseManager {
           );
           return;
         }
+
+        await _validateDatabase(
+          target.path,
+          requiredTables: requiredTables,
+          verifyIntegrity: false,
+        );
+        existingUsable = true;
 
         if (await target.length() == expectedSize &&
             await compute(_sha256Of, target.path) == expectedHash) {

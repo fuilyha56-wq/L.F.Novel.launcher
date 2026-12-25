@@ -15,25 +15,21 @@ import '../../../core/services/native_share_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
-import '../../../data/services/lfn/artifacts/lfn_clean_copy.dart';
-import '../../../data/services/lfn/lfn_session.dart';
-import '../../../data/services/watermark/watermark_assets.dart';
-import '../../../data/models/watermark/watermark_preset.dart';
+import '../../../core/watermark/watermark_logo_service.dart';
 import '../../../core/watermark/watermark_render_service.dart';
 import '../../../core/watermark/watermark_scene.dart';
 import '../../../core/watermark/watermark_source_analysis.dart';
 import '../../../core/watermark/watermark_tone.dart';
+import '../../../data/models/watermark/watermark_settings.dart';
+import '../../../data/services/lfn/artifacts/lfn_clean_copy.dart';
+import '../../../data/services/lfn/lfn_session.dart';
+import '../../../data/services/watermark/watermark_assets.dart';
 import '../../adaptive/adaptive_layout.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../providers/watermark_settings_provider.dart';
 import '../../router/app_routes.dart';
-import '../../themes/core/layered_surface_style.dart';
-import '../../widgets/common/themed_confirm_dialog.dart';
 import '../derivatives/derivative_copy_save_run.dart';
 import '../derivatives/derivative_copy_saver.dart';
-import 'watermark_draft.dart';
-import 'watermark_layer_panel.dart';
-import 'watermark_preset_panel.dart';
 import 'watermark_editor_controls.dart';
 import 'watermark_editor_preview.dart';
 
@@ -74,31 +70,43 @@ class WatermarkEditorScreen extends ConsumerStatefulWidget {
       _WatermarkEditorScreenState();
 }
 
+typedef _AutoDecisionKey = (
+  WatermarkSettings,
+  WatermarkSourceAnalysis,
+  ui.Image?,
+  WatermarkLogoLuminance?,
+  Size,
+);
+
 class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
+  final _logoService = const WatermarkLogoService();
   final _previewFocusNode = FocusNode(debugLabel: 'watermark preview');
-  final _controlsKey = GlobalKey();
-  final _controlsScroll = ScrollController();
-  final _logos = <String, ui.Image>{};
-  final _luminance = <String, WatermarkLogoLuminance?>{};
-  Set<String> _requested = {};
-  int _decodeGeneration = 0;
-  Future<void> _decodes = Future.value();
-  late final WatermarkAssets _assets;
-  late final WatermarkAssetLease _lease;
-  WatermarkDraft? _current;
-  WatermarkDraft get _draft => _current!;
-  WatermarkPreset get _preset => _draft.preset;
-  WatermarkLayoutKind get _previewKind => _draft.previewKind;
+  final _undo = <WatermarkSettings>[];
+  final _redo = <WatermarkSettings>[];
   DerivativeCopySaveRun? _saveRun;
+  late WatermarkSettings _settings;
+  late WatermarkSettings _initialSettings;
+  WatermarkEditableLayer _selectedLayer = WatermarkEditableLayer.text;
+  WatermarkLayoutKind _previewKind = WatermarkLayoutKind.universal;
   late Uint8List _sourceBytes;
   late String _sourceFileName;
   String? _sourcePath;
   ui.Image? _sourceImage;
+  ui.Image? _logoImage;
   WatermarkSourceAnalysis? _analysis;
-  bool _analysisStarted = false;
   bool _analysisFailed = false;
+  WatermarkLogoLuminance? _logoLuminance;
+  ({_AutoDecisionKey key, WatermarkAutoDecision value})? _autoDecisionCache;
+  Uint8List? _logoBytes;
+  Uint8List? _initialLogoBytes;
+  String? _logoPath;
+  String? _initialLogoPath;
+  String? _draftImportedLogoPath;
+  WatermarkAssets? _assets;
+  String? _fallbackAssetId;
   bool _loading = true;
   Object? _loadError;
+
   bool get _saving => _saveRun != null;
 
   @override
@@ -107,95 +115,82 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     _sourceBytes = widget.sourceBytes;
     _sourceFileName = widget.sourceFileName;
     _sourcePath = widget.sourcePath;
-    _assets = ref.read(watermarkAssetsProvider);
-    _lease = _assets.retain(const []);
+    final state = ref.read(watermarkSettingsProvider);
+    _settings = state.configuration;
+    _initialSettings = state.configuration;
+    _logoPath = state.localLogoPath;
+    _initialLogoPath = state.localLogoPath;
+    _assets = state.assets;
+    _fallbackAssetId = state.library?.active.layers
+        .where((l) => l.logo != null)
+        .firstOrNull
+        ?.assetId;
     unawaited(_loadImages());
   }
 
   Future<void> _loadImages() async {
     try {
-      final library = await ref
-          .read(watermarkSettingsProvider.notifier)
-          .openLibrary();
-      if (!mounted) return;
-      _lease.retain(library.assetIds);
       final source = await widget.decodePreview(
         _sourceBytes,
         requireStatic: true,
       );
+      ui.Image? logo;
+      Uint8List? logoBytes;
+      final path = _logoPath;
+      if (path != null) {
+        try {
+          logoBytes = await _logoService.readValidated(path);
+          logo = await widget.decodePreview(logoBytes);
+        } on Object {
+          logoBytes = null;
+          logo = null;
+        }
+      }
+      final fallbackId = _fallbackAssetId;
+      final assets = _assets;
+      if (logoBytes == null && fallbackId != null && assets != null) {
+        try {
+          logoBytes = await assets.read(fallbackId);
+          logo = await widget.decodePreview(logoBytes);
+        } on Object {
+          logoBytes = null;
+          logo = null;
+        }
+      }
       if (!mounted) {
         source.dispose();
+        logo?.dispose();
         return;
       }
-      _sourceImage = source;
-      _current?.dispose();
-      _current = WatermarkDraft(library)..addListener(_onDraft);
-      if (!widget.defaultsOnly) {
-        _draft.previewKind = WatermarkScene.classify(_sourceSize);
-      }
-      _loading = false;
-      _onDraft();
-    } on Object catch (error) {
+      setState(() {
+        if (!widget.defaultsOnly && _settings.rememberLayoutsByOrientation) {
+          _previewKind = WatermarkScene.classify(
+            Size(source.width.toDouble(), source.height.toDouble()),
+          );
+        }
+        _sourceImage = source;
+        _logoImage = logo;
+        _logoBytes = logoBytes;
+        _logoLuminance = null;
+        _initialLogoBytes = logoBytes;
+        _loading = false;
+      });
+      // 分析只影响预览的自动调整，不阻塞编辑器打开
+      unawaited(_analyzeSource(_sourceBytes));
+      unawaited(_measureLogo(logoBytes));
+    } on Object catch (error, stackTrace) {
+      AppLogger.e(
+        'Failed to load watermark source image',
+        error,
+        stackTrace,
+        'WatermarkEditor',
+      );
       if (!mounted) return;
       setState(() {
         _loadError = error;
         _loading = false;
       });
     }
-  }
-
-  void _onDraft() {
-    if (!mounted) return;
-    _lease.retain(_draft.library.assetIds);
-    final ids = <String>{
-      for (final l in _preset.visibleLogos)
-        if (l.assetId case final id?) id,
-    };
-    if (ids.length != _requested.length || !_requested.containsAll(ids)) {
-      _requested = ids;
-      final generation = ++_decodeGeneration;
-      _decodes = _decodes.then((_) => _loadLogos(generation, ids));
-    }
-    if (!_analysisStarted && _preset.usesSourceAnalysis) {
-      _analysisStarted = true;
-      unawaited(_analyzeSource(_sourceBytes));
-    }
-    setState(() {});
-  }
-
-  Future<void> _loadLogos(int generation, Set<String> ids) async {
-    if (!mounted || generation != _decodeGeneration) return;
-    for (final id in _logos.keys.toList()) {
-      if (ids.contains(id)) continue;
-      _logos.remove(id)?.dispose();
-      _luminance.remove(id);
-    }
-    var pixels = _logos.values.fold<int>(
-      0,
-      (sum, image) => sum + image.width * image.height,
-    );
-    for (final id in ids) {
-      if (!mounted || generation != _decodeGeneration) return;
-      if (_logos.containsKey(id)) continue;
-      ui.Image? pending;
-      try {
-        final bytes = await _assets.read(id);
-        if (!mounted || generation != _decodeGeneration) return;
-        pending = await widget.decodePreview(bytes, requireStatic: true);
-        if (pixels + pending.width * pending.height > 32000000) continue;
-        final luminance = await WatermarkLogoLuminance.fromImage(pending);
-        if (!mounted || generation != _decodeGeneration) return;
-        pixels += pending.width * pending.height;
-        _logos[id] = pending;
-        _luminance[id] = luminance;
-        pending = null;
-      } on Object {
-        // The exact offending layer stays visible in the list for rebinding.
-      } finally {
-        pending?.dispose();
-      }
-    }
-    if (mounted && generation == _decodeGeneration) setState(() {});
   }
 
   Future<void> _analyzeSource(Uint8List bytes) async {
@@ -215,22 +210,41 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     }
   }
 
-  Size get _sourceSize =>
-      _analysis?.sourceSize ??
-      Size(_sourceImage!.width.toDouble(), _sourceImage!.height.toDouble());
+  Future<void> _measureLogo(Uint8List? bytes) async {
+    if (bytes == null) return;
+    try {
+      final luminance = await WatermarkLogoLuminance.fromEncoded(bytes);
+      if (!mounted || !identical(bytes, _logoBytes)) return;
+      setState(() => _logoLuminance = luminance);
+    } on Object catch (error, stackTrace) {
+      AppLogger.e(
+        'Failed to measure watermark logo luminance',
+        error,
+        stackTrace,
+        'WatermarkEditor',
+      );
+    }
+  }
 
+  /// 在保存时的原尺寸上判定，预览只缩放绘制，选位与灰阶与保存结果一致
   WatermarkAutoDecision get _autoDecision {
     final analysis = _analysis;
-    if (analysis == null) return WatermarkAutoDecision.none;
-    return WatermarkScene.decidePreset(
-      canvasSize: _decisionCanvasSize(_sourceSize),
-      preset: _preset,
-      direction: _previewKind,
+    if (analysis == null || _sourceImage == null) {
+      return WatermarkAutoDecision.none;
+    }
+    final canvasSize = _decisionCanvasSize(analysis.sourceSize);
+    final key = (_settings, analysis, _logoImage, _logoLuminance, canvasSize);
+    final cached = _autoDecisionCache;
+    if (cached != null && cached.key == key) return cached.value;
+    final value = WatermarkScene.decide(
+      canvasSize: canvasSize,
+      settings: _settings,
       analysis: analysis,
-      logos: _logos,
-      luminance: _luminance,
-      fixedMirror: _draft.dragMirror,
+      logo: _logoImage,
+      logoLuminance: _logoLuminance,
     );
+    _autoDecisionCache = (key: key, value: value);
+    return value;
   }
 
   // 默认方案的竖图/方图/横图预览把示例图拉伸到该比例，判定画布保持原图短边、换成预览比例
@@ -262,54 +276,188 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     _saveRun?.close();
     _previewFocusNode.dispose();
     _sourceImage?.dispose();
-    _controlsScroll.dispose();
-    _current?.dispose();
-    ++_decodeGeneration;
-    for (final image in _logos.values) {
-      image.dispose();
+    _logoImage?.dispose();
+    final draftPath = _draftImportedLogoPath;
+    if (draftPath != null) {
+      unawaited(_deleteDraftLogo(draftPath));
     }
-    final lease = _lease;
-    unawaited(_decodes.whenComplete(lease.close));
     super.dispose();
   }
 
-  Future<void> _chooseLogo() async {
-    final selected = _draft.selected;
-    final preset = _preset;
+  Future<void> _deleteDraftLogo(String path) async {
     try {
-      final path = await _assets.logos.pickSource(
+      await _logoService.deleteManaged(path);
+    } on Object catch (error, stackTrace) {
+      AppLogger.e(
+        'Failed to delete draft watermark logo',
+        error,
+        stackTrace,
+        'WatermarkEditor',
+      );
+    }
+  }
+
+  WatermarkLayout get _activeLayout {
+    if (!_settings.rememberLayoutsByOrientation ||
+        _previewKind == WatermarkLayoutKind.universal) {
+      return _settings.universalLayout;
+    }
+    return switch (_previewKind) {
+      WatermarkLayoutKind.portrait => _settings.portraitLayout,
+      WatermarkLayoutKind.square => _settings.squareLayout,
+      WatermarkLayoutKind.landscape => _settings.landscapeLayout,
+      WatermarkLayoutKind.universal => _settings.universalLayout,
+    };
+  }
+
+  void _changeSettings(WatermarkSettings value, {bool recordUndo = true}) {
+    if (recordUndo) {
+      _undo.add(_settings);
+      if (_undo.length > 50) _undo.removeAt(0);
+      _redo.clear();
+    }
+    setState(() {
+      _settings = value;
+      if (!widget.defaultsOnly) {
+        final source = _sourceImage;
+        _previewKind = value.rememberLayoutsByOrientation && source != null
+            ? WatermarkScene.classify(
+                Size(source.width.toDouble(), source.height.toDouble()),
+              )
+            : WatermarkLayoutKind.universal;
+      }
+    });
+  }
+
+  void _changeLayout(WatermarkLayout value) {
+    _changeSettings(
+      WatermarkScene.updateLayout(_settings, _previewKind, value),
+    );
+  }
+
+  void _undoChange() {
+    if (_undo.isEmpty) return;
+    _redo.add(_settings);
+    setState(() => _settings = _undo.removeLast());
+  }
+
+  Future<void> _reset() async {
+    _changeSettings(_initialSettings);
+    final initialBytes = _initialLogoBytes;
+    final restoredImage = initialBytes == null
+        ? null
+        : await widget.decodePreview(initialBytes);
+    if (!mounted) {
+      restoredImage?.dispose();
+      return;
+    }
+    final draftPath = _draftImportedLogoPath;
+    _logoImage?.dispose();
+    setState(() {
+      _logoPath = _initialLogoPath;
+      _logoBytes = initialBytes;
+      _logoImage = restoredImage;
+      _logoLuminance = null;
+      _draftImportedLogoPath = null;
+    });
+    unawaited(_measureLogo(initialBytes));
+    if (draftPath != null) await _logoService.deleteManaged(draftPath);
+  }
+
+  Future<void> _chooseLogo() async {
+    String? importedPath;
+    var adopted = false;
+    try {
+      importedPath = await _logoService.pickAndImport(
         dialogTitle: context.l10n.watermark_chooseLogo,
       );
-      if (path == null || !mounted) return;
-      final id = await _assets.importLogo(path, _lease);
-      if (!mounted || preset != _preset) return;
-      _requested.remove(id);
-      _draft.change(
-        preset.replace(
-          selected.copyWith(
-            assetId: id,
-            logo: selected.logo!.copyWith(enabled: true),
+      if (importedPath == null) return;
+      if (!mounted) {
+        await _deleteDraftLogo(importedPath);
+        return;
+      }
+      final bytes = await _logoService.readValidated(importedPath);
+      final image = await widget.decodePreview(bytes);
+      if (!mounted) {
+        image.dispose();
+        await _deleteDraftLogo(importedPath);
+        return;
+      }
+      final previousDraft = _draftImportedLogoPath;
+      _logoImage?.dispose();
+      setState(() {
+        _logoPath = importedPath;
+        _draftImportedLogoPath = importedPath;
+        _logoBytes = bytes;
+        _logoImage = image;
+        _logoLuminance = null;
+      });
+      unawaited(_measureLogo(bytes));
+      adopted = true;
+      if (previousDraft != null && previousDraft != importedPath) {
+        await _deleteDraftLogo(previousDraft);
+      }
+      if (!_settings.logoStyle.enabled) {
+        _changeSettings(
+          _settings.copyWith(
+            logoStyle: _settings.logoStyle.copyWith(enabled: true),
           ),
-        ),
+        );
+      }
+    } on Object catch (error, stackTrace) {
+      if (!adopted && importedPath != null) {
+        await _deleteDraftLogo(importedPath);
+      }
+      AppLogger.e(
+        'Failed to import watermark logo',
+        error,
+        stackTrace,
+        'WatermarkEditor',
       );
-    } on Object {
-      if (mounted) _showError(context.l10n.watermark_logoImportFailed);
+      if (!mounted) return;
+      _showError(context.l10n.watermark_logoImportFailed);
     }
+  }
+
+  Future<void> _setDefault() async {
+    await ref.read(watermarkSettingsProvider.notifier).saveDefaults(_settings);
+    final logoPath = _logoPath;
+    if (logoPath != null) {
+      final previousLogoPath = ref
+          .read(watermarkSettingsProvider)
+          .localLogoPath;
+      await ref
+          .read(watermarkSettingsProvider.notifier)
+          .updateLocalLogoPath(logoPath);
+      if (logoPath == _draftImportedLogoPath) {
+        _draftImportedLogoPath = null;
+      }
+      if (previousLogoPath != null && previousLogoPath != logoPath) {
+        await _logoService.deleteManaged(previousLogoPath);
+      }
+    }
+    _initialSettings = _settings;
+    _initialLogoPath = _logoPath;
+    _initialLogoBytes = _logoBytes;
+    _undo.clear();
+    _redo.clear();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.watermark_defaultSaved)),
+    );
   }
 
   Future<void> _saveCopy() async {
     if (_saving) return;
-    final preset = _preset;
-    if (!preset.layers.any((l) => l.visible)) {
+    if ((!_settings.textStyle.enabled ||
+            _settings.textStyle.text.trim().isEmpty) &&
+        !_settings.logoStyle.enabled) {
       _showError(context.l10n.watermark_noLayer);
       return;
     }
-    for (final l in preset.visibleLogos) {
-      if (!_logos.containsKey(l.assetId)) {
-        _draft.select(l.id);
-        _showError(context.l10n.watermark_logoMissing);
-        return;
-      }
+    if (_settings.logoStyle.enabled && _logoBytes == null) {
+      _showError(context.l10n.watermark_logoMissing);
+      return;
     }
     final l10n = context.l10n;
     final run = DerivativeCopySaveRun(
@@ -322,12 +470,13 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
         galleryIndexFailed: l10n.watermark_galleryRefreshFailed,
       ),
     );
-    final globals = ref.read(watermarkSettingsProvider).configuration;
-    final render = widget.renderCopy;
+    final preserveMetadata = ref
+        .read(watermarkSettingsProvider)
+        .configuration
+        .preserveMetadata;
     final source = _sourceBytes;
-    final name = _sourceFileName;
-    final clean = !globals.preserveMetadata ||
-        LfnImageContainer.inspect(source).hasMarker;
+    final clean =
+        !preserveMetadata || LfnImageContainer.inspect(source).hasMarker;
     final session = clean ? ref.read(lfnSessionProvider) : null;
     void checkSession() {
       if (!clean) return;
@@ -340,38 +489,30 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
       }
     }
 
-    final lease = _assets.retain(preset.visibleLogos.map((l) => l.assetId!));
+    final request = WatermarkRenderRequest(
+      sourceBytes: source,
+      logoBytes: _logoBytes,
+      settings: _settings,
+      preserveMetadata: preserveMetadata,
+      sourceFileName: _sourceFileName,
+      stripImage: clean
+          ? (bytes) {
+              checkSession();
+              return LfnCleanCopy.create(bytes, session: session);
+            }
+          : null,
+    );
     setState(() => _saveRun = run);
     final outcome = await run.save(
       render: (cancellationToken) async {
-        final WatermarkRenderResult result;
-        try {
-          final snapshot = await _assets.snapshot(preset);
-          cancellationToken.throwIfCancelled();
-          result = await render(
-            WatermarkRenderRequest(
-              sourceBytes: source,
-              sourceFileName: name,
-              settings: preset.project(globals),
-              preserveMetadata: globals.preserveMetadata,
-              preset: preset,
-              assets: snapshot,
-              stripImage: clean
-                  ? (bytes) {
-                      checkSession();
-                      return LfnCleanCopy.create(bytes, session: session);
-                    }
-                  : null,
-            ),
-            cancellationToken: cancellationToken,
-          );
-        } finally {
-          await lease.close();
-        }
+        final result = await widget.renderCopy(
+          request,
+          cancellationToken: cancellationToken,
+        );
         checkSession();
         return result;
       },
-      sourceBytes: source,
+      sourceBytes: request.sourceBytes,
       sourcePath: _sourcePath,
     );
     if (outcome case DerivativeCopyFailed(:final error, :final stackTrace)) {
@@ -389,7 +530,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
         await _showSaved(
           copy,
           outputPath,
-          alreadyStripped: !globals.preserveMetadata,
+          alreadyStripped: !preserveMetadata,
         );
         if (mounted) Navigator.of(context).pop(outputPath);
       case DerivativeCopyCancelled():
@@ -445,7 +586,9 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
   }) async {
     final stripMetadata =
         !alreadyStripped &&
-        ref.read(shareImageSettingsProvider).effectiveStripMetadataForCopyAndDrag;
+        ref
+            .read(shareImageSettingsProvider)
+            .effectiveStripMetadataForCopyAndDrag;
     final session = stripMetadata ? ref.read(lfnSessionProvider) : null;
     try {
       final prepared =
@@ -477,8 +620,9 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
 
   Future<void> _retryLoad() async {
     _sourceImage?.dispose();
+    _logoImage?.dispose();
     _sourceImage = null;
-    _analysisStarted = false;
+    _logoImage = null;
     setState(() {
       _analysis = null;
       _analysisFailed = false;
@@ -505,6 +649,28 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
         content: Text(context.l10n.watermark_failed(error.toString())),
         behavior: SnackBarBehavior.floating,
       ),
+    );
+  }
+
+  void _moveSelected(Offset displayedDelta) {
+    // 画面上看到的是镜像后的位置，位移换回用户设定的布局坐标再写入
+    final ratioDelta = _autoDecision.mirror.delta(displayedDelta);
+    final layout = _activeLayout;
+    final grouped =
+        _settings.composition.arrangement !=
+        WatermarkLayerArrangement.independent;
+    final useText = grouped || _selectedLayer == WatermarkEditableLayer.text;
+    final placement = useText ? layout.textPlacement : layout.logoPlacement;
+    double snapped(double value) =>
+        value.abs() < 0.012 ? 0 : value.clamp(-0.5, 0.5);
+    final moved = placement.copyWith(
+      offsetXRatio: snapped(placement.offsetXRatio + ratioDelta.dx),
+      offsetYRatio: snapped(placement.offsetYRatio + ratioDelta.dy),
+    );
+    _changeLayout(
+      useText
+          ? layout.copyWith(textPlacement: moved)
+          : layout.copyWith(logoPlacement: moved),
     );
   }
 
@@ -537,8 +703,6 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
         Expanded(
           child: Text(
             context.l10n.watermark_editorTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleLarge,
           ),
         ),
@@ -563,7 +727,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: SingleChildScrollView(
+          child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -608,33 +772,25 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
         ),
       );
     }
-    final globals = ref.watch(watermarkSettingsProvider).configuration;
     return LayoutBuilder(
       builder: (context, constraints) {
         final preview = _buildPreview();
-        final selected = _draft.selected;
         final controls = WatermarkEditorControls(
-          key: _controlsKey,
-          controller: _controlsScroll,
-          layerId: selected.id,
-          panels: [
-            WatermarkPresetPanel(draft: _draft),
-            WatermarkLayerPanel(draft: _draft, available: _logos.keys.toSet()),
-          ],
-          settings: _preset.project(globals, selected: selected),
-          layout: _draft.layout,
-          selectedLayer: selected.text != null
-              ? WatermarkEditableLayer.text
-              : WatermarkEditableLayer.logo,
-          logoAvailable: _logos.containsKey(selected.assetId),
-          preserveMetadata: globals.preserveMetadata,
+          settings: _settings,
+          layout: _activeLayout,
+          selectedLayer: _selectedLayer,
+          logoAvailable: _logoImage != null,
+          preserveMetadata: ref
+              .watch(watermarkSettingsProvider)
+              .configuration
+              .preserveMetadata,
           onOpenMetadataSettings: _openMetadataSettings,
-          onSettingsChanged: _draft.editStyle,
-          onLayoutChanged: _draft.editLayout,
-          onSelectedLayerChanged: (_) {},
+          onSettingsChanged: _changeSettings,
+          onLayoutChanged: _changeLayout,
+          onSelectedLayerChanged: (value) =>
+              setState(() => _selectedLayer = value),
           onChooseLogo: _chooseLogo,
         );
-        if (constraints.maxHeight < 180) return controls;
         if (AdaptiveBreakpoints.classifyWidth(
           constraints.maxWidth,
         ).isExpandedOrWider) {
@@ -658,108 +814,122 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     );
   }
 
-  Widget _buildPreview() {
-    final decision = _autoDecision;
-    return WatermarkEditorPreview(
-      source: _sourceImage!,
-      aspectRatio: _previewAspect,
-      sceneSize: _decisionCanvasSize(_sourceSize),
-      preset: _preset,
-      decision: decision,
-      analysis: _analysisFailed
-          ? WatermarkPreviewAnalysis.failed
-          : _analysis == null
-          ? WatermarkPreviewAnalysis.pending
-          : WatermarkPreviewAnalysis.ready,
-      logos: _logos,
-      selectedLayer: _draft.selected.id,
-      layoutKind: _previewKind,
-      focusNode: _previewFocusNode,
-      onMove: (delta) => _draft.move(delta, decision.mirror),
-      onSelect: _draft.select,
-      onDragStart: () => _draft.startDrag(decision.mirror),
-      onDragEnd: _draft.endDrag,
-      onLayoutKindChanged: widget.defaultsOnly
-          ? (value) => setState(() => _draft.previewKind = value)
-          : null,
-    );
-  }
-
-  Future<void> _resetDraft() async {
-    final preset = _draft.preset;
-    final l = context.l10n;
-    final confirmed = await ThemedConfirmDialog.show(
-      context: context,
-      title: l.watermark_reset,
-      content: l.lfnPresetsResetDraft,
-      confirmText: l.common_reset,
-      icon: Icons.restart_alt,
-      type: ThemedConfirmDialogType.danger,
-    );
-    if (confirmed && mounted && !_saving && _draft.preset == preset) {
-      _draft.reset();
-    }
-  }
+  Widget _buildPreview() => WatermarkEditorPreview(
+    source: _sourceImage!,
+    aspectRatio: _previewAspect,
+    settings: _settings,
+    decision: _autoDecision,
+    analysis: _analysisFailed
+        ? WatermarkPreviewAnalysis.failed
+        : _analysis == null
+        ? WatermarkPreviewAnalysis.pending
+        : WatermarkPreviewAnalysis.ready,
+    logo: _logoImage,
+    selectedLayer: _selectedLayer,
+    layoutKind: _previewKind,
+    focusNode: _previewFocusNode,
+    onMove: _moveSelected,
+    onLayoutKindChanged: widget.defaultsOnly
+        ? (value) => setState(() => _previewKind = value)
+        : null,
+  );
 
   Widget _buildActions() {
-    final ready =
-        _sourceImage != null && !_loading && _loadError == null && !_saving;
-    final l10n = context.l10n;
-    return Material(
-      color: sectionSurfaceColor(Theme.of(context).colorScheme),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final compact =
-                box.maxWidth < 500 ||
-                MediaQuery.textScalerOf(context).scale(14) > 21;
-            return Row(
+    final ready = _sourceImage != null && !_loading && _loadError == null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact =
+              constraints.maxWidth < 600 ||
+              MediaQuery.textScalerOf(context).scale(14) > 21;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: Row(
               children: [
                 IconButton(
-                  tooltip: l10n.watermark_undo,
-                  onPressed: ready && _draft.canUndo ? _draft.undo : null,
+                  tooltip: context.l10n.watermark_undo,
+                  onPressed: _undo.isEmpty || _saving || !ready
+                      ? null
+                      : _undoChange,
                   icon: const Icon(Icons.undo),
                 ),
                 IconButton(
-                  tooltip: l10n.lfnPresetsRedo,
-                  onPressed: ready && _draft.canRedo ? _draft.redo : null,
-                  icon: const Icon(Icons.redo),
-                ),
-                const SizedBox(height: 24, child: VerticalDivider(width: 24)),
-                IconButton(
-                  key: const ValueKey('watermark-draft-reset'),
-                  tooltip: l10n.watermark_reset,
-                  onPressed: ready ? _resetDraft : null,
+                  tooltip: context.l10n.watermark_reset,
+                  onPressed: _saving || !ready ? null : _reset,
                   icon: const Icon(Icons.restart_alt),
                 ),
+                const SizedBox(width: 4),
                 const Spacer(),
-                if (!widget.defaultsOnly)
-                  if (compact)
-                    IconButton.filled(
-                      tooltip: _saving
-                          ? l10n.watermark_saving
-                          : l10n.watermark_saveCopy,
-                      onPressed: ready ? _saveCopy : null,
-                      icon: const Icon(Icons.save_alt),
-                    )
-                  else
-                    Flexible(
-                      flex: 3,
-                      child: FilledButton.icon(
-                        onPressed: ready ? _saveCopy : null,
-                        icon: const Icon(Icons.save_alt),
-                        label: Text(
-                          _saving
-                              ? l10n.watermark_saving
-                              : l10n.watermark_saveCopy,
-                        ),
+                if (widget.defaultsOnly)
+                  Flexible(
+                    child: FilledButton.icon(
+                      onPressed: _saving || !ready ? null : _setDefault,
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      label: Text(
+                        context.l10n.watermark_setDefault,
+                        textAlign: TextAlign.center,
+                        softWrap: true,
                       ),
                     ),
+                  )
+                else if (compact)
+                  IconButton(
+                    tooltip: context.l10n.watermark_setDefault,
+                    onPressed: _saving || !ready ? null : _setDefault,
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: _saving || !ready ? null : _setDefault,
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    label: Text(context.l10n.watermark_setDefault),
+                  ),
+                if (!widget.defaultsOnly) ...[
+                  const SizedBox(width: 8),
+                  if (compact)
+                    FilledButton.icon(
+                      onPressed: _saving || !ready ? null : _saveCopy,
+                      icon: _saving
+                          ? SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                value: MediaQuery.disableAnimationsOf(context)
+                                    ? 0.72
+                                    : null,
+                              ),
+                            )
+                          : const Icon(Icons.save_alt),
+                      label: Text(context.l10n.common_save),
+                    )
+                  else
+                    FilledButton.icon(
+                      onPressed: _saving || !ready ? null : _saveCopy,
+                      icon: _saving
+                          ? SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                value: MediaQuery.disableAnimationsOf(context)
+                                    ? 0.72
+                                    : null,
+                              ),
+                            )
+                          : const Icon(Icons.save_alt),
+                      label: Text(
+                        _saving
+                            ? context.l10n.watermark_saving
+                            : context.l10n.watermark_saveCopy,
+                      ),
+                    ),
+                ],
               ],
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

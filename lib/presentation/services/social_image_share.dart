@@ -74,11 +74,12 @@ abstract final class SocialImageShare {
     required Uint8List bytes,
     required String fileName,
     String? sourceFilePath,
+    bool Function()? isCurrent,
   }) async {
     final l10n = context.l10n;
     final operation = ImageShareOperation.capture(
       ProviderScope.containerOf(context, listen: false),
-      isCurrent: () => context.mounted,
+      isCurrent: () => context.mounted && (isCurrent?.call() ?? true),
     );
     try {
       if (!operation.isCurrent()) return;

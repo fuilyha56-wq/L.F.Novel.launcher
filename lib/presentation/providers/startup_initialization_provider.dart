@@ -30,10 +30,8 @@ import 'fixed_tags_provider.dart';
 import 'image_generation_provider.dart';
 import 'layout_state_provider.dart';
 import 'online_gallery_provider.dart';
-import 'precise_ref_library_provider.dart';
 import 'random_preset_provider.dart';
 import 'tag_library_page_provider.dart';
-import 'vibe_library_provider.dart';
 import '../agent_chat/providers/agent_chat_dock_provider.dart';
 import '../agent_chat/providers/agent_chat_notifier.dart';
 
@@ -216,10 +214,6 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
             if (!ref.mounted) return;
             await ref.read(authNotifierProvider.notifier).whenInitialized;
           },
-          'vibes': () =>
-              ref.read(vibeLibraryNotifierProvider.notifier).initialize(),
-          'preciseRefs': () =>
-              ref.read(preciseRefLibraryNotifierProvider.notifier).initialize(),
           'agentChat': () async {
             final layoutState = ref.read(layoutStateNotifierProvider);
             if (ref

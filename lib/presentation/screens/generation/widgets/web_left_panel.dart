@@ -180,9 +180,16 @@ class _WebLeftPanelState extends ConsumerState<WebLeftPanel>
   }
 
   Widget _buildExpanded(BuildContext context, ThemeData theme) {
-    final modelName = ref.watch(
+    final summaryData = ref.watch(
       generationParamsNotifierProvider.select(
-        (params) => ImageModels.modelDisplayNames[params.model] ?? params.model,
+        (params) => (
+          model: params.model,
+          fullName: ImageModels.modelDisplayNames[params.model] ?? params.model,
+          shortName: ImageModels.shortDisplayName(params.model),
+          width: params.width,
+          height: params.height,
+          nSamples: params.nSamples,
+        ),
       ),
     );
 
@@ -341,16 +348,17 @@ class _WebLeftPanelState extends ConsumerState<WebLeftPanel>
                   Expanded(
                     child: Align(
                       alignment: AlignmentDirectional.centerEnd,
-                      child: ModelNameLabel(
-                        modelId: ref.watch(
-                          generationParamsNotifierProvider.select(
-                            (params) => params.model,
+                      child: Tooltip(
+                        message:
+                            '${summaryData.fullName} · ${summaryData.width}×${summaryData.height} · ×${summaryData.nSamples}',
+                        child: ModelNameLabel(
+                          modelId: summaryData.model,
+                          displayName:
+                              '${summaryData.shortName} · ${summaryData.width}×${summaryData.height} · ×${summaryData.nSamples}',
+                          iconSize: 16,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
                           ),
-                        ),
-                        displayName: modelName,
-                        iconSize: 16,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.primary,
                         ),
                       ),
                     ),

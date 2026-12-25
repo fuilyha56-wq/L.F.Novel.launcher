@@ -33,6 +33,8 @@ class DetailTopBar extends StatelessWidget {
   final VoidCallback? onSaveClean;
   final VoidCallback? onPublishLfn;
   final VoidCallback? onSendToAgent;
+  final VoidCallback? onShareToDiscord;
+  final VoidCallback? onShareToX;
   final VoidCallback? onShare;
   final VoidCallback? onWatermark;
   final VoidCallback? onMosaic;
@@ -60,6 +62,8 @@ class DetailTopBar extends StatelessWidget {
     this.onSaveClean,
     this.onPublishLfn,
     this.onSendToAgent,
+    this.onShareToDiscord,
+    this.onShareToX,
     this.onShare,
     this.onWatermark,
     this.onMosaic,
@@ -148,6 +152,8 @@ class DetailTopBar extends StatelessWidget {
                 onSaveClean: onSaveClean,
                 onPublishLfn: onPublishLfn,
                 onSendToAgent: onSendToAgent,
+                onShareToDiscord: onShareToDiscord,
+                onShareToX: onShareToX,
                 onShare: onShare,
                 onWatermark: onWatermark,
                 onMosaic: onMosaic,
@@ -193,6 +199,8 @@ class _DetailTopBarActions extends ConsumerWidget {
     this.onSaveClean,
     this.onPublishLfn,
     this.onSendToAgent,
+    this.onShareToDiscord,
+    this.onShareToX,
     this.onShare,
     this.onWatermark,
     this.onMosaic,
@@ -215,6 +223,8 @@ class _DetailTopBarActions extends ConsumerWidget {
   final VoidCallback? onSaveClean;
   final VoidCallback? onPublishLfn;
   final VoidCallback? onSendToAgent;
+  final VoidCallback? onShareToDiscord;
+  final VoidCallback? onShareToX;
   final VoidCallback? onShare;
   final VoidCallback? onWatermark;
   final VoidCallback? onMosaic;
@@ -279,6 +289,8 @@ class _DetailTopBarActions extends ConsumerWidget {
       saveClean: onSaveClean,
       publishLfn: onPublishLfn,
       sendToAgent: onSendToAgent,
+      shareToDiscord: onShareToDiscord,
+      shareToX: onShareToX,
     );
     if (compact) {
       final overflowActions = <PopupMenuEntry<_DetailOverflowAction>>[

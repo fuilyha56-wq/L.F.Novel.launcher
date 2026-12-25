@@ -48,7 +48,9 @@ import 'core/services/sqflite_bootstrap_service.dart';
 import 'presentation/providers/image_generation_provider.dart';
 import 'presentation/providers/lfn_vibe_transport.dart';
 import 'presentation/providers/online_gallery_blacklist_provider.dart';
+import 'presentation/providers/precise_ref_library_provider.dart';
 import 'presentation/providers/startup_initialization_provider.dart';
+import 'presentation/providers/vibe_library_provider.dart';
 import 'presentation/screens/splash/app_bootstrap.dart';
 import 'presentation/services/generation_history_storage_service.dart';
 
@@ -511,6 +513,25 @@ void _scheduleDeferredStartup(
       ),
     );
   }
+  unawaited(
+    InteractiveWorkGate.instance.runWhenIdle(
+      minimumDelay: const Duration(milliseconds: 800),
+      priority: InteractiveWorkPriority.normal,
+      action: () async {
+        await _runNonFatalStartupStep(
+          'Vibe library initialization',
+          () =>
+              container.read(vibeLibraryNotifierProvider.notifier).initialize(),
+        );
+        await _runNonFatalStartupStep(
+          'Precise reference library initialization',
+          () => container
+              .read(preciseRefLibraryNotifierProvider.notifier)
+              .initialize(),
+        );
+      },
+    ),
+  );
   unawaited(
     InteractiveWorkGate.instance.runWhenIdle(
       minimumDelay: const Duration(seconds: 5),

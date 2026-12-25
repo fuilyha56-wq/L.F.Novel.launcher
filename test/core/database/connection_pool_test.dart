@@ -188,6 +188,50 @@ void main() {
       await pool.release(db);
     }
   });
+
+  test('initialConnections lazily grows up to maxConnections on demand', () async {
+    final pool = ConnectionPool(
+      dbPath: p.join(tempDir.path, 'lazy_growth.db'),
+      initialConnections: 2,
+      maxConnections: 4,
+    );
+    addTearDown(pool.dispose);
+
+    await pool.initialize();
+    expect(pool.availableCount, 2);
+    expect(pool.inUseCount, 0);
+
+    final c1 = await pool.acquire();
+    final c2 = await pool.acquire();
+    expect(pool.availableCount, 0);
+    expect(pool.inUseCount, 2);
+
+    // Growing beyond initialConnections creates pooled connections up to max.
+    final c3 = await pool.acquire();
+    final c4 = await pool.acquire();
+    expect(pool.availableCount, 0);
+    expect(pool.inUseCount, 4);
+
+    // At maxConnections, a 5th acquire waits until one is released.
+    var fifthCompleted = false;
+    final c5Future = pool.acquire().then((db) {
+      fifthCompleted = true;
+      return db;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(fifthCompleted, isFalse);
+
+    await pool.release(c1);
+    final c5 = await c5Future.timeout(const Duration(seconds: 1));
+    expect(c5.isOpen, isTrue);
+
+    await pool.release(c2);
+    await pool.release(c3);
+    await pool.release(c4);
+    await pool.release(c5);
+    expect(pool.inUseCount, 0);
+    expect(pool.availableCount, 4);
+  });
 }
 
 Future<void> _waitForCondition(bool Function() condition) async {

@@ -19,6 +19,10 @@ class MobileGenerationViewData {
     required this.qualityEnabled,
     required this.negativePresetLabel,
     required this.fixedTagCount,
+    this.modelId = '',
+    this.modelShortName = '',
+    this.resolutionSummary = '',
+    this.sampleCount = 1,
   });
 
   final GenerationButtonViewData batchStatus;
@@ -38,4 +42,8 @@ class MobileGenerationViewData {
   final bool qualityEnabled;
   final String? negativePresetLabel;
   final int fixedTagCount;
+  final String modelId;
+  final String modelShortName;
+  final String resolutionSummary;
+  final int sampleCount;
 }

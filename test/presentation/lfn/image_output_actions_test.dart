@@ -12,6 +12,8 @@ void main() {
       copy: () => calls.add('copy'),
       saveClean: () => calls.add('clean'),
       publishLfn: () => calls.add('publish'),
+      shareToDiscord: () => calls.add('discord'),
+      shareToX: () => calls.add('x'),
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -26,11 +28,15 @@ void main() {
     final copy = find.byKey(const ValueKey('image-copy'));
     final clean = find.text('创建无元数据副本');
     final publish = find.text('上传到 LFN 画廊');
+    final discord = find.text('分享到 Discord');
+    final shareX = find.text('分享到 X');
     expect(tester.getCenter(copy).dy, lessThan(tester.getCenter(clean).dy));
     expect(tester.getCenter(clean).dy, lessThan(tester.getCenter(publish).dy));
-    await tester.tap(publish);
+    expect(tester.getCenter(publish).dy, lessThan(tester.getCenter(discord).dy));
+    expect(tester.getCenter(discord).dy, lessThan(tester.getCenter(shareX).dy));
+    await tester.tap(shareX);
     await tester.pumpAndSettle();
-    expect(calls, ['publish']);
-    expect(publish, findsNothing);
+    expect(calls, ['x']);
+    expect(shareX, findsNothing);
   });
 }

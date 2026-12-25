@@ -57,6 +57,7 @@ class ConnectionPoolHolder {
   static Future<ConnectionPool> initialize({
     required String dbPath,
     int maxConnections = 20,
+    int? initialConnections,
   }) async {
     if (_instance != null) {
       throw StateError(
@@ -70,6 +71,7 @@ class ConnectionPoolHolder {
     final attempt = _initializeNew(
       dbPath: dbPath,
       maxConnections: maxConnections,
+      initialConnections: initialConnections,
     );
     _initialization = attempt;
     try {
@@ -84,12 +86,14 @@ class ConnectionPoolHolder {
   static Future<ConnectionPool> _initializeNew({
     required String dbPath,
     required int maxConnections,
+    int? initialConnections,
   }) async {
     _version++;
     final currentVersion = _version;
     final candidate = ConnectionPool(
       dbPath: dbPath,
       maxConnections: maxConnections,
+      initialConnections: initialConnections,
     );
     try {
       await candidate.initialize();
@@ -118,6 +122,7 @@ class ConnectionPoolHolder {
   static Future<ConnectionPool> reset({
     required String dbPath,
     int maxConnections = 20,
+    int? initialConnections,
   }) async {
     final oldInstance = _instance;
     _instance = null;
@@ -133,6 +138,7 @@ class ConnectionPoolHolder {
     final newInstance = ConnectionPool(
       dbPath: dbPath,
       maxConnections: maxConnections,
+      initialConnections: initialConnections,
     );
     await newInstance.initialize();
 
@@ -222,7 +228,8 @@ class ConnectionPoolHolder {
       }
     }
 
-    final success = validatedConnections.length >= connections ~/ 2;
+    final requiredValid = connections <= 1 ? connections : connections ~/ 2;
+    final success = validatedConnections.length >= requiredValid;
 
     if (success) {
       AppLogger.i(
@@ -247,10 +254,15 @@ class ConnectionPoolHolder {
   static Future<WarmupResult> resetAndWarmup({
     required String dbPath,
     int maxConnections = 20,
+    int? initialConnections,
     int warmupConnections = 3,
     Duration warmupTimeout = const Duration(seconds: 5),
   }) async {
-    await reset(dbPath: dbPath, maxConnections: maxConnections);
+    await reset(
+      dbPath: dbPath,
+      maxConnections: maxConnections,
+      initialConnections: initialConnections,
+    );
 
     // 小延迟确保连接池完全就绪
     await Future.delayed(const Duration(milliseconds: 100));

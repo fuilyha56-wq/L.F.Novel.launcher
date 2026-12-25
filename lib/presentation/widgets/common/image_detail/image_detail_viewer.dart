@@ -502,6 +502,15 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
     final image = _currentImage;
     final outputs = _outputs(image);
     final l10n = context.l10n;
+    final extraContextActions =
+        widget.callbacks?.contextMenuActions?.call(context, image) ??
+        const <ImageCardAction>[];
+    final hasShareDiscord = extraContextActions.any(
+      (action) => action.id == ImageCardActionId.shareDiscord,
+    );
+    final hasShareX = extraContextActions.any(
+      (action) => action.id == ImageCardActionId.shareX,
+    );
     final actions = <ImageCardAction>[
       if (widget.callbacks?.onFavoriteToggle != null &&
           image.showFavoriteButton)
@@ -536,9 +545,21 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
         ),
       if (outputs != null && image.showSaveAsButton) ...outputs.extraActions,
       if (agent != null) agent,
-      for (final action
-          in widget.callbacks?.contextMenuActions?.call(context, image) ??
-              const <ImageCardAction>[])
+      if (outputs != null && !hasShareDiscord)
+        ImageCardAction(
+          id: ImageCardActionId.shareDiscord,
+          icon: Icons.send_rounded,
+          label: l10n.discordShare_action,
+          invoke: outputs.shareToDiscord,
+        ),
+      if (outputs != null && !hasShareX)
+        ImageCardAction(
+          id: ImageCardActionId.shareX,
+          icon: Icons.ios_share_rounded,
+          label: l10n.socialShare_x,
+          invoke: outputs.shareToX,
+        ),
+      for (final action in extraContextActions)
         if (agent == null || action.id != agent.id) action,
       if (widget.callbacks?.contextMenuActions == null &&
           widget.callbacks?.onDelete != null)
@@ -1074,6 +1095,8 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
             onSaveClean: current.showSaveAsButton ? menu?.saveClean : null,
             onPublishLfn: current.showSaveAsButton ? menu?.publishLfn : null,
             onSendToAgent: agent?.invoke,
+            onShareToDiscord: menu?.shareToDiscord,
+            onShareToX: menu?.shareToX,
             onShare:
                 canExport && PlatformCapabilities.current.supportsNativeShare
                 ? () {

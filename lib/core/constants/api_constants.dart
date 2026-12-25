@@ -142,6 +142,30 @@ class ImageModels {
     furryDiffusion: 'Furry Diffusion',
   };
 
+  /// 紧凑摘要展示用的用户向模型短名称，不改动实际请求发送的模型 ID。
+  static const Map<String, String> modelShortNames = {
+    animeDiffusionV5Full: 'V5 Full',
+    animeDiffusionV5FullMedium: 'V5 Full · Medium',
+    animeDiffusionV5Curated: 'V5 Curated',
+    animeDiffusionV45Full: 'V4.5 Full',
+    animeDiffusionV45Curated: 'V4.5 Curated',
+    animeDiffusionV4Full: 'NAI V4 Full',
+    animeDiffusionV4Curated: 'NAI V4 Curated',
+    animeDiffusionV3: 'V3 Anime',
+    furryDiffusionV3: 'V3 Furry',
+    furryDiffusion: 'Furry',
+  };
+
+  /// 返回面向用户的简短模型名（展开下拉项或悬浮提示仍可展示完整名）。
+  static String shortDisplayName(String model) {
+    final migrated = migrateLegacyModel(model);
+    return modelShortNames[migrated] ??
+        modelShortNames[model] ??
+        modelDisplayNames[migrated] ??
+        modelDisplayNames[model] ??
+        model;
+  }
+
   /// 模型选择器可见的模型列表。
   ///
   /// [current] 是当前选中的模型：它可能来自元数据导入等非常规途径，

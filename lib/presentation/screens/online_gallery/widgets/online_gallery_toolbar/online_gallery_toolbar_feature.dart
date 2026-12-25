@@ -18,6 +18,8 @@ import '../../../../providers/online_gallery_prompt_tag_settings_provider.dart';
 import '../../../../providers/online_gallery_provider.dart';
 import '../../../../providers/selection_mode_provider.dart';
 import '../../../../services/gallery_prompt_projection_service.dart';
+import '../../../../themes/core/layered_surface_style.dart';
+import '../../../../themes/theme_extension.dart';
 import '../../../../widgets/bulk_action_bar.dart';
 import '../../../../widgets/gallery/gallery_sidebar.dart';
 import '../../../online_gallery/online_gallery_screen_controller.dart';
@@ -334,7 +336,102 @@ class _OnlineGalleryToolbarPresenter {
             ],
           ),
         ),
+        if (activeSource == GallerySourceId.lfn &&
+            state.viewMode == GalleryViewMode.search) ...[
+          const SizedBox(height: 6),
+          _buildMobileLfnSummaryBar(theme, state),
+        ],
       ],
+    );
+  }
+
+  Widget _buildMobileLfnSummaryBar(
+    ThemeData theme,
+    OnlineGalleryState state,
+  ) {
+    final l = context.l10n;
+    final colors = theme.colorScheme;
+    final activity = state.activeLfnActivity;
+    final String summaryText;
+    if (activity != null) {
+      final periodLabel = activity.periods[activity.period];
+      final boardLabel = activity.boards[activity.boardId];
+      summaryText = [
+        l.lfnGalleryBoard,
+        activity.campaign.name,
+        if (periodLabel != null && periodLabel.isNotEmpty) periodLabel,
+        if (boardLabel != null && boardLabel.isNotEmpty) boardLabel,
+      ].join(' · ');
+    } else {
+      final filter = state.lfnFilter;
+      final sortLabel = switch (filter.sort) {
+        'newest' => l.lfnDiscoveryNewest,
+        'likes' => l.lfnDiscoveryLikes,
+        'downloads' => l.lfnDiscoveryDownloads,
+        'uses' => l.lfnDiscoveryUses,
+        _ => l.lfnDiscoveryRandom,
+      };
+      final categoryLabel = filter.category == 'no-original-data'
+          ? l.lfnDiscoveryNoData
+          : l.lfnDiscoveryAllImages;
+      summaryText = [
+        l.lfnGalleryBrowse,
+        sortLabel,
+        categoryLabel,
+        if (filter.tags.isNotEmpty) '#${filter.tags.length}',
+      ].join(' · ');
+    }
+    return Material(
+      color: activity != null
+          ? colors.primaryContainer.withValues(alpha: 0.55)
+          : controlSurfaceColor(colors),
+      borderRadius: BorderRadius.circular(theme.appTheme.controlRadius),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('online-gallery-lfn-mobile-summary'),
+        onTap: _showSourceFilters,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              children: [
+                Icon(
+                  activity != null
+                      ? Icons.emoji_events_outlined
+                      : Icons.tune_rounded,
+                  size: 16,
+                  color: activity != null
+                      ? colors.onPrimaryContainer
+                      : colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    summaryText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: activity != null
+                          ? colors.onPrimaryContainer
+                          : colors.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.expand_more_rounded,
+                  size: 18,
+                  color: activity != null
+                      ? colors.onPrimaryContainer
+                      : colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

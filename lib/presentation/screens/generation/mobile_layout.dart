@@ -133,6 +133,16 @@ class _MobileGenerationLayoutState
         (state) => state.enabledCount + state.negativeEnabledCount,
       ),
     );
+    final generationSummary = ref.watch(
+      generationParamsNotifierProvider.select(
+        (params) => (
+          modelId: params.model,
+          modelShortName: ImageModels.shortDisplayName(params.model),
+          resolutionSummary: '${params.width}×${params.height}',
+          sampleCount: params.nSamples,
+        ),
+      ),
+    );
 
     return AnimatedBuilder(
       animation: _controller,
@@ -168,6 +178,10 @@ class _MobileGenerationLayoutState
           qualityEnabled: qualityEnabled,
           negativePresetLabel: negativePresetLabel,
           fixedTagCount: fixedTagCount,
+          modelId: generationSummary.modelId,
+          modelShortName: generationSummary.modelShortName,
+          resolutionSummary: generationSummary.resolutionSummary,
+          sampleCount: generationSummary.sampleCount,
         );
         return MobileGenerationShell(
           controller: _controller,

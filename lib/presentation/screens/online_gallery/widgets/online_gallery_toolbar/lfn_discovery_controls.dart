@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../../core/utils/localization_extension.dart';
 import '../../../../../data/models/online_gallery/lfn_discovery_filter.dart';
 import '../../../../../data/models/online_gallery/lfn_gallery.dart';
+import '../../../../themes/core/layered_surface_style.dart';
+import '../../../../themes/theme_extension.dart';
 import '../../../../widgets/common/lfn_select.dart';
 
 class LfnDiscoveryControls extends StatefulWidget {
@@ -106,84 +108,91 @@ class _LfnDiscoveryControlsState extends State<LfnDiscoveryControls> {
       onDeleted: remove,
       deleteButtonTooltipMessage: t.common_clear,
     );
-    final controls = <Widget>[
-      SizedBox(
-        width: 224,
-        child: RawAutocomplete<String>(
-          textEditingController: _tags,
-          focusNode: _focus,
-          optionsBuilder: (input) {
-            final word = input.text
-                .split(RegExp(r'[,，\r\n]'))
-                .last
-                .trim()
-                .toLowerCase();
-            return widget.suggestions
-                .where(
-                  (tag) =>
-                      !filter.tags.contains(tag) &&
-                      tag.toLowerCase().contains(word),
-                )
-                .take(12);
-          },
-          onSelected: (selection) => _submit(),
-          displayStringForOption: (tag) {
-            final parts = _tags.text.split(RegExp(r'[,，\r\n]'));
-            parts.last = tag;
-            return parts.join(', ');
-          },
-          optionsViewBuilder: (context, choose, options) => Align(
-            alignment: AlignmentDirectional.topStart,
-            child: Material(
-              elevation: 5,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                width: 224,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 192),
-                  child: ListView(
-                    shrinkWrap: true,
-                    padding: EdgeInsets.zero,
-                    children: [
-                      for (final tag in options)
-                        ListTile(
-                          dense: true,
-                          title: Text(
-                            tag,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onTap: () => choose(tag),
-                        ),
-                    ],
-                  ),
-                ),
+    final tagField = RawAutocomplete<String>(
+      textEditingController: _tags,
+      focusNode: _focus,
+      optionsBuilder: (input) {
+        final word = input.text
+            .split(RegExp(r'[,，\r\n]'))
+            .last
+            .trim()
+            .toLowerCase();
+        return widget.suggestions
+            .where(
+              (tag) =>
+                  !filter.tags.contains(tag) &&
+                  tag.toLowerCase().contains(word),
+            )
+            .take(12);
+      },
+      onSelected: (selection) => _submit(),
+      displayStringForOption: (tag) {
+        final parts = _tags.text.split(RegExp(r'[,，\r\n]'));
+        parts.last = tag;
+        return parts.join(', ');
+      },
+      optionsViewBuilder: (context, choose, options) {
+        final overlayTheme = Theme.of(context);
+        return Align(
+          alignment: AlignmentDirectional.topStart,
+          child: Material(
+            color: overlaySurfaceColor(overlayTheme.colorScheme),
+            elevation: 6,
+            borderRadius: BorderRadius.circular(
+              overlayTheme.appTheme.controlRadius,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260, maxHeight: 192),
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final tag in options)
+                    ListTile(
+                      dense: true,
+                      title: Text(
+                        tag,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => choose(tag),
+                    ),
+                ],
               ),
             ),
           ),
-          fieldViewBuilder: (context, controller, focus, submit) => TextField(
-            key: const ValueKey('lfn-discovery-tags'),
-            controller: controller,
-            focusNode: focus,
-            textInputAction: TextInputAction.search,
-            onChanged: (_) {
-              if (_overflow) setState(() => _overflow = false);
-            },
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: t.lfnDiscoveryTags,
-              hintMaxLines: 1,
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.add_rounded, size: 18),
-                tooltip: t.common_apply,
-                onPressed: _submit,
-              ),
-            ),
+        );
+      },
+      fieldViewBuilder: (context, controller, focus, submit) => TextField(
+        key: const ValueKey('lfn-discovery-tags'),
+        controller: controller,
+        focusNode: focus,
+        textInputAction: TextInputAction.search,
+        onChanged: (_) {
+          if (_overflow) setState(() => _overflow = false);
+        },
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: t.lfnDiscoveryTags,
+          hintMaxLines: 1,
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.add_rounded, size: 18),
+            tooltip: t.common_apply,
+            onPressed: _submit,
           ),
         ),
       ),
+    );
+    final controls = <Widget>[
+      if (widget.wrap)
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: tagField,
+        )
+      else
+        SizedBox(width: 224, child: tagField),
       if (_overflow)
         Text(
           t.onlineGallery_maxTagsExceeded(LfnDiscoveryFilter.maxTags),

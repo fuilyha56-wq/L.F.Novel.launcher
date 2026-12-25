@@ -8,9 +8,9 @@ import 'package:flutter/services.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/watermark/watermark_auto_placement.dart';
 import '../../../core/watermark/watermark_scene.dart';
-import '../../../data/models/watermark/watermark_preset.dart';
+import '../../../data/models/watermark/watermark_settings.dart';
 import '../../widgets/common/horizontal_action_strip.dart';
-import '../../widgets/common/image_viewport_surface.dart';
+import 'watermark_editor_controls.dart';
 
 enum WatermarkPreviewAnalysis { pending, ready, failed }
 
@@ -20,14 +20,10 @@ class WatermarkEditorPreview extends StatelessWidget {
     super.key,
     required this.source,
     required this.aspectRatio,
-    required this.preset,
+    required this.settings,
     required this.decision,
     required this.analysis,
-    required this.logos,
-    required this.sceneSize,
-    required this.onSelect,
-    required this.onDragStart,
-    required this.onDragEnd,
+    required this.logo,
     required this.selectedLayer,
     required this.layoutKind,
     required this.focusNode,
@@ -37,15 +33,11 @@ class WatermarkEditorPreview extends StatelessWidget {
 
   final ui.Image source;
   final double aspectRatio;
-  final WatermarkPreset preset;
+  final WatermarkSettings settings;
   final WatermarkAutoDecision decision;
   final WatermarkPreviewAnalysis analysis;
-  final Map<String, ui.Image> logos;
-  final Size sceneSize;
-  final ValueChanged<String> onSelect;
-  final VoidCallback onDragStart;
-  final VoidCallback onDragEnd;
-  final String selectedLayer;
+  final ui.Image? logo;
+  final WatermarkEditableLayer selectedLayer;
   final WatermarkLayoutKind layoutKind;
 
   /// 由页面持有：断点切换会把预览挂到别的父节点下，焦点不能跟着重建丢失
@@ -56,59 +48,39 @@ class WatermarkEditorPreview extends StatelessWidget {
   final ValueChanged<WatermarkLayoutKind>? onLayoutKindChanged;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final compact =
-          box.maxHeight < 340 ||
-          MediaQuery.textScalerOf(context).scale(14) > 21;
-      return Column(
-        children: [
-          if (onLayoutKindChanged case final onChanged?)
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.5),
-              child: SingleChildScrollView(
-                child: _LayoutKindStrip(
-                  selected: layoutKind,
-                  onChanged: onChanged,
-                ),
-              ),
-            ),
-          Expanded(
-            child: ImageViewportSurface(
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: aspectRatio,
-                    child: _PreviewCanvas(
-                      source: source,
-                      preset: preset,
-                      decision: decision,
-                      logos: logos,
-                      selectedLayer: selectedLayer,
-                      focusNode: focusNode,
-                      onMove: onMove,
-                      onSelect: onSelect,
-                      onDragStart: onDragStart,
-                      onDragEnd: onDragEnd,
-                      sceneSize: sceneSize,
-                      layoutKind: layoutKind,
-                    ),
-                  ),
+  Widget build(BuildContext context) => ColoredBox(
+    color: Theme.of(context).colorScheme.surfaceContainerLowest,
+    child: Column(
+      children: [
+        if (onLayoutKindChanged case final onChanged?)
+          _LayoutKindStrip(selected: layoutKind, onChanged: onChanged),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: aspectRatio,
+                child: _PreviewCanvas(
+                  source: source,
+                  settings: settings,
+                  decision: decision,
+                  logo: logo,
+                  selectedLayer: selectedLayer,
+                  focusNode: focusNode,
+                  onMove: onMove,
                 ),
               ),
             ),
           ),
-          if (!compact)
-            _PreviewStatus(
-              preset: preset,
-              decision: decision,
-              analysis: analysis,
-              layoutKind: layoutKind,
-            ),
-        ],
-      );
-    },
+        ),
+        _PreviewStatus(
+          settings: settings,
+          decision: decision,
+          analysis: analysis,
+          layoutKind: layoutKind,
+        ),
+      ],
+    ),
   );
 }
 
@@ -150,51 +122,32 @@ class _LayoutKindStrip extends StatelessWidget {
 class _PreviewCanvas extends StatelessWidget {
   const _PreviewCanvas({
     required this.source,
-    required this.preset,
+    required this.settings,
     required this.decision,
-    required this.logos,
-    required this.sceneSize,
-    required this.onSelect,
-    required this.onDragStart,
-    required this.onDragEnd,
+    required this.logo,
     required this.selectedLayer,
     required this.focusNode,
     required this.onMove,
-    required this.layoutKind,
   });
-  final WatermarkLayoutKind layoutKind;
 
   static const double _semanticsStep = 0.01;
   static const double _keyStep = 0.002;
   static const double _shiftKeyStep = 0.01;
 
   final ui.Image source;
-  final WatermarkPreset preset;
+  final WatermarkSettings settings;
   final WatermarkAutoDecision decision;
-  final Map<String, ui.Image> logos;
-  final Size sceneSize;
-  final ValueChanged<String> onSelect;
-  final VoidCallback onDragStart;
-  final VoidCallback onDragEnd;
-  final String selectedLayer;
+  final ui.Image? logo;
+  final WatermarkEditableLayer selectedLayer;
   final FocusNode focusNode;
   final ValueChanged<Offset> onMove;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final layerName = preset.layer(selectedLayer).text != null
+    final layerName = selectedLayer == WatermarkEditableLayer.text
         ? l10n.watermark_textLayer
         : l10n.watermark_logoLayer;
-    final painter = _WatermarkPreviewPainter(
-      preset: preset,
-      decision: decision,
-      logos: logos,
-      selected: selectedLayer,
-      selectionColor: Theme.of(context).colorScheme.primary,
-      layoutKind: layoutKind,
-      sceneSize: sceneSize,
-    );
     return Focus(
       focusNode: focusNode,
       autofocus: true,
@@ -214,14 +167,8 @@ class _PreviewCanvas extends StatelessWidget {
           },
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onPanDown: (details) {
-              focusNode.requestFocus();
-              final id = painter.hitLayer(details.localPosition);
-              if (id != null) onSelect(id);
-            },
-            onPanStart: (_) => onDragStart(),
-            onPanEnd: (_) => onDragEnd(),
-            onPanCancel: onDragEnd,
+            onTapDown: (_) => focusNode.requestFocus(),
+            onPanStart: (_) => focusNode.requestFocus(),
             onPanUpdate: (details) {
               final size = constraints.biggest;
               final shortEdge = math.min(size.width, size.height);
@@ -236,7 +183,15 @@ class _PreviewCanvas extends StatelessWidget {
                     fit: BoxFit.fill,
                     filterQuality: FilterQuality.medium,
                   ),
-                  CustomPaint(painter: painter),
+                  CustomPaint(
+                    painter: _WatermarkPreviewPainter(
+                      settings: settings,
+                      decision: decision,
+                      logo: logo,
+                      selectedLayer: selectedLayer,
+                      selectionColor: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -268,13 +223,13 @@ class _PreviewCanvas extends StatelessWidget {
 
 class _PreviewStatus extends StatelessWidget {
   const _PreviewStatus({
-    required this.preset,
+    required this.settings,
     required this.decision,
     required this.analysis,
     required this.layoutKind,
   });
 
-  final WatermarkPreset preset;
+  final WatermarkSettings settings;
   final WatermarkAutoDecision decision;
   final WatermarkPreviewAnalysis analysis;
   final WatermarkLayoutKind layoutKind;
@@ -306,7 +261,7 @@ class _PreviewStatus extends StatelessWidget {
 
   String _layoutStatus(BuildContext context) {
     final l10n = context.l10n;
-    if (!preset.rememberLayoutsByOrientation) {
+    if (!settings.rememberLayoutsByOrientation) {
       return l10n.watermark_layoutUniversal;
     }
     return switch (layoutKind) {
@@ -319,11 +274,11 @@ class _PreviewStatus extends StatelessWidget {
 
   String? _autoStatus(BuildContext context) {
     final l10n = context.l10n;
-    if (!preset.usesSourceAnalysis) return null;
+    if (!settings.usesSourceAnalysis) return null;
     return switch (analysis) {
       WatermarkPreviewAnalysis.pending => l10n.watermark_autoAnalyzing,
       WatermarkPreviewAnalysis.failed => l10n.watermark_autoAnalysisFailed,
-      WatermarkPreviewAnalysis.ready when !preset.autoPlacement => null,
+      WatermarkPreviewAnalysis.ready when !settings.autoPlacement => null,
       WatermarkPreviewAnalysis.ready => switch (decision.mirror) {
         WatermarkMirror.none => l10n.watermark_autoPlacementKept,
         WatermarkMirror.horizontal =>
@@ -337,63 +292,49 @@ class _PreviewStatus extends StatelessWidget {
 }
 
 class _WatermarkPreviewPainter extends CustomPainter {
-  _WatermarkPreviewPainter({
-    required this.preset,
+  const _WatermarkPreviewPainter({
+    required this.settings,
     required this.decision,
-    required this.logos,
-    required this.selected,
+    required this.logo,
+    required this.selectedLayer,
     required this.selectionColor,
-    required this.layoutKind,
-    required this.sceneSize,
   });
-  final WatermarkPreset preset;
-  final WatermarkAutoDecision decision;
-  final Map<String, ui.Image> logos;
-  final String selected;
-  final Color selectionColor;
-  final WatermarkLayoutKind layoutKind;
-  final Size sceneSize;
-  WatermarkSceneResult? _result;
-  Offset _scale = const Offset(1, 1);
 
-  String? hitLayer(Offset point) =>
-      _result?.hitTest(Offset(point.dx / _scale.dx, point.dy / _scale.dy));
+  final WatermarkSettings settings;
+  final WatermarkAutoDecision decision;
+  final ui.Image? logo;
+  final WatermarkEditableLayer selectedLayer;
+  final Color selectionColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty || sceneSize.isEmpty) return;
-    _scale = Offset(
-      size.width / sceneSize.width,
-      size.height / sceneSize.height,
-    );
-    canvas.save();
-    canvas.scale(_scale.dx, _scale.dy);
-    _result = WatermarkScene.paintPreset(
+    final result = WatermarkScene.paint(
       canvas: canvas,
-      canvasSize: sceneSize,
-      preset: preset,
-      logos: logos,
+      canvasSize: size,
+      settings: settings,
+      logo: logo,
       decision: decision,
-      direction: layoutKind,
     );
-    canvas.restore();
-    final rect = _result!.boundsById(selected);
-    if (rect == null) return;
-    final bounds = Rect.fromLTRB(
-      rect.left * _scale.dx,
-      rect.top * _scale.dy,
-      rect.right * _scale.dx,
-      rect.bottom * _scale.dy,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bounds.inflate(4), const Radius.circular(4)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = selectionColor,
-    );
+    final kind = selectedLayer == WatermarkEditableLayer.text
+        ? WatermarkLayerKind.text
+        : WatermarkLayerKind.logo;
+    final bounds = result.boundsFor(kind);
+    if (bounds != null) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bounds.inflate(4), const Radius.circular(4)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = selectionColor,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _WatermarkPreviewPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _WatermarkPreviewPainter oldDelegate) =>
+      oldDelegate.settings != settings ||
+      oldDelegate.decision != decision ||
+      oldDelegate.logo != logo ||
+      oldDelegate.selectedLayer != selectedLayer ||
+      oldDelegate.selectionColor != selectionColor;
 }

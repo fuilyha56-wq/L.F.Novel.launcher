@@ -5,6 +5,7 @@ import '../../../../../core/utils/localization_extension.dart';
 import '../../../../../data/models/online_gallery/lfn_gallery.dart';
 import '../../../../providers/online_gallery_provider.dart';
 import '../../../../themes/core/layered_surface_style.dart';
+import '../../../../themes/theme_extension.dart';
 import '../../../../widgets/common/lfn_select.dart';
 
 export 'lfn_rating_control.dart' show LfnRatingControl;
@@ -27,12 +28,28 @@ class LfnActivityControls extends ConsumerWidget {
     final service = ref
         .read(onlineGalleryNotifierProvider.notifier)
         .lfnActivities;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final controlHeight = LfnSelect.controlHeightFor(context);
     final controls = <Widget>[
       TextButton.icon(
         key: const ValueKey('lfn-board-toggle'),
-        style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+        style: TextButton.styleFrom(
+          minimumSize: Size(44, controlHeight),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          backgroundColor: activity != null
+              ? colors.primaryContainer
+              : controlSurfaceColor(colors),
+          foregroundColor: activity != null
+              ? colors.onPrimaryContainer
+              : colors.onSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(theme.appTheme.controlRadius),
+          ),
+        ),
         icon: Icon(
           activity == null ? Icons.emoji_events_outlined : Icons.arrow_back,
+          size: 18,
         ),
         label: Text(activity == null ? l.lfnGalleryBoard : l.lfnGalleryBrowse),
         onPressed: state.isLoading

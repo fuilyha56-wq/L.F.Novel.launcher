@@ -417,6 +417,13 @@ class OnlineGalleryToolbarSourceControls {
     }
     if (activeSourceId == GallerySourceId.lfn) {
       if (state.viewMode == GalleryViewMode.search) {
+        controls.add(
+          LfnActivityControls(
+            state: state,
+            wrap: wrapControls,
+            saveScroll: bindings.commands.saveScrollOffset,
+          ),
+        );
         if (state.activeLfnActivity == null) {
           final access = ref.watch(lfnGalleryAccessProvider);
           controls.add(
@@ -438,13 +445,6 @@ class OnlineGalleryToolbarSourceControls {
             ),
           );
         }
-        controls.add(
-          LfnActivityControls(
-            state: state,
-            wrap: wrapControls,
-            saveScroll: bindings.commands.saveScrollOffset,
-          ),
-        );
       } else if (state.viewMode == GalleryViewMode.favorites) {
         controls.add(Text(context.l10n.lfnGalleryLocal));
       }

@@ -99,9 +99,12 @@ class DatabaseManager {
 
   static int get _defaultMaxConnections =>
       PlatformCapabilities.current.isMobile ? 4 : 20;
+  static int get _defaultInitialConnections =>
+      PlatformCapabilities.current.isMobile ? 1 : 2;
   static const String _danbooruDbName = 'danbooru.db';
 
   int _maxConnections = _defaultMaxConnections;
+  int _initialConnections = _defaultInitialConnections;
   DatabaseInitState _state = DatabaseInitState.uninitialized;
   String? _dbPath;
   String? _errorMessage;
@@ -160,6 +163,7 @@ class DatabaseManager {
   Future<void> _doInitialize({required int maxConnections}) async {
     _state = DatabaseInitState.initializing;
     _maxConnections = maxConnections;
+    _initialConnections = _defaultInitialConnections.clamp(1, maxConnections);
 
     try {
       if (PlatformCapabilities.current.isMobile) {
@@ -173,6 +177,7 @@ class DatabaseManager {
       await ConnectionPoolHolder.initialize(
         dbPath: _dbPath!,
         maxConnections: maxConnections,
+        initialConnections: _initialConnections,
       );
 
       await _registerRuntimeDataSources();
@@ -261,6 +266,7 @@ class DatabaseManager {
       await ConnectionPoolHolder.reset(
         dbPath: _dbPath!,
         maxConnections: _maxConnections,
+        initialConnections: _initialConnections,
       );
       AppLogger.i('Database recovery completed', 'DatabaseManager');
     } catch (e, stack) {
@@ -366,7 +372,7 @@ class DatabaseManager {
   Future<void> _warmupConnectionPool() async {
     try {
       final result = await ConnectionPoolHolder.warmup(
-        connections: _maxConnections,
+        connections: _initialConnections,
         timeout: const Duration(seconds: 5),
       );
 

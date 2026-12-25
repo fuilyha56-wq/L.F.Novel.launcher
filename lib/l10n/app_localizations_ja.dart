@@ -11644,7 +11644,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get image_viewDetail => '詳細を表示';
 
   @override
-  String get socialShare_x => 'X（旧 Twitter）に共有';
+  String get socialShare_x => 'X に共有';
 
   @override
   String get socialShare_copied => '画像をコピーしました。投稿画面に貼り付けて、送信前に確認してください。';
@@ -16166,6 +16166,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_watermarkEnable => 'ウォーターマークツールを有効にする';
 
   @override
+  String get settings_watermarkEditDefault => '既定のウォーターマークを編集';
+
+  @override
   String get settings_watermarkPreserveMetadata => '透かし入りコピーにメタデータを保持';
 
   @override
@@ -16355,6 +16358,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get watermark_saved => '透かし入りコピーを保存しました';
+
+  @override
+  String get watermark_defaultSaved => '既定のウォーターマークを更新しました';
 
   @override
   String get watermark_share => '共有';

@@ -6,8 +6,10 @@ import '../../../core/utils/localization_extension.dart';
 import '../../adaptive/keyboard_viewport.dart';
 import '../../providers/generation/image_generation_selectors.dart';
 import '../../providers/image_generation_provider.dart';
+import '../../themes/core/layered_surface_style.dart';
 import '../../themes/theme_extension.dart';
 import '../../widgets/common/keyboard_dismiss_region.dart';
+import '../../widgets/common/model_family_icon.dart';
 import '../../widgets/raster_cache/raster_cache_boundary.dart';
 import 'mobile_generation_controller.dart';
 import 'mobile_generation_gestures.dart';
@@ -57,14 +59,30 @@ class _MobileGenerationWorkspaceState extends State<MobileGenerationWorkspace> {
       compact: true,
       active: false,
     );
-    late final launcher = MobileCollapsedPromptLauncher(
+    late final launcher = Column(
       key: _collapsedPromptLauncherKey,
-      prompt: data.promptSummary,
-      characterCount: data.enabledCharacterCount,
-      qualityEnabled: data.qualityEnabled,
-      negativePresetLabel: data.negativePresetLabel,
-      fixedTagCount: data.fixedTagCount,
-      onTap: controller.openPromptEditor,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MobileCollapsedPromptLauncher(
+          prompt: data.promptSummary,
+          characterCount: data.enabledCharacterCount,
+          qualityEnabled: data.qualityEnabled,
+          negativePresetLabel: data.negativePresetLabel,
+          fixedTagCount: data.fixedTagCount,
+          onTap: controller.openPromptEditor,
+        ),
+        if (data.modelShortName.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          _MobileGenerationConfigSummary(
+            modelId: data.modelId,
+            modelShortName: data.modelShortName,
+            resolutionSummary: data.resolutionSummary,
+            sampleCount: data.sampleCount,
+            onTap: controller.openParameterDrawer,
+          ),
+        ],
+      ],
     );
     return KeyboardDismissRegion(
       child: MobileWorkspaceMotion(
@@ -448,6 +466,81 @@ class MobileCollapsedPromptLauncher extends StatelessWidget {
                         ],
                       ],
                     ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileGenerationConfigSummary extends StatelessWidget {
+  const _MobileGenerationConfigSummary({
+    required this.modelId,
+    required this.modelShortName,
+    required this.resolutionSummary,
+    required this.sampleCount,
+    required this.onTap,
+  });
+
+  final String modelId;
+  final String modelShortName;
+  final String resolutionSummary;
+  final int sampleCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final radius = BorderRadius.circular(theme.appTheme.controlRadius);
+    final summary = [
+      modelShortName,
+      if (resolutionSummary.isNotEmpty) resolutionSummary,
+      if (sampleCount > 1) '×$sampleCount',
+    ].join(' · ');
+
+    return Semantics(
+      button: true,
+      label: '${context.l10n.generation_params}: $summary',
+      child: Material(
+        color: controlSurfaceColor(colors),
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('generation-mobile-config-summary'),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.tune_rounded,
+                    size: 16,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ModelNameLabel(
+                      modelId: modelId,
+                      displayName: summary,
+                      iconSize: 15,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: colors.onSurfaceVariant,
                   ),
                 ],
               ),

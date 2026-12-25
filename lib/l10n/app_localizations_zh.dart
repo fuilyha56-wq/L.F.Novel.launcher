@@ -11462,7 +11462,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get image_viewDetail => '查看详情';
 
   @override
-  String get socialShare_x => '分享到 X（推特）';
+  String get socialShare_x => '分享到 X';
 
   @override
   String get socialShare_copied => '图片已复制。请在发布页粘贴并确认发送。';
@@ -15872,6 +15872,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_watermarkEnable => '启用水印工具';
 
   @override
+  String get settings_watermarkEditDefault => '编辑默认水印';
+
+  @override
   String get settings_watermarkPreserveMetadata => '水印副本保留元数据';
 
   @override
@@ -16060,6 +16063,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get watermark_saved => '水印副本已保存';
+
+  @override
+  String get watermark_defaultSaved => '默认水印已更新';
 
   @override
   String get watermark_share => '分享';
@@ -28382,7 +28388,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get image_viewDetail => '檢視詳情';
 
   @override
-  String get socialShare_x => '分享到 X（推特）';
+  String get socialShare_x => '分享到 X';
 
   @override
   String get socialShare_copied => '圖片已複製。請在發佈頁面貼上並確認傳送。';
@@ -32793,6 +32799,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settings_watermarkEnable => '啟用浮水印工具';
 
   @override
+  String get settings_watermarkEditDefault => '編輯預設浮水印';
+
+  @override
   String get settings_watermarkPreserveMetadata => '浮水印副本保留中繼資料';
 
   @override
@@ -32981,6 +32990,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get watermark_saved => '浮水印副本已儲存';
+
+  @override
+  String get watermark_defaultSaved => '預設浮水印已更新';
 
   @override
   String get watermark_share => '分享';

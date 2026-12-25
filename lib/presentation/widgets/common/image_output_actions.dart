@@ -12,15 +12,23 @@ class ImageOutputActions {
     this.saveClean,
     this.publishLfn,
     this.sendToAgent,
+    this.shareToDiscord,
+    this.shareToX,
   });
 
   final VoidCallback? copy;
   final VoidCallback? saveClean;
   final VoidCallback? publishLfn;
   final VoidCallback? sendToAgent;
+  final VoidCallback? shareToDiscord;
+  final VoidCallback? shareToX;
 
   bool get hasExtra =>
-      saveClean != null || publishLfn != null || sendToAgent != null;
+      saveClean != null ||
+      publishLfn != null ||
+      sendToAgent != null ||
+      shareToDiscord != null ||
+      shareToX != null;
   bool get isEmpty => !hasExtra && copy == null;
 
   /// PopupMenuItem dismisses the route before onTap. No second onSelected
@@ -59,6 +67,20 @@ class ImageOutputActions {
           'image-send-to-agent',
           Icons.smart_toy_outlined,
           l10n.lfnSendToAgent,
+          action,
+        ),
+      if (shareToDiscord case final action?)
+        item(
+          'image-share-discord',
+          Icons.send_rounded,
+          l10n.discordShare_action,
+          action,
+        ),
+      if (shareToX case final action?)
+        item(
+          'image-share-x',
+          Icons.ios_share_rounded,
+          l10n.socialShare_x,
           action,
         ),
     ];

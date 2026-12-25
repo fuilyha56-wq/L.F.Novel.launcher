@@ -103,6 +103,8 @@ void main() {
       'galleryCategoryNotifierProvider',
       'galleryAlbumNotifierProvider',
       'statisticsNotifierProvider',
+      'vibeLibraryNotifierProvider',
+      'preciseRefLibraryNotifierProvider',
     ]) {
       expect(mainShellSource, isNot(contains(heavy)), reason: heavy);
     }
@@ -130,6 +132,8 @@ void main() {
     final mainSource = File('lib/main.dart').readAsStringSync();
     expect(mainSource, contains('runDeferredDataMaintenance'));
     expect(mainSource, contains('InteractiveWorkGate.instance.runWhenIdle'));
+    expect(mainSource, contains('vibeLibraryNotifierProvider'));
+    expect(mainSource, contains('preciseRefLibraryNotifierProvider'));
     expect(mainSource, isNot(contains('Timer(const Duration(seconds: 5)')));
     expect(mainSource, contains('L2CacheCleaner().checkAndClean'));
     expect(mainSource, contains('TempImageService().cleanupOldTempFiles'));

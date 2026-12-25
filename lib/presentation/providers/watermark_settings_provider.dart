@@ -9,6 +9,7 @@ import '../../core/storage/local_storage_service.dart';
 import '../../core/watermark/watermark_logo_service.dart';
 import '../../core/watermark/watermark_render_service.dart';
 import '../../data/models/watermark/watermark_library.dart';
+import '../../data/models/watermark/watermark_preset.dart';
 import '../../data/models/watermark/watermark_settings.dart';
 import '../../data/services/watermark/watermark_assets.dart';
 
@@ -270,17 +271,23 @@ class WatermarkSettingsNotifier extends Notifier<WatermarkSettingsState> {
         state = _read();
       }
     }
-    await _persistConfiguration(configuration ?? state.configuration);
+    await _persistConfiguration(
+      configuration ?? state.configuration,
+      syncPreset: configuration != null,
+    );
   }
 
-  Future<void> _persistConfiguration(WatermarkSettings value) async {
+  Future<void> _persistConfiguration(
+    WatermarkSettings value, {
+    bool syncPreset = false,
+  }) async {
     final previous = state.library;
     final generation = _generation;
     final legacy = _storage.getSetting<Object?>(StorageKeys.watermarkConfigV1);
     final globals = WatermarkSettings.decode(
       legacy is String ? legacy : null,
     ).settings;
-    final normalized = previous == null
+    final normalized = previous == null || syncPreset
         ? WatermarkSettings.decode(value.encode()).settings
         : globals.copyWith(
             enabled: value.enabled,
@@ -293,7 +300,18 @@ class WatermarkSettingsNotifier extends Notifier<WatermarkSettingsState> {
       );
     }
     if (!ref.mounted || generation != _generation) return;
-    if (previous != null &&
+    if (previous != null && syncPreset) {
+      final active = previous.active;
+      final existingAssetId = active.layers
+          .where((l) => l.logo != null)
+          .firstOrNull
+          ?.assetId;
+      final updated = WatermarkPreset.fromV1(
+        normalized,
+        assetId: existingAssetId,
+      ).copyWith(id: active.id, name: active.name);
+      await saveLibrary(previous.save(updated));
+    } else if (previous != null &&
         previous.active.rememberLayoutsByOrientation !=
             value.rememberLayoutsByOrientation) {
       await saveLibrary(
@@ -308,12 +326,37 @@ class WatermarkSettingsNotifier extends Notifier<WatermarkSettingsState> {
     }
   }
 
-  // Legacy callers only. V2 imports a separate immutable copy and never uses
-  // this pointer for editing, replacing, or collecting assets.
   Future<void> updateLocalLogoPath(String path) async {
     if (path.isEmpty) return clearLocalLogoPath();
+    if (_opening case final opening?) await opening;
+    if (!ref.mounted) return;
+    final generation = _generation;
     await _storage.setSetting(StorageKeys.watermarkLogoPathV1, path);
-    if (ref.mounted) state = _read();
+    if (!ref.mounted || generation != _generation) return;
+    final previous = state.library;
+    if (previous != null) {
+      final lease = _assets.retain(previous.assetIds);
+      try {
+        final assetId = await _assets.importLogo(path, lease);
+        if (!ref.mounted || generation != _generation) return;
+        final active = previous.active;
+        final logoLayer = active.layers
+            .where((l) => l.logo != null)
+            .firstOrNull;
+        if (logoLayer != null && logoLayer.assetId != assetId) {
+          final updated = active.replace(logoLayer.copyWith(assetId: assetId));
+          await _assets.commit(
+            previous.save(updated),
+            expected: previous.encode(),
+          );
+        }
+      } on WatermarkLogoException {
+        // Leave the existing asset untouched when the pointer cannot be imported.
+      } finally {
+        await lease.close();
+      }
+    }
+    if (ref.mounted && generation == _generation) state = _read();
   }
 
   Future<void> clearLocalLogoPath() async {

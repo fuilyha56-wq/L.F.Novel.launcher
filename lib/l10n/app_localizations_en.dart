@@ -11965,7 +11965,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get image_viewDetail => 'View details';
 
   @override
-  String get socialShare_x => 'Share to X (Twitter)';
+  String get socialShare_x => 'Share to X';
 
   @override
   String get socialShare_copied =>
@@ -16629,6 +16629,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_watermarkEnable => 'Enable watermark tool';
 
   @override
+  String get settings_watermarkEditDefault => 'Edit default watermark';
+
+  @override
   String get settings_watermarkPreserveMetadata =>
       'Keep metadata in watermark copies';
 
@@ -16825,6 +16828,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watermark_saved => 'Watermarked copy saved';
+
+  @override
+  String get watermark_defaultSaved => 'Default watermark updated';
 
   @override
   String get watermark_share => 'Share';

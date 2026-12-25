@@ -19,13 +19,14 @@ import '../../agent_chat/widgets/agent_image_attachment.dart';
 import '../../providers/copy_drag_watermark_provider.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../screens/creator_studio/lfn_publish_sheet.dart';
+import '../../services/social_image_share.dart';
 import '../../utils/clipboard_image.dart';
 import '../common/app_toast.dart';
 import '../common/image_card_action.dart';
 import '../common/image_output_actions.dart';
 import '../settings/lfn_account_entry.dart';
 
-enum _Action { copy, clean, publish }
+enum _Action { copy, clean, publish, shareDiscord, shareX }
 
 /// One media revision shared by the top bar, context menu and native actions.
 /// Loading a clean copy never changes the source used by Publish.
@@ -143,6 +144,10 @@ final class LfnImageOutputs {
 
   Future<void> copy() => _run(_Action.copy);
 
+  Future<void> shareToDiscord() => _run(_Action.shareDiscord);
+
+  Future<void> shareToX() => _run(_Action.shareX);
+
   ImageOutputActions get menu => _menu();
 
   ImageOutputActions _menu({VoidCallback? sendToAgent}) => ImageOutputActions(
@@ -150,6 +155,8 @@ final class LfnImageOutputs {
     copy: () => unawaited(_run(_Action.copy)),
     saveClean: () => unawaited(_run(_Action.clean)),
     publishLfn: allowPublish ? () => unawaited(_run(_Action.publish)) : null,
+    shareToDiscord: () => unawaited(_run(_Action.shareDiscord)),
+    shareToX: () => unawaited(_run(_Action.shareX)),
   );
 
   List<ImageCardAction> get extraActions => [
@@ -249,6 +256,22 @@ final class LfnImageOutputs {
           );
         case _Action.copy:
           await _copy(source);
+        case _Action.shareDiscord:
+          await SocialImageShare.share(
+            context,
+            target: SocialShareTarget.discord,
+            bytes: source,
+            fileName: fileName,
+            isCurrent: _live,
+          );
+        case _Action.shareX:
+          await SocialImageShare.share(
+            context,
+            target: SocialShareTarget.x,
+            bytes: source,
+            fileName: fileName,
+            isCurrent: _live,
+          );
       }
     } on LfnProtectedImageException {
       if (context.mounted && _live()) {
