@@ -11,12 +11,14 @@ import '../../../core/models/image_generation_artifact.dart';
 import '../../../core/network/browser_multipart_body.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/critical_network_activity.dart';
+import '../../../core/network/error_mappers/streaming_unsupported_error.dart';
 import '../../../core/network/nai_api_endpoint_service.dart';
 import '../../../core/network/request_builders/nai_image_request_builder.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../models/image/image_params.dart';
 import '../../models/image/image_stream_chunk.dart';
 import '../../services/lfn/generation/lfn_generation_input.dart';
+import 'nai_generation_pacer.dart';
 import 'nai_generation_response_processor.dart';
 import 'nai_generation_transport.dart';
 import 'nai_image_enhancement_api_service.dart';
@@ -36,11 +38,13 @@ class NAIImageGenerationApiService {
     CriticalNetworkActivityCoordinator? networkActivity,
     NaiImageUploadCache? uploadCache,
     Duration orphanQuietPeriod = NaiGenerationTransport.orphanQuietPeriod,
+    NaiGenerationPacer? pacer,
   ]) : _transport = NaiGenerationTransport(
          dio,
          endpointService,
          uploadCache,
          orphanQuietPeriod,
+         pacer,
        ),
        _responseProcessor = NaiGenerationResponseProcessor(),
        _networkActivity =
@@ -192,13 +196,15 @@ class NAIImageGenerationApiService {
     Rect? focusedContextCrop,
     NaiGenerationCancellationLease? cancellationLease,
   }) async {
-    final activity = _networkActivity.acquire(
-      CriticalNetworkActivityType.imageGeneration,
-    );
     final request = _transport.beginRequest(
       _effectiveCancellationLease(cancellationLease),
     );
+    CriticalNetworkActivityLease? activity;
     try {
+      await _transport.waitForTurn(request);
+      activity = _networkActivity.acquire(
+        CriticalNetworkActivityType.imageGeneration,
+      );
       final command = await _prepareCommand(
         params,
         isStream: false,
@@ -219,7 +225,7 @@ class NAIImageGenerationApiService {
       return (artifacts, command.buildResult.vibeEncodingMap);
     } finally {
       _transport.completeRequest(request);
-      activity.release();
+      activity?.release();
     }
   }
 
@@ -277,10 +283,8 @@ class NAIImageGenerationApiService {
   }) async* {
     // async* does not execute until listen, so an abandoned stream owns no
     // transport request. Leases and the legacy epoch retain pre-listen cancel.
-    final activity = _networkActivity.acquire(
-      CriticalNetworkActivityType.imageGeneration,
-    );
     final request = _transport.beginRequest(cancellationLease);
+    CriticalNetworkActivityLease? activity;
     try {
       if (legacyCancellationEpoch != null &&
           legacyCancellationEpoch != _legacyCancellationEpoch) {
@@ -290,6 +294,10 @@ class NAIImageGenerationApiService {
         yield ImageStreamChunk.error('Cancelled');
         return;
       }
+      await _transport.waitForTurn(request);
+      activity = _networkActivity.acquire(
+        CriticalNetworkActivityType.imageGeneration,
+      );
       final command = await _prepareCommand(
         params,
         isStream: true,
@@ -313,15 +321,17 @@ class NAIImageGenerationApiService {
         cancelToken: request.cancelToken,
       );
     } on DioException catch (error) {
-      yield ImageStreamChunk.error(
-        await _responseProcessor.formatStreamDioError(error),
-      );
+      final message = await _responseProcessor.formatStreamDioError(error);
+      if (isStreamingGenerationUnsupportedError(message)) {
+        _transport.discountRequest(request);
+      }
+      yield ImageStreamChunk.error(message);
     } catch (error) {
       AppLogger.e('Stream generation failed: $error', 'ImgGen');
       yield ImageStreamChunk.error(error.toString());
     } finally {
       _transport.completeRequest(request);
-      activity.release();
+      activity?.release();
     }
   }
 
@@ -400,5 +410,7 @@ NAIImageGenerationApiService naiImageGenerationApiService(Ref ref) {
     endpointService,
     CriticalNetworkActivityCoordinator.instance,
     ref.watch(naiImageUploadCacheProvider),
+    NaiGenerationTransport.orphanQuietPeriod,
+    ref.watch(naiGenerationPacerProvider),
   );
 }

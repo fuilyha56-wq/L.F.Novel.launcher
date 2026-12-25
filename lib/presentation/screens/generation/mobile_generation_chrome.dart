@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../agent_chat/widgets/agent_chat_entry_button.dart';
+import '../../providers/generation/generation_cooldown_provider.dart';
 import '../../providers/generation/image_generation_selectors.dart';
 import '../../themes/design_tokens.dart';
 import '../../widgets/anlas/anlas_balance_chip.dart';
@@ -212,7 +213,6 @@ class MobileGenerationChrome extends ConsumerWidget {
                           icon: const Icon(Icons.playlist_add_rounded),
                           tooltip: context.l10n.queue_addCurrentTask,
                         ),
-<<<<<<< HEAD
                       ],
                     ),
                   ],
@@ -221,8 +221,9 @@ class MobileGenerationChrome extends ConsumerWidget {
                 _MobileGenerateButton(
                   isGenerating: data.isGenerating,
                   showCancel: data.isLauncherGenerating,
+                  cancelAllowed: data.cancelAllowed,
                   batchStatus: data.batchStatus,
-                  cooldownRemainingSeconds: data.cooldownRemainingSeconds,
+                  cooldown: data.cooldown,
                   onGenerate: () => controller.generate(context),
                   onCancel: controller.cancelGeneration,
                   onSkipCurrent: controller.skipCurrentRequest,
@@ -231,39 +232,6 @@ class MobileGenerationChrome extends ConsumerWidget {
                 ),
               ],
             ),
-=======
-                      IconButton(
-                        key: const ValueKey('generation-add-current-to-queue'),
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size.square(44),
-                          padding: EdgeInsets.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.standard,
-                        ),
-                        onPressed: () =>
-                            controller.addCurrentPromptToQueue(context),
-                        icon: const Icon(Icons.playlist_add_rounded),
-                        tooltip: context.l10n.queue_addCurrentTask,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              _MobileGenerateButton(
-                isGenerating: data.isGenerating,
-                showCancel: data.isLauncherGenerating,
-                cancelAllowed: data.cancelAllowed,
-                batchStatus: data.batchStatus,
-                cooldownRemainingSeconds: data.cooldownRemainingSeconds,
-                onGenerate: () => controller.generate(context),
-                onCancel: controller.cancelGeneration,
-                onSkipCurrent: controller.skipCurrentRequest,
-                showCost: !data.isUpscaleMode,
-                requiresLogin: data.requiresLogin,
-              ),
-            ],
->>>>>>> af2a44bd2 (fix(generation): 429 后不再自动重发，取消生成改为默认关闭的设置 (#559))
           ),
         ),
       ),
@@ -332,7 +300,7 @@ class _MobileGenerateButton extends StatelessWidget {
     required this.showCancel,
     required this.cancelAllowed,
     required this.batchStatus,
-    required this.cooldownRemainingSeconds,
+    required this.cooldown,
     required this.onGenerate,
     required this.onCancel,
     required this.onSkipCurrent,
@@ -344,7 +312,7 @@ class _MobileGenerateButton extends StatelessWidget {
   final bool showCancel;
   final bool cancelAllowed;
   final GenerationButtonViewData batchStatus;
-  final int cooldownRemainingSeconds;
+  final GenerationCooldownState cooldown;
   final VoidCallback onGenerate;
   final VoidCallback onCancel;
   final VoidCallback onSkipCurrent;
@@ -387,7 +355,7 @@ class _MobileGenerateButton extends StatelessWidget {
             ? onCancel
             : requiresLogin
             ? onGenerate
-            : _isBusy || cooldownRemainingSeconds > 0
+            : _isBusy || cooldown.isActive
             ? null
             : onGenerate,
         isLoading: isLoading,
@@ -402,14 +370,14 @@ class _MobileGenerateButton extends StatelessWidget {
                   ? context.l10n.auth_login
                   : _isBusy
                   ? context.l10n.generation_generating
-                  : cooldownRemainingSeconds > 0
+                  : cooldown.isActive
                   ? context.l10n.generation_cooldownRemaining(
-                      cooldownRemainingSeconds,
+                      cooldown.remainingSeconds,
                     )
                   : context.l10n.generation_generate,
               isLoading: isLoading,
               requiresLogin: requiresLogin,
-              coolingDown: cooldownRemainingSeconds > 0,
+              coolingDown: cooldown.isActive,
               showCost: showCost,
             ),
             Row(
@@ -422,7 +390,7 @@ class _MobileGenerateButton extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    context.l10n.common_cancel,
+                    generationCancelLabel(context, cooldown),
                     textAlign: TextAlign.center,
                   ),
                 ),

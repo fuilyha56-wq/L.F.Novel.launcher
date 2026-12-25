@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
+import '../../../core/network/error_mappers/streaming_unsupported_error.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/datasources/remote/nai_generation_transport.dart';
 import '../../../data/datasources/remote/nai_image_generation_api_service.dart';
@@ -47,6 +48,7 @@ class ImageGenerationCoordinator {
       Duration(seconds: 4),
     ],
     Future<void> Function(Duration) delay = Future<void>.delayed,
+    bool Function() mayContinue = _alwaysContinue,
     Random? random,
     this.paidRequest,
     this.postprocess,
@@ -54,13 +56,20 @@ class ImageGenerationCoordinator {
   }) : _apiService = apiService,
        _retryDelays = retryDelays,
        _delay = delay,
+       _mayContinue = mayContinue,
        _random = random ?? Random();
+
+  static bool _alwaysContinue() => true;
 
   static const int randomSeedExclusiveUpperBound = 4294967295;
 
   final NAIImageGenerationApiService _apiService;
   final List<Duration> _retryDelays;
   final Future<void> Function(Duration) _delay;
+
+  /// Asked before every request that follows another one without the user
+  /// acting: later images of a batch and automatic retries.
+  final bool Function() _mayContinue;
   final Random _random;
 
   /// A signed provider has its own billing and cancellation contract. It is
@@ -131,7 +140,7 @@ class ImageGenerationCoordinator {
       );
 
       for (var batch = 0; batch < command.batchCount; batch++) {
-        if (_aborted(handle)) break;
+        if (_aborted(handle) || (batch > 0 && !_mayContinue())) break;
         try {
           currentParams = await command.prepareBatch(batch, currentParams);
         } catch (error) {
@@ -197,6 +206,7 @@ class ImageGenerationCoordinator {
           } else {
             for (var image = 0; image < command.batchSize; image++) {
               if (_aborted(handle) || _skipCurrentRequest) break;
+              if (image > 0 && !_mayContinue()) break;
               final imageNumber = startImage + image;
               final requestParams = currentParams.copyWith(
                 nSamples: 1,
@@ -519,7 +529,7 @@ class ImageGenerationCoordinator {
           persistFallbackMode = true;
           continue;
         }
-        if (!retryStreamFailures || attempt >= _retryDelays.length) rethrow;
+        if (!retryStreamFailures || !_canRetry(attempt)) rethrow;
         AppLogger.w(
           '生成失败，${_retryDelays[attempt].inMilliseconds}ms 后重试 '
           '(${attempt + 1}/${_retryDelays.length}): $error',
@@ -529,6 +539,7 @@ class ImageGenerationCoordinator {
     }
   }
 
+<<<<<<< HEAD
   /// Runs one paid request with live preview streaming, strictly preserving
   /// zero automatic retries and zero stream->zip fallback.
   Stream<_RequestSignal> _runPaidRequest({
@@ -630,6 +641,9 @@ class ImageGenerationCoordinator {
     return signals.stream;
   }
 
+  bool _canRetry(int attempt) =>
+      attempt < _retryDelays.length && _mayContinue();
+
   Future<bool> _waitForRetry(
     GenerationRunHandle handle,
     Duration duration,
@@ -659,7 +673,7 @@ class ImageGenerationCoordinator {
         if (_isRemoteCancelled(error) ||
             isGenerationRateLimitError(error) ||
             isDeterministicGenerationError(error) ||
-            attempt >= _retryDelays.length) {
+            !_canRetry(attempt)) {
           rethrow;
         }
         AppLogger.w(

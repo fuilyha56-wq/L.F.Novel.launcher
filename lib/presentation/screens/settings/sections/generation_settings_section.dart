@@ -11,6 +11,7 @@ import '../../../../core/services/android_foreground_task_service.dart';
 import '../../../../core/storage/local_storage_service.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/localization_extension.dart';
+import '../../../providers/generation/generation_auto_continue_setting_provider.dart';
 import '../../../providers/generation/generation_cancel_setting_provider.dart';
 import '../../../providers/generation/generation_params_notifier.dart';
 import '../../../providers/generation/generation_settings_notifiers.dart';
@@ -20,6 +21,7 @@ import '../../../widgets/common/app_toast.dart';
 import '../../../widgets/common/labeled_control_rows.dart';
 import '../../../widgets/common/themed_input.dart';
 import '../../../widgets/common/themed_slider.dart';
+import '../widgets/generation_auto_continue_confirmation.dart';
 import '../widgets/settings_card.dart';
 import '../widgets/settings_page_layout.dart';
 
@@ -47,7 +49,7 @@ SliderThemeData _buildSettingsSliderTheme(BuildContext context) {
 
 /// 生成设置板块
 ///
-/// 按生成任务流组织：输入行为 → 图像输出 → 失败重试 → 完成提醒。
+/// 按生成任务流组织：输入行为 → 图像输出 → 连续生成 → 完成提醒。
 class GenerationSettingsSection extends ConsumerStatefulWidget {
   const GenerationSettingsSection({super.key});
 
@@ -87,6 +89,23 @@ class _GenerationSettingsSectionState
     final clampedValue = value.clamp(0.5, 10.0);
     await storage.setSetting(StorageKeys.queueRetryInterval, clampedValue);
     ref.invalidate(localStorageServiceProvider);
+  }
+
+  Future<void> _setAutoContinueAllowed(bool value) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = context.l10n;
+    final setting = ref.read(generationAutoContinueAllowedProvider.notifier);
+    try {
+      if (value &&
+          !await confirmGenerationAutoContinue(context: context, ref: ref)) {
+        return;
+      }
+      await setting.set(value);
+    } catch (error) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.globalSettings_saveFailed('$error'))),
+      );
+    }
   }
 
   Future<void> _selectCustomSound(NotificationSettingsNotifier notifier) async {
@@ -301,71 +320,10 @@ class _GenerationSettingsSectionState
             ],
           ),
         ),
-        SettingsCard(
-          title: l10n.settings_generationRetrySection,
-          child: _buildRetryRows(theme, [
-            _RetrySlider(
-              label: l10n.settings_queueRetryCount,
-              valueText: (value) =>
-                  l10n.settings_queueRetryCountMax('${value.round()}'),
-              value: retryCount.toDouble(),
-              min: 1,
-              max: 30,
-              divisions: 29,
-              unit: l10n.unit_times,
-              inputText: (value) => '${value.round()}',
-              controller: _retryCountController,
-              onDecrease: retryCount > 1
-                  ? () => _updateRetryCount(retryCount - 1)
-                  : null,
-              onIncrease: retryCount < 30
-                  ? () => _updateRetryCount(retryCount + 1)
-                  : null,
-              onSliderChanged: (value) => _updateRetryCount(value.round()),
-              onSubmitted: (value) {
-                final parsed = int.tryParse(value);
-                if (parsed != null) {
-                  _updateRetryCount(parsed);
-                } else {
-                  _retryCountController.text = '$retryCount';
-                }
-              },
-            ),
-            _RetrySlider(
-              label: l10n.settings_queueRetryInterval,
-              valueText: (value) => l10n.settings_queueRetryIntervalValue(
-                value.toStringAsFixed(1),
-              ),
-              value: retryInterval,
-              min: 0.5,
-              max: 10.0,
-              divisions: 19,
-              unit: l10n.unit_seconds,
-              inputText: (value) => value.toStringAsFixed(1),
-              controller: _retryIntervalController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              onDecrease: retryInterval > 0.5
-                  ? () => _updateRetryInterval(retryInterval - 0.5)
-                  : null,
-              onIncrease: retryInterval < 10.0
-                  ? () => _updateRetryInterval(retryInterval + 0.5)
-                  : null,
-              onSliderChanged: (value) =>
-                  _updateRetryInterval((value * 2).round() / 2),
-              onSubmitted: (value) {
-                final parsed = double.tryParse(value);
-                if (parsed != null) {
-                  _updateRetryInterval(parsed);
-                } else {
-                  _retryIntervalController.text = retryInterval.toStringAsFixed(
-                    1,
-                  );
-                }
-              },
-            ),
-          ]),
+        _buildContinuousGenerationCard(
+          theme,
+          retryCount: retryCount,
+          retryInterval: retryInterval,
         ),
         SettingsCard(
           title: l10n.settings_generationFeedbackSection,
@@ -435,7 +393,101 @@ class _GenerationSettingsSectionState
     );
   }
 
-  Widget _buildRetryRows(ThemeData theme, List<_RetrySlider> sliders) {
+  Widget _buildContinuousGenerationCard(
+    ThemeData theme, {
+    required int retryCount,
+    required double retryInterval,
+  }) {
+    final l10n = context.l10n;
+    final autoContinueAllowed = ref.watch(
+      generationAutoContinueAllowedProvider,
+    );
+    return SettingsCard(
+      title: l10n.settings_generationContinuousSection,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SwitchListTile(
+            key: const Key('settings-generation-auto-continue'),
+            secondary: const Icon(Icons.repeat_rounded),
+            title: Text(l10n.settings_generationAutoContinue),
+            subtitle: Text(l10n.settings_generationAutoContinueSubtitle),
+            value: autoContinueAllowed,
+            onChanged: _setAutoContinueAllowed,
+          ),
+          _buildRetryRows(theme, enabled: autoContinueAllowed, [
+            _RetrySlider(
+              label: l10n.settings_queueRetryCount,
+              valueText: (value) =>
+                  l10n.settings_queueRetryCountMax('${value.round()}'),
+              value: retryCount.toDouble(),
+              min: 1,
+              max: 30,
+              divisions: 29,
+              unit: l10n.unit_times,
+              inputText: (value) => '${value.round()}',
+              controller: _retryCountController,
+              onDecrease: retryCount > 1
+                  ? () => _updateRetryCount(retryCount - 1)
+                  : null,
+              onIncrease: retryCount < 30
+                  ? () => _updateRetryCount(retryCount + 1)
+                  : null,
+              onSliderChanged: (value) => _updateRetryCount(value.round()),
+              onSubmitted: (value) {
+                final parsed = int.tryParse(value);
+                if (parsed != null) {
+                  _updateRetryCount(parsed);
+                } else {
+                  _retryCountController.text = '$retryCount';
+                }
+              },
+            ),
+            _RetrySlider(
+              label: l10n.settings_queueRetryInterval,
+              valueText: (value) => l10n.settings_queueRetryIntervalValue(
+                value.toStringAsFixed(1),
+              ),
+              value: retryInterval,
+              min: 0.5,
+              max: 10.0,
+              divisions: 19,
+              unit: l10n.unit_seconds,
+              inputText: (value) => value.toStringAsFixed(1),
+              controller: _retryIntervalController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onDecrease: retryInterval > 0.5
+                  ? () => _updateRetryInterval(retryInterval - 0.5)
+                  : null,
+              onIncrease: retryInterval < 10.0
+                  ? () => _updateRetryInterval(retryInterval + 0.5)
+                  : null,
+              onSliderChanged: (value) =>
+                  _updateRetryInterval((value * 2).round() / 2),
+              onSubmitted: (value) {
+                final parsed = double.tryParse(value);
+                if (parsed != null) {
+                  _updateRetryInterval(parsed);
+                } else {
+                  _retryIntervalController.text = retryInterval.toStringAsFixed(
+                    1,
+                  );
+                }
+              },
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRetryRows(
+    ThemeData theme,
+    List<_RetrySlider> sliders, {
+    required bool enabled,
+  }) {
     final descriptionStyle = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.outline,
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -480,6 +532,7 @@ class _GenerationSettingsSectionState
           _buildRetryRow(
             theme,
             slider,
+            enabled: enabled,
             inputWidth: inputWidth,
             unitGap: unitGap,
           ),
@@ -490,6 +543,7 @@ class _GenerationSettingsSectionState
   LabeledControlRow _buildRetryRow(
     ThemeData theme,
     _RetrySlider slider, {
+    required bool enabled,
     required double inputWidth,
     required double unitGap,
   }) {
@@ -503,7 +557,7 @@ class _GenerationSettingsSectionState
             icon: const Icon(Icons.remove_circle_outline),
             tooltip: context.l10n.settings_decreaseValue(label),
             visualDensity: VisualDensity.compact,
-            onPressed: slider.onDecrease,
+            onPressed: enabled ? slider.onDecrease : null,
           ),
           Expanded(
             child: SliderTheme(
@@ -515,7 +569,7 @@ class _GenerationSettingsSectionState
                 min: slider.min,
                 max: slider.max,
                 divisions: slider.divisions,
-                onChanged: slider.onSliderChanged,
+                onChanged: enabled ? slider.onSliderChanged : null,
               ),
             ),
           ),
@@ -523,7 +577,7 @@ class _GenerationSettingsSectionState
             icon: const Icon(Icons.add_circle_outline),
             tooltip: context.l10n.settings_increaseValue(label),
             visualDensity: VisualDensity.compact,
-            onPressed: slider.onIncrease,
+            onPressed: enabled ? slider.onIncrease : null,
           ),
         ],
       ),
@@ -533,6 +587,7 @@ class _GenerationSettingsSectionState
             width: inputWidth,
             child: ThemedInput(
               controller: slider.controller,
+              enabled: enabled,
               semanticLabel: label,
               keyboardType: slider.keyboardType,
               textAlign: TextAlign.center,

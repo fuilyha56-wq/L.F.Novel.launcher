@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/autocomplete/autocomplete_settings.dart' as autocomplete;
+import '../../../core/network/generation_rate_limit_provider.dart';
 import '../../../core/services/android_foreground_task_service.dart';
 import '../../agent_settings/providers/agent_settings_provider.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
@@ -62,6 +63,7 @@ Future<void> refreshCloudSyncRuntime(Ref ref, Set<String> adapterIds) async {
     ref.invalidate(notificationSettingsNotifierProvider);
     ref.invalidate(imageSaveSettingsNotifierProvider);
     ref.invalidate(shareImageSettingsProvider);
+    ref.invalidate(generationRateLimitProvider);
     ref.invalidate(onlineGalleryOutputFilterProvider);
     ref.invalidate(onlineGalleryPromptTagSettingsProvider);
     ref.invalidate(promptRegexRulesProvider);
