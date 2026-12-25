@@ -137,7 +137,7 @@ void main() {
           writtenAtMillis: 1234,
         ),
         'f' * 64: jsonEncode(legacy.toJson()),
-        '_cacheVersion': '9',
+        '_cacheVersion': '10',
       });
       await Hive.close();
 
