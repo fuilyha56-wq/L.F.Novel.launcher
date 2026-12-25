@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/agent/agent.dart';
 import '../../../core/agent/context_usage.dart';
+import '../../../core/agent/harness/compaction/compaction.dart';
 import '../../../core/agent/harness/harness_messages.dart';
 import '../../../core/agent/harness/session/session.dart';
 import '../../../core/agent/harness/session/session_context.dart';
@@ -21,6 +22,7 @@ import '../models/agent_chat_prompt_envelope.dart';
 import '../providers/agent_chat_session_view.dart';
 import '../providers/agent_chat_state.dart';
 import '../models/agent_chat_turn_timeline.dart';
+import 'agent_chat_compaction_entry.dart';
 import 'agent_chat_draft_controller.dart';
 import 'agent_chat_memory.dart';
 import 'agent_chat_session_naming.dart';
@@ -142,6 +144,12 @@ class AgentChatSessionController {
 
   Future<void> activateSession(String sessionId) async {
     await agent?.waitForIdle();
+    // Writes that arrive meanwhile must land on the instance being opened here.
+    await _mutateOperation(() => _bindSession(sessionId));
+    await _draftController.refreshPendingResourceAvailability();
+  }
+
+  Future<void> _bindSession(String sessionId) async {
     final metadata = (await _repository.list())
         .where((item) => item.id == sessionId)
         .firstOrNull;
@@ -266,7 +274,6 @@ class AgentChatSessionController {
         composerText: draft.composerText,
       ),
     );
-    await _draftController.refreshPendingResourceAvailability();
   }
 
   ThinkingLevel? thinkingLevelFor(Model model) {
@@ -291,6 +298,23 @@ class AgentChatSessionController {
         _thinkingSelections[route] = selection;
       }
     }
+  });
+
+  Future<List<AgentMessage>> recordCompaction(
+    Session currentSession,
+    CompactResult result, {
+    required int summarizedEntries,
+  }) => _mutateOperation(() async {
+    final entry = await appendChatCompaction(
+      currentSession,
+      result,
+      summarizedEntries: summarizedEntries,
+    );
+    final context = buildSessionContext([entry]).messages;
+    if (identical(session, currentSession)) {
+      agent?.state.messages = List.of(context);
+    }
+    return context;
   });
 
   AgentChatTimelinePage _buildVisibleTimelinePage({
@@ -731,6 +755,21 @@ class AgentChatSessionController {
     }
   }
 
+  // Reopening the live session would append duplicate seqs that replay skips.
+  Future<void> _writeToSession(
+    String sessionId,
+    Future<void> Function(Session target) write,
+  ) => _mutateOperation(() async {
+    final live = session;
+    if (live != null && (await live.getMetadata()).id == sessionId) {
+      return write(live);
+    }
+    final metadata = (await _repository.list()).firstWhere(
+      (item) => item.id == sessionId,
+    );
+    return write(await _repository.open(metadata));
+  });
+
   Future<void> _runTransition(
     Future<void> Function() action, {
     required bool loadsContent,
@@ -906,11 +945,7 @@ class AgentChatSessionController {
     if (sessionId.isEmpty || trimmed.isEmpty) return Future.value();
     return _runTransition(() async {
       try {
-        final metadata = (await _repository.list()).firstWhere(
-          (item) => item.id == sessionId,
-        );
-        final target = await _repository.open(metadata);
-        await target.setName(trimmed);
+        await _writeToSession(sessionId, (target) => target.setName(trimmed));
         _writeState(_readState().copyWith(sessions: await listSessions()));
       } catch (error) {
         AppLogger.w('rename session failed: $error', 'AgentChat');
@@ -922,10 +957,10 @@ class AgentChatSessionController {
     String ownerSessionId,
     InpaintDraft draft,
   ) async {
-    final activeSessionId = _readState().activeSessionId;
     final targetSessionId = ownerSessionId.isEmpty
-        ? activeSessionId
+        ? _readState().activeSessionId
         : ownerSessionId;
+    if (targetSessionId.isEmpty) return;
     final message = HarnessCustomMessage(
       customType: 'manualInpaintDraftStatus',
       display: false,
@@ -941,31 +976,35 @@ class AgentChatSessionController {
       },
       timestamp: DateTime.now().millisecondsSinceEpoch,
     );
-    if (targetSessionId == activeSessionId) {
-      final currentAgent = agent;
-      if (currentAgent == null) return;
-      currentAgent.state.messages = [...currentAgent.state.messages, message];
-      _writeState(
-        _readState().copyWith(messages: [..._readState().messages, message]),
-      );
-      await persistMessage(message);
-      return;
-    }
     try {
-      final metadata = (await _repository.list()).firstWhere(
-        (item) => item.id == targetSessionId,
-      );
-      final target = await _repository.open(metadata);
-      await target.appendMessage(message);
-      if (_isMounted()) {
-        _writeState(_readState().copyWith(sessions: await listSessions()));
-      }
+      await _writeToSession(targetSessionId, (target) async {
+        if (identical(target, session)) {
+          await _appendToLiveSession(message);
+          return;
+        }
+        await target.appendMessage(message);
+        if (_isMounted()) {
+          _writeState(_readState().copyWith(sessions: await listSessions()));
+        }
+      });
     } on Object catch (error) {
       AppLogger.w(
         'Persist manual inpaint draft update failed: $error',
         'AgentChat',
       );
     }
+  }
+
+  Future<void> _appendToLiveSession(Message message) async {
+    final currentAgent = agent;
+    if (currentAgent == null) return;
+    currentAgent.state.messages = [...currentAgent.state.messages, message];
+    if (_isMounted()) {
+      _writeState(
+        _readState().copyWith(messages: [..._readState().messages, message]),
+      );
+    }
+    await persistMessage(message);
   }
 
   Future<void> autoNameSession() async {
