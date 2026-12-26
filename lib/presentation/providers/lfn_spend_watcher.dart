@@ -32,6 +32,7 @@ class LfnSpendWatcher extends Notifier<void> {
   String? _lastAccountKey;
   double? _lastPackageBalance;
   double? _lastPersonalBalance;
+  double? _lastTotalBalance;
   double? _lastNewApiUsed;
   double? _lastNewApiBalance;
 
@@ -62,6 +63,7 @@ class LfnSpendWatcher extends Notifier<void> {
     _lastAccountKey = accountKey;
     _lastPackageBalance = null;
     _lastPersonalBalance = null;
+    _lastTotalBalance = null;
     _lastNewApiUsed = null;
     _lastNewApiBalance = null;
   }
@@ -69,6 +71,7 @@ class LfnSpendWatcher extends Notifier<void> {
   void _observeSnapshot(String accountKey, LfnBilling billing) {
     final currentPackage = billing.packageBalance;
     final currentPersonal = billing.personalBalance;
+    final currentTotal = billing.totalBalance;
     final currentNewApiUsed = billing.newApiUsed;
     final currentNewApiBalance = billing.newApiBalance;
 
@@ -77,13 +80,33 @@ class LfnSpendWatcher extends Notifier<void> {
     var newApiUsdDelta = 0.0;
 
     if (_lastAccountKey == accountKey) {
-      if (_lastPackageBalance != null && currentPackage != null) {
-        final diff = _lastPackageBalance! - currentPackage;
-        if (diff > 0) packageDelta = diff;
-      }
-      if (_lastPersonalBalance != null && currentPersonal != null) {
-        final diff = _lastPersonalBalance! - currentPersonal;
-        if (diff > 0) personalDelta = diff;
+      final hasDetailedAff =
+          _lastPackageBalance != null &&
+          currentPackage != null &&
+          _lastPersonalBalance != null &&
+          currentPersonal != null;
+      if (hasDetailedAff) {
+        final pkgDiff = _lastPackageBalance! - currentPackage;
+        if (pkgDiff > 0) packageDelta = pkgDiff;
+        final perDiff = _lastPersonalBalance! - currentPersonal;
+        if (perDiff > 0) personalDelta = perDiff;
+      } else {
+        if (_lastPackageBalance != null && currentPackage != null) {
+          final diff = _lastPackageBalance! - currentPackage;
+          if (diff > 0) packageDelta = diff;
+        }
+        if (_lastPersonalBalance != null && currentPersonal != null) {
+          final diff = _lastPersonalBalance! - currentPersonal;
+          if (diff > 0) personalDelta = diff;
+        }
+        // 部分钱包响应只给出 totalBalance 而无分项时，回退用总额差记录。
+        if (packageDelta == 0 &&
+            personalDelta == 0 &&
+            _lastTotalBalance != null &&
+            currentTotal != null) {
+          final diff = _lastTotalBalance! - currentTotal;
+          if (diff > 0) personalDelta = diff;
+        }
       }
       if (_lastNewApiUsed != null && currentNewApiUsed != null) {
         // 单调递增的已用总额不受中途充值干扰。
@@ -98,6 +121,7 @@ class LfnSpendWatcher extends Notifier<void> {
     _lastAccountKey = accountKey;
     if (currentPackage != null) _lastPackageBalance = currentPackage;
     if (currentPersonal != null) _lastPersonalBalance = currentPersonal;
+    if (currentTotal != null) _lastTotalBalance = currentTotal;
     if (currentNewApiUsed != null) _lastNewApiUsed = currentNewApiUsed;
     if (currentNewApiBalance != null) {
       _lastNewApiBalance = currentNewApiBalance;
