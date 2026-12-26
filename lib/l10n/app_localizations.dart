@@ -28805,12 +28805,6 @@ abstract class AppLocalizations {
   /// **'Enable watermark tool'**
   String get settings_watermarkEnable;
 
-  /// No description provided for @settings_watermarkEditDefault.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit default watermark'**
-  String get settings_watermarkEditDefault;
-
   /// No description provided for @settings_watermarkPreserveMetadata.
   ///
   /// In en, this message translates to:
@@ -29182,12 +29176,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Watermarked copy saved'**
   String get watermark_saved;
-
-  /// No description provided for @watermark_defaultSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Default watermark updated'**
-  String get watermark_defaultSaved;
 
   /// No description provided for @watermark_share.
   ///

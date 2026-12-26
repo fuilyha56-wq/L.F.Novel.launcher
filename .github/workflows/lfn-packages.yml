@@ -6,9 +6,8 @@ on:
       macos_intel:
         description: Use the Intel runner when the macOS arm64 queue is full
         type: boolean
-        default: false
+        default: true
 
-# No signing environments, publication permissions, release tags or updater feeds.
 permissions:
   contents: read
 
@@ -21,23 +20,11 @@ env:
   FLUTTER_VERSION: '3.47.5'
 
 jobs:
-  packages:
+  package-android:
     if: github.ref == 'refs/heads/main'
-    name: Package ${{ matrix.platform }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: Android
-            runner: ubuntu-latest
-            count: 3
-          - platform: Windows
-            runner: windows-2022
-            count: 2
-          - platform: macOS
-            runner: ${{ inputs.macos_intel && 'macos-26-intel' || 'macos-latest' }}
-            count: 1
-    runs-on: ${{ matrix.runner }}
+    name: Package Android
+    runs-on: ubuntu-latest
+    environment: lfn-signing
     timeout-minutes: 65
     steps:
       - name: Get only runtime and packaging sources
@@ -47,7 +34,7 @@ jobs:
           lfs: false
           persist-credentials: false
           sparse-checkout-cone-mode: false
-          sparse-checkout: |
+          sparse-checkout: &package_sources |
             /.gitattributes
             /.gitignore
             /.metadata
@@ -111,10 +98,171 @@ jobs:
           ./scripts/prepare_bundled_database.ps1
 
       - uses: actions/setup-java@v4
-        if: runner.os == 'Linux'
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Prepare Flutter and generate runtime code
+        uses: ./.github/actions/prepare-flutter-build
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache-namespace: lfn-packages
+
+      - name: Validate databases and locked dependencies
+        shell: pwsh
+        run: |
+          dart run tool/tag_catalog/verify_bundled_databases.dart
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git diff --exit-code -- pubspec.yaml pubspec.lock lib/l10n
+
+      - name: Prepare Android release signing
+        id: signing
+        shell: bash
+        env:
+          ANDROID_SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
+          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD || secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_SIGNING_KEYSTORE_BASE64" || \
+                -z "$ANDROID_KEYSTORE_PASSWORD" || \
+                -z "$ANDROID_KEY_ALIAS" || \
+                -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo 'Android release signing secrets are required in the lfn-signing environment.' >&2
+            exit 1
+          fi
+          umask 077
+          keystore="$RUNNER_TEMP/lfn-release.keystore"
+          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          test -s "$keystore"
+
+          keytool -list -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          expected_signer_sha256="$(
+            keytool -exportcert -keystore "$keystore" \
+              -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" |
+              openssl dgst -sha256 -r | awk '{print tolower($1)}'
+          )"
+          if [[ ! "$ANDROID_SIGNER_SHA256" =~ ^[A-Fa-f0-9]{64}$ || "$expected_signer_sha256" != "${ANDROID_SIGNER_SHA256,,}" ]]; then
+            echo 'Missing or mismatched Android release certificate fingerprint.' >&2
+            exit 1
+          fi
+          echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+          echo "signer_sha256=$expected_signer_sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed Android release APKs
+        shell: bash
+        env:
+          LFN_PRODUCTION_BUILD: 'true'
+          GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.configuration-cache=false'
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD || secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          ANDROID_EXPECTED_SIGNER_SHA256: ${{ steps.signing.outputs.signer_sha256 }}
+        run: |
+          set -euo pipefail
+          flutter build apk --release --split-per-abi \
+            --target-platform android-arm64,android-arm,android-x64 \
+            --android-project-arg=force-version-code-ignoring-abi=true
+          git diff --exit-code -- pubspec.yaml pubspec.lock lib/l10n
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          zipalign="$(dirname "$apksigner")/zipalign"
+          aapt="$(dirname "$apksigner")/aapt"
+          mkdir -p dist
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+            test -s "$apk"
+            "$zipalign" -c 4 "$apk"
+            verification="$("$apksigner" verify --verbose --print-certs "$apk" 2>&1)"
+            grep -Eq '^Verified using v2 scheme .*: true$' <<< "$verification"
+            signer_count="$(sed -nE 's/^Number of signers: ([0-9]+)$/\1/p' <<< "$verification")"
+            [[ "$signer_count" == "1" ]]
+            mapfile -t signer_digests < <(
+              sed -nE \
+                -e 's/^[[:space:]]*(Signer #1 certificate|V2 Signer: certificate) SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\2/p' \
+                <<< "$verification" |
+                tr '[:upper:]' '[:lower:]' |
+                sort -u
+            )
+            (( ${#signer_digests[@]} == 1 ))
+            [[ "${signer_digests[0]}" == "$ANDROID_EXPECTED_SIGNER_SHA256" ]]
+            ! grep -Eqi 'CN[[:space:]]*=[[:space:]]*Android Debug' <<< "$verification"
+
+            package="$("$aapt" dump badging "$apk")"
+            line="${package%%$'\n'*}"
+            [[ "$line" == *"name='com.lfn.launcher'"* ]]
+            [[ "$line" == *"versionCode='${APP_VERSION##*+}'"* ]]
+            [[ "$line" == *"versionName='${APP_VERSION%+*}'"* ]]
+            [[ "$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ {print $2}' | sort -u)" == "$abi" ]]
+            cp "$apk" "dist/LFN_Android_${APP_VERSION}_${abi}.apk"
+          done
+
+      - name: Remove Android signing key
+        if: ${{ always() }}
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/lfn-release.keystore"
+
+      - name: Verify each package and record SHA-256 in the build summary
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -LiteralPath dist -Force)
+          if ($files.Count -ne 3) { throw 'Unexpected artifact count.' }
+          "Signed Android release APKs (cert SHA-256: ${{ steps.signing.outputs.signer_sha256 }})." >> $env:GITHUB_STEP_SUMMARY
+          foreach ($file in $files) {
+            if ($file.PSIsContainer -or !$file.Length -or $file.Name -cnotmatch '^LFN_Android_[\w.+-]+\.apk$') {
+              throw "Unexpected output: $file"
+            }
+            ./scripts/verify_lfn_runtime_archive.ps1 -Path $file.FullName
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            "- $($file.Name) : $hash" >> $env:GITHUB_STEP_SUMMARY
+            Write-Host "$hash  $($file.Name)"
+          }
+
+      - name: Upload only the application packages
+        uses: actions/upload-artifact@v6
+        with:
+          name: LFN-Android-${{ github.sha }}
+          path: dist/LFN_*.apk
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  package-desktop:
+    if: github.ref == 'refs/heads/main'
+    name: Package ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            runner: windows-2022
+            count: 2
+          - platform: macOS
+            runner: ${{ inputs.macos_intel && 'macos-26-intel' || 'macos-latest' }}
+            count: 1
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 65
+    steps:
+      - name: Get only runtime and packaging sources
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: *package_sources
+
+      - name: Verify build input and download pinned database
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Unexpected checkout.' }
+          $version = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+(?:-[\w.-]+)?\+[0-9]+)\s*$'
+          if (!$version) { throw 'Missing app version and build number.' }
+          "APP_VERSION=$($version.Matches[0].Groups[1].Value)" >> $env:GITHUB_ENV
+          ./scripts/prepare_bundled_database.ps1
+
       - uses: NuGet/setup-nuget@v4
         if: runner.os == 'Windows'
         with:
@@ -136,33 +284,6 @@ jobs:
           dart run tool/tag_catalog/verify_bundled_databases.dart
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           git diff --exit-code -- pubspec.yaml pubspec.lock lib/l10n
-
-      - name: Build Android packages with the runner debug certificate
-        if: runner.os == 'Linux'
-        env:
-          LFN_PREVIEW_BUILD: 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Regenerate the Android registrant in release mode, without dev plugins.
-          flutter build apk --release --split-per-abi \
-            --target-platform android-arm64,android-arm,android-x64 \
-            --android-project-arg=force-version-code-ignoring-abi=true
-          git diff --exit-code -- pubspec.yaml pubspec.lock lib/l10n
-          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          mkdir dist
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            apk="build/app/outputs/flutter-apk/app-${abi}-release.apk"
-            "$tools" verify --verbose --print-certs "$apk"
-            badging="$(dirname "$tools")/aapt"
-            package="$("$badging" dump badging "$apk")"
-            line="${package%%$'\n'*}"
-            [[ "$line" == *"name='com.lfn.launcher'"* ]]
-            [[ "$line" == *"versionCode='${APP_VERSION##*+}'"* ]]
-            [[ "$line" == *"versionName='${APP_VERSION%+*}'"* ]]
-            [[ "$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ {print $2}' | sort -u)" == "$abi" ]]
-            cp "$apk" "dist/LFN_Android_${APP_VERSION}_${abi}_Preview.apk"
-          done
 
       - name: Package Windows x64 portable and installer from the same runtime
         if: runner.os == 'Windows'
@@ -210,9 +331,8 @@ jobs:
         run: |
           $files = @(Get-ChildItem -LiteralPath dist -Force)
           if ($files.Count -ne ${{ matrix.count }}) { throw 'Unexpected artifact count.' }
-          'Preview packages only. No production signing or cloud OAuth configuration.' >> $env:GITHUB_STEP_SUMMARY
           foreach ($file in $files) {
-            if ($file.PSIsContainer -or !$file.Length -or $file.Name -cnotmatch '^LFN_[\w.+-]+\.(apk|zip|exe)$') {
+            if ($file.PSIsContainer -or !$file.Length -or $file.Name -cnotmatch '^LFN_[\w.+-]+\.(zip|exe)$') {
               throw "Unexpected output: $file"
             }
             if ($file.Extension -eq '.exe') {
@@ -224,12 +344,12 @@ jobs:
             "- $($file.Name) : $hash" >> $env:GITHUB_STEP_SUMMARY
             Write-Host "$hash  $($file.Name)"
           }
+
       - name: Upload only the application packages
         uses: actions/upload-artifact@v6
         with:
-          name: LFN-${{ matrix.platform }}-Preview-${{ github.sha }}
+          name: LFN-${{ matrix.platform }}-${{ github.sha }}
           path: |
-            dist/LFN_*.apk
             dist/LFN_*.zip
             dist/LFN_*.exe
           if-no-files-found: error

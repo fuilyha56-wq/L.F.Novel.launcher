@@ -16166,9 +16166,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_watermarkEnable => 'ウォーターマークツールを有効にする';
 
   @override
-  String get settings_watermarkEditDefault => '既定のウォーターマークを編集';
-
-  @override
   String get settings_watermarkPreserveMetadata => '透かし入りコピーにメタデータを保持';
 
   @override
@@ -16358,9 +16355,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get watermark_saved => '透かし入りコピーを保存しました';
-
-  @override
-  String get watermark_defaultSaved => '既定のウォーターマークを更新しました';
 
   @override
   String get watermark_share => '共有';
