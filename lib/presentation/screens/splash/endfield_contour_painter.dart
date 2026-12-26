@@ -2,18 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 终末地（Arknights: Endfield）高级等高线、扩散畸变波与战术测绘背景画笔。
+/// 克制的极简虚线等高线与静谧涟漪背景画笔。
 ///
-/// 视觉层次由底至顶：
-/// 1. 精密测绘坐标网 + 45° 稀疏斜格 + 十字基准刻度
-/// 2. 高海拔地形点阵晕染（纯矢量微点，无 8 位大面积渐变色带）
-/// 3. 三级平滑等高线（Marching Squares 线段拼接 + 二次贝塞尔曲线顺滑）：
-///    - 细辅助等高线（0.75px）
-///    - 标准等高线（1.1px）
-///    - 主计曲线（1.8px）+ 高程数值标注（如 `420M` / `760M`）
-/// 4. 随启动进度平滑推进的 `#FFFA00` 扫频高亮等高带 + 与畸变波联动的微辉光
-/// 5. 中心向外扩散的 `Distortion Waves` 同心折射涟漪波（主金峰 + 冷青/暖琥珀微色散边）
-/// 6. 极克制的径向遥测罗盘环（带轨道微粒）、四角战术框线与三色遥测微条
+/// 设计原则（遵循 Quiet Layered Utility）：
+/// - 仅保留 6 层稀疏、平滑拼接的**建筑制图虚线等高线**，自然分布于画布外围与对角山脊，
+///   在中央内容安全区自动柔和淡出至完全留白，绝不干扰图标、文字与登录表单；
+/// - 去掉密集网格、斜线、点阵、罗盘、三色条与霓虹高饱和色，全盘跟随主题语义色与中性墨色；
+/// - 中心散发两道极轻的同心单色微涟漪，桌面端移动鼠标时产生轻微视差纵深。
 class EndfieldContourPainter extends CustomPainter {
   const EndfieldContourPainter({
     required this.isDark,
@@ -23,6 +18,8 @@ class EndfieldContourPainter extends CustomPainter {
     this.fxPhase = 0.0,
     this.pointer,
     this.reduceMotion = false,
+    this.clearRadiusX = 300.0,
+    this.clearRadiusY = 215.0,
     this.showTelemetryDetails = true,
   });
 
@@ -33,27 +30,23 @@ class EndfieldContourPainter extends CustomPainter {
   final double fxPhase;
   final Offset? pointer;
   final bool reduceMotion;
+  final double clearRadiusX;
+  final double clearRadiusY;
   final bool showTelemetryDetails;
 
-  /// Endfield 标志黄（#FFFA00）
-  static const Color endfieldYellow = Color(0xFFFFFA00);
+  /// 保留既有常量命名以兼容回归测试与主题切换。
+  static const Color endfieldYellow = Color(0xFFF0EAD6);
   static const Color endfieldDarkSurface = Color(0xFF141414);
   static const Color endfieldLightSurface = Color(0xFFF6F7F8);
 
+  /// 精简为 6 层舒朗等高阶，避免线条堆挤。
   static const List<double> _levels = <double>[
-    -0.58,
-    -0.44,
-    -0.30,
-    -0.16,
-    -0.02,
-    0.12,
-    0.26,
-    0.40,
-    0.54,
-    0.68,
-    0.82,
+    -0.14,
+    0.08,
+    0.30,
+    0.52,
+    0.74,
     0.96,
-    1.10,
   ];
 
   @override
@@ -61,23 +54,17 @@ class EndfieldContourPainter extends CustomPainter {
     if (size.isEmpty) return;
 
     final parallax = _computeParallax(size);
-
-    _paintSurveyGrid(canvas, size);
-
     final grid = _sampleElevationField(size);
+
     canvas.save();
     if (parallax != Offset.zero) {
-      canvas.translate(parallax.dx * 0.55, parallax.dy * 0.55);
+      canvas.translate(parallax.dx * 0.5, parallax.dy * 0.5);
     }
-    _paintTerrainStipple(canvas, size, grid);
-    _paintSmoothContours(canvas, size, grid);
+    _paintPeripheralDashedContours(canvas, size, grid);
     canvas.restore();
 
-    _paintDistortionWaves(canvas, size, parallax);
-
     if (showTelemetryDetails) {
-      _paintRadialTelemetryCompass(canvas, size, parallax);
-      _paintTacticalFrameAndHud(canvas, size);
+      _paintQuietCenterRipples(canvas, size, parallax);
     }
   }
 
@@ -88,77 +75,15 @@ class EndfieldContourPainter extends CustomPainter {
     }
     final nx = ((p.dx / size.width) - 0.5).clamp(-0.5, 0.5);
     final ny = ((p.dy / size.height) - 0.5).clamp(-0.5, 0.5);
-    return Offset(-nx * 11.0, -ny * 9.0);
+    return Offset(-nx * 9.0, -ny * 7.0);
   }
 
-  /// 1. 测绘底网：主细网格 + 稀疏对角辅助线 + 十字标定点 + 边缘标尺刻度
-  void _paintSurveyGrid(Canvas canvas, Size size) {
-    const cell = 56.0;
-    final ink = isDark ? Colors.white : const Color(0xFF141414);
-
-    final fineGridPaint = Paint()
-      ..color = ink.withValues(alpha: isDark ? 0.036 : 0.038)
-      ..strokeWidth = 1.0;
-
-    for (double x = cell; x < size.width; x += cell) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), fineGridPaint);
-    }
-    for (double y = cell; y < size.height; y += cell) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), fineGridPaint);
-    }
-
-    // 45° 稀疏斜格（还原 Endfield 官网 block-bg 217px 几何网感）
-    final diagPaint = Paint()
-      ..color = ink.withValues(alpha: isDark ? 0.022 : 0.026)
-      ..strokeWidth = 1.0;
-    const diagStep = 224.0;
-    for (double x = -size.height; x < size.width; x += diagStep) {
-      canvas.drawLine(
-        Offset(x, 0),
-        Offset(x + size.height, size.height),
-        diagPaint,
-      );
-    }
-
-    // 稀疏十字基准点（每 3 格交点）
-    final crossPaint = Paint()
-      ..color = ink.withValues(alpha: isDark ? 0.14 : 0.15)
-      ..strokeWidth = 1.0;
-    const half = 3.5;
-    for (double x = cell * 2; x < size.width; x += cell * 3) {
-      for (double y = cell * 2; y < size.height; y += cell * 3) {
-        canvas.drawLine(Offset(x - half, y), Offset(x + half, y), crossPaint);
-        canvas.drawLine(Offset(x, y - half), Offset(x, y + half), crossPaint);
-      }
-    }
-
-    // 顶部与底部测绘标尺微刻度（宽屏呈现）
-    if (size.width >= 520) {
-      final rulerPaint = Paint()
-        ..color = ink.withValues(alpha: isDark ? 0.11 : 0.12)
-        ..strokeWidth = 1.0;
-      const tickStep = 14.0;
-      var index = 0;
-      for (double x = 28; x < size.width - 28; x += tickStep) {
-        final len = index % 4 == 0 ? 7.0 : 3.5;
-        canvas.drawLine(Offset(x, 0), Offset(x, len), rulerPaint);
-        canvas.drawLine(
-          Offset(x, size.height - len),
-          Offset(x, size.height),
-          rulerPaint,
-        );
-        index++;
-      }
-    }
-  }
-
-  /// 采样有机非对称高程场：主山脊偏右下与左上，中间形成开阔鞍部留给主视觉。
+  /// 仅在右下与左上构成舒缓非对称地形，中央天然形成开阔平缓盆地。
   _ElevationGrid _sampleElevationField(Size size) {
-    final cols = (size.width / 24).round().clamp(24, 58);
-    final rows = (size.height / 24).round().clamp(18, 42);
+    final cols = (size.width / 28).round().clamp(20, 48);
+    final rows = (size.height / 28).round().clamp(16, 36);
     final values = List<double>.filled((rows + 1) * (cols + 1), 0.0);
     final drift = phase * math.pi * 2;
-
     final sinD = math.sin(drift);
     final cosD = math.cos(drift);
 
@@ -186,175 +111,190 @@ class EndfieldContourPainter extends CustomPainter {
     double cosD,
     double drift,
   ) {
-    // 域扭曲（domain warp）：让等高线呈现真实地质褶皱而非规整同心圆
     final wx =
         nx +
-        0.048 * math.sin(ny * 4.7 + drift * 0.45) +
-        0.022 * math.cos((nx + ny) * 7.2 - drift * 0.3);
+        0.042 * math.sin(ny * 4.2 + drift * 0.35) +
+        0.018 * math.cos((nx + ny) * 6.0 - drift * 0.25);
     final wy =
         ny +
-        0.048 * math.cos(nx * 4.3 - drift * 0.4) +
-        0.022 * math.sin((nx - ny) * 6.8 + drift * 0.25);
+        0.042 * math.cos(nx * 3.8 - drift * 0.32) +
+        0.018 * math.sin((nx - ny) * 5.8 + drift * 0.22);
 
-    // 右下主山脊（陡峭密集等高线）
-    final dx1 = wx - (0.80 + sinD * 0.024);
-    final dy1 = wy - (0.68 + cosD * 0.024);
+    // 右下缓坡山脊
+    final dx1 = wx - (0.86 + sinD * 0.02);
+    final dy1 = wy - (0.76 + cosD * 0.02);
     final rot1 = dx1 * 0.84 + dy1 * 0.54;
     final perp1 = -dx1 * 0.54 + dy1 * 0.84;
-    final ridgeSE =
-        1.32 * math.exp(-(rot1 * rot1 * 4.2 + perp1 * perp1 * 10.5));
+    final ridgeSE = 1.26 * math.exp(-(rot1 * rot1 * 3.8 + perp1 * perp1 * 8.2));
 
-    // 左上高地
-    final dx2 = wx - (0.16 - cosD * 0.022);
-    final dy2 = wy - (0.20 + sinD * 0.022);
+    // 左上缓坡高地
+    final dx2 = wx - (0.12 - cosD * 0.018);
+    final dy2 = wy - (0.16 + sinD * 0.018);
     final rot2 = dx2 * 0.78 - dy2 * 0.62;
     final perp2 = dx2 * 0.62 + dy2 * 0.78;
-    final ridgeNW = 0.96 * math.exp(-(rot2 * rot2 * 5.6 + perp2 * perp2 * 9.8));
+    final ridgeNW = 0.98 * math.exp(-(rot2 * rot2 * 4.6 + perp2 * perp2 * 8.0));
 
-    // 右上次峰
-    final dx3 = wx - (0.88 - sinD * 0.018);
-    final dy3 = wy - (0.14 - cosD * 0.018);
-    final peakNE = 0.68 * math.exp(-(dx3 * dx3 * 9.5 + dy3 * dy3 * 9.0));
+    // 右上轻丘
+    final dx3 = wx - (0.92 - sinD * 0.014);
+    final dy3 = wy - (0.12 - cosD * 0.014);
+    final peakNE = 0.52 * math.exp(-(dx3 * dx3 * 8.5 + dy3 * dy3 * 8.0));
 
-    // 左下低丘
-    final dx4 = wx - (0.20 + sinD * 0.016);
-    final dy4 = wy - (0.84 - cosD * 0.016);
-    final hillSW = 0.54 * math.exp(-(dx4 * dx4 * 8.0 + dy4 * dy4 * 10.5));
-
-    // 中央微凹盆地（让 Logo 与标题区域更通透、不杂乱）
+    // 中央开阔留白盆地
     final dxc = nx - 0.50;
     final dyc = ny - 0.48;
-    final centerBasin = -0.34 * math.exp(-(dxc * dxc * 6.5 + dyc * dyc * 7.5));
+    final centerBasin = -0.45 * math.exp(-(dxc * dxc * 5.5 + dyc * dyc * 6.0));
 
-    // 细微地形起伏波纹
     final detail =
-        0.16 * math.sin(wx * 6.4 + wy * 3.8 + drift * 0.2) +
-        0.10 * math.cos(wx * 4.1 - wy * 7.6 - drift * 0.18);
+        0.10 * math.sin(wx * 5.2 + wy * 3.2 + drift * 0.16) +
+        0.06 * math.cos(wx * 3.6 - wy * 6.2 - drift * 0.14);
 
-    return ridgeSE + ridgeNW + peakNE + hillSW + centerBasin + detail - 0.36;
+    return ridgeSE + ridgeNW + peakNE + centerBasin + detail - 0.32;
   }
 
-  /// 2. 地形点阵晕染：在特定高程台阶区间绘制微细点阵，还原终末地地形图层质感。
-  void _paintTerrainStipple(
-    Canvas canvas,
-    Size size,
-    _ElevationGrid grid,
-  ) {
-    final ink = isDark ? Colors.white : const Color(0xFF141414);
-    final dotPaint = Paint()
-      ..color = ink.withValues(alpha: isDark ? 0.085 : 0.09)
-      ..style = PaintingStyle.fill;
-
-    const spacing = 12.0;
-    final cols = grid.cols;
-    final rows = grid.rows;
-
-    for (double y = spacing * 0.5; y < size.height; y += spacing) {
-      final gy = (y / grid.dy).clamp(0.0, rows - 0.001);
-      final r = gy.floor();
-      final fy = gy - r;
-      final row0 = r * (cols + 1);
-      final row1 = (r + 1) * (cols + 1);
-
-      for (double x = spacing * 0.5; x < size.width; x += spacing) {
-        final gx = (x / grid.dx).clamp(0.0, cols - 0.001);
-        final c = gx.floor();
-        final fx = gx - c;
-
-        final v00 = grid.values[row0 + c];
-        final v10 = grid.values[row0 + c + 1];
-        final v01 = grid.values[row1 + c];
-        final v11 = grid.values[row1 + c + 1];
-        final elev =
-            (v00 * (1 - fx) + v10 * fx) * (1 - fy) +
-            (v01 * (1 - fx) + v11 * fx) * fy;
-
-        // 仅在两个精选等高带内撒点，形成分层立体感而不喧宾夺主
-        final inBand =
-            (elev >= 0.12 && elev <= 0.26) || (elev >= 0.54 && elev <= 0.72);
-        if (inBand) {
-          canvas.drawRect(Rect.fromLTWH(x, y, 1.35, 1.35), dotPaint);
-        }
-      }
-    }
-  }
-
-  /// 3. 三级平滑等高线：先抽取线段、按端点量化拼接为连续折线，再用中点二次贝塞尔平滑绘制。
-  void _paintSmoothContours(
+  /// 绘制平滑虚线等高线，并用中央径向清空遮罩确保主内容区干净无遮挡。
+  void _paintPeripheralDashedContours(
     Canvas canvas,
     Size size,
     _ElevationGrid grid,
   ) {
     final ink = isDark ? Colors.white : const Color(0xFF141414);
     final clampedProgress = progress.clamp(0.0, 1.0);
-    // 启动进度驱动的扫频前缘高程（从低等高线向高等高线推进）
     final scanIndex = clampedProgress * (_levels.length - 1);
-    final waveScan = ((phase * 1.4) % 1.0) * (_levels.length - 1);
-    // 与中心扩散的 Distortion Waves 同步耦合的次级地形辉光脉冲
-    final distortionScan = reduceMotion
-        ? -10.0
-        : (fxPhase % 1.0) * (_levels.length - 1);
 
-    final highlightColor = isDark ? endfieldYellow : accentColor;
-    final labelPlacements = <_ElevationLabel>[];
+    // 使用 saveLayer + BlendMode.dstIn 将等高线柔和限定在中央安全区之外
+    final layerBounds = Offset.zero & size;
+    canvas.saveLayer(layerBounds, Paint());
 
     for (var i = 0; i < _levels.length; i++) {
-      final level = _levels[i];
-      final segments = _extractMarchingSegments(grid, level);
+      final segments = _extractMarchingSegments(grid, _levels[i]);
       if (segments.isEmpty) continue;
 
       final polylines = _stitchSegments(segments);
-      final path = _buildSmoothPath(polylines);
+      final smoothPath = _buildSmoothPath(polylines);
+      final isMajor = i.isOdd;
+      final dashedPath = _dashPath(
+        smoothPath,
+        dashLength: isMajor ? 7.5 : 4.5,
+        gapLength: isMajor ? 6.5 : 7.5,
+        phaseOffset: reduceMotion ? 0.0 : phase * 42.0 * (isMajor ? 1.0 : -0.6),
+      );
 
-      final isMajor = i % 3 == 1;
-      final isSubtle = i % 3 == 0;
-
-      // 进度前沿高亮 + 缓慢巡航脉冲高亮 + 畸变波联动微光
       final progressDist = (i - scanIndex).abs();
-      final progressGlow = math.exp(-progressDist * progressDist * 1.35);
-      final waveDist = (i - waveScan).abs();
-      final waveGlow = math.exp(-waveDist * waveDist * 2.2) * 0.45;
-      final distWaveDist = (i - distortionScan).abs();
-      final distWaveGlow = reduceMotion
-          ? 0.0
-          : math.exp(-distWaveDist * distWaveDist * 1.9) * 0.34;
-      final glow = math.max(progressGlow, math.max(waveGlow, distWaveGlow));
+      final glow = math.exp(-progressDist * progressDist * 1.45);
+      final isMobile = size.width < 520;
+      final densityScale = isMobile ? 0.72 : 1.0;
 
-      final baseAlpha = isMajor
-          ? (isDark ? 0.24 : 0.22)
-          : (isSubtle ? (isDark ? 0.065 : 0.06) : (isDark ? 0.125 : 0.115));
-      final baseWidth = isMajor ? 1.75 : (isSubtle ? 0.75 : 1.1);
+      final baseAlpha =
+          (isMajor ? (isDark ? 0.13 : 0.12) : (isDark ? 0.075 : 0.07)) *
+          densityScale;
 
-      final basePaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = baseWidth
-        ..color = ink.withValues(alpha: baseAlpha);
-      canvas.drawPath(path, basePaint);
-
-      // 叠加柔和的终末地标志黄扫频高光带
-      if (glow > 0.16) {
-        final accentAlpha = (glow * (isDark ? 0.46 : 0.38)).clamp(0.0, 0.52);
-        final accentPaint = Paint()
+      canvas.drawPath(
+        dashedPath,
+        Paint()
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = baseWidth + 0.55
-          ..color = highlightColor.withValues(alpha: accentAlpha);
-        canvas.drawPath(path, accentPaint);
-      }
+          ..strokeWidth = isMajor ? 1.05 : 0.8
+          ..color = ink.withValues(alpha: baseAlpha),
+      );
 
-      // 在较长的主计曲线中段收集一个避开中央正文区的高程标注点
-      if (showTelemetryDetails && isMajor && size.width >= 680) {
-        final label = _pickElevationLabelPoint(polylines, size, i);
-        if (label != null) labelPlacements.add(label);
+      // 随进度推进的主题色轻柔扫频微亮（克制不刺眼）
+      if (glow > 0.25) {
+        final accentAlpha =
+            (glow * (isDark ? 0.22 : 0.18) * densityScale).clamp(0.0, 0.26);
+        canvas.drawPath(
+          dashedPath,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = isMajor ? 1.2 : 0.9
+            ..color = accentColor.withValues(alpha: accentAlpha),
+        );
       }
     }
 
-    for (final item in labelPlacements.take(3)) {
-      _paintElevationTag(canvas, item, ink);
+    // 中央柔和留白遮罩：中心 0% 不透明度 -> 外缘平滑恢复至 100%
+    final center = Offset(size.width * 0.5, size.height * 0.48);
+    final maskRadius = math.max(
+      math.min(size.width * 0.48, clearRadiusX),
+      math.min(size.height * 0.48, clearRadiusY),
+    );
+    final safeMaskRadius = math.max(maskRadius, 120.0);
+    final maskPaint = Paint()
+      ..blendMode = BlendMode.dstIn
+      ..shader = const RadialGradient(
+        colors: [
+          Colors.transparent,
+          Colors.transparent,
+          Color(0xB8FFFFFF),
+          Colors.white,
+        ],
+        stops: [0.0, 0.58, 0.86, 1.0],
+      ).createShader(
+        Rect.fromCircle(center: center, radius: safeMaskRadius * 1.35),
+      );
+
+    canvas.drawRect(layerBounds, maskPaint);
+    canvas.restore();
+  }
+
+  /// 极克制的中心单色同心微涟漪（替代高饱和 RGB 畸变环）。
+  void _paintQuietCenterRipples(Canvas canvas, Size size, Offset parallax) {
+    final center = Offset(
+      size.width * 0.5 + parallax.dx * 0.25,
+      size.height * (size.height < 480 ? 0.36 : 0.39) + parallax.dy * 0.25,
+    );
+    final maxRadius =
+        math.min(size.width, size.height) * 0.56;
+    const minRadius = 64.0;
+    if (maxRadius <= minRadius + 24) return;
+
+    final waveCount = reduceMotion ? 1 : 2;
+    for (var k = 0; k < waveCount; k++) {
+      final w = reduceMotion ? 0.38 : (fxPhase + k / waveCount) % 1.0;
+      final eased = 1.0 - math.pow(1.0 - w, 2.0).toDouble();
+      final radius = minRadius + (maxRadius - minRadius) * eased;
+      final rise = math.sin(math.min(w / 0.16, 1.0) * math.pi * 0.5);
+      final decay = math.pow(1.0 - w, 2.0).toDouble();
+      final alpha =
+          (rise * decay * (reduceMotion ? 0.4 : 1.0) * (isDark ? 0.12 : 0.10))
+              .clamp(0.0, 0.14);
+      if (alpha <= 0.008) continue;
+
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.85
+          ..color = accentColor.withValues(alpha: alpha),
+      );
     }
+  }
+
+  /// 沿连续曲线等距采样生成精致虚线路径。
+  Path _dashPath(
+    Path source, {
+    required double dashLength,
+    required double gapLength,
+    required double phaseOffset,
+  }) {
+    final out = Path();
+    final stride = dashLength + gapLength;
+    for (final metric in source.computeMetrics()) {
+      final len = metric.length;
+      if (len < dashLength * 0.6) continue;
+      var dist = -(phaseOffset % stride);
+      if (dist > 0) dist -= stride;
+      while (dist < len) {
+        final start = dist.clamp(0.0, len);
+        final end = (dist + dashLength).clamp(0.0, len);
+        if (end - start > 0.8) {
+          out.addPath(metric.extractPath(start, end), Offset.zero);
+        }
+        dist += stride;
+      }
+    }
+    return out;
   }
 
   List<(Offset, Offset)> _extractMarchingSegments(
@@ -420,7 +360,6 @@ class EndfieldContourPainter extends CustomPainter {
     return segments;
   }
 
-  /// 将相邻单元的零散等高线段按量化坐标拼接为连续折线，避免贝塞尔平滑出现断点。
   List<List<Offset>> _stitchSegments(List<(Offset, Offset)> segments) {
     int keyOf(Offset p) => ((p.dx * 10).round() << 20) ^ (p.dy * 10).round();
 
@@ -440,7 +379,6 @@ class EndfieldContourPainter extends CustomPainter {
       final (startA, startB) = segments[i];
       final chain = <Offset>[startA, startB];
 
-      // 向尾端延伸
       while (true) {
         final tailKey = keyOf(chain.last);
         final candidates = adjacency[tailKey];
@@ -457,7 +395,6 @@ class EndfieldContourPainter extends CustomPainter {
         if (!extended) break;
       }
 
-      // 向首端反向延伸
       final headReversed = <Offset>[];
       var head = chain.first;
       while (true) {
@@ -487,7 +424,6 @@ class EndfieldContourPainter extends CustomPainter {
     return polylines;
   }
 
-  /// 用中点二次贝塞尔曲线顺滑每条等高线，呈现精致的测绘矢量曲线质感。
   Path _buildSmoothPath(List<List<Offset>> polylines) {
     final path = Path();
     for (final pts in polylines) {
@@ -527,370 +463,6 @@ class EndfieldContourPainter extends CustomPainter {
   Offset _midpoint(Offset a, Offset b) =>
       Offset((a.dx + b.dx) * 0.5, (a.dy + b.dy) * 0.5);
 
-  _ElevationLabel? _pickElevationLabelPoint(
-    List<List<Offset>> polylines,
-    Size size,
-    int levelIndex,
-  ) {
-    // 避开中央 Logo/文字安全区与左右边缘
-    final safeCenter = Rect.fromCenter(
-      center: Offset(size.width * 0.5, size.height * 0.5),
-      width: math.min(size.width * 0.52, 460),
-      height: math.min(size.height * 0.56, 380),
-    );
-    for (final pts in polylines) {
-      if (pts.length < 14) continue;
-      final midIdx = pts.length ~/ 2;
-      final pt = pts[midIdx];
-      if (pt.dx < 110 ||
-          pt.dx > size.width - 90 ||
-          pt.dy < 56 ||
-          pt.dy > size.height - 56) {
-        continue;
-      }
-      if (safeCenter.contains(pt)) continue;
-      final prev = pts[math.max(0, midIdx - 2)];
-      final next = pts[math.min(pts.length - 1, midIdx + 2)];
-      var angle = math.atan2(next.dy - prev.dy, next.dx - prev.dx);
-      if (angle > math.pi / 2) angle -= math.pi;
-      if (angle < -math.pi / 2) angle += math.pi;
-      final meters = 240 + levelIndex * 65;
-      return _ElevationLabel(
-        position: pt,
-        angle: angle,
-        text: '${meters}M',
-      );
-    }
-    return null;
-  }
-
-  void _paintElevationTag(Canvas canvas, _ElevationLabel label, Color ink) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label.text,
-        style: TextStyle(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.0,
-          color: ink.withValues(alpha: isDark ? 0.34 : 0.38),
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    canvas.save();
-    canvas.translate(label.position.dx, label.position.dy);
-    canvas.rotate(label.angle);
-
-    // 背后用底色小胶囊轻轻切开等高线，还原专业地形图“断线注记”效果
-    final bgRect = Rect.fromCenter(
-      center: Offset.zero,
-      width: painter.width + 8,
-      height: painter.height + 2,
-    );
-    canvas.drawRect(
-      bgRect,
-      Paint()
-        ..color = isDark
-            ? endfieldDarkSurface.withValues(alpha: 0.92)
-            : endfieldLightSurface.withValues(alpha: 0.92),
-    );
-    painter.paint(
-      canvas,
-      Offset(-painter.width * 0.5, -painter.height * 0.5),
-    );
-    canvas.restore();
-  }
-
-  /// 4. 扩散畸变涟漪波（Distortion Waves）：从中心徽章向外扩散的多层光学微色散冲击环。
-  void _paintDistortionWaves(Canvas canvas, Size size, Offset parallax) {
-    final center = Offset(
-      size.width * 0.5 + parallax.dx * 0.32,
-      size.height * (size.height < 480 ? 0.36 : 0.385) + parallax.dy * 0.32,
-    );
-    final maxRadius =
-        math.sqrt(size.width * size.width + size.height * size.height) * 0.52;
-    const minRadius = 70.0;
-    if (maxRadius <= minRadius + 16) return;
-
-    final primaryWave = isDark ? endfieldYellow : accentColor;
-    final cyanRefraction = isDark
-        ? const Color(0xFF38BDF8)
-        : accentColor.withValues(alpha: 0.72);
-    final amberRefraction = isDark
-        ? const Color(0xFFFFB020)
-        : accentColor.withValues(alpha: 0.65);
-
-    final waveCount = reduceMotion ? 1 : 3;
-    for (var k = 0; k < waveCount; k++) {
-      final w = reduceMotion ? 0.34 : (fxPhase + k / waveCount) % 1.0;
-      final eased = 1.0 - math.pow(1.0 - w, 1.85).toDouble();
-      final radius = minRadius + (maxRadius - minRadius) * eased;
-
-      final rise = math.sin(math.min(w / 0.14, 1.0) * (math.pi * 0.5));
-      final decay = math.pow(1.0 - w, 1.75).toDouble();
-      final env = (rise * decay).clamp(0.0, 1.0);
-      if (env <= 0.015) continue;
-
-      final baseIntensity = reduceMotion ? 0.48 : 1.0;
-      final alpha = env * baseIntensity;
-
-      // 宽柔光折射带
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6.5
-          ..color = primaryWave.withValues(
-            alpha: alpha * (isDark ? 0.065 : 0.055),
-          ),
-      );
-
-      // 内偏冷青光学色散环
-      if (radius > 74) {
-        canvas.drawCircle(
-          center,
-          radius - 3.2,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.85
-            ..color = cyanRefraction.withValues(
-              alpha: alpha * (isDark ? 0.16 : 0.11),
-            ),
-        );
-      }
-
-      // 外偏暖金光学色散环
-      canvas.drawCircle(
-        center,
-        radius + 3.2,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.85
-          ..color = amberRefraction.withValues(
-            alpha: alpha * (isDark ? 0.14 : 0.10),
-          ),
-      );
-
-      // 锐利主波峰环
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.25
-          ..color = primaryWave.withValues(
-            alpha: alpha * (isDark ? 0.28 : 0.22),
-          ),
-      );
-
-      // 沿波峰的 12 处极简遥测节点刻痕（强化工业测绘融合感）
-      if (size.width >= 520) {
-        final tickPaint = Paint()
-          ..strokeWidth = 1.2
-          ..color = primaryWave.withValues(
-            alpha: alpha * (isDark ? 0.42 : 0.32),
-          );
-        final rot = reduceMotion ? 0.0 : fxPhase * math.pi * 0.5 + k * 0.4;
-        for (var t = 0; t < 12; t++) {
-          final a = rot + t * (math.pi / 6);
-          final ca = math.cos(a);
-          final sa = math.sin(a);
-          canvas.drawLine(
-            Offset(center.dx + ca * (radius - 4), center.dy + sa * (radius - 4)),
-            Offset(center.dx + ca * (radius + 4), center.dy + sa * (radius + 4)),
-            tickPaint,
-          );
-        }
-      }
-    }
-  }
-
-  /// 5. 径向遥测罗盘环（呼应终末地 `#lore` 细线同心圆 + 四象限外弧 + 48 格刻度 + 轨道遥测微粒）
-  void _paintRadialTelemetryCompass(
-    Canvas canvas,
-    Size size,
-    Offset parallax,
-  ) {
-    if (size.width < 640 || size.height < 420) return;
-
-    final ink = isDark ? Colors.white : const Color(0xFF141414);
-    final center = Offset(
-      size.width * 0.78 + parallax.dx * 1.15,
-      size.height * 0.66 + parallax.dy * 1.15,
-    );
-    final radius = math.min(size.width, size.height) * 0.24;
-
-    final ringPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
-      ..color = ink.withValues(alpha: isDark ? 0.08 : 0.085);
-
-    canvas.drawCircle(center, radius, ringPaint);
-    canvas.drawCircle(center, radius * 0.68, ringPaint);
-
-    // 极缓慢旋转的四象限外弧段
-    final arcPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.butt
-      ..color = (isDark ? endfieldYellow : accentColor).withValues(
-        alpha: isDark ? 0.24 : 0.22,
-      );
-    final arcRect = Rect.fromCircle(center: center, radius: radius + 7);
-    final rotation = phase * math.pi * 2;
-    for (var q = 0; q < 4; q++) {
-      final start = rotation + q * (math.pi / 2) + 0.22;
-      canvas.drawArc(arcRect, start, 0.34, false, arcPaint);
-    }
-
-    // 48 格径向度盘细刻度
-    final tickPaint = Paint()
-      ..strokeWidth = 1.0
-      ..color = ink.withValues(alpha: isDark ? 0.12 : 0.12);
-    const ticks = 48;
-    for (var i = 0; i < ticks; i++) {
-      final a = (i / ticks) * math.pi * 2 - rotation * 0.35;
-      final inner = radius - (i % 6 == 0 ? 7.0 : 3.5);
-      final outer = radius;
-      canvas.drawLine(
-        Offset(
-          center.dx + math.cos(a) * inner,
-          center.dy + math.sin(a) * inner,
-        ),
-        Offset(
-          center.dx + math.cos(a) * outer,
-          center.dy + math.sin(a) * outer,
-        ),
-        tickPaint,
-      );
-    }
-
-    // 轨道遥测微粒（Orbiting Orbs 呼应，外环金点 + 内环冷青点）
-    final outerNodeAngle = reduceMotion ? 0.9 : fxPhase * math.pi * 2 + 0.9;
-    final innerNodeAngle = reduceMotion ? -1.4 : -fxPhase * math.pi * 2 - 1.4;
-    final outerNodePos = Offset(
-      center.dx + math.cos(outerNodeAngle) * radius,
-      center.dy + math.sin(outerNodeAngle) * radius,
-    );
-    final innerNodePos = Offset(
-      center.dx + math.cos(innerNodeAngle) * (radius * 0.68),
-      center.dy + math.sin(innerNodeAngle) * (radius * 0.68),
-    );
-    final nodeGold = isDark ? endfieldYellow : accentColor;
-    final nodeCyan = isDark
-        ? const Color(0xFF38BDF8)
-        : accentColor.withValues(alpha: 0.72);
-    canvas
-      ..drawCircle(
-        outerNodePos,
-        5.5,
-        Paint()..color = nodeGold.withValues(alpha: isDark ? 0.20 : 0.16),
-      )
-      ..drawCircle(
-        outerNodePos,
-        2.2,
-        Paint()..color = nodeGold.withValues(alpha: isDark ? 0.85 : 0.75),
-      )
-      ..drawCircle(
-        innerNodePos,
-        4.5,
-        Paint()..color = nodeCyan.withValues(alpha: isDark ? 0.18 : 0.14),
-      )
-      ..drawCircle(
-        innerNodePos,
-        1.8,
-        Paint()..color = nodeCyan.withValues(alpha: isDark ? 0.78 : 0.65),
-      );
-  }
-
-  /// 5. 四角战术折角、右上点阵与三色遥测微条、左下三三角徽标
-  void _paintTacticalFrameAndHud(Canvas canvas, Size size) {
-    if (size.width < 360 || size.height < 320) return;
-
-    final ink = isDark ? Colors.white : const Color(0xFF141414);
-    final bracketPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.25
-      ..color = ink.withValues(alpha: isDark ? 0.22 : 0.20);
-
-    const inset = 18.0;
-    const arm = 14.0;
-    // 左上（留给左轨时右移）
-    final leftX = size.width >= 720 ? 32.0 : inset;
-    canvas
-      ..drawLine(Offset(leftX, inset), Offset(leftX + arm, inset), bracketPaint)
-      ..drawLine(Offset(leftX, inset), Offset(leftX, inset + arm), bracketPaint)
-      // 右上
-      ..drawLine(
-        Offset(size.width - inset - arm, inset),
-        Offset(size.width - inset, inset),
-        bracketPaint,
-      )
-      ..drawLine(
-        Offset(size.width - inset, inset),
-        Offset(size.width - inset, inset + arm),
-        bracketPaint,
-      )
-      // 左下
-      ..drawLine(
-        Offset(leftX, size.height - inset),
-        Offset(leftX + arm, size.height - inset),
-        bracketPaint,
-      )
-      ..drawLine(
-        Offset(leftX, size.height - inset - arm),
-        Offset(leftX, size.height - inset),
-        bracketPaint,
-      );
-
-    // 右上 2x6 战术点阵 + 三色微条（洋红 / 标志黄 / 青绿）
-    final dotPaint = Paint()..color = ink.withValues(alpha: 0.22);
-    final startX = size.width - 82;
-    const startY = 26.0;
-    for (var row = 0; row < 2; row++) {
-      for (var col = 0; col < 6; col++) {
-        canvas.drawRect(
-          Rect.fromLTWH(startX + col * 8.0, startY + row * 7.5, 2.8, 2.8),
-          dotPaint,
-        );
-      }
-    }
-
-    const stripColors = [
-      Color(0xFFFF00F0),
-      Color(0xFFFFFA00),
-      Color(0xFF00FFA2),
-    ];
-    for (var i = 0; i < stripColors.length; i++) {
-      canvas.drawRect(
-        Rect.fromLTWH(startX + i * 16.0, startY + 21.0, 12.5, 2.2),
-        Paint()..color = stripColors[i].withValues(alpha: isDark ? 0.80 : 0.65),
-      );
-    }
-
-    // 左下三三角徽标（对应官网 triangles.svg）
-    if (size.width >= 600) {
-      final triPaint = Paint()
-        ..color = isDark
-            ? const Color(0xFFFCFC1F).withValues(alpha: 0.82)
-            : ink.withValues(alpha: 0.55);
-      final baseX = size.width >= 720 ? 34.0 : 22.0;
-      final baseY = size.height - 40.0;
-      for (var i = 0; i < 3; i++) {
-        final ox = baseX + i * 10.0;
-        final path = Path()
-          ..moveTo(ox, baseY)
-          ..lineTo(ox + 6.5, baseY + 4.2)
-          ..lineTo(ox, baseY + 8.4)
-          ..close();
-        canvas.drawPath(path, triPaint);
-      }
-    }
-  }
-
   double _interp(double a, double b, double level) {
     final denom = b - a;
     if (denom.abs() < 1e-6) return 0.5;
@@ -906,6 +478,8 @@ class EndfieldContourPainter extends CustomPainter {
       oldDelegate.accentColor != accentColor ||
       oldDelegate.pointer != pointer ||
       oldDelegate.reduceMotion != reduceMotion ||
+      oldDelegate.clearRadiusX != clearRadiusX ||
+      oldDelegate.clearRadiusY != clearRadiusY ||
       oldDelegate.showTelemetryDetails != showTelemetryDetails;
 }
 
@@ -923,16 +497,4 @@ class _ElevationGrid {
   final double dx;
   final double dy;
   final List<double> values;
-}
-
-class _ElevationLabel {
-  const _ElevationLabel({
-    required this.position,
-    required this.angle,
-    required this.text,
-  });
-
-  final Offset position;
-  final double angle;
-  final String text;
 }

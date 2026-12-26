@@ -20,9 +20,9 @@ class SplashDenoiseField extends StatefulWidget {
     required this.accentColor,
     required this.animate,
     this.pointer,
-    this.clearRadiusX = 285.0,
-    this.clearRadiusY = 205.0,
-    this.avoidLeftRail = true,
+    this.clearRadiusX = 335.0,
+    this.clearRadiusY = 230.0,
+    this.avoidLeftRail = false,
   });
 
   final double progress;
@@ -397,17 +397,17 @@ class _DenoiseFieldPainter extends CustomPainter {
   final List<int> noiseGlyphs;
   final List<int> promptGlyphs;
 
-  static const double _colPitch = 13.0;
-  static const double _rowPitch = 20.0;
-  static const double _lensRadius = 122.0;
+  static const double _colPitch = 16.0;
+  static const double _rowPitch = 25.0;
+  static const double _lensRadius = 112.0;
 
   @override
   void paint(Canvas canvas, Size size) {
     final currentAtlas = atlas;
     if (currentAtlas == null || size.isEmpty) return;
 
-    final cols = (size.width / _colPitch).floor().clamp(16, 128);
-    final rows = (size.height / _rowPitch).floor().clamp(12, 54);
+    final cols = (size.width / _colPitch).floor().clamp(14, 112);
+    final rows = (size.height / _rowPitch).floor().clamp(10, 46);
     field.ensureGrid(cols, rows, promptGlyphs, progress);
     if (!animate && (field.lastProgress - progress).abs() > 1e-4) {
       field.updateProgress(progress, recordFlashes: false);
@@ -424,12 +424,13 @@ class _DenoiseFieldPainter extends CustomPainter {
     final cursor = pointer?.value;
     final hasCursor = cursor != null && animate;
     final time = animate ? field.time : 0.0;
+    final mobileScale = size.width < 520 ? 0.56 : 1.0;
 
-    // 中心安全区椭圆参数（柔和避让中央主视觉或登录表单，保证前景零干扰）
+    // 扩大中央静谧留白区，仅在外围形成舒朗的扩散提示词纹理，不干扰主体内容
     final heroCx = size.width * 0.5;
     final heroCy = size.height * 0.48;
-    final heroRx = math.min(size.width * 0.40, clearRadiusX);
-    final heroRy = math.min(size.height * 0.42, clearRadiusY);
+    final heroRx = math.min(size.width * 0.44, clearRadiusX);
+    final heroRy = math.min(size.height * 0.44, clearRadiusY);
     final hasLeftRail =
         avoidLeftRail && size.width >= 720 && size.height >= 420;
 
@@ -442,7 +443,7 @@ class _DenoiseFieldPainter extends CustomPainter {
 
     for (var r = 0; r < rows; r++) {
       final y = r * dyStep + (dyStep - 16.0) * 0.5;
-      final edgeY = _edgeFade(y, size.height, 26.0);
+      final edgeY = _edgeFade(y, size.height, 34.0);
       if (edgeY <= 0.02) continue;
 
       final hDy = (y - heroCy) / heroRy;
@@ -450,10 +451,9 @@ class _DenoiseFieldPainter extends CustomPainter {
 
       for (var c = 0; c < cols; c++) {
         final x = c * dxStep + (dxStep - 10.0) * 0.5;
-        final edgeX = _edgeFade(x, size.width, 28.0);
+        final edgeX = _edgeFade(x, size.width, 36.0);
         if (edgeX <= 0.02) continue;
 
-        // 避让左侧纵贯进度轨
         var railMask = 1.0;
         if (hasLeftRail && x < 118.0) {
           railMask = ((x - 42.0) / 76.0).clamp(0.0, 1.0);
@@ -462,15 +462,14 @@ class _DenoiseFieldPainter extends CustomPainter {
 
         final hDx = (x - heroCx) / heroRx;
         final heroDist = math.sqrt(hDx * hDx + hDy2);
-        // 内部柔和淡出至 0，外缘 0.72..1.38 平滑过渡到 1.0
-        final heroMask = _smoothstep(0.68, 1.36, heroDist);
-        final spatialMask = edgeX * edgeY * railMask * heroMask;
-        if (spatialMask <= 0.025) continue;
+        // 中央区 0.0..0.82 完全清空，0.82..1.42 柔和过渡，边缘呼吸感更强
+        final heroMask = _smoothstep(0.82, 1.44, heroDist);
+        final spatialMask = edgeX * edgeY * railMask * heroMask * mobileScale;
+        if (spatialMask <= 0.02) continue;
 
         final idx = r * cols + c;
         final isUnlocked = field.unlocked[idx] == 1;
 
-        // 桌面鼠标交互：光标附近形成圆形“去噪透镜”
         var lens = 0.0;
         if (hasCursor) {
           final pdx = x - cursor.dx;
@@ -478,52 +477,48 @@ class _DenoiseFieldPainter extends CustomPainter {
           final pDistSq = pdx * pdx + pdy * pdy;
           if (pDistSq < _lensRadius * _lensRadius) {
             final pDist = math.sqrt(pDistSq);
-            lens = _smoothstep(_lensRadius, 12.0, pDist);
+            lens = _smoothstep(_lensRadius, 14.0, pDist);
           }
         }
 
-        // 解锁闪光衰减（约 0.52 秒完成金色闪光回落）
         final flashAge = time - field.flashAt[idx];
         final flash =
-            animate && flashAge >= 0.0 && flashAge < 0.52
-                ? math.pow(1.0 - flashAge / 0.52, 1.8).toDouble()
+            animate && flashAge >= 0.0 && flashAge < 0.48
+                ? math.pow(1.0 - flashAge / 0.48, 1.9).toDouble()
                 : 0.0;
 
-        // 微弱巡航扩散前沿呼吸（仅动画态）
-        final isDenoised = isUnlocked || lens > 0.32;
+        final isDenoised = isUnlocked || lens > 0.30;
         int glyphIndex;
         double alpha;
         int rgb;
 
         if (isDenoised) {
           glyphIndex = field.targetGlyph[idx];
-          if (glyphIndex == 0) continue; // 空格跳过批处理以省顶点
+          if (glyphIndex == 0) continue;
 
-          final baseAlpha = isDark ? 0.21 : 0.19;
-          final energy = math.max(flash, lens * 0.85);
+          final baseAlpha = isDark ? 0.13 : 0.12;
+          final energy = math.max(flash * 0.85, lens * 0.78);
           alpha =
-              (baseAlpha + energy * (isDark ? 0.58 : 0.52)) *
+              (baseAlpha + energy * (isDark ? 0.36 : 0.32)) *
               (0.45 + 0.55 * spatialMask);
-          rgb = energy > 0.22 ? accentRgb : inkRgb;
+          rgb = energy > 0.20 ? accentRgb : inkRgb;
         } else {
-          // 3D 价值噪声驱动的潜空间漂移字符
-          final n = _noise3D(c * 0.22, r * 0.28, time * 0.65);
+          final n = _noise3D(c * 0.20, r * 0.26, time * 0.52);
           final nIdx = ((n * noiseLen).floor()).clamp(0, noiseLen - 1);
           glyphIndex = noiseGlyphs[nIdx];
           if (glyphIndex == 0) continue;
 
-          // 接近当前去噪前沿的单元格略微提亮，形成活体边缘感
-          final frontier = (1.0 - (field.threshold[idx] - progress).abs() * 8.0)
+          final frontier = (1.0 - (field.threshold[idx] - progress).abs() * 7.5)
               .clamp(0.0, 1.0);
           alpha =
-              ((isDark ? 0.065 : 0.062) +
-                  frontier * (isDark ? 0.075 : 0.065) +
-                  lens * 0.20) *
+              ((isDark ? 0.042 : 0.04) +
+                  frontier * (isDark ? 0.048 : 0.042) +
+                  lens * 0.14) *
               spatialMask;
-          rgb = frontier > 0.45 || lens > 0.15 ? accentRgb : inkRgb;
+          rgb = frontier > 0.5 || lens > 0.18 ? accentRgb : inkRgb;
         }
 
-        final alphaByte = (alpha.clamp(0.0, 0.92) * 255).round();
+        final alphaByte = (alpha.clamp(0.0, 0.72) * 255).round();
         if (alphaByte <= 3) continue;
 
         final o = drawn * 4;

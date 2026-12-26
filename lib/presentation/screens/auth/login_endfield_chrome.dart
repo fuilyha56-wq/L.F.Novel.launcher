@@ -5,10 +5,10 @@ import '../splash/endfield_contour_painter.dart';
 import '../splash/splash_denoise_field.dart';
 import '../splash/splash_logo_emblem.dart';
 
-/// 登录页与启动页统一的终末地等高线 + 扩散畸变波 + 去噪字符场背景容器。
+/// 登录页与启动页统一的极简外围虚线等高线 + 舒朗去噪字符场背景容器。
 ///
-/// 通过 `MouseRegion` 驱动无重建的鼠标地形视差与局部去噪透镜；
-/// 严格遵循 `MediaQuery.disableAnimationsOf(context)` 零调度帧静止策略。
+/// 相比启动页进一步扩大中央留白遮罩，确保各类登录表单、快速账号卡片与按钮区
+/// 处于完全安静的高对比区域；桌面端移动鼠标时触发轻柔视差与局部去噪透镜。
 class LoginEndfieldBackdrop extends StatefulWidget {
   const LoginEndfieldBackdrop({
     super.key,
@@ -44,20 +44,20 @@ class _LoginEndfieldBackdropState extends State<LoginEndfieldBackdrop>
 
     _breathController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: const Duration(milliseconds: 2800),
     );
-    _breathAnimation = Tween<double>(begin: 0.97, end: 1.03).animate(
+    _breathAnimation = Tween<double>(begin: 0.985, end: 1.015).animate(
       CurvedAnimation(parent: _breathController, curve: Curves.easeInOut),
     );
 
     _contourController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 32),
+      duration: const Duration(seconds: 36),
     );
 
     _fxController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 8),
+      duration: const Duration(seconds: 9),
     );
 
     _backgroundRepaint = Listenable.merge([
@@ -105,16 +105,10 @@ class _LoginEndfieldBackdropState extends State<LoginEndfieldBackdrop>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final accentColor = isDark
-        ? EndfieldContourPainter.endfieldYellow
-        : theme.colorScheme.primary;
+    final accentColor = theme.colorScheme.primary;
     final surfaceColor = isDark
         ? EndfieldContourPainter.endfieldDarkSurface
         : theme.colorScheme.surface;
-    final inkColor = isDark ? Colors.white : const Color(0xFF141414);
-    final mutedColor = inkColor.withValues(alpha: 0.56);
-    final viewPadding = MediaQuery.paddingOf(context);
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final clampedProgress = widget.denoiseProgress.clamp(0.0, 1.0);
 
     return Scaffold(
@@ -128,7 +122,7 @@ class _LoginEndfieldBackdropState extends State<LoginEndfieldBackdrop>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. 终末地三级平滑等高线 + 扩散畸变波 + 视差遥测罗盘
+            // 1. 外围稀疏虚线等高线（扩大中央净空遮罩，完全避让登录卡片）
             Positioned.fill(
               child: RepaintBoundary(
                 child: AnimatedBuilder(
@@ -143,12 +137,15 @@ class _LoginEndfieldBackdropState extends State<LoginEndfieldBackdrop>
                       accentColor: accentColor,
                       pointer: reduceMotion ? null : _pointer.value,
                       reduceMotion: reduceMotion,
+                      clearRadiusX: 365.0,
+                      clearRadiusY: 300.0,
+                      showTelemetryDetails: false,
                     ),
                   ),
                 ),
               ),
             ),
-            // 2. GPU 批处理扩散去噪提示词场（扩大中央避让区以保持登录卡片通透）
+            // 2. 外围舒朗去噪字符场（中央净空，仅在宽屏两侧与鼠标悬停处轻柔浮现）
             Positioned.fill(
               child: IgnorePointer(
                 child: SplashDenoiseField(
@@ -158,69 +155,14 @@ class _LoginEndfieldBackdropState extends State<LoginEndfieldBackdrop>
                   accentColor: accentColor,
                   animate: !reduceMotion,
                   pointer: reduceMotion ? null : _pointer,
-                  clearRadiusX: 340.0,
-                  clearRadiusY: 290.0,
+                  clearRadiusX: 390.0,
+                  clearRadiusY: 325.0,
                   avoidLeftRail: false,
                 ),
               ),
             ),
             // 3. 登录主体内容
             widget.builder(context, _breathAnimation, _fxController),
-            // 4. 宽屏底部极简遥测角标（键盘弹起或窄屏自动隐藏，零遮挡）
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final showFooter =
-                    constraints.maxWidth >= 680 &&
-                    constraints.maxHeight >= 460 &&
-                    keyboardInset == 0;
-                if (!showFooter) return const SizedBox.shrink();
-                return IgnorePointer(
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: 68 + viewPadding.left,
-                        bottom: 18 + viewPadding.bottom,
-                        child: Text(
-                          'LFN ACCESS GATEWAY  ·  TOPOGRAPHIC AUTH',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: mutedColor.withValues(alpha: 0.58),
-                            letterSpacing: 1.2,
-                            fontWeight: FontWeight.w500,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        right: 22 + viewPadding.right,
-                        bottom: 18 + viewPadding.bottom,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 4,
-                              height: 10,
-                              color: accentColor.withValues(alpha: 0.72),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'AUTH.READY',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: mutedColor.withValues(alpha: 0.72),
-                                letterSpacing: 1.1,
-                                fontWeight: FontWeight.w600,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
           ],
         ),
       ),
@@ -228,7 +170,7 @@ class _LoginEndfieldBackdropState extends State<LoginEndfieldBackdrop>
   }
 }
 
-/// 登录页头部：流光金边徽章 + 标题 + 战术遥测副标与双色细线分隔。
+/// 登录页极简头部：圆形细光环图标 + 清晰应用标题，零多余装饰标语。
 class LoginEndfieldHeader extends StatelessWidget {
   const LoginEndfieldHeader({
     super.key,
@@ -245,17 +187,15 @@ class LoginEndfieldHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = theme.brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final accentColor = isDark
-        ? EndfieldContourPainter.endfieldYellow
-        : theme.colorScheme.primary;
-    final inkColor = isDark ? Colors.white : const Color(0xFF141414);
+    final accentColor = theme.colorScheme.primary;
+    final inkColor = isDark ? const Color(0xFFF2EFE9) : const Color(0xFF141414);
 
     return Column(
       children: [
         AnimatedBuilder(
           animation: fxAnimation,
           builder: (context, _) => SplashLogoEmblem(
-            size: 118,
+            size: 104,
             breathAnimation: breathAnimation,
             fxPhase: reduceMotion ? 0.0 : fxAnimation.value,
             isDark: isDark,
@@ -264,78 +204,22 @@ class LoginEndfieldHeader extends StatelessWidget {
             reduceMotion: reduceMotion,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Text(
           context.l10n.app_title,
           style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: inkColor,
-            letterSpacing: 0.5,
+            letterSpacing: 0.4,
           ),
           textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(width: 6, height: 6, color: accentColor),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                'ACCESS GATEWAY // AUTH.VERIFY',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: inkColor.withValues(alpha: 0.50),
-                  letterSpacing: 1.8,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
-          child: Row(
-            children: [
-              Container(
-                width: 18,
-                height: 2,
-                color: accentColor.withValues(alpha: isDark ? 0.88 : 0.74),
-              ),
-              const SizedBox(width: 4),
-              Container(
-                width: 4,
-                height: 2,
-                color: (isDark ? const Color(0xFF38BDF8) : accentColor)
-                    .withValues(alpha: 0.75),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Container(
-                  height: 1,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        inkColor.withValues(alpha: 0.24),
-                        inkColor.withValues(alpha: 0.08),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ],
     );
   }
 }
 
-/// 表单与账号面板使用的低对比战术磨砂底面（不覆盖 `Card` 语义，保证高对比与统一微倒角质感）。
+/// 遵循 Quiet Layered Utility 的低对比色面容器（微细兜底边 + 柔和景深，去掉多余亮条）。
 class LoginTacticalSurface extends StatelessWidget {
   const LoginTacticalSurface({
     super.key,
@@ -349,18 +233,18 @@ class LoginTacticalSurface extends StatelessWidget {
   static Color cardFillColor(ThemeData theme) {
     final isDark = theme.brightness == Brightness.dark;
     return isDark
-        ? const Color(0xFF1B1B1F).withValues(alpha: 0.90)
-        : theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.94);
+        ? const Color(0xFF1C1C1F).withValues(alpha: 0.92)
+        : theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.96);
   }
 
   static ShapeBorder cardShape(ThemeData theme) {
     final isDark = theme.brightness == Brightness.dark;
     final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.11)
-        : theme.colorScheme.outlineVariant.withValues(alpha: 0.45);
+        ? Colors.white.withValues(alpha: 0.08)
+        : theme.colorScheme.outlineVariant.withValues(alpha: 0.32);
     return RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: borderColor, width: 1),
+      side: BorderSide(color: borderColor, width: 0.85),
     );
   }
 
@@ -368,41 +252,25 @@ class LoginTacticalSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final accentColor = isDark
-        ? EndfieldContourPainter.endfieldYellow
-        : theme.colorScheme.primary;
     final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.11)
-        : theme.colorScheme.outlineVariant.withValues(alpha: 0.45);
+        ? Colors.white.withValues(alpha: 0.08)
+        : theme.colorScheme.outlineVariant.withValues(alpha: 0.32);
 
     return Container(
       decoration: BoxDecoration(
         color: cardFillColor(theme),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor, width: 1),
+        border: Border.all(color: borderColor, width: 0.85),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.06),
+            color: Colors.black.withValues(alpha: isDark ? 0.32 : 0.05),
             blurRadius: 24,
-            offset: const Offset(0, 12),
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Stack(
-        children: [
-          // 顶部极细金光指示边（克制点缀，保持 Quiet Layered Utility 层级）
-          Positioned(
-            left: 20,
-            top: 0,
-            child: Container(
-              width: 36,
-              height: 2,
-              color: accentColor.withValues(alpha: isDark ? 0.85 : 0.72),
-            ),
-          ),
-          Padding(padding: padding, child: child),
-        ],
-      ),
+      padding: padding,
+      child: child,
     );
   }
 }
