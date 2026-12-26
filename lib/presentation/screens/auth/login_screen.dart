@@ -20,8 +20,9 @@ import '../../widgets/settings/lfn_account_entry.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../widgets/common/themed_divider.dart';
 import '../../widgets/common/update_notice_banner.dart';
+import 'login_endfield_chrome.dart';
 
-/// 登录页面 - QQ 风格
+/// 登录页面（融合终末地等高线测绘、扩散去噪字符场与流光金边徽章）
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -84,70 +85,81 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // 仅在本次 build 内复用相同宽度档的内容。键盘逐帧改变可用高度时，
     // 只更新滚动视口；主题、语言和账号状态变化仍会生成新内容。
     final skipLabel = context.l10n.auth_continueWithoutLogin;
-    Widget content(bool wide) => AdaptiveContentBounds(
-      maxWidth: 620,
-      alignment: Alignment.center,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          _Header(theme: theme),
-          const SizedBox(height: 32),
-          Builder(
-            builder: (context) => _buildMainContent(
-              context,
-              theme,
-              wide,
-              accountState.isLoading,
-              accountState.accounts,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextButton.icon(
-            key: const Key('auth-skip-login-button'),
-            onPressed: _continueWithoutLogin,
-            icon: const Icon(Icons.arrow_forward_rounded),
-            label: Text(skipLabel, textAlign: TextAlign.center),
-          ),
-          if (_showTroubleshootingButton) ...[
-            const SizedBox(height: 16),
-            _TroubleshootingButton(),
-          ],
-        ],
-      ),
-    );
-    late final narrowContent = content(false);
-    late final wideContent = content(true);
+    final denoiseProgress = accountState.isLoading
+        ? 0.36
+        : (accountState.accounts.isNotEmpty ? 0.72 : 0.58);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AdaptiveSlotLayout(
-              builder: (context, areas) => SingleChildScrollView(
-                key: const ValueKey('login_scroll_view'),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.symmetric(
-                  horizontal: areas.horizontalPadding,
-                  vertical: 24,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (areas.constraints.maxHeight - 48)
-                        .clamp(0.0, double.infinity)
-                        .toDouble(),
-                  ),
-                  child: areas.sizeClass.isExpandedOrWider
-                      ? wideContent
-                      : narrowContent,
+    return LoginEndfieldBackdrop(
+      denoiseProgress: denoiseProgress,
+      builder: (context, breathAnimation, fxAnimation) {
+        Widget content(bool wide) => AdaptiveContentBounds(
+          maxWidth: 620,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              LoginEndfieldHeader(
+                theme: theme,
+                breathAnimation: breathAnimation,
+                fxAnimation: fxAnimation,
+              ),
+              const SizedBox(height: 24),
+              Builder(
+                builder: (context) => _buildMainContent(
+                  context,
+                  theme,
+                  wide,
+                  accountState.isLoading,
+                  accountState.accounts,
                 ),
               ),
-            ),
-            const UpdateNoticeOverlay(),
-          ],
-        ),
-      ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                key: const Key('auth-skip-login-button'),
+                onPressed: _continueWithoutLogin,
+                icon: const Icon(Icons.arrow_forward_rounded),
+                label: Text(skipLabel, textAlign: TextAlign.center),
+              ),
+              if (_showTroubleshootingButton) ...[
+                const SizedBox(height: 16),
+                _TroubleshootingButton(),
+              ],
+            ],
+          ),
+        );
+        late final narrowContent = content(false);
+        late final wideContent = content(true);
+
+        return SafeArea(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AdaptiveSlotLayout(
+                builder: (context, areas) => SingleChildScrollView(
+                  key: const ValueKey('login_scroll_view'),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: areas.horizontalPadding,
+                    vertical: 24,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (areas.constraints.maxHeight - 48)
+                          .clamp(0.0, double.infinity)
+                          .toDouble(),
+                    ),
+                    child: areas.sizeClass.isExpandedOrWider
+                        ? wideContent
+                        : narrowContent,
+                  ),
+                ),
+              ),
+              const UpdateNoticeOverlay(),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -173,7 +185,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (accounts.isEmpty) {
       return ConstrainedBox(
         constraints: BoxConstraints(maxWidth: isWideScreen ? 550 : 420),
-        child: const LoginFormContainer(),
+        child: const LoginTacticalSurface(child: LoginFormContainer()),
       );
     }
 
@@ -432,35 +444,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-/// 页面头部组件
-class _Header extends StatelessWidget {
-  final ThemeData theme;
-
-  const _Header({required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Image.asset(
-          'assets/icons/Icon.png',
-          width: 80,
-          height: 80,
-          excludeFromSemantics: true,
-        ),
-        const SizedBox(height: 20),
-        Text(
-          context.l10n.app_title,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
-}
-
 /// 网络故障排除按钮
 class _TroubleshootingButton extends StatelessWidget {
   @override
@@ -495,6 +478,8 @@ class _AccountSwitcherSkeleton extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: isWideScreen ? 550 : 420),
       child: Card(
         elevation: 0,
+        color: LoginTacticalSurface.cardFillColor(theme),
+        shape: LoginTacticalSurface.cardShape(theme),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: isWideScreen ? _buildWideLayout() : _buildMobileLayout(),
@@ -593,6 +578,8 @@ class _QuickLoginView extends ConsumerWidget {
       constraints: BoxConstraints(maxWidth: isWideScreen ? 550 : 420),
       child: Card(
         elevation: 0,
+        color: LoginTacticalSurface.cardFillColor(theme),
+        shape: LoginTacticalSurface.cardShape(theme),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: isWideScreen

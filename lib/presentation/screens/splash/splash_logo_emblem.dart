@@ -17,6 +17,7 @@ class SplashLogoEmblem extends StatelessWidget {
     required this.inkColor,
     required this.accentColor,
     required this.reduceMotion,
+    this.size = 156.0,
   });
 
   final Animation<double> breathAnimation;
@@ -25,9 +26,14 @@ class SplashLogoEmblem extends StatelessWidget {
   final Color inkColor;
   final Color accentColor;
   final bool reduceMotion;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
+    final scaleFactor = size / 156.0;
+    final plateDimension = 120.0 * scaleFactor;
+    final plateRadius = 26.0 * scaleFactor;
+    final iconDimension = 88.0 * scaleFactor;
     final goldBeam = isDark
         ? EndfieldContourPainter.endfieldYellow
         : accentColor;
@@ -39,13 +45,13 @@ class SplashLogoEmblem extends StatelessWidget {
         : Colors.white.withValues(alpha: 0.86);
 
     return SizedBox.square(
-      dimension: 156,
+      dimension: size,
       child: Stack(
         alignment: Alignment.center,
         children: [
           // 1. 外圈轨道光球（Orbiting Orbs）+ 脉冲内环（Voice Ring）+ 四角测绘准星
           CustomPaint(
-            size: const Size.square(156),
+            size: Size.square(size),
             painter: _EmblemOrbitAndReticlePainter(
               fxPhase: reduceMotion ? 0.0 : fxPhase,
               isDark: isDark,
@@ -57,38 +63,39 @@ class SplashLogoEmblem extends StatelessWidget {
           ),
           // 2. 精密磨砂金属底座 + 流光金边（Border Beam）+ 周期镜面高光（Metal Sheen）
           SizedBox.square(
-            dimension: 120,
+            dimension: plateDimension,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: plateFill,
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(plateRadius),
                     boxShadow: [
                       BoxShadow(
                         color: (isDark ? Colors.black : inkColor).withValues(
                           alpha: isDark ? 0.42 : 0.08,
                         ),
-                        blurRadius: 22,
-                        offset: const Offset(0, 10),
+                        blurRadius: 22 * scaleFactor,
+                        offset: Offset(0, 10 * scaleFactor),
                       ),
                       BoxShadow(
                         color: goldBeam.withValues(alpha: isDark ? 0.12 : 0.08),
-                        blurRadius: 18,
+                        blurRadius: 18 * scaleFactor,
                       ),
                     ],
                   ),
                   child: const SizedBox.expand(),
                 ),
                 CustomPaint(
-                  size: const Size.square(120),
+                  size: Size.square(plateDimension),
                   painter: _BorderBeamAndSheenPainter(
                     fxPhase: reduceMotion ? 0.0 : fxPhase,
                     isDark: isDark,
                     inkColor: inkColor,
                     goldColor: goldBeam,
                     secondaryColor: secondaryOrb,
+                    borderRadius: plateRadius - 1.0,
                     reduceMotion: reduceMotion,
                   ),
                 ),
@@ -97,8 +104,8 @@ class SplashLogoEmblem extends StatelessWidget {
                   scale: breathAnimation,
                   child: Image.asset(
                     'assets/icons/Icon.png',
-                    width: 88,
-                    height: 88,
+                    width: iconDimension,
+                    height: iconDimension,
                     excludeFromSemantics: true,
                   ),
                 ),
@@ -341,6 +348,7 @@ class _BorderBeamAndSheenPainter extends CustomPainter {
     required this.inkColor,
     required this.goldColor,
     required this.secondaryColor,
+    required this.borderRadius,
     required this.reduceMotion,
   });
 
@@ -349,6 +357,7 @@ class _BorderBeamAndSheenPainter extends CustomPainter {
   final Color inkColor;
   final Color goldColor;
   final Color secondaryColor;
+  final double borderRadius;
   final bool reduceMotion;
 
   @override
@@ -356,7 +365,7 @@ class _BorderBeamAndSheenPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(
       rect.deflate(1.0),
-      const Radius.circular(25),
+      Radius.circular(borderRadius),
     );
 
     // 1. 金属微倒角细边框（Metal 上亮下暗高光）
@@ -447,5 +456,6 @@ class _BorderBeamAndSheenPainter extends CustomPainter {
       oldDelegate.inkColor != inkColor ||
       oldDelegate.goldColor != goldColor ||
       oldDelegate.secondaryColor != secondaryColor ||
+      oldDelegate.borderRadius != borderRadius ||
       oldDelegate.reduceMotion != reduceMotion;
 }

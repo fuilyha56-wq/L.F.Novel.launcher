@@ -20,6 +20,9 @@ class SplashDenoiseField extends StatefulWidget {
     required this.accentColor,
     required this.animate,
     this.pointer,
+    this.clearRadiusX = 285.0,
+    this.clearRadiusY = 205.0,
+    this.avoidLeftRail = true,
   });
 
   final double progress;
@@ -27,6 +30,9 @@ class SplashDenoiseField extends StatefulWidget {
   final Color accentColor;
   final bool animate;
   final ValueListenable<Offset?>? pointer;
+  final double clearRadiusX;
+  final double clearRadiusY;
+  final bool avoidLeftRail;
 
   @override
   State<SplashDenoiseField> createState() => _SplashDenoiseFieldState();
@@ -214,6 +220,9 @@ class _SplashDenoiseFieldState extends State<SplashDenoiseField>
           accentColor: widget.accentColor,
           animate: widget.animate,
           pointer: widget.animate ? widget.pointer : null,
+          clearRadiusX: widget.clearRadiusX,
+          clearRadiusY: widget.clearRadiusY,
+          avoidLeftRail: widget.avoidLeftRail,
           noiseGlyphs: _noiseGlyphs,
           promptGlyphs: _promptGlyphs,
           repaint: repaint,
@@ -367,6 +376,9 @@ class _DenoiseFieldPainter extends CustomPainter {
     required this.accentColor,
     required this.animate,
     required this.pointer,
+    required this.clearRadiusX,
+    required this.clearRadiusY,
+    required this.avoidLeftRail,
     required this.noiseGlyphs,
     required this.promptGlyphs,
     super.repaint,
@@ -379,6 +391,9 @@ class _DenoiseFieldPainter extends CustomPainter {
   final Color accentColor;
   final bool animate;
   final ValueListenable<Offset?>? pointer;
+  final double clearRadiusX;
+  final double clearRadiusY;
+  final bool avoidLeftRail;
   final List<int> noiseGlyphs;
   final List<int> promptGlyphs;
 
@@ -410,12 +425,13 @@ class _DenoiseFieldPainter extends CustomPainter {
     final hasCursor = cursor != null && animate;
     final time = animate ? field.time : 0.0;
 
-    // 中心安全区椭圆参数（柔和避让 Logo、标题与进度条，保证前景零干扰）
+    // 中心安全区椭圆参数（柔和避让中央主视觉或登录表单，保证前景零干扰）
     final heroCx = size.width * 0.5;
     final heroCy = size.height * 0.48;
-    final heroRx = math.min(size.width * 0.36, 285.0);
-    final heroRy = math.min(size.height * 0.36, 205.0);
-    final hasLeftRail = size.width >= 720 && size.height >= 420;
+    final heroRx = math.min(size.width * 0.40, clearRadiusX);
+    final heroRy = math.min(size.height * 0.42, clearRadiusY);
+    final hasLeftRail =
+        avoidLeftRail && size.width >= 720 && size.height >= 420;
 
     final transforms = field.transforms;
     final rects = field.rects;
@@ -589,5 +605,8 @@ class _DenoiseFieldPainter extends CustomPainter {
       oldDelegate.isDark != isDark ||
       oldDelegate.accentColor != accentColor ||
       oldDelegate.animate != animate ||
-      oldDelegate.pointer != pointer;
+      oldDelegate.pointer != pointer ||
+      oldDelegate.clearRadiusX != clearRadiusX ||
+      oldDelegate.clearRadiusY != clearRadiusY ||
+      oldDelegate.avoidLeftRail != avoidLeftRail;
 }

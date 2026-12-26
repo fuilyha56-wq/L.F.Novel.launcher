@@ -35,6 +35,12 @@ class _RecordingRemovalService extends SavedAccountRemovalService {
   Future<void> remove(String accountId) async => _removedIds.add(accountId);
 }
 
+Future<void> _pumpTransition(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   testWidgets('登录页账号选择面板的移除按钮带提示，确认后关闭面板并移除', (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 700));
@@ -70,26 +76,26 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
 
     await tester.tap(find.byIcon(Icons.arrow_drop_down));
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
     final remove = find.byKey(ValueKey('login-account-remove-${_alice.id}'));
     expect(tester.widget<IconButton>(remove).tooltip, '移除账号');
 
     await tester.tap(remove);
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
     expect(find.textContaining('NovelAI 账号本身不受影响'), findsOneWidget);
     expect(find.textContaining('确认后会先退出登录'), findsNothing);
 
     await tester.tap(find.widgetWithText(FilledButton, '移除'));
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
 
     expect(removedIds, [_alice.id]);
     expect(remove, findsNothing);
     expect(find.text('选择账号'), findsNothing);
     await tester.pump(const Duration(seconds: 4));
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
     expect(tester.takeException(), isNull);
   });
 }

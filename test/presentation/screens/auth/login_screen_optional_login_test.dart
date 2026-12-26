@@ -71,6 +71,12 @@ GoRoute _loginRoute() {
   );
 }
 
+Future<void> _pumpTransition(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   testWidgets('saved-account login page can continue to the main screen', (
     tester,
@@ -93,13 +99,13 @@ void main() {
     addTearDown(router.dispose);
 
     await tester.pumpWidget(_buildApp(router));
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
 
     expect(find.text('一键登录'), findsOneWidget);
     expect(find.text('跳过登录，进入主界面'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('auth-skip-login-button')));
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
 
     expect(find.text('MAIN_SCREEN_OPENED'), findsOneWidget);
   });
@@ -199,10 +205,10 @@ void main() {
     await tester.pumpWidget(_buildApp(router, authNotifier: authNotifier));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OPEN_LOGIN'));
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
 
     authNotifier.authenticate();
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
 
     expect(find.text('OPEN_LOGIN'), findsOneWidget);
     expect(find.byType(LoginScreen), findsNothing);
@@ -237,12 +243,12 @@ void main() {
     await tester.pumpWidget(_buildApp(router));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OPEN_LOGIN'));
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
 
     await tester.ensureVisible(find.byKey(const Key('auth-skip-login-button')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('auth-skip-login-button')));
-    await tester.pumpAndSettle();
+    await _pumpTransition(tester);
 
     expect(find.text('OPEN_LOGIN'), findsOneWidget);
   });
