@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 终末地（Arknights: Endfield）高级等高线与战术测绘背景画笔。
+/// 终末地（Arknights: Endfield）高级等高线、扩散畸变波与战术测绘背景画笔。
 ///
 /// 视觉层次由底至顶：
 /// 1. 精密测绘坐标网 + 45° 稀疏斜格 + 十字基准刻度
@@ -11,14 +11,18 @@ import 'package:flutter/material.dart';
 ///    - 细辅助等高线（0.75px）
 ///    - 标准等高线（1.1px）
 ///    - 主计曲线（1.8px）+ 高程数值标注（如 `420M` / `760M`）
-/// 4. 随启动进度平滑推进的 `#FFFA00` 扫频高亮等高带
-/// 5. 极克制的径向遥测罗盘环、四角战术框线与三色遥测微条
+/// 4. 随启动进度平滑推进的 `#FFFA00` 扫频高亮等高带 + 与畸变波联动的微辉光
+/// 5. 中心向外扩散的 `Distortion Waves` 同心折射涟漪波（主金峰 + 冷青/暖琥珀微色散边）
+/// 6. 极克制的径向遥测罗盘环（带轨道微粒）、四角战术框线与三色遥测微条
 class EndfieldContourPainter extends CustomPainter {
   const EndfieldContourPainter({
     required this.isDark,
     required this.phase,
     required this.progress,
     required this.accentColor,
+    this.fxPhase = 0.0,
+    this.pointer,
+    this.reduceMotion = false,
     this.showTelemetryDetails = true,
   });
 
@@ -26,6 +30,9 @@ class EndfieldContourPainter extends CustomPainter {
   final double phase;
   final double progress;
   final Color accentColor;
+  final double fxPhase;
+  final Offset? pointer;
+  final bool reduceMotion;
   final bool showTelemetryDetails;
 
   /// Endfield 标志黄（#FFFA00）
@@ -53,16 +60,35 @@ class EndfieldContourPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
 
+    final parallax = _computeParallax(size);
+
     _paintSurveyGrid(canvas, size);
 
     final grid = _sampleElevationField(size);
+    canvas.save();
+    if (parallax != Offset.zero) {
+      canvas.translate(parallax.dx * 0.55, parallax.dy * 0.55);
+    }
     _paintTerrainStipple(canvas, size, grid);
     _paintSmoothContours(canvas, size, grid);
+    canvas.restore();
+
+    _paintDistortionWaves(canvas, size, parallax);
 
     if (showTelemetryDetails) {
-      _paintRadialTelemetryCompass(canvas, size);
+      _paintRadialTelemetryCompass(canvas, size, parallax);
       _paintTacticalFrameAndHud(canvas, size);
     }
+  }
+
+  Offset _computeParallax(Size size) {
+    final p = pointer;
+    if (reduceMotion || p == null || size.width <= 0 || size.height <= 0) {
+      return Offset.zero;
+    }
+    final nx = ((p.dx / size.width) - 0.5).clamp(-0.5, 0.5);
+    final ny = ((p.dy / size.height) - 0.5).clamp(-0.5, 0.5);
+    return Offset(-nx * 11.0, -ny * 9.0);
   }
 
   /// 1. 测绘底网：主细网格 + 稀疏对角辅助线 + 十字标定点 + 边缘标尺刻度
@@ -264,6 +290,10 @@ class EndfieldContourPainter extends CustomPainter {
     // 启动进度驱动的扫频前缘高程（从低等高线向高等高线推进）
     final scanIndex = clampedProgress * (_levels.length - 1);
     final waveScan = ((phase * 1.4) % 1.0) * (_levels.length - 1);
+    // 与中心扩散的 Distortion Waves 同步耦合的次级地形辉光脉冲
+    final distortionScan = reduceMotion
+        ? -10.0
+        : (fxPhase % 1.0) * (_levels.length - 1);
 
     final highlightColor = isDark ? endfieldYellow : accentColor;
     final labelPlacements = <_ElevationLabel>[];
@@ -279,12 +309,16 @@ class EndfieldContourPainter extends CustomPainter {
       final isMajor = i % 3 == 1;
       final isSubtle = i % 3 == 0;
 
-      // 进度前沿高亮 + 缓慢巡航脉冲高亮
+      // 进度前沿高亮 + 缓慢巡航脉冲高亮 + 畸变波联动微光
       final progressDist = (i - scanIndex).abs();
       final progressGlow = math.exp(-progressDist * progressDist * 1.35);
       final waveDist = (i - waveScan).abs();
       final waveGlow = math.exp(-waveDist * waveDist * 2.2) * 0.45;
-      final glow = math.max(progressGlow, waveGlow);
+      final distWaveDist = (i - distortionScan).abs();
+      final distWaveGlow = reduceMotion
+          ? 0.0
+          : math.exp(-distWaveDist * distWaveDist * 1.9) * 0.34;
+      final glow = math.max(progressGlow, math.max(waveGlow, distWaveGlow));
 
       final baseAlpha = isMajor
           ? (isDark ? 0.24 : 0.22)
@@ -569,12 +603,124 @@ class EndfieldContourPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// 4. 径向遥测罗盘环（呼应终末地 `#lore` 细线同心圆 + 四象限外弧 + 60 度刻度）
-  void _paintRadialTelemetryCompass(Canvas canvas, Size size) {
+  /// 4. 扩散畸变涟漪波（Distortion Waves）：从中心徽章向外扩散的多层光学微色散冲击环。
+  void _paintDistortionWaves(Canvas canvas, Size size, Offset parallax) {
+    final center = Offset(
+      size.width * 0.5 + parallax.dx * 0.32,
+      size.height * (size.height < 480 ? 0.36 : 0.385) + parallax.dy * 0.32,
+    );
+    final maxRadius =
+        math.sqrt(size.width * size.width + size.height * size.height) * 0.52;
+    const minRadius = 70.0;
+    if (maxRadius <= minRadius + 16) return;
+
+    final primaryWave = isDark ? endfieldYellow : accentColor;
+    final cyanRefraction = isDark
+        ? const Color(0xFF38BDF8)
+        : accentColor.withValues(alpha: 0.72);
+    final amberRefraction = isDark
+        ? const Color(0xFFFFB020)
+        : accentColor.withValues(alpha: 0.65);
+
+    final waveCount = reduceMotion ? 1 : 3;
+    for (var k = 0; k < waveCount; k++) {
+      final w = reduceMotion ? 0.34 : (fxPhase + k / waveCount) % 1.0;
+      final eased = 1.0 - math.pow(1.0 - w, 1.85).toDouble();
+      final radius = minRadius + (maxRadius - minRadius) * eased;
+
+      final rise = math.sin(math.min(w / 0.14, 1.0) * (math.pi * 0.5));
+      final decay = math.pow(1.0 - w, 1.75).toDouble();
+      final env = (rise * decay).clamp(0.0, 1.0);
+      if (env <= 0.015) continue;
+
+      final baseIntensity = reduceMotion ? 0.48 : 1.0;
+      final alpha = env * baseIntensity;
+
+      // 宽柔光折射带
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 6.5
+          ..color = primaryWave.withValues(
+            alpha: alpha * (isDark ? 0.065 : 0.055),
+          ),
+      );
+
+      // 内偏冷青光学色散环
+      if (radius > 74) {
+        canvas.drawCircle(
+          center,
+          radius - 3.2,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.85
+            ..color = cyanRefraction.withValues(
+              alpha: alpha * (isDark ? 0.16 : 0.11),
+            ),
+        );
+      }
+
+      // 外偏暖金光学色散环
+      canvas.drawCircle(
+        center,
+        radius + 3.2,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.85
+          ..color = amberRefraction.withValues(
+            alpha: alpha * (isDark ? 0.14 : 0.10),
+          ),
+      );
+
+      // 锐利主波峰环
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.25
+          ..color = primaryWave.withValues(
+            alpha: alpha * (isDark ? 0.28 : 0.22),
+          ),
+      );
+
+      // 沿波峰的 12 处极简遥测节点刻痕（强化工业测绘融合感）
+      if (size.width >= 520) {
+        final tickPaint = Paint()
+          ..strokeWidth = 1.2
+          ..color = primaryWave.withValues(
+            alpha: alpha * (isDark ? 0.42 : 0.32),
+          );
+        final rot = reduceMotion ? 0.0 : fxPhase * math.pi * 0.5 + k * 0.4;
+        for (var t = 0; t < 12; t++) {
+          final a = rot + t * (math.pi / 6);
+          final ca = math.cos(a);
+          final sa = math.sin(a);
+          canvas.drawLine(
+            Offset(center.dx + ca * (radius - 4), center.dy + sa * (radius - 4)),
+            Offset(center.dx + ca * (radius + 4), center.dy + sa * (radius + 4)),
+            tickPaint,
+          );
+        }
+      }
+    }
+  }
+
+  /// 5. 径向遥测罗盘环（呼应终末地 `#lore` 细线同心圆 + 四象限外弧 + 48 格刻度 + 轨道遥测微粒）
+  void _paintRadialTelemetryCompass(
+    Canvas canvas,
+    Size size,
+    Offset parallax,
+  ) {
     if (size.width < 640 || size.height < 420) return;
 
     final ink = isDark ? Colors.white : const Color(0xFF141414);
-    final center = Offset(size.width * 0.78, size.height * 0.66);
+    final center = Offset(
+      size.width * 0.78 + parallax.dx * 1.15,
+      size.height * 0.66 + parallax.dy * 1.15,
+    );
     final radius = math.min(size.width, size.height) * 0.24;
 
     final ringPaint = Paint()
@@ -621,6 +767,43 @@ class EndfieldContourPainter extends CustomPainter {
         tickPaint,
       );
     }
+
+    // 轨道遥测微粒（Orbiting Orbs 呼应，外环金点 + 内环冷青点）
+    final outerNodeAngle = reduceMotion ? 0.9 : fxPhase * math.pi * 2 + 0.9;
+    final innerNodeAngle = reduceMotion ? -1.4 : -fxPhase * math.pi * 2 - 1.4;
+    final outerNodePos = Offset(
+      center.dx + math.cos(outerNodeAngle) * radius,
+      center.dy + math.sin(outerNodeAngle) * radius,
+    );
+    final innerNodePos = Offset(
+      center.dx + math.cos(innerNodeAngle) * (radius * 0.68),
+      center.dy + math.sin(innerNodeAngle) * (radius * 0.68),
+    );
+    final nodeGold = isDark ? endfieldYellow : accentColor;
+    final nodeCyan = isDark
+        ? const Color(0xFF38BDF8)
+        : accentColor.withValues(alpha: 0.72);
+    canvas
+      ..drawCircle(
+        outerNodePos,
+        5.5,
+        Paint()..color = nodeGold.withValues(alpha: isDark ? 0.20 : 0.16),
+      )
+      ..drawCircle(
+        outerNodePos,
+        2.2,
+        Paint()..color = nodeGold.withValues(alpha: isDark ? 0.85 : 0.75),
+      )
+      ..drawCircle(
+        innerNodePos,
+        4.5,
+        Paint()..color = nodeCyan.withValues(alpha: isDark ? 0.18 : 0.14),
+      )
+      ..drawCircle(
+        innerNodePos,
+        1.8,
+        Paint()..color = nodeCyan.withValues(alpha: isDark ? 0.78 : 0.65),
+      );
   }
 
   /// 5. 四角战术折角、右上点阵与三色遥测微条、左下三三角徽标
@@ -718,8 +901,11 @@ class EndfieldContourPainter extends CustomPainter {
   bool shouldRepaint(covariant EndfieldContourPainter oldDelegate) =>
       oldDelegate.isDark != isDark ||
       oldDelegate.phase != phase ||
+      oldDelegate.fxPhase != fxPhase ||
       oldDelegate.progress != progress ||
       oldDelegate.accentColor != accentColor ||
+      oldDelegate.pointer != pointer ||
+      oldDelegate.reduceMotion != reduceMotion ||
       oldDelegate.showTelemetryDetails != showTelemetryDetails;
 }
 

@@ -7,12 +7,16 @@ import '../../adaptive/adaptive_layout.dart';
 import '../../providers/warmup_provider.dart';
 import '../../utils/warmup_message_localizer.dart';
 import 'endfield_contour_painter.dart';
+import 'splash_denoise_field.dart';
+import 'splash_logo_emblem.dart';
 
-/// 启动画面（终末地等高线与战术测绘风格）
+/// 启动画面（终末地等高线测绘 + 扩散去噪字符场 + 流光金边徽章）。
 ///
-/// 结合 Arknights: Endfield 官网加载界面的三级平滑等高线、地形点阵、
-/// 径向遥测罗盘与标志黄纵贯进度轨，同时保留 LFN 图标、分段进度条与
-/// Reduce Motion 完全静止策略。
+/// 视觉层次由底至顶：
+/// 1. 终末地三级平滑等高线、地形点阵、中心扩散畸变波（Distortion Waves）与径向遥测罗盘；
+/// 2. GPU 批处理模拟扩散去噪提示词场（随预热进度解锁闪光，桌面鼠标悬停触发局部去噪透镜）；
+/// 3. 左侧 `#FFFA00` 纵贯追踪进度轨与底部技术遥测栏；
+/// 4. 中央流光金边徽章（Border Beam + Orbiting Orbs + 金属扫光）、34 格精密分段条与实时预热文案。
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -25,6 +29,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   late final AnimationController _breathController;
   late final Animation<double> _breathAnimation;
   late final AnimationController _contourController;
+  late final AnimationController _fxController;
+  final ValueNotifier<Offset?> _pointer = ValueNotifier<Offset?>(null);
+  late final Listenable _backgroundRepaint;
   bool? _motionEnabled;
 
   @override
@@ -43,6 +50,17 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       vsync: this,
       duration: const Duration(seconds: 32),
     );
+
+    _fxController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 8),
+    );
+
+    _backgroundRepaint = Listenable.merge([
+      _contourController,
+      _fxController,
+      _pointer,
+    ]);
   }
 
   @override
@@ -54,6 +72,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     if (motionEnabled) {
       _breathController.repeat(reverse: true);
       _contourController.repeat();
+      _fxController.repeat();
     } else {
       _breathController
         ..stop()
@@ -61,6 +80,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       _contourController
         ..stop()
         ..value = 0.0;
+      _fxController
+        ..stop()
+        ..value = 0.0;
+      _pointer.value = null;
     }
   }
 
@@ -68,6 +91,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   void dispose() {
     _breathController.dispose();
     _contourController.dispose();
+    _fxController.dispose();
+    _pointer.dispose();
     super.dispose();
   }
 
@@ -75,6 +100,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   Widget build(BuildContext context) {
     final warmupState = ref.watch(warmupNotifierProvider);
     final progress = warmupState.progress;
+    final clampedProgress = progress.progress.clamp(0.0, 1.0);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -86,152 +112,188 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         : theme.colorScheme.surface;
     final inkColor = isDark ? Colors.white : const Color(0xFF141414);
     final mutedColor = inkColor.withValues(alpha: 0.56);
+    final viewPadding = MediaQuery.paddingOf(context);
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Scaffold(
       backgroundColor: surfaceColor,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _contourController,
-                builder: (context, _) => CustomPaint(
-                  key: const ValueKey('splash_contour_canvas'),
-                  painter: EndfieldContourPainter(
-                    isDark: isDark,
-                    phase: reduceMotion ? 0.0 : _contourController.value,
-                    progress: progress.progress,
-                    accentColor: accentColor,
+      body: MouseRegion(
+        opaque: false,
+        onHover: reduceMotion
+            ? null
+            : (event) => _pointer.value = event.localPosition,
+        onExit: reduceMotion ? null : (_) => _pointer.value = null,
+        child: Stack(
+          children: [
+            // 1. 终末地三级平滑等高线 + 扩散畸变波 + 视差遥测罗盘
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _backgroundRepaint,
+                  builder: (context, _) => CustomPaint(
+                    key: const ValueKey('splash_contour_canvas'),
+                    painter: EndfieldContourPainter(
+                      isDark: isDark,
+                      phase: reduceMotion ? 0.0 : _contourController.value,
+                      fxPhase: reduceMotion ? 0.0 : _fxController.value,
+                      progress: clampedProgress,
+                      accentColor: accentColor,
+                      pointer: reduceMotion ? null : _pointer.value,
+                      reduceMotion: reduceMotion,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final showLeftRail =
-                  constraints.maxWidth >= 720 &&
-                  constraints.maxHeight >= 420 &&
-                  MediaQuery.viewInsetsOf(context).bottom == 0;
-              return Stack(
-                children: [
-                  if (showLeftRail)
-                    _EndfieldLeftProgressRail(
-                      progress: progress.progress.clamp(0.0, 1.0),
-                      isDark: isDark,
-                      accentColor: accentColor,
-                      reduceMotion: reduceMotion,
-                    ),
-                  SafeArea(
-                    child: AdaptiveSlotLayout(
-                      builder: (context, areas) => SingleChildScrollView(
-                        key: const ValueKey('splash_scroll_view'),
-                        padding: EdgeInsets.fromLTRB(
-                          showLeftRail
-                              ? areas.horizontalPadding + 42
-                              : areas.horizontalPadding,
-                          16,
-                          areas.horizontalPadding,
-                          48,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: (areas.constraints.maxHeight - 64)
-                                .clamp(0.0, double.infinity)
-                                .toDouble(),
+            // 2. GPU 批处理扩散去噪提示词场（含进度解锁金光与鼠标去噪透镜）
+            Positioned.fill(
+              child: IgnorePointer(
+                child: SplashDenoiseField(
+                  key: const ValueKey('splash_denoise_field'),
+                  progress: clampedProgress,
+                  isDark: isDark,
+                  accentColor: accentColor,
+                  animate: !reduceMotion,
+                  pointer: reduceMotion ? null : _pointer,
+                ),
+              ),
+            ),
+            // 3. 左轨 + 中央主视觉
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final showLeftRail =
+                    constraints.maxWidth >= 720 &&
+                    constraints.maxHeight >= 420 &&
+                    keyboardInset == 0;
+                final showBottomTelemetry =
+                    constraints.maxWidth >= 680 &&
+                    constraints.maxHeight >= 420 &&
+                    keyboardInset == 0;
+                return Stack(
+                  children: [
+                    if (showLeftRail)
+                      _EndfieldLeftProgressRail(
+                        progress: clampedProgress,
+                        isDark: isDark,
+                        accentColor: accentColor,
+                        reduceMotion: reduceMotion,
+                      ),
+                    SafeArea(
+                      child: AdaptiveSlotLayout(
+                        builder: (context, areas) => SingleChildScrollView(
+                          key: const ValueKey('splash_scroll_view'),
+                          padding: EdgeInsets.fromLTRB(
+                            showLeftRail
+                                ? areas.horizontalPadding + 42
+                                : areas.horizontalPadding,
+                            16,
+                            areas.horizontalPadding,
+                            48,
                           ),
-                          child: AdaptiveContentBounds(
-                            maxWidth: 540,
-                            alignment: Alignment.center,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                _buildLogoFrame(inkColor, accentColor),
-                                const SizedBox(height: 22),
-                                _buildTitle(theme, inkColor, accentColor),
-                                const SizedBox(height: 18),
-                                _buildTelemetryDivider(isDark, accentColor),
-                                const SizedBox(height: 26),
-                                _buildProgressSection(
-                                  theme: theme,
-                                  isDark: isDark,
-                                  accentColor: accentColor,
-                                  inkColor: inkColor,
-                                  mutedColor: mutedColor,
-                                  progress: progress,
-                                  subTaskMessage: warmupState.subTaskMessage,
-                                  error: warmupState.error,
-                                  reduceMotion: reduceMotion,
-                                ),
-                                const SizedBox(height: 16),
-                              ],
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: (areas.constraints.maxHeight - 64)
+                                  .clamp(0.0, double.infinity)
+                                  .toDouble(),
+                            ),
+                            child: AdaptiveContentBounds(
+                              maxWidth: 540,
+                              alignment: Alignment.center,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  AnimatedBuilder(
+                                    animation: _fxController,
+                                    builder: (context, _) => SplashLogoEmblem(
+                                      breathAnimation: _breathAnimation,
+                                      fxPhase: reduceMotion
+                                          ? 0.0
+                                          : _fxController.value,
+                                      isDark: isDark,
+                                      inkColor: inkColor,
+                                      accentColor: accentColor,
+                                      reduceMotion: reduceMotion,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  _buildTitle(theme, inkColor, accentColor),
+                                  const SizedBox(height: 18),
+                                  _buildTelemetryDivider(isDark, accentColor),
+                                  const SizedBox(height: 24),
+                                  _buildProgressSection(
+                                    theme: theme,
+                                    isDark: isDark,
+                                    accentColor: accentColor,
+                                    inkColor: inkColor,
+                                    mutedColor: mutedColor,
+                                    progress: progress,
+                                    subTaskMessage: warmupState.subTaskMessage,
+                                    error: warmupState.error,
+                                    reduceMotion: reduceMotion,
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              );
-            },
-          ),
-          Positioned(
-            right: 22 + MediaQuery.paddingOf(context).right,
-            bottom: 18 + MediaQuery.paddingOf(context).bottom,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 4,
-                  height: 10,
-                  color: (isDark
-                          ? EndfieldContourPainter.endfieldYellow
-                          : accentColor)
-                      .withValues(alpha: 0.7),
+                    if (showBottomTelemetry)
+                      Positioned(
+                        left: (showLeftRail ? 76.0 : 24.0) + viewPadding.left,
+                        bottom: 18 + viewPadding.bottom,
+                        child: IgnorePointer(
+                          child: Text(
+                            'SEED 2481937562  ·  DENOISE '
+                            '${(1.0 - clampedProgress).toStringAsFixed(2)}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: mutedColor.withValues(alpha: 0.62),
+                              letterSpacing: 1.2,
+                              fontWeight: FontWeight.w500,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            // 4. 右下角版本徽标
+            Positioned(
+              right: 22 + viewPadding.right,
+              bottom: 18 + viewPadding.bottom,
+              child: IgnorePointer(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 10,
+                      color: (isDark
+                              ? EndfieldContourPainter.endfieldYellow
+                              : accentColor)
+                          .withValues(alpha: 0.72),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      AppVersion.versionName,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: mutedColor.withValues(alpha: 0.78),
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.6,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  AppVersion.versionName,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: mutedColor.withValues(alpha: 0.78),
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.6,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 带极细四角瞄准框的 Logo 展示区（零重边框，呼应工业测绘美学）。
-  Widget _buildLogoFrame(Color inkColor, Color accentColor) {
-    return SizedBox(
-      width: 132,
-      height: 132,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          CustomPaint(
-            size: const Size.square(132),
-            painter: _LogoReticlePainter(
-              lineColor: inkColor.withValues(alpha: 0.22),
-              accentColor: accentColor.withValues(alpha: 0.75),
-            ),
-          ),
-          ScaleTransition(
-            scale: _breathAnimation,
-            child: Image.asset(
-              'assets/icons/Icon.png',
-              width: 104,
-              height: 104,
-              excludeFromSemantics: true,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -260,12 +322,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'TOPOGRAPHIC TELEMETRY // SYS.INIT',
+                  'DIFFUSION DENOISE // TOPOGRAPHIC BOOT',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: inkColor.withValues(alpha: 0.48),
-                    letterSpacing: 1.9,
+                    color: inkColor.withValues(alpha: 0.50),
+                    letterSpacing: 1.85,
                     fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -276,33 +338,43 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         ],
       );
 
-  Widget _buildTelemetryDivider(bool isDark, Color accentColor) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 420),
-    child: Row(
-      children: [
-        Container(
-          width: 16,
-          height: 2,
-          color: accentColor.withValues(alpha: isDark ? 0.85 : 0.72),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Container(
-            height: 1,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  (isDark ? Colors.white : Colors.black).withValues(alpha: 0.24),
-                  (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08),
-                  Colors.transparent,
-                ],
+  Widget _buildTelemetryDivider(bool isDark, Color accentColor) =>
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Row(
+          children: [
+            Container(
+              width: 18,
+              height: 2,
+              color: accentColor.withValues(alpha: isDark ? 0.88 : 0.74),
+            ),
+            const SizedBox(width: 4),
+            Container(
+              width: 4,
+              height: 2,
+              color: (isDark ? const Color(0xFF38BDF8) : accentColor)
+                  .withValues(alpha: 0.75),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      (isDark ? Colors.white : Colors.black)
+                          .withValues(alpha: 0.26),
+                      (isDark ? Colors.white : Colors.black)
+                          .withValues(alpha: 0.08),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 
   Widget _buildProgressSection({
     required ThemeData theme,
@@ -354,7 +426,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               children: [
                 Flexible(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 296),
+                    constraints: const BoxConstraints(maxWidth: 304),
                     child: _EndfieldSegmentedBar(
                       value: clamped,
                       isDark: isDark,
@@ -441,49 +513,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   }
 }
 
-class _LogoReticlePainter extends CustomPainter {
-  const _LogoReticlePainter({
-    required this.lineColor,
-    required this.accentColor,
-  });
-
-  final Color lineColor;
-  final Color accentColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = lineColor;
-    const arm = 12.0;
-    final w = size.width;
-    final h = size.height;
-
-    // 四个精致折角
-    canvas
-      ..drawLine(Offset.zero, const Offset(arm, 0), p)
-      ..drawLine(Offset.zero, const Offset(0, arm), p)
-      ..drawLine(Offset(w - arm, 0), Offset(w, 0), p)
-      ..drawLine(Offset(w, 0), Offset(w, arm), p)
-      ..drawLine(Offset(0, h - arm), Offset(0, h), p)
-      ..drawLine(Offset(0, h), Offset(arm, h), p)
-      ..drawLine(Offset(w - arm, h), Offset(w, h), p)
-      ..drawLine(Offset(w, h - arm), Offset(w, h), p);
-
-    // 左上与右下微亮点缀
-    final accentPaint = Paint()..color = accentColor;
-    canvas
-      ..drawRect(const Rect.fromLTWH(0, 0, 3.5, 3.5), accentPaint)
-      ..drawRect(Rect.fromLTWH(w - 3.5, h - 3.5, 3.5, 3.5), accentPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _LogoReticlePainter oldDelegate) =>
-      oldDelegate.lineColor != lineColor ||
-      oldDelegate.accentColor != accentColor;
-}
-
 /// 左侧贴边纵贯进度轨（还原终末地加载页 `#FFFA00` 纵轨 + 双竖杠括号 + 追踪百分比）。
 class _EndfieldLeftProgressRail extends StatelessWidget {
   const _EndfieldLeftProgressRail({
@@ -508,6 +537,7 @@ class _EndfieldLeftProgressRail extends StatelessWidget {
     final duration = reduceMotion
         ? Duration.zero
         : const Duration(milliseconds: 280);
+    final percentText = (progress * 100).round().toString().padLeft(2, '0');
 
     return Positioned(
       left: 0,
@@ -565,7 +595,7 @@ class _EndfieldLeftProgressRail extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '${(progress * 100).round().toString().padLeft(2, '0')}',
+                            percentText,
                             style: TextStyle(
                               fontSize: 24,
                               height: 0.95,
@@ -617,7 +647,7 @@ class _EndfieldLeftProgressRail extends StatelessWidget {
   }
 }
 
-/// 28 格精密分段进度条，带上下微细轨道框与高亮前沿块。
+/// 34 格精密分段进度条，带上下微细轨道框与发光高亮前沿块。
 class _EndfieldSegmentedBar extends StatelessWidget {
   const _EndfieldSegmentedBar({
     required this.value,
@@ -633,7 +663,7 @@ class _EndfieldSegmentedBar extends StatelessWidget {
   final Color inkColor;
   final bool reduceMotion;
 
-  static const int _segments = 28;
+  static const int _segments = 34;
 
   @override
   Widget build(BuildContext context) {
@@ -642,7 +672,7 @@ class _EndfieldSegmentedBar extends StatelessWidget {
         ? EndfieldContourPainter.endfieldYellow
         : accentColor;
     final filledColor = isDark
-        ? EndfieldContourPainter.endfieldYellow.withValues(alpha: 0.82)
+        ? EndfieldContourPainter.endfieldYellow.withValues(alpha: 0.80)
         : inkColor.withValues(alpha: 0.84);
     final emptyColor = inkColor.withValues(alpha: 0.11);
 
@@ -651,7 +681,7 @@ class _EndfieldSegmentedBar extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border.symmetric(
           horizontal: BorderSide(
-            color: inkColor.withValues(alpha: 0.14),
+            color: inkColor.withValues(alpha: 0.16),
             width: 1,
           ),
         ),
@@ -662,17 +692,30 @@ class _EndfieldSegmentedBar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < _segments; i++) ...[
-              if (i > 0) const SizedBox(width: 2),
+              if (i > 0) const SizedBox(width: 1.8),
               Expanded(
                 child: AnimatedContainer(
                   duration: reduceMotion
                       ? Duration.zero
                       : const Duration(milliseconds: 180),
-                  color: i < filled
-                      ? (i == filled - 1 && value < 1
-                            ? activeHeadColor
-                            : filledColor)
-                      : emptyColor,
+                  decoration: BoxDecoration(
+                    color: i < filled
+                        ? (i == filled - 1 && value < 1
+                              ? activeHeadColor
+                              : filledColor)
+                        : emptyColor,
+                    boxShadow: !reduceMotion && i == filled - 1 && value < 1
+                        ? [
+                            BoxShadow(
+                              color: activeHeadColor.withValues(
+                                alpha: isDark ? 0.65 : 0.45,
+                              ),
+                              blurRadius: 6,
+                              spreadRadius: 0.4,
+                            ),
+                          ]
+                        : null,
+                  ),
                 ),
               ),
             ],

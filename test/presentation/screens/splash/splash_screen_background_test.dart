@@ -5,6 +5,7 @@ import 'package:lfn_launcher/core/constants/app_version.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/providers/warmup_provider.dart';
 import 'package:lfn_launcher/presentation/screens/splash/endfield_contour_painter.dart';
+import 'package:lfn_launcher/presentation/screens/splash/splash_logo_emblem.dart';
 import 'package:lfn_launcher/presentation/screens/splash/splash_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -129,6 +130,11 @@ void main() {
           find.byKey(const ValueKey('splash_contour_canvas')),
           findsOneWidget,
         );
+        expect(
+          find.byKey(const ValueKey('splash_denoise_field')),
+          findsOneWidget,
+        );
+        expect(find.byType(SplashLogoEmblem), findsOneWidget);
         final scaffold = tester.widget<Scaffold>(
           find.descendant(
             of: find.byType(SplashScreen),
