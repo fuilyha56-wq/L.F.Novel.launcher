@@ -1,0 +1,234 @@
+name: LFN publish formal release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful main run of LFN packages (build only)
+        required: true
+        type: string
+      commit:
+        description: Full 40-character commit SHA of that build
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: lfn-publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'fuilyha56-wq/L.F.Novel.launcher' && github.ref == 'refs/heads/main'
+    name: Verify and publish formal Latest Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout metadata script and changelog at built commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.commit }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /pubspec.yaml
+            /CHANGELOG.md
+            /scripts/generate_release_metadata.ps1
+
+      - name: Download and verify all 3 platform archives from the build run
+        id: verify
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_ID: ${{ inputs.run_id }}
+          BUILD_SHA: ${{ inputs.commit }}
+        run: |
+          import hashlib, json, os, pathlib, re, shutil, subprocess, zipfile
+
+          repo = os.environ['GH_REPO']
+          sha = os.environ['BUILD_SHA'].strip().lower()
+          run_id = os.environ['BUILD_ID'].strip()
+          def require(ok, message):
+              if not ok:
+                  raise SystemExit(message)
+          require(re.fullmatch(r'[0-9]+', run_id) and re.fullmatch(r'[0-9a-f]{40}', sha), 'Invalid build reference')
+
+          def api(path, *args):
+              return json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/{path}', *args]))
+
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+          run_path = f'actions/runs/{run_id}'
+          run = api(run_path)
+          require(
+              run['conclusion'] == 'success'
+              and run['event'] == 'workflow_dispatch'
+              and run['path'] == '.github/workflows/lfn-packages.yml'
+              and run['head_branch'] == 'main'
+              and run['head_sha'].lower() == sha
+              and run['head_repository']['full_name'] == repo,
+              'Not a successful main run of lfn-packages.yml',
+          )
+
+          pub = pathlib.Path('pubspec.yaml').read_text(encoding='utf-8')
+          match = re.search(r'^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$', pub, re.M)
+          require(match, 'Missing stable version+build in pubspec.yaml')
+          semver, build_num = match.groups()
+          full_version = f'{semver}+{build_num}'
+          tag = f'v{semver}'
+
+          matrix = {
+              'Android': {f'LFN_Android_{full_version}_{abi}.apk' for abi in ('arm64-v8a', 'armeabi-v7a', 'x86_64')},
+              'Windows': {f'LFN_Windows_x64_{full_version}_Portable.zip', f'LFN_Windows_x64_{full_version}_Setup.exe'},
+              'macOS': {f'LFN_macOS_{full_version}_Portable.zip'},
+          }
+
+          artifacts = api(run_path + '/artifacts')
+          require(artifacts['total_count'] == 3, f'Expected 3 platform archives, got {artifacts["total_count"]}')
+
+          out_dir = pathlib.Path('release-assets')
+          out_dir.mkdir(exist_ok=True)
+          for platform, expected_files in matrix.items():
+              matches = [a for a in artifacts['artifacts'] if a['name'] == f'LFN-{platform}-{sha}']
+              require(len(matches) == 1, f'Missing artifact LFN-{platform}-{sha}')
+              item = matches[0]
+              require(not item['expired'] and 0 < item['size_in_bytes'] < 2**31, f'Invalid artifact: {platform}')
+              archive = pathlib.Path(f'{platform}.zip')
+              with archive.open('wb') as dest:
+                  subprocess.run(
+                      ['gh', 'api', '--allow-escape-sequences', f'repos/{repo}/actions/artifacts/{item["id"]}/zip'],
+                      stdout=dest,
+                      check=True,
+                  )
+              require(
+                  archive.stat().st_size == item['size_in_bytes']
+                  and 'sha256:' + digest(archive) == item['digest'],
+                  f'Artifact digest mismatch: {platform}',
+              )
+              with zipfile.ZipFile(archive) as z:
+                  require(sorted(z.namelist()) == sorted(expected_files), f'Unexpected files in {platform}: {z.namelist()}')
+                  for filename in expected_files:
+                      require(2**20 < z.getinfo(filename).file_size < 2**30, f'Unexpected file size: {filename}')
+                      target = out_dir / filename
+                      with z.open(filename) as src, target.open('wb') as out:
+                          shutil.copyfileobj(src, out)
+                      if target.suffix == '.exe':
+                          with target.open('rb') as binary:
+                              require(binary.read(2) == b'MZ', f'Invalid PE header: {filename}')
+                      else:
+                          with zipfile.ZipFile(target) as pkg:
+                              require(pkg.testzip() is None, f'Invalid ZIP/APK CRC: {filename}')
+
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as gh_out:
+              gh_out.write(f'version={full_version}\n')
+              gh_out.write(f'tag={tag}\n')
+              gh_out.write(f'sha={sha}\n')
+              gh_out.write(f'run_url={run["html_url"]}\n')
+
+      - name: Generate release manifest, checksums, and notes
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.verify.outputs.version }}
+          TAG: ${{ steps.verify.outputs.tag }}
+          RUN_URL: ${{ steps.verify.outputs.run_url }}
+          BUILD_SHA: ${{ steps.verify.outputs.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./scripts/generate_release_metadata.ps1 `
+            -AssetDirectory 'release-assets' `
+            -OutputDirectory 'release-assets' `
+            -Version $env:VERSION `
+            -Tag $env:TAG `
+            -Repository $env:GITHUB_REPOSITORY
+          $notesPath = "release-assets/release_notes_$($env:TAG).md"
+          $notes = Get-Content -LiteralPath $notesPath -Raw -Encoding UTF8
+          $signingNote = "`n> **签名与构建说明：** Android 三架构 APK 使用正式发布证书（``CN=LFN Android Release``，SHA-256 ``68C0A3685F7CB4C9B0A4AA4D2FBE93DDFF317FB158C7E1573D902C6B10CC375D``）在 GitHub Actions 中正式签名并通过 ``apksigner`` v2 校验；macOS 为 ad-hoc 临时签名，Windows 未做 CA 商业签名。构建记录：[Actions Run]($($env:RUN_URL)) · ``$($env:BUILD_SHA)``"
+          $notes = $notes -replace '(> \*\*安装提示：\*\*[^\r\n]+)', "`$1$signingNote"
+          Set-Content -LiteralPath $notesPath -Value $notes -Encoding UTF8
+
+      - name: Publish verified formal Latest Release
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.verify.outputs.version }}
+          TAG: ${{ steps.verify.outputs.tag }}
+          BUILD_SHA: ${{ steps.verify.outputs.sha }}
+        run: |
+          import hashlib, json, os, pathlib, subprocess
+
+          repo = os.environ['GH_REPO']
+          tag = os.environ['TAG']
+          sha = os.environ['BUILD_SHA']
+          assets_dir = pathlib.Path('release-assets')
+          notes_path = assets_dir / f'release_notes_{tag}.md'
+
+          def require(ok, message):
+              if not ok:
+                  raise SystemExit(message)
+
+          def api(path, *args):
+              return json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/{path}', *args]))
+
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+          releases = api('releases?per_page=100')
+          require(not any(r['tag_name'] == tag for r in releases), f'Release {tag} already exists; refusing to overwrite')
+          require(not api(f'git/matching-refs/tags/{tag}'), f'Tag {tag} already exists')
+
+          upload_files = sorted(
+              p for p in assets_dir.iterdir()
+              if p.is_file() and p.name != notes_path.name
+          )
+          require(len(upload_files) == 8, f'Expected 8 release files, got {[p.name for p in upload_files]}')
+          expected = {p.name: (p.stat().st_size, 'sha256:' + digest(p)) for p in upload_files}
+
+          subprocess.run(
+              [
+                  'gh', 'release', 'create', tag,
+                  '--target', sha,
+                  '--draft',
+                  '--latest=false',
+                  '--title', f'Love for NAI {tag}',
+                  '--notes-file', str(notes_path),
+                  *map(str, upload_files),
+              ],
+              check=True,
+          )
+          draft, = [r for r in api('releases?per_page=100') if r['tag_name'] == tag]
+          def verify_release(rel, is_draft):
+              require(
+                  rel['draft'] == is_draft
+                  and not rel['prerelease']
+                  and rel['tag_name'] == tag
+                  and rel['target_commitish'].lower() == sha,
+                  'Unexpected release state',
+              )
+              items = rel['assets']
+              require(
+                  len(items) == 8
+                  and all(a['state'] == 'uploaded' for a in items)
+                  and {a['name']: (a['size'], a['digest']) for a in items} == expected,
+                  'Uploaded asset verification failed',
+              )
+
+          verify_release(draft, True)
+          published = api(
+              f'releases/{draft["id"]}',
+              '-X', 'PATCH',
+              '-F', 'draft=false',
+              '-F', 'prerelease=false',
+              '-f', 'make_latest=true',
+          )
+          verify_release(published, False)
+          print('PUBLISHED_RELEASE=' + published['html_url'])
