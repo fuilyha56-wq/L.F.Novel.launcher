@@ -54,11 +54,13 @@ class MobileShell extends StatelessWidget {
       replicationQueueNotifierProvider.select((state) => state.count),
     );
     final keyboardVisible = KeyboardVisibilityScope.of(context);
-    final shellOverlayActive = ref.watch(
-      mobileShellOverlayNotifierProvider.select(
-        (overlays) => overlays.isNotEmpty,
-      ),
-    );
+    final shellOverlayActive =
+        navigationShell.currentIndex == AppBranch.generation.index &&
+        ref.watch(
+          mobileShellOverlayNotifierProvider.select(
+            (overlays) => overlays.isNotEmpty,
+          ),
+        );
 
     void closePanel() {
       ref.read(shellPanelProvider.notifier).close();

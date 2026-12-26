@@ -17,6 +17,7 @@ import '../../../core/autocomplete/prompt_token_parser.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../adaptive/interaction_policy.dart';
+import '../../providers/mobile_shell_overlay_provider.dart';
 import '../../router/app_routes.dart';
 import 'autocomplete_config.dart';
 import 'autocomplete_overlay_handle.dart';
@@ -868,10 +869,18 @@ class _AutocompleteWrapperState extends ConsumerState<AutocompleteWrapper> {
   void _openAutocompleteSettings() {
     _closeOverlay();
     _focusNode.unfocus();
+    final router = GoRouter.maybeOf(context);
+    final rootNavigator = Navigator.maybeOf(context, rootNavigator: true);
+    final overlayNotifier = ref.read(
+      mobileShellOverlayNotifierProvider.notifier,
+    );
     // Let the root overlay entry detach before GoRouter replaces its anchor.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.go('${AppRoutes.settings}?section=storage');
+      overlayNotifier.clearGenerationOverlays();
+      if (rootNavigator != null && rootNavigator.mounted) {
+        rootNavigator.popUntil((route) => route is! PopupRoute);
+      }
+      router?.go('${AppRoutes.settings}?section=storage');
     });
   }
 

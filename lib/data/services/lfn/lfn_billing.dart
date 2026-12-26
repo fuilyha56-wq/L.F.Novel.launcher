@@ -89,6 +89,14 @@ final class LfnBilling {
     return amount is num && amount.isFinite ? amount.toDouble() : null;
   }
 
+  double? get newApiUsed {
+    final account = wallet['newApi'];
+    final amount = account is Map ? account['used'] : null;
+    return amount is num && amount.isFinite && amount >= 0
+        ? amount.toDouble()
+        : null;
+  }
+
   bool? get supportsApiKeys =>
       LfnApiKeyManager.parseSupportsApiKeysFromWallet(wallet);
 

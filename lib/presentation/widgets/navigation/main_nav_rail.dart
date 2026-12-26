@@ -38,6 +38,7 @@ class MainNavRail extends ConsumerWidget {
     AppBranch.settings,
     AppBranch.tiledUpscale,
     AppBranch.creatorStudio,
+    AppBranch.metadataInspector,
   ];
 
   final StatefulNavigationShell navigationShell;
@@ -209,6 +210,15 @@ class MainNavRail extends ConsumerWidget {
                     isSelected: selectedIndex == 10,
                     onTap: () =>
                         navigationShell.goBranch(AppBranch.creatorStudio.index),
+                  ),
+                  NavRailIcon(
+                    key: const Key('nav-branch-11'),
+                    icon: Icons.document_scanner_outlined,
+                    label: context.l10n.nav_metadataInspector,
+                    isSelected: selectedIndex == 11,
+                    onTap: () => navigationShell.goBranch(
+                      AppBranch.metadataInspector.index,
+                    ),
                   ),
                   // 统计
                   NavRailIcon(

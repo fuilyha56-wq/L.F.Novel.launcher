@@ -125,7 +125,7 @@ Future<void> showMobileMorePanel({
                   ),
                   _MobileMoreDestination(
                     key: const ValueKey('mobile-more-read-image-metadata'),
-                    icon: Icons.document_scanner_outlined,
+                    icon: Icons.file_download_outlined,
                     label: panelContext.l10n.metadataImport_readImageMetadata,
                     onTap: () async {
                       final panelRoute = ModalRoute.of(panelContext);
@@ -137,6 +137,16 @@ Future<void> showMobileMorePanel({
                         await importImageMetadata(context, ref);
                       }
                     },
+                  ),
+                  _MobileMoreDestination(
+                    key: const ValueKey('mobile-more-metadata-inspector'),
+                    icon: Icons.document_scanner_outlined,
+                    label: panelContext.l10n.nav_metadataInspector,
+                    onTap: () => _selectBranch(
+                      panelContext,
+                      navigationShell,
+                      AppBranch.metadataInspector,
+                    ),
                   ),
                   const Divider(indent: 16, endIndent: 16),
                   _MobileMoreDestination(

@@ -55,6 +55,7 @@ void main() {
           AppBranch.preciseRefLibrary,
           AppBranch.tiledUpscale,
           AppBranch.creatorStudio,
+          AppBranch.metadataInspector,
           AppBranch.promptConfig,
           AppBranch.statistics,
           AppBranch.settings,

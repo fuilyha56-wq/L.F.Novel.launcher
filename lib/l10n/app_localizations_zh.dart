@@ -17013,6 +17013,174 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_selectDarkTheme => '选择深色主题';
+
+  @override
+  String get statistics_lfnSpend => 'LFN 消费统计';
+
+  @override
+  String get statistics_noLfnSpendData =>
+      '暂无 LFN 消费记录，使用 LFN 账号生成或处理图片后将自动统计 AFF 与 NewAPI 消耗';
+
+  @override
+  String get statistics_noLfnSpendInPeriod => '所选周期内暂无 LFN 消费记录';
+
+  @override
+  String get statistics_sourceLfn => 'LFN';
+
+  @override
+  String get statistics_sourceAnlas => 'Anlas';
+
+  @override
+  String get nav_metadataInspector => '图片解析';
+
+  @override
+  String get metadataInspector_title => '图片解析与元数据工具';
+
+  @override
+  String get metadataInspector_subtitle => '查看、修改或抹去图片中的生成参数与隐写信息';
+
+  @override
+  String get metadataInspector_pickImage => '选择图片';
+
+  @override
+  String get metadataInspector_pasteImage => '粘贴图片';
+
+  @override
+  String get metadataInspector_dropHint =>
+      '拖入 PNG / WebP / JPEG 图片，或点击选择（支持多图批量抹除）';
+
+  @override
+  String get metadataInspector_tabInspect => '解析信息';
+
+  @override
+  String get metadataInspector_tabEdit => '修改原图数据';
+
+  @override
+  String get metadataInspector_tabStrip => '抹去原图数据';
+
+  @override
+  String get metadataInspector_importToGeneration => '导入到生图页';
+
+  @override
+  String get metadataInspector_copyAll => '复制参数';
+
+  @override
+  String get metadataInspector_detectedSources => '检测到的元数据载体';
+
+  @override
+  String get metadataInspector_carrierText => '明文 PNG 块';
+
+  @override
+  String get metadataInspector_carrierStealth => 'Alpha 隐写 (Stealth)';
+
+  @override
+  String get metadataInspector_carrierExif => 'EXIF / XMP';
+
+  @override
+  String get metadataInspector_carrierLfnProtected => 'LFN 溯源载体（受保护）';
+
+  @override
+  String get metadataInspector_noMetadata => '未检测到生成参数';
+
+  @override
+  String get metadataInspector_rawChunks => '原始 PNG 文本块';
+
+  @override
+  String get metadataInspector_addChunk => '新增文本块';
+
+  @override
+  String get metadataInspector_chunkKey => '块键名';
+
+  @override
+  String get metadataInspector_chunkValue => '块内容';
+
+  @override
+  String get metadataInspector_syncStealth => '同步更新 Alpha 隐写 (Stealth)';
+
+  @override
+  String get metadataInspector_syncStealthHint =>
+      '开启后将同时重写像素 Alpha 通道隐写，避免隐写与明文不一致';
+
+  @override
+  String get metadataInspector_pngOnlyEditHint => '修改原图数据目前仅支持 PNG 图片';
+
+  @override
+  String get metadataInspector_saveAsNew => '另存为新文件';
+
+  @override
+  String get metadataInspector_overwriteOriginal => '覆盖原文件';
+
+  @override
+  String get metadataInspector_overwriteConfirmTitle => '确认覆盖原文件';
+
+  @override
+  String get metadataInspector_overwriteConfirmBody =>
+      '此操作将直接改写磁盘上的原图文件，无法撤销，确定继续吗？';
+
+  @override
+  String metadataInspector_saveSuccess(String path) {
+    return '已保存至 $path';
+  }
+
+  @override
+  String get metadataInspector_overwriteSuccess => '已覆盖保存原文件';
+
+  @override
+  String get metadataInspector_stripDescription =>
+      '彻底移除图片中的提示词、生成参数、EXIF 信息与 Alpha 隐写数据，仅保留画面像素与受保护的溯源标识。';
+
+  @override
+  String get metadataInspector_stripSingleAction => '抹去原图数据并保存';
+
+  @override
+  String metadataInspector_stripBatchCount(int count) {
+    return '已载入 $count 张待处理图片';
+  }
+
+  @override
+  String get metadataInspector_stripBatchAction => '批量抹去并导出到文件夹';
+
+  @override
+  String metadataInspector_stripBatchSuccess(int success, int total) {
+    return '已完成 $success/$total 张图片的元数据抹除';
+  }
+
+  @override
+  String get metadataInspector_clearList => '清空';
+
+  @override
+  String get metadataInspector_fieldPrompt => '正面提示词';
+
+  @override
+  String get metadataInspector_fieldNegative => '负面提示词';
+
+  @override
+  String get metadataInspector_fieldSoftware => 'Software';
+
+  @override
+  String get metadataInspector_fieldSource => 'Source';
+
+  @override
+  String get metadataInspector_fieldSeed => 'Seed';
+
+  @override
+  String get metadataInspector_fieldSteps => 'Steps';
+
+  @override
+  String get metadataInspector_fieldScale => 'CFG Scale';
+
+  @override
+  String get metadataInspector_fieldSampler => 'Sampler';
+
+  @override
+  String get metadataInspector_editModeForm => '常用字段';
+
+  @override
+  String get metadataInspector_editModeRaw => '原始文本块';
+
+  @override
+  String get metadataInspector_protectedError =>
+      '该图片包含受保护的 LFN 溯源数据，不支持改写受保护字段';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -34029,4 +34197,172 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settings_selectDarkTheme => '選擇深色主題';
+
+  @override
+  String get statistics_lfnSpend => 'LFN 消費統計';
+
+  @override
+  String get statistics_noLfnSpendData =>
+      '暫無 LFN 消費紀錄，使用 LFN 帳號生成或處理圖片後將自動統計 AFF 與 NewAPI 消耗';
+
+  @override
+  String get statistics_noLfnSpendInPeriod => '所選週期內暫無 LFN 消費紀錄';
+
+  @override
+  String get statistics_sourceLfn => 'LFN';
+
+  @override
+  String get statistics_sourceAnlas => 'Anlas';
+
+  @override
+  String get nav_metadataInspector => '圖片解析';
+
+  @override
+  String get metadataInspector_title => '圖片解析與中繼資料工具';
+
+  @override
+  String get metadataInspector_subtitle => '檢視、修改或抹除圖片中的生成參數與隱寫資訊';
+
+  @override
+  String get metadataInspector_pickImage => '選擇圖片';
+
+  @override
+  String get metadataInspector_pasteImage => '貼上圖片';
+
+  @override
+  String get metadataInspector_dropHint =>
+      '拖入 PNG / WebP / JPEG 圖片，或點擊選擇（支援多圖批次抹除）';
+
+  @override
+  String get metadataInspector_tabInspect => '解析資訊';
+
+  @override
+  String get metadataInspector_tabEdit => '修改原圖資料';
+
+  @override
+  String get metadataInspector_tabStrip => '抹除原圖資料';
+
+  @override
+  String get metadataInspector_importToGeneration => '匯入到生圖頁';
+
+  @override
+  String get metadataInspector_copyAll => '複製參數';
+
+  @override
+  String get metadataInspector_detectedSources => '偵測到的中繼資料載體';
+
+  @override
+  String get metadataInspector_carrierText => '明文 PNG 區塊';
+
+  @override
+  String get metadataInspector_carrierStealth => 'Alpha 隱寫 (Stealth)';
+
+  @override
+  String get metadataInspector_carrierExif => 'EXIF / XMP';
+
+  @override
+  String get metadataInspector_carrierLfnProtected => 'LFN 溯源載體（受保護）';
+
+  @override
+  String get metadataInspector_noMetadata => '未偵測到生成參數';
+
+  @override
+  String get metadataInspector_rawChunks => '原始 PNG 文字區塊';
+
+  @override
+  String get metadataInspector_addChunk => '新增文字區塊';
+
+  @override
+  String get metadataInspector_chunkKey => '區塊鍵名';
+
+  @override
+  String get metadataInspector_chunkValue => '區塊內容';
+
+  @override
+  String get metadataInspector_syncStealth => '同步更新 Alpha 隱寫 (Stealth)';
+
+  @override
+  String get metadataInspector_syncStealthHint =>
+      '開啟後將同時重寫像素 Alpha 通道隱寫，避免隱寫與明文不一致';
+
+  @override
+  String get metadataInspector_pngOnlyEditHint => '修改原圖資料目前僅支援 PNG 圖片';
+
+  @override
+  String get metadataInspector_saveAsNew => '另存為新檔案';
+
+  @override
+  String get metadataInspector_overwriteOriginal => '覆寫原檔案';
+
+  @override
+  String get metadataInspector_overwriteConfirmTitle => '確認覆寫原檔案';
+
+  @override
+  String get metadataInspector_overwriteConfirmBody =>
+      '此操作將直接改寫磁碟上的原圖檔案，無法復原，確定要繼續嗎？';
+
+  @override
+  String metadataInspector_saveSuccess(String path) {
+    return '已儲存至 $path';
+  }
+
+  @override
+  String get metadataInspector_overwriteSuccess => '已覆寫儲存原檔案';
+
+  @override
+  String get metadataInspector_stripDescription =>
+      '徹底移除圖片中的提示詞、生成參數、EXIF 資訊與 Alpha 隱寫資料，僅保留畫面像素與受保護的溯源標記。';
+
+  @override
+  String get metadataInspector_stripSingleAction => '抹除原圖資料並儲存';
+
+  @override
+  String metadataInspector_stripBatchCount(int count) {
+    return '已載入 $count 張待處理圖片';
+  }
+
+  @override
+  String get metadataInspector_stripBatchAction => '批次抹除並匯出至資料夾';
+
+  @override
+  String metadataInspector_stripBatchSuccess(int success, int total) {
+    return '已完成 $success/$total 張圖片的中繼資料抹除';
+  }
+
+  @override
+  String get metadataInspector_clearList => '清空';
+
+  @override
+  String get metadataInspector_fieldPrompt => '正面提示詞';
+
+  @override
+  String get metadataInspector_fieldNegative => '負面提示詞';
+
+  @override
+  String get metadataInspector_fieldSoftware => 'Software';
+
+  @override
+  String get metadataInspector_fieldSource => 'Source';
+
+  @override
+  String get metadataInspector_fieldSeed => 'Seed';
+
+  @override
+  String get metadataInspector_fieldSteps => 'Steps';
+
+  @override
+  String get metadataInspector_fieldScale => 'CFG Scale';
+
+  @override
+  String get metadataInspector_fieldSampler => 'Sampler';
+
+  @override
+  String get metadataInspector_editModeForm => '常用欄位';
+
+  @override
+  String get metadataInspector_editModeRaw => '原始文字區塊';
+
+  @override
+  String get metadataInspector_protectedError =>
+      '該圖片包含受保護的 LFN 溯源資料，不支援改寫受保護欄位';
 }

@@ -4,6 +4,8 @@ import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 import '../../adaptive/interaction_policy.dart';
+import '../../../data/services/anlas_statistics_service.dart';
+import '../../../data/services/lfn_spend_statistics_service.dart';
 import '../../themes/core/layered_surface_style.dart';
 import '../../widgets/app_branch_visibility.dart';
 import '../../widgets/statistics/export_dialog.dart';
@@ -164,6 +166,34 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
 
     final stats = data.statistics;
     if (stats == null || stats.totalImages == 0) {
+      final hasAnlasSpend =
+          ref.watch(anlasStatisticsServiceProvider).asData?.value.hasData ??
+          false;
+      final hasLfnSpend =
+          ref.watch(lfnSpendStatisticsServiceProvider).asData?.value.hasAnyData ??
+          false;
+      if (hasAnlasSpend || hasLfnSpend) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const AnlasCostCard(),
+                  const SizedBox(height: 24),
+                  ChartEmptyState(
+                    icon: Icons.bar_chart_outlined,
+                    title: l10n.statistics_noData,
+                    subtitle: l10n.statistics_generateFirst,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       return _buildEmptyState(l10n);
     }
 

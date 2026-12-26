@@ -9,12 +9,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../../core/utils/app_logger.dart';
 import '../../../../../data/services/anlas_statistics_service.dart';
+import '../../../../../data/services/lfn/lfn_session.dart';
+import '../../../../../data/services/lfn_spend_statistics_service.dart';
 import '../../../../adaptive/adaptive_presenter.dart';
 import '../../../../adaptive/content_sized_adaptive_form.dart';
+import '../../../../providers/lfn_generation_billing.dart';
 import '../cards/chart_card.dart';
 import '../common/stat_pair_layout.dart';
 
 enum AnlasStatisticsPeriod { week, month, threeMonths, year, all, custom }
+
+enum _CostStatisticsSource { lfn, anlas }
+
+enum _LfnCurrencyView { aff, newApi }
 
 /// 点数花费统计卡片 - 按日期统计Anlas消耗趋势
 /// Anlas cost card - displays Anlas consumption trend by date
@@ -33,6 +40,8 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
 
   AnlasStatisticsPeriod _selectedPeriod = AnlasStatisticsPeriod.month;
   int _customDays = _defaultCustomDays;
+  _CostStatisticsSource? _manualSource;
+  _LfnCurrencyView? _manualCurrency;
 
   @override
   void initState() {
@@ -118,20 +127,62 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
     final l10n = AppLocalizations.of(context)!;
     final isDark = theme.brightness == Brightness.dark;
 
+    final lfnSession = ref.watch(lfnSessionProvider);
+    final activeLfnSession =
+        lfnSession != null && lfnSession.isCurrent ? lfnSession : null;
     final anlasStats = ref.watch(anlasStatisticsServiceProvider);
+    final lfnSpendStats = ref.watch(lfnSpendStatisticsServiceProvider);
+
+    final anlasHasData = anlasStats.asData?.value.hasData ?? false;
+    final lfnAccountKey = activeLfnSession == null
+        ? null
+        : lfnSpendAccountKeyForSession(activeLfnSession);
+    final lfnService = lfnSpendStats.asData?.value;
+    final lfnHasData = lfnAccountKey != null
+        ? (lfnService?.hasDataFor(lfnAccountKey) ?? false)
+        : (lfnService?.hasAnyData ?? false);
+
+    final defaultSource =
+        (activeLfnSession != null || (!anlasHasData && lfnHasData))
+        ? _CostStatisticsSource.lfn
+        : _CostStatisticsSource.anlas;
+    final showSourceToggle =
+        (activeLfnSession != null || lfnHasData) && anlasHasData;
+    final effectiveSource = showSourceToggle
+        ? (_manualSource ?? defaultSource)
+        : defaultSource;
+
+    if (effectiveSource == _CostStatisticsSource.lfn) {
+      return _buildLfnSpendCard(
+        context: context,
+        theme: theme,
+        colorScheme: colorScheme,
+        l10n: l10n,
+        isDark: isDark,
+        lfnSpendStats: lfnSpendStats,
+        accountKey: lfnAccountKey,
+        showSourceToggle: showSourceToggle,
+      );
+    }
 
     return anlasStats.when(
       data: (service) {
         final periodStats = service.getPeriodStats(days: _selectedDays);
-        final periodSelector = _buildPeriodSelector(context, l10n);
+        final trailing = _buildHeaderTrailing(
+          context,
+          l10n,
+          accentColor: Colors.amber,
+          activeSource: _CostStatisticsSource.anlas,
+          showSourceToggle: showSourceToggle,
+        );
 
         if (!service.hasData) {
           return ChartCard(
             title: l10n.statistics_anlasCost,
             titleIcon: Icons.paid_outlined,
             accentColor: Colors.amber,
-            trailing: periodSelector,
-            child: _buildEmptyState(context, l10n),
+            trailing: trailing,
+            child: _buildEmptyState(context, l10n.statistics_noAnlasData),
           );
         }
 
@@ -139,7 +190,7 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
           title: l10n.statistics_anlasCost,
           titleIcon: Icons.paid_outlined,
           accentColor: Colors.amber,
-          trailing: periodSelector,
+          trailing: trailing,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -151,6 +202,7 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
                   isDark: isDark,
                   colorScheme: colorScheme,
                   textTheme: theme.textTheme,
+                  accentColor: Colors.amber,
                 ),
                 second: _StatBox(
                   label: l10n.statistics_avgDailyCost,
@@ -159,13 +211,25 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
                   isDark: isDark,
                   colorScheme: colorScheme,
                   textTheme: theme.textTheme,
+                  accentColor: Colors.amber,
                 ),
               ),
               const SizedBox(height: 10),
-              _buildPeriodSummary(context, l10n, periodStats),
+              _buildPeriodSummary(
+                context,
+                l10n,
+                startDate: periodStats.startDate,
+                endDate: periodStats.endDate,
+                coveredDays: periodStats.coveredDays,
+              ),
               if (periodStats.hasPartialCoverage) ...[
                 const SizedBox(height: 8),
-                _buildPartialCoverageNotice(context, l10n, periodStats),
+                _buildPartialCoverageNotice(
+                  context,
+                  l10n,
+                  startDate: periodStats.startDate,
+                  coveredDays: periodStats.coveredDays,
+                ),
               ],
               const SizedBox(height: 16),
               SizedBox(
@@ -182,9 +246,14 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
                       )
                     : _buildTrendChart(
                         context,
-                        periodStats.dailyStats,
+                        periodStats.dailyStats
+                            .map((s) => (date: s.date, value: s.cost.toDouble()))
+                            .toList(growable: false),
                         colorScheme,
                         isDark,
+                        accentColor: Colors.amber,
+                        formatTooltipValue: (value) =>
+                            _formatAnlas(value.round()),
                       ),
               ),
             ],
@@ -206,12 +275,281 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
         title: l10n.statistics_anlasCost,
         titleIcon: Icons.paid_outlined,
         accentColor: Colors.amber,
-        child: _buildEmptyState(context, l10n),
+        child: _buildEmptyState(context, l10n.statistics_noAnlasData),
       ),
     );
   }
 
-  Widget _buildPeriodSelector(BuildContext context, AppLocalizations l10n) {
+  Widget _buildLfnSpendCard({
+    required BuildContext context,
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+    required AppLocalizations l10n,
+    required bool isDark,
+    required AsyncValue<LfnSpendStatisticsService> lfnSpendStats,
+    required String? accountKey,
+    required bool showSourceToggle,
+  }) {
+    final accentColor = colorScheme.primary;
+    final trailing = _buildHeaderTrailing(
+      context,
+      l10n,
+      accentColor: accentColor,
+      activeSource: _CostStatisticsSource.lfn,
+      showSourceToggle: showSourceToggle,
+    );
+
+    return lfnSpendStats.when(
+      data: (service) {
+        final hasData = accountKey != null
+            ? service.hasDataFor(accountKey)
+            : service.hasAnyData;
+        if (!hasData) {
+          return ChartCard(
+            title: l10n.statistics_lfnSpend,
+            titleIcon: Icons.account_balance_wallet_outlined,
+            accentColor: accentColor,
+            trailing: trailing,
+            child: _buildEmptyState(context, l10n.statistics_noLfnSpendData),
+          );
+        }
+
+        final periodStats = service.getPeriodStats(
+          accountKey: accountKey,
+          days: _selectedDays,
+        );
+        final hasBothCurrencies =
+            periodStats.hasAffSpend && periodStats.hasNewApiSpend;
+        final currency = hasBothCurrencies
+            ? (_manualCurrency ?? _LfnCurrencyView.aff)
+            : (periodStats.hasNewApiSpend && !periodStats.hasAffSpend
+                  ? _LfnCurrencyView.newApi
+                  : _LfnCurrencyView.aff);
+        final showNewApi = currency == _LfnCurrencyView.newApi;
+
+        final totalText = showNewApi
+            ? formatLfnUsd(periodStats.totalNewApiUsd)
+            : formatLfnAff(periodStats.totalAff);
+        final avgText = showNewApi
+            ? formatLfnUsd(periodStats.averageDailyNewApiUsd)
+            : formatLfnAff(periodStats.averageDailyAff);
+
+        final breakdownParts = <String>[
+          if (!showNewApi && periodStats.totalPackageAffUnits > 0)
+            '${l10n.lfnPayPackage} ${formatLfnAff(periodStats.totalPackageAff)}',
+          if (!showNewApi && periodStats.totalPersonalAffUnits > 0)
+            '${l10n.lfnPayPersonal} ${formatLfnAff(periodStats.totalPersonalAff)}',
+          if (!showNewApi && periodStats.hasNewApiSpend)
+            'NewAPI ${formatLfnUsd(periodStats.totalNewApiUsd)}',
+          if (showNewApi && periodStats.hasAffSpend)
+            'AFF ${formatLfnAff(periodStats.totalAff)}',
+        ];
+
+        final points = periodStats.dailyStats
+            .map(
+              (s) => (
+                date: s.date,
+                value: showNewApi ? s.newApiUsd : s.totalAff,
+              ),
+            )
+            .toList(growable: false);
+
+        return ChartCard(
+          title: l10n.statistics_lfnSpend,
+          titleIcon: Icons.account_balance_wallet_outlined,
+          accentColor: accentColor,
+          trailing: trailing,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (hasBothCurrencies) ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ChoiceChip(
+                      key: const ValueKey('lfn-spend-currency-aff'),
+                      label: const Text('AFF'),
+                      selected: !showNewApi,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) =>
+                          setState(() => _manualCurrency = _LfnCurrencyView.aff),
+                    ),
+                    ChoiceChip(
+                      key: const ValueKey('lfn-spend-currency-newapi'),
+                      label: const Text('NewAPI'),
+                      selected: showNewApi,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => setState(
+                        () => _manualCurrency = _LfnCurrencyView.newApi,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              StatPairLayout(
+                first: _StatBox(
+                  label: l10n.statistics_totalAnlasCost,
+                  value: totalText,
+                  valueKey: const ValueKey('lfn-spend-period-total'),
+                  isDark: isDark,
+                  colorScheme: colorScheme,
+                  textTheme: theme.textTheme,
+                  accentColor: accentColor,
+                ),
+                second: _StatBox(
+                  label: l10n.statistics_avgDailyCost,
+                  value: avgText,
+                  valueKey: const ValueKey('lfn-spend-period-average'),
+                  isDark: isDark,
+                  colorScheme: colorScheme,
+                  textTheme: theme.textTheme,
+                  accentColor: accentColor,
+                ),
+              ),
+              if (breakdownParts.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  breakdownParts.join(' · '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              _buildPeriodSummary(
+                context,
+                l10n,
+                startDate: periodStats.startDate,
+                endDate: periodStats.endDate,
+                coveredDays: periodStats.coveredDays,
+              ),
+              if (periodStats.hasPartialCoverage) ...[
+                const SizedBox(height: 8),
+                _buildPartialCoverageNotice(
+                  context,
+                  l10n,
+                  startDate: periodStats.startDate,
+                  coveredDays: periodStats.coveredDays,
+                ),
+              ],
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 120,
+                child: !periodStats.hasAnySpend
+                    ? Center(
+                        child: Text(
+                          l10n.statistics_noLfnSpendInPeriod,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : _buildTrendChart(
+                        context,
+                        points,
+                        colorScheme,
+                        isDark,
+                        accentColor: accentColor,
+                        formatTooltipValue: (value) => showNewApi
+                            ? formatLfnUsd(value)
+                            : formatLfnAff(value),
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+      loading: () => ChartCard(
+        title: l10n.statistics_lfnSpend,
+        titleIcon: Icons.account_balance_wallet_outlined,
+        accentColor: accentColor,
+        child: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: CircularProgressIndicator(),
+          ),
+        ),
+      ),
+      error: (error, stack) => ChartCard(
+        title: l10n.statistics_lfnSpend,
+        titleIcon: Icons.account_balance_wallet_outlined,
+        accentColor: accentColor,
+        child: _buildEmptyState(context, l10n.statistics_noLfnSpendData),
+      ),
+    );
+  }
+
+  Widget _buildHeaderTrailing(
+    BuildContext context,
+    AppLocalizations l10n, {
+    required Color accentColor,
+    required _CostStatisticsSource activeSource,
+    required bool showSourceToggle,
+  }) {
+    final selector = _buildPeriodSelector(
+      context,
+      l10n,
+      accentColor: accentColor,
+    );
+    if (!showSourceToggle) return selector;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _buildSourceSwitcher(context, l10n, activeSource),
+        selector,
+      ],
+    );
+  }
+
+  Widget _buildSourceSwitcher(
+    BuildContext context,
+    AppLocalizations l10n,
+    _CostStatisticsSource activeSource,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final nextSource = activeSource == _CostStatisticsSource.lfn
+        ? _CostStatisticsSource.anlas
+        : _CostStatisticsSource.lfn;
+    return InkWell(
+      key: const ValueKey('spend-source-toggle'),
+      borderRadius: BorderRadius.circular(6),
+      onTap: () => setState(() => _manualSource = nextSource),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.swap_horiz_rounded, size: 15, color: colorScheme.primary),
+            const SizedBox(width: 4),
+            Text(
+              nextSource == _CostStatisticsSource.lfn
+                  ? l10n.statistics_sourceLfn
+                  : l10n.statistics_sourceAnlas,
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPeriodSelector(
+    BuildContext context,
+    AppLocalizations l10n, {
+    required Color accentColor,
+  }) {
     return PopupMenuButton<AnlasStatisticsPeriod>(
       key: const ValueKey('anlas-period-selector'),
       tooltip: l10n.statistics_periodSelectorTooltip,
@@ -227,9 +565,9 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.amber.withValues(alpha: 0.1),
+          color: accentColor.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.amber.withValues(alpha: 0.25)),
+          border: Border.all(color: accentColor.withValues(alpha: 0.25)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -270,12 +608,14 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
 
   Widget _buildPeriodSummary(
     BuildContext context,
-    AppLocalizations l10n,
-    AnlasPeriodStats periodStats,
-  ) {
+    AppLocalizations l10n, {
+    required DateTime startDate,
+    required DateTime endDate,
+    required int coveredDays,
+  }) {
     final materialL10n = MaterialLocalizations.of(context);
-    final start = materialL10n.formatShortDate(periodStats.startDate);
-    final end = materialL10n.formatShortDate(periodStats.endDate);
+    final start = materialL10n.formatShortDate(startDate);
+    final end = materialL10n.formatShortDate(endDate);
     final colorScheme = Theme.of(context).colorScheme;
     return Row(
       children: [
@@ -287,7 +627,7 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            l10n.statistics_periodSummary(start, end, periodStats.coveredDays),
+            l10n.statistics_periodSummary(start, end, coveredDays),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -299,13 +639,14 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
 
   Widget _buildPartialCoverageNotice(
     BuildContext context,
-    AppLocalizations l10n,
-    AnlasPeriodStats periodStats,
-  ) {
+    AppLocalizations l10n, {
+    required DateTime startDate,
+    required int coveredDays,
+  }) {
     final theme = Theme.of(context);
     final coverageStart = MaterialLocalizations.of(
       context,
-    ).formatShortDate(periodStats.startDate);
+    ).formatShortDate(startDate);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
@@ -324,10 +665,7 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              l10n.statistics_partialCoverage(
-                coverageStart,
-                periodStats.coveredDays,
-              ),
+              l10n.statistics_partialCoverage(coverageStart, coveredDays),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSecondaryContainer,
               ),
@@ -338,7 +676,7 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, AppLocalizations l10n) {
+  Widget _buildEmptyState(BuildContext context, String message) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -355,7 +693,7 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
             ),
             const SizedBox(height: 12),
             Text(
-              l10n.statistics_noAnlasData,
+              message,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -369,33 +707,38 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
 
   Widget _buildTrendChart(
     BuildContext context,
-    List<DailyAnlasStat> dailyStats,
+    List<({DateTime date, double value})> dailyStats,
     ColorScheme colorScheme,
-    bool isDark,
-  ) {
+    bool isDark, {
+    required Color accentColor,
+    required String Function(double value) formatTooltipValue,
+  }) {
     if (dailyStats.isEmpty) return const SizedBox.shrink();
 
     final materialL10n = MaterialLocalizations.of(context);
 
     final spots = dailyStats.asMap().entries.map((e) {
-      return FlSpot(e.key.toDouble(), e.value.cost.toDouble());
+      return FlSpot(e.key.toDouble(), e.value.value);
     }).toList();
 
     final maxValue = dailyStats
-        .map((e) => e.cost)
+        .map((e) => e.value)
         .reduce((a, b) => a > b ? a : b);
     final minValue = dailyStats
-        .map((e) => e.cost)
+        .map((e) => e.value)
         .reduce((a, b) => a < b ? a : b);
     final range = maxValue - minValue;
-    final padding = range > 0 ? range * 0.15 : maxValue * 0.15;
+    final padding = range > 0
+        ? range * 0.15
+        : (maxValue > 0 ? maxValue * 0.15 : 1.0);
+    final horizontalInterval = maxValue > 0 ? (maxValue / 3) : 1.0;
 
     return LineChart(
       LineChartData(
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          horizontalInterval: (maxValue / 3).clamp(1, double.infinity),
+          horizontalInterval: horizontalInterval,
           getDrawingHorizontalLine: (value) => FlLine(
             color: colorScheme.outlineVariant.withValues(alpha: 0.3),
             strokeWidth: 1,
@@ -415,7 +758,7 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
               return touchedSpots.map((spot) {
                 final stat = dailyStats[spot.spotIndex];
                 return LineTooltipItem(
-                  '${materialL10n.formatShortDate(stat.date)}\n${_formatAnlas(stat.cost)}',
+                  '${materialL10n.formatShortDate(stat.date)}\n${formatTooltipValue(stat.value)}',
                   TextStyle(
                     color: colorScheme.onSurface,
                     fontWeight: FontWeight.w600,
@@ -426,14 +769,14 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
             },
           ),
         ),
-        minY: (minValue - padding).clamp(0, double.infinity),
+        minY: (minValue - padding).clamp(0.0, double.infinity),
         maxY: maxValue + padding,
         lineBarsData: [
           LineChartBarData(
             spots: spots,
             isCurved: dailyStats.length <= 90,
             curveSmoothness: 0.3,
-            color: Colors.amber,
+            color: accentColor,
             barWidth: 3,
             isStrokeCapRound: true,
             dotData: FlDotData(
@@ -441,7 +784,7 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
               getDotPainter: (spot, percent, barData, index) =>
                   FlDotCirclePainter(
                     radius: 4,
-                    color: Colors.amber,
+                    color: accentColor,
                     strokeWidth: 2,
                     strokeColor: isDark ? colorScheme.surface : Colors.white,
                   ),
@@ -452,8 +795,8 @@ class _AnlasCostCardState extends ConsumerState<AnlasCostCard> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.amber.withValues(alpha: 0.3),
-                  Colors.amber.withValues(alpha: 0.05),
+                  accentColor.withValues(alpha: 0.3),
+                  accentColor.withValues(alpha: 0.05),
                 ],
               ),
             ),
@@ -477,6 +820,7 @@ class _StatBox extends StatelessWidget {
   final bool isDark;
   final ColorScheme colorScheme;
   final TextTheme textTheme;
+  final Color accentColor;
   final Key? valueKey;
 
   const _StatBox({
@@ -485,6 +829,7 @@ class _StatBox extends StatelessWidget {
     required this.isDark,
     required this.colorScheme,
     required this.textTheme,
+    required this.accentColor,
     this.valueKey,
   });
 
@@ -493,10 +838,10 @@ class _StatBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.amber.withValues(alpha: isDark ? 0.1 : 0.08),
+        color: accentColor.withValues(alpha: isDark ? 0.1 : 0.08),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: Colors.amber.withValues(alpha: 0.2),
+          color: accentColor.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
@@ -517,8 +862,11 @@ class _StatBox extends StatelessWidget {
             key: valueKey,
             style: textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
-              color: Colors.amber.shade700,
+              color: accentColor == Colors.amber
+                  ? Colors.amber.shade700
+                  : accentColor,
               letterSpacing: -0.3,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

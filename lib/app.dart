@@ -33,6 +33,7 @@ import 'presentation/providers/cloud_sync/cloud_sync_provider_wiring.dart';
 import 'presentation/mcp/providers/mcp_server_notifier.dart';
 import 'presentation/providers/krita/krita_bridge_notifier.dart';
 import 'presentation/providers/image_generation_provider.dart';
+import 'presentation/providers/lfn_spend_watcher.dart';
 import 'presentation/providers/queue_execution_provider.dart';
 import 'presentation/providers/subscription_provider.dart'
     hide anlasBalanceProvider;
@@ -71,6 +72,7 @@ class AppBootstrapEffects extends ConsumerStatefulWidget {
 class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
     with WidgetsBindingObserver {
   ProviderSubscription<dynamic>? _anlasWatcherSubscription;
+  ProviderSubscription<dynamic>? _lfnSpendWatcherSubscription;
   ProviderSubscription<dynamic>? _kritaBridgeSubscription;
   ProviderSubscription<dynamic>? _mcpServerSubscription;
   ProviderSubscription<dynamic>? _cooccurrenceDataPackSubscription;
@@ -88,6 +90,10 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
       if (!mounted) return;
       _anlasWatcherSubscription = ref.listenManual(
         widget.anlasWatcher ?? anlasBalanceWatcherProvider,
+        (_, __) {},
+      );
+      _lfnSpendWatcherSubscription = ref.listenManual(
+        lfnSpendWatcherProvider,
         (_, __) {},
       );
       final usesTestOverrides =
@@ -108,6 +114,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
     final visible = AppLifecycleVisibility.isVisible(state);
     final returnedToView = _backgroundReturn.returnedToView(state);
     ref.read(subscriptionNotifierProvider.notifier).setAppVisible(visible);
+    ref.read(lfnAppVisibleProvider.notifier).setVisible(visible);
     LocalGalleryThumbnailProvider.setAppLifecycleState(state);
 
     if (returnedToView) {
@@ -303,6 +310,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _anlasWatcherSubscription?.close();
+    _lfnSpendWatcherSubscription?.close();
     _kritaBridgeSubscription?.close();
     _mcpServerSubscription?.close();
     _cooccurrenceDataPackSubscription?.close();

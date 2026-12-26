@@ -13,6 +13,7 @@ import '../screens/creator_studio/creator_studio_screen.dart';
 import '../screens/tiled_upscale/tiled_upscale_screen.dart';
 import '../screens/image_comparison_screen.dart';
 import '../screens/local_gallery/local_gallery_screen.dart';
+import '../screens/metadata_inspector/metadata_inspector_screen.dart';
 import '../screens/online_gallery/online_gallery_screen.dart';
 import '../screens/precise_ref_library/precise_ref_library_screen.dart';
 import '../screens/prompt_config/prompt_config_screen.dart';
@@ -272,6 +273,15 @@ GoRouter appRouter(Ref ref) {
                 path: AppRoutes.creatorStudio,
                 name: AppRouteNames.creatorStudio,
                 builder: (context, state) => const CreatorStudioScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.metadataInspector,
+                name: AppRouteNames.metadataInspector,
+                builder: (context, state) => const MetadataInspectorScreen(),
               ),
             ],
           ),

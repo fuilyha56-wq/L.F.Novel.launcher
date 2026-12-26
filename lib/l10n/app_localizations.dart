@@ -30952,6 +30952,318 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select Dark Theme'**
   String get settings_selectDarkTheme;
+
+  /// No description provided for @statistics_lfnSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN Spend'**
+  String get statistics_lfnSpend;
+
+  /// No description provided for @statistics_noLfnSpendData.
+  ///
+  /// In en, this message translates to:
+  /// **'No LFN spend recorded yet. AFF and NewAPI usage will be tracked automatically after generating images.'**
+  String get statistics_noLfnSpendData;
+
+  /// No description provided for @statistics_noLfnSpendInPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'No LFN spend recorded in this period'**
+  String get statistics_noLfnSpendInPeriod;
+
+  /// No description provided for @statistics_sourceLfn.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN'**
+  String get statistics_sourceLfn;
+
+  /// No description provided for @statistics_sourceAnlas.
+  ///
+  /// In en, this message translates to:
+  /// **'Anlas'**
+  String get statistics_sourceAnlas;
+
+  /// No description provided for @nav_metadataInspector.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Inspector'**
+  String get nav_metadataInspector;
+
+  /// No description provided for @metadataInspector_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Metadata Inspector & Editor'**
+  String get metadataInspector_title;
+
+  /// No description provided for @metadataInspector_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect, edit, or strip embedded generation metadata and stealth payloads'**
+  String get metadataInspector_subtitle;
+
+  /// No description provided for @metadataInspector_pickImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Images'**
+  String get metadataInspector_pickImage;
+
+  /// No description provided for @metadataInspector_pasteImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste Image'**
+  String get metadataInspector_pasteImage;
+
+  /// No description provided for @metadataInspector_dropHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop PNG / WebP / JPEG images here, or click to select (supports batch stripping)'**
+  String get metadataInspector_dropHint;
+
+  /// No description provided for @metadataInspector_tabInspect.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect'**
+  String get metadataInspector_tabInspect;
+
+  /// No description provided for @metadataInspector_tabEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Metadata'**
+  String get metadataInspector_tabEdit;
+
+  /// No description provided for @metadataInspector_tabStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Strip Metadata'**
+  String get metadataInspector_tabStrip;
+
+  /// No description provided for @metadataInspector_importToGeneration.
+  ///
+  /// In en, this message translates to:
+  /// **'Import to Generation'**
+  String get metadataInspector_importToGeneration;
+
+  /// No description provided for @metadataInspector_copyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Parameters'**
+  String get metadataInspector_copyAll;
+
+  /// No description provided for @metadataInspector_detectedSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected Metadata Carriers'**
+  String get metadataInspector_detectedSources;
+
+  /// No description provided for @metadataInspector_carrierText.
+  ///
+  /// In en, this message translates to:
+  /// **'PNG Text Chunks'**
+  String get metadataInspector_carrierText;
+
+  /// No description provided for @metadataInspector_carrierStealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Alpha Stealth'**
+  String get metadataInspector_carrierStealth;
+
+  /// No description provided for @metadataInspector_carrierExif.
+  ///
+  /// In en, this message translates to:
+  /// **'EXIF / XMP'**
+  String get metadataInspector_carrierExif;
+
+  /// No description provided for @metadataInspector_carrierLfnProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN Provenance (Protected)'**
+  String get metadataInspector_carrierLfnProtected;
+
+  /// No description provided for @metadataInspector_noMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'No generation metadata detected'**
+  String get metadataInspector_noMetadata;
+
+  /// No description provided for @metadataInspector_rawChunks.
+  ///
+  /// In en, this message translates to:
+  /// **'Raw PNG Text Chunks'**
+  String get metadataInspector_rawChunks;
+
+  /// No description provided for @metadataInspector_addChunk.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Text Chunk'**
+  String get metadataInspector_addChunk;
+
+  /// No description provided for @metadataInspector_chunkKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyword'**
+  String get metadataInspector_chunkKey;
+
+  /// No description provided for @metadataInspector_chunkValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get metadataInspector_chunkValue;
+
+  /// No description provided for @metadataInspector_syncStealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Also update Alpha Stealth payload'**
+  String get metadataInspector_syncStealth;
+
+  /// No description provided for @metadataInspector_syncStealthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-encodes the PNG alpha channel stealth metadata to match text chunks'**
+  String get metadataInspector_syncStealthHint;
+
+  /// No description provided for @metadataInspector_pngOnlyEditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing embedded metadata is currently supported for PNG images only'**
+  String get metadataInspector_pngOnlyEditHint;
+
+  /// No description provided for @metadataInspector_saveAsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as New File'**
+  String get metadataInspector_saveAsNew;
+
+  /// No description provided for @metadataInspector_overwriteOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite Original'**
+  String get metadataInspector_overwriteOriginal;
+
+  /// No description provided for @metadataInspector_overwriteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite original file?'**
+  String get metadataInspector_overwriteConfirmTitle;
+
+  /// No description provided for @metadataInspector_overwriteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This will directly overwrite the source image on disk and cannot be undone. Continue?'**
+  String get metadataInspector_overwriteConfirmBody;
+
+  /// No description provided for @metadataInspector_saveSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to {path}'**
+  String metadataInspector_saveSuccess(String path);
+
+  /// No description provided for @metadataInspector_overwriteSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Original file overwritten'**
+  String get metadataInspector_overwriteSuccess;
+
+  /// No description provided for @metadataInspector_stripDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently removes prompts, generation parameters, EXIF metadata, and alpha stealth data while preserving image pixels and protected provenance.'**
+  String get metadataInspector_stripDescription;
+
+  /// No description provided for @metadataInspector_stripSingleAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Strip Metadata & Save'**
+  String get metadataInspector_stripSingleAction;
+
+  /// No description provided for @metadataInspector_stripBatchCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} images loaded'**
+  String metadataInspector_stripBatchCount(int count);
+
+  /// No description provided for @metadataInspector_stripBatchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch Strip to Folder'**
+  String get metadataInspector_stripBatchAction;
+
+  /// No description provided for @metadataInspector_stripBatchSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripped metadata from {success}/{total} images'**
+  String metadataInspector_stripBatchSuccess(int success, int total);
+
+  /// No description provided for @metadataInspector_clearList.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get metadataInspector_clearList;
+
+  /// No description provided for @metadataInspector_fieldPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Positive Prompt'**
+  String get metadataInspector_fieldPrompt;
+
+  /// No description provided for @metadataInspector_fieldNegative.
+  ///
+  /// In en, this message translates to:
+  /// **'Negative Prompt'**
+  String get metadataInspector_fieldNegative;
+
+  /// No description provided for @metadataInspector_fieldSoftware.
+  ///
+  /// In en, this message translates to:
+  /// **'Software'**
+  String get metadataInspector_fieldSoftware;
+
+  /// No description provided for @metadataInspector_fieldSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get metadataInspector_fieldSource;
+
+  /// No description provided for @metadataInspector_fieldSeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Seed'**
+  String get metadataInspector_fieldSeed;
+
+  /// No description provided for @metadataInspector_fieldSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get metadataInspector_fieldSteps;
+
+  /// No description provided for @metadataInspector_fieldScale.
+  ///
+  /// In en, this message translates to:
+  /// **'CFG Scale'**
+  String get metadataInspector_fieldScale;
+
+  /// No description provided for @metadataInspector_fieldSampler.
+  ///
+  /// In en, this message translates to:
+  /// **'Sampler'**
+  String get metadataInspector_fieldSampler;
+
+  /// No description provided for @metadataInspector_editModeForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Common Fields'**
+  String get metadataInspector_editModeForm;
+
+  /// No description provided for @metadataInspector_editModeRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Raw Chunks'**
+  String get metadataInspector_editModeRaw;
+
+  /// No description provided for @metadataInspector_protectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'This image contains protected LFN provenance data that cannot be altered'**
+  String get metadataInspector_protectedError;
 }
 
 class _AppLocalizationsDelegate

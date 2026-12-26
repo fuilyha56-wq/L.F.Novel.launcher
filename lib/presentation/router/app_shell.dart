@@ -16,6 +16,7 @@ import '../adaptive/window_size_class.dart';
 import '../agent_chat/widgets/agent_question_notifications.dart';
 import '../../data/services/auth_provider.dart';
 import '../providers/dlss_provider.dart';
+import '../providers/mobile_shell_overlay_provider.dart';
 import '../providers/prompt_maximize_provider.dart';
 import '../widgets/app_branch_visibility.dart';
 import '../widgets/drop/global_drop_handler.dart';
@@ -184,6 +185,9 @@ class _MainShellState extends ConsumerState<MainShell> {
           return;
         }
         ref.read(promptMaximizeNotifierProvider.notifier).setMaximized(false);
+        ref
+            .read(mobileShellOverlayNotifierProvider.notifier)
+            .clearGenerationOverlays();
       });
     }
     _previousIndex = currentIndex;

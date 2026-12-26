@@ -17326,4 +17326,172 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settings_selectDarkTheme => 'ダークテーマを選択';
+
+  @override
+  String get statistics_lfnSpend => 'LFN 消費統計';
+
+  @override
+  String get statistics_noLfnSpendData =>
+      'LFN 消費履歴はまだありません。LFN アカウントで画像を生成すると AFF と NewAPI の消費が自動記録されます';
+
+  @override
+  String get statistics_noLfnSpendInPeriod => '選択した期間に LFN 消費履歴はありません';
+
+  @override
+  String get statistics_sourceLfn => 'LFN';
+
+  @override
+  String get statistics_sourceAnlas => 'Anlas';
+
+  @override
+  String get nav_metadataInspector => '画像解析';
+
+  @override
+  String get metadataInspector_title => '画像解析・メタデータツール';
+
+  @override
+  String get metadataInspector_subtitle => '画像内の生成パラメータやステルス情報を表示・編集・削除します';
+
+  @override
+  String get metadataInspector_pickImage => '画像を選択';
+
+  @override
+  String get metadataInspector_pasteImage => '画像を貼り付け';
+
+  @override
+  String get metadataInspector_dropHint =>
+      'PNG / WebP / JPEG 画像をドロップまたは選択（複数画像の一括削除に対応）';
+
+  @override
+  String get metadataInspector_tabInspect => '解析情報';
+
+  @override
+  String get metadataInspector_tabEdit => 'メタデータ編集';
+
+  @override
+  String get metadataInspector_tabStrip => 'メタデータ削除';
+
+  @override
+  String get metadataInspector_importToGeneration => '生成画面へ取り込む';
+
+  @override
+  String get metadataInspector_copyAll => 'パラメータをコピー';
+
+  @override
+  String get metadataInspector_detectedSources => '検出されたメタデータ';
+
+  @override
+  String get metadataInspector_carrierText => 'PNG テキストチャンク';
+
+  @override
+  String get metadataInspector_carrierStealth => 'Alpha ステルス';
+
+  @override
+  String get metadataInspector_carrierExif => 'EXIF / XMP';
+
+  @override
+  String get metadataInspector_carrierLfnProtected => 'LFN 来歴データ（保護）';
+
+  @override
+  String get metadataInspector_noMetadata => '生成パラメータが見つかりません';
+
+  @override
+  String get metadataInspector_rawChunks => '生 PNG テキストチャンク';
+
+  @override
+  String get metadataInspector_addChunk => 'チャンクを追加';
+
+  @override
+  String get metadataInspector_chunkKey => 'キー名';
+
+  @override
+  String get metadataInspector_chunkValue => '値';
+
+  @override
+  String get metadataInspector_syncStealth => 'Alpha ステルスも同時更新';
+
+  @override
+  String get metadataInspector_syncStealthHint =>
+      '有効にするとテキストチャンクに合わせて Alpha チャンネルのステルス情報も書き換えます';
+
+  @override
+  String get metadataInspector_pngOnlyEditHint => 'メタデータの編集は現在 PNG 画像のみ対応しています';
+
+  @override
+  String get metadataInspector_saveAsNew => '別名で保存';
+
+  @override
+  String get metadataInspector_overwriteOriginal => '元ファイルを上書き';
+
+  @override
+  String get metadataInspector_overwriteConfirmTitle => '元ファイルを上書きしますか？';
+
+  @override
+  String get metadataInspector_overwriteConfirmBody =>
+      'ディスク上の元画像ファイルを直接上書きします。元に戻せませんが続行しますか？';
+
+  @override
+  String metadataInspector_saveSuccess(String path) {
+    return '$path に保存しました';
+  }
+
+  @override
+  String get metadataInspector_overwriteSuccess => '元ファイルを上書き保存しました';
+
+  @override
+  String get metadataInspector_stripDescription =>
+      'プロンプト、生成パラメータ、EXIF、Alpha ステルス情報を完全に除去し、画像ピクセルと保護された来歴識別子のみを残します。';
+
+  @override
+  String get metadataInspector_stripSingleAction => 'メタデータを削除して保存';
+
+  @override
+  String metadataInspector_stripBatchCount(int count) {
+    return '$count 枚の画像を読み込み済み';
+  }
+
+  @override
+  String get metadataInspector_stripBatchAction => 'フォルダへ一括削除して出力';
+
+  @override
+  String metadataInspector_stripBatchSuccess(int success, int total) {
+    return '$success/$total 枚のメタデータを削除しました';
+  }
+
+  @override
+  String get metadataInspector_clearList => 'クリア';
+
+  @override
+  String get metadataInspector_fieldPrompt => 'ポジティブプロンプト';
+
+  @override
+  String get metadataInspector_fieldNegative => 'ネガティブプロンプト';
+
+  @override
+  String get metadataInspector_fieldSoftware => 'Software';
+
+  @override
+  String get metadataInspector_fieldSource => 'Source';
+
+  @override
+  String get metadataInspector_fieldSeed => 'Seed';
+
+  @override
+  String get metadataInspector_fieldSteps => 'Steps';
+
+  @override
+  String get metadataInspector_fieldScale => 'CFG Scale';
+
+  @override
+  String get metadataInspector_fieldSampler => 'Sampler';
+
+  @override
+  String get metadataInspector_editModeForm => '基本項目';
+
+  @override
+  String get metadataInspector_editModeRaw => '生チャンク';
+
+  @override
+  String get metadataInspector_protectedError =>
+      '保護された LFN 来歴データを含むため保護項目は変更できません';
 }

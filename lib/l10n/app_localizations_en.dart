@@ -17834,4 +17834,178 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_selectDarkTheme => 'Select Dark Theme';
+
+  @override
+  String get statistics_lfnSpend => 'LFN Spend';
+
+  @override
+  String get statistics_noLfnSpendData =>
+      'No LFN spend recorded yet. AFF and NewAPI usage will be tracked automatically after generating images.';
+
+  @override
+  String get statistics_noLfnSpendInPeriod =>
+      'No LFN spend recorded in this period';
+
+  @override
+  String get statistics_sourceLfn => 'LFN';
+
+  @override
+  String get statistics_sourceAnlas => 'Anlas';
+
+  @override
+  String get nav_metadataInspector => 'Image Inspector';
+
+  @override
+  String get metadataInspector_title => 'Image Metadata Inspector & Editor';
+
+  @override
+  String get metadataInspector_subtitle =>
+      'Inspect, edit, or strip embedded generation metadata and stealth payloads';
+
+  @override
+  String get metadataInspector_pickImage => 'Select Images';
+
+  @override
+  String get metadataInspector_pasteImage => 'Paste Image';
+
+  @override
+  String get metadataInspector_dropHint =>
+      'Drop PNG / WebP / JPEG images here, or click to select (supports batch stripping)';
+
+  @override
+  String get metadataInspector_tabInspect => 'Inspect';
+
+  @override
+  String get metadataInspector_tabEdit => 'Edit Metadata';
+
+  @override
+  String get metadataInspector_tabStrip => 'Strip Metadata';
+
+  @override
+  String get metadataInspector_importToGeneration => 'Import to Generation';
+
+  @override
+  String get metadataInspector_copyAll => 'Copy Parameters';
+
+  @override
+  String get metadataInspector_detectedSources => 'Detected Metadata Carriers';
+
+  @override
+  String get metadataInspector_carrierText => 'PNG Text Chunks';
+
+  @override
+  String get metadataInspector_carrierStealth => 'Alpha Stealth';
+
+  @override
+  String get metadataInspector_carrierExif => 'EXIF / XMP';
+
+  @override
+  String get metadataInspector_carrierLfnProtected =>
+      'LFN Provenance (Protected)';
+
+  @override
+  String get metadataInspector_noMetadata => 'No generation metadata detected';
+
+  @override
+  String get metadataInspector_rawChunks => 'Raw PNG Text Chunks';
+
+  @override
+  String get metadataInspector_addChunk => 'Add Text Chunk';
+
+  @override
+  String get metadataInspector_chunkKey => 'Keyword';
+
+  @override
+  String get metadataInspector_chunkValue => 'Value';
+
+  @override
+  String get metadataInspector_syncStealth =>
+      'Also update Alpha Stealth payload';
+
+  @override
+  String get metadataInspector_syncStealthHint =>
+      'Re-encodes the PNG alpha channel stealth metadata to match text chunks';
+
+  @override
+  String get metadataInspector_pngOnlyEditHint =>
+      'Editing embedded metadata is currently supported for PNG images only';
+
+  @override
+  String get metadataInspector_saveAsNew => 'Save as New File';
+
+  @override
+  String get metadataInspector_overwriteOriginal => 'Overwrite Original';
+
+  @override
+  String get metadataInspector_overwriteConfirmTitle =>
+      'Overwrite original file?';
+
+  @override
+  String get metadataInspector_overwriteConfirmBody =>
+      'This will directly overwrite the source image on disk and cannot be undone. Continue?';
+
+  @override
+  String metadataInspector_saveSuccess(String path) {
+    return 'Saved to $path';
+  }
+
+  @override
+  String get metadataInspector_overwriteSuccess => 'Original file overwritten';
+
+  @override
+  String get metadataInspector_stripDescription =>
+      'Permanently removes prompts, generation parameters, EXIF metadata, and alpha stealth data while preserving image pixels and protected provenance.';
+
+  @override
+  String get metadataInspector_stripSingleAction => 'Strip Metadata & Save';
+
+  @override
+  String metadataInspector_stripBatchCount(int count) {
+    return '$count images loaded';
+  }
+
+  @override
+  String get metadataInspector_stripBatchAction => 'Batch Strip to Folder';
+
+  @override
+  String metadataInspector_stripBatchSuccess(int success, int total) {
+    return 'Stripped metadata from $success/$total images';
+  }
+
+  @override
+  String get metadataInspector_clearList => 'Clear';
+
+  @override
+  String get metadataInspector_fieldPrompt => 'Positive Prompt';
+
+  @override
+  String get metadataInspector_fieldNegative => 'Negative Prompt';
+
+  @override
+  String get metadataInspector_fieldSoftware => 'Software';
+
+  @override
+  String get metadataInspector_fieldSource => 'Source';
+
+  @override
+  String get metadataInspector_fieldSeed => 'Seed';
+
+  @override
+  String get metadataInspector_fieldSteps => 'Steps';
+
+  @override
+  String get metadataInspector_fieldScale => 'CFG Scale';
+
+  @override
+  String get metadataInspector_fieldSampler => 'Sampler';
+
+  @override
+  String get metadataInspector_editModeForm => 'Common Fields';
+
+  @override
+  String get metadataInspector_editModeRaw => 'Raw Chunks';
+
+  @override
+  String get metadataInspector_protectedError =>
+      'This image contains protected LFN provenance data that cannot be altered';
 }

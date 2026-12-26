@@ -19,6 +19,7 @@ abstract final class AppRoutes {
   static const String preciseRefLibrary = '/precise-ref-library';
   static const String tiledUpscale = '/tiled-upscale';
   static const String creatorStudio = '/creator-studio';
+  static const String metadataInspector = '/metadata-inspector';
 }
 
 /// 应用路由名称。
@@ -38,6 +39,7 @@ abstract final class AppRouteNames {
   static const String preciseRefLibrary = 'preciseRefLibrary';
   static const String tiledUpscale = 'tiledUpscale';
   static const String creatorStudio = 'creatorStudio';
+  static const String metadataInspector = 'metadataInspector';
 }
 
 String? resolveAuthRedirect({
