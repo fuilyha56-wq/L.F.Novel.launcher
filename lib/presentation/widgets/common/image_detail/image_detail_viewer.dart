@@ -555,7 +555,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
       if (outputs != null && !hasShareX)
         ImageCardAction(
           id: ImageCardActionId.shareX,
-          icon: Icons.ios_share_rounded,
+          icon: Icons.send_rounded,
           label: l10n.socialShare_x,
           invoke: outputs.shareToX,
         ),

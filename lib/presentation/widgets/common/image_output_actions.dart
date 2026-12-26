@@ -79,7 +79,7 @@ class ImageOutputActions {
       if (shareToX case final action?)
         item(
           'image-share-x',
-          Icons.ios_share_rounded,
+          Icons.send_rounded,
           l10n.socialShare_x,
           action,
         ),

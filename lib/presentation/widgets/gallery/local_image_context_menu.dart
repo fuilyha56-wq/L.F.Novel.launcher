@@ -265,7 +265,7 @@ class LocalImageContextMenu {
       ),
       action(
         value: LocalImageContextAction.shareToX,
-        icon: Icons.ios_share_rounded,
+        icon: Icons.send_rounded,
         label: context.l10n.socialShare_x,
       ),
       if (watermarkEnabled)

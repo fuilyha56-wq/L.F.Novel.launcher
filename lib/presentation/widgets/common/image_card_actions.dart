@@ -197,7 +197,7 @@ class ImageCardActionCatalog {
     );
     add(
       ImageCardActionId.shareX,
-      Icons.ios_share_rounded,
+      Icons.send_rounded,
       l10n.socialShare_x,
       capabilities.onShareToX,
       hover: false,
