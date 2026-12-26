@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/constants/nai_model_source_fingerprints.dart';
-import 'package:nai_launcher/data/models/online_gallery/ai_tag_generation_info.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/constants/nai_model_source_fingerprints.dart';
+import 'package:lfn_launcher/data/models/online_gallery/ai_tag_generation_info.dart';
 
 AiTagGenerationInfo _info(
   String? model, {

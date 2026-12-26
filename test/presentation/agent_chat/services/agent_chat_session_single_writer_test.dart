@@ -3,18 +3,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent.dart';
-import 'package:nai_launcher/core/agent/harness/compaction/compaction.dart';
-import 'package:nai_launcher/core/agent/harness/harness_messages.dart';
-import 'package:nai_launcher/core/agent/harness/session/session.dart';
-import 'package:nai_launcher/core/agent/harness/session/session_jsonl.dart';
-import 'package:nai_launcher/core/agent/resources/agent_chat_resource_draft_store.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/models/inpaint/inpaint_draft.dart';
-import 'package:nai_launcher/data/models/inpaint/inpaint_draft_status.dart';
-import 'package:nai_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_draft_controller.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/agent_chat_session_controller.dart';
+import 'package:lfn_launcher/core/agent/agent.dart';
+import 'package:lfn_launcher/core/agent/harness/compaction/compaction.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_messages.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session.dart';
+import 'package:lfn_launcher/core/agent/harness/session/session_jsonl.dart';
+import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_draft_store.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/models/inpaint/inpaint_draft.dart';
+import 'package:lfn_launcher/data/models/inpaint/inpaint_draft_status.dart';
+import 'package:lfn_launcher/presentation/agent_chat/providers/agent_chat_state.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_draft_controller.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/agent_chat_session_controller.dart';
 
 const _draftStatus = 'manualInpaintDraftStatus';
 

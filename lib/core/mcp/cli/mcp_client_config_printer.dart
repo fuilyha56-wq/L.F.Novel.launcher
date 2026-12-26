@@ -69,7 +69,7 @@ Report that instead of inventing a configuration.''';
 /// Renders the snippet a user pastes into [kind] to reach this launcher.
 ///
 /// [cliPath] is the absolute path of the bundled stdio proxy and is used by
-/// clients whose recommended setup runs through `nai_launcher_mcp` (for
+/// clients whose recommended setup runs through `lfn_launcher_mcp` (for
 /// stdio-only hosts or automatic discovery-file lookup and session recovery).
 String renderMcpClientConfig(
   McpClientKind kind, {

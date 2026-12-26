@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/api_constants.dart';
-import 'package:nai_launcher/core/constants/nai_model_source_fingerprints.dart';
-import 'package:nai_launcher/core/database/connection_pool_holder.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_fts_index.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_model_source_backfill.dart';
-import 'package:nai_launcher/core/database/datasources/gallery_tables.dart';
-import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:lfn_launcher/core/constants/api_constants.dart';
+import 'package:lfn_launcher/core/constants/nai_model_source_fingerprints.dart';
+import 'package:lfn_launcher/core/database/connection_pool_holder.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_fts_index.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_model_source_backfill.dart';
+import 'package:lfn_launcher/core/database/datasources/gallery_tables.dart';
+import 'package:lfn_launcher/data/models/gallery/nai_image_metadata.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../helpers/gallery_database_sandbox.dart';

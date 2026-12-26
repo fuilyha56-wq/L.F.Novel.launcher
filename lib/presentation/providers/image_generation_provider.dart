@@ -588,6 +588,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     final dlss = ref.read(dlssProvider);
     // 每发一个后续请求前都重新读，中途关掉设置时手上这张收尾后就停
     bool mayContinue() => ref.read(generationAutoContinueAllowedProvider);
+    final effectiveBatchCount = allowedRequestCount(
+      prepared.params.nSamples,
+      autoContinueAllowed: mayContinue(),
+    );
     final coordinator = ImageGenerationCoordinator(
       apiService: ref.read(naiImageGenerationApiServiceProvider),
       paidRequest: invocation.session == null
@@ -595,7 +599,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
           : bindLfnGeneration(
               ref,
               invocation.session!,
-              batchCount: prepared.params.nSamples,
+              batchCount: effectiveBatchCount,
             ),
       mayContinue: mayContinue,
       postprocess: invocation.session == null ? dlss.automaticSnapshot() : null,
@@ -605,10 +609,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     final command = GenerationCommand(
       runId: runId,
       params: prepared.params,
-      batchCount: allowedRequestCount(
-        prepared.params.nSamples,
-        autoContinueAllowed: mayContinue(),
-      ),
+      batchCount: effectiveBatchCount,
       batchSize: batchSizeOverride ?? ref.read(imagesPerRequestProvider),
       prepareBatch: (batch, current) async {
         if (batch == 0) return current;

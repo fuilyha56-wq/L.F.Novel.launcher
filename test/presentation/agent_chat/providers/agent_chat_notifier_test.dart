@@ -17,7 +17,6 @@ import 'package:lfn_launcher/core/agent/memory/agent_memory.dart';
 import 'package:lfn_launcher/core/agent/memory/agent_memory_store.dart';
 import 'package:lfn_launcher/core/agent/harness/llm_helpers.dart';
 import 'package:lfn_launcher/core/agent/harness/session/session.dart';
-import 'package:lfn_launcher/core/agent/harness/session/session_types.dart';
 import 'package:lfn_launcher/core/agent/llm_types.dart';
 import 'package:lfn_launcher/core/agent/resources/agent_chat_resource_reference.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';

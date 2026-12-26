@@ -3,9 +3,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/core/editor_state.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/selection/magnetic_lasso_edges.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/selection/magnetic_lasso_selection_tool.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/core/editor_state.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/selection/magnetic_lasso_edges.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/selection/magnetic_lasso_selection_tool.dart';
 
 /// 测试画面里黑色方块的范围，边缘在它的四条边上
 const lassoSquare = Rect.fromLTRB(26, 26, 94, 94);

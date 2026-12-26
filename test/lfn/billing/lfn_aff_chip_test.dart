@@ -126,6 +126,7 @@ class _Fixture {
                     GenerateButtonWithCost(
                       isGenerating: false,
                       showCancel: false,
+                      cancelAllowed: false,
                       batchStatus: const (
                         isGenerating: false,
                         isPreparing: false,

@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
-import 'package:nai_launcher/core/cloud_sync/content_selection.dart';
-import 'package:nai_launcher/core/cloud_sync/operation.dart';
-import 'package:nai_launcher/presentation/agent_chat/services/cloud_sync_toolbox.dart';
-import 'package:nai_launcher/presentation/providers/cloud_sync/cloud_sync_flight_gate.dart';
-import 'package:nai_launcher/presentation/providers/cloud_sync/cloud_sync_ui_provider.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/cloud_sync/backend/cloud_sync_backend.dart';
+import 'package:lfn_launcher/core/cloud_sync/content_selection.dart';
+import 'package:lfn_launcher/core/cloud_sync/operation.dart';
+import 'package:lfn_launcher/presentation/agent_chat/services/cloud_sync_toolbox.dart';
+import 'package:lfn_launcher/presentation/providers/cloud_sync/cloud_sync_flight_gate.dart';
+import 'package:lfn_launcher/presentation/providers/cloud_sync/cloud_sync_ui_provider.dart';
 
 final _refProvider = Provider<Ref>((ref) => ref);
 

@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/data/models/queue/failure_handling_strategy.dart';
-import 'package:nai_launcher/data/models/queue/replication_task.dart';
-import 'package:nai_launcher/data/models/queue/replication_task_status.dart';
-import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
-import 'package:nai_launcher/presentation/providers/queue_execution_provider.dart';
-import 'package:nai_launcher/presentation/providers/replication_queue_provider.dart';
+import 'package:lfn_launcher/data/models/queue/failure_handling_strategy.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task.dart';
+import 'package:lfn_launcher/data/models/queue/replication_task_status.dart';
+import 'package:lfn_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:lfn_launcher/presentation/providers/queue_execution_provider.dart';
+import 'package:lfn_launcher/presentation/providers/replication_queue_provider.dart';
 
 import '../../helpers/queue_execution_harness.dart';
 

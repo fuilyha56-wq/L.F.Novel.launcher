@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/app_version.dart';
-import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/warmup_provider.dart';
-import 'package:nai_launcher/presentation/screens/splash/splash_screen.dart';
+import 'package:lfn_launcher/core/constants/app_version.dart';
+import 'package:lfn_launcher/l10n/app_localizations.dart';
+import 'package:lfn_launcher/presentation/providers/warmup_provider.dart';
+import 'package:lfn_launcher/presentation/screens/splash/splash_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../helpers/flutter_error_collector.dart';

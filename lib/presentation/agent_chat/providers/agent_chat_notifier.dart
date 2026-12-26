@@ -1458,7 +1458,6 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         (origin.isNotEmpty && state.activeSessionId != origin)) {
       return false;
     }
-<<<<<<< HEAD
     final dispatchSessionId = state.activeSessionId;
     final dispatchResources = origin.isEmpty
         ? state.pendingResources
@@ -1469,19 +1468,16 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         state.activeSessionId == dispatchSessionId &&
         (identical(state.pendingResources, dispatchResources) ||
             (dispatchResources.isEmpty && state.pendingResources.isEmpty));
-=======
-    await ensureInitialized();
     var attachedResources = const <AgentChatResourceReference>[];
     return _dispatchPrompt(
       compose: () async {
-        if (state.sessionTransitioning) return null;
-        final dispatchSessionId = state.activeSessionId;
-        if (!await validatePendingResourcesForSend()) return null;
-        await _pendingThinking[_sessionController.session];
-        if (state.sessionTransitioning ||
-            state.activeSessionId != dispatchSessionId) {
+        if (!stillCurrent() ||
+            !await validatePendingResourcesForSend() ||
+            !stillCurrent()) {
           return null;
         }
+        await _pendingThinking[_sessionController.session];
+        if (!stillCurrent()) return null;
         attachedResources = List.of(state.pendingResources);
         final invokedSkill = _invokedSkill(message);
         return attachedResources.isEmpty && invokedSkill == null
@@ -1506,7 +1502,6 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     required bool followUp,
     required Future<void> Function() onAccepted,
   }) async {
->>>>>>> 78aecb825 (fix(agent): 修复会话改名与手动压缩后丢失聊天消息 (#562))
     final previousDispatch = _sendDispatch;
     final dispatchDone = Completer<void>();
     _sendDispatch = dispatchDone.future;
@@ -1517,18 +1512,8 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
 
     try {
       await previousDispatch;
-<<<<<<< HEAD
-      if (!stillCurrent() ||
-          !await validatePendingResourcesForSend() ||
-          !stillCurrent()) {
-        return false;
-      }
-      await _pendingThinking[_sessionController.session];
-      if (!stillCurrent()) return false;
-=======
       final promptMessage = await compose();
       if (promptMessage == null) return false;
->>>>>>> 78aecb825 (fix(agent): 修复会话改名与手动压缩后丢失聊天消息 (#562))
       final agent = _sessionController.agent;
       if (agent == null) {
         state = state.copyWith(
@@ -1559,57 +1544,8 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       agent.setSystemPrompt(
         await _buildSystemPrompt(settingsOverride: agentSettings),
       );
-<<<<<<< HEAD
-      final resumeSuspendedRun = _sessionController.hasSuspendedRun;
-      AgentChatSuspendedRecovery? recovery;
-      HarnessCustomMessage? firstTurnMemoryBaseline;
-      if (resumeSuspendedRun) {
-        recovery = await _sessionController.restoreSuspendedRun();
-        agent.state.messages.addAll(
-          recovery.transcriptEntries.map((entry) => entry.message),
-        );
-        await _sessionController.acceptQueuedPrompt(
-          promptMessage,
-          session_types.QueueKind.steer,
-          enqueue: () {},
-        );
-      } else {
-        firstTurnMemoryBaseline = await _buildFirstTurnMemoryBaseline(
-          agent.state.messages,
-        );
-        _sessionController.prepareRunPrompt(
-          promptMessage,
-          memoryBaseline: firstTurnMemoryBaseline,
-        );
-        await _sessionController.startTurn();
-      }
-      if (!resumeSuspendedRun) {
-        run = agent.prompt([
-          if (firstTurnMemoryBaseline != null) firstTurnMemoryBaseline,
-          promptMessage,
-        ]);
-      } else if (agent.state.messages.isEmpty) {
-        for (final queued in recovery!.followUpMessages) {
-          agent.followUp(queued.message);
-        }
-        run = agent.prompt([
-          ...recovery.steeringMessages.map((queued) => queued.message),
-          promptMessage,
-        ]);
-      } else {
-        for (final queued in recovery!.steeringMessages) {
-          agent.steer(queued.message);
-        }
-        for (final queued in recovery.followUpMessages) {
-          agent.followUp(queued.message);
-        }
-        agent.steer(promptMessage);
-        run = agent.continueRun();
-      }
-=======
       final launch = await _openRun(agent, promptMessage);
       run = launch();
->>>>>>> 78aecb825 (fix(agent): 修复会话改名与手动压缩后丢失聊天消息 (#562))
       runAgent = agent;
       _preparingRun = false;
       await onAccepted();
@@ -1728,9 +1664,18 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     AgentMessage promptMessage,
   ) async {
     if (!_sessionController.hasSuspendedRun) {
-      _sessionController.prepareRunPrompt(promptMessage);
+      final firstTurnMemoryBaseline = await _buildFirstTurnMemoryBaseline(
+        agent.state.messages,
+      );
+      _sessionController.prepareRunPrompt(
+        promptMessage,
+        memoryBaseline: firstTurnMemoryBaseline,
+      );
       await _sessionController.startTurn();
-      return () => agent.prompt(promptMessage);
+      return () => agent.prompt([
+        if (firstTurnMemoryBaseline != null) firstTurnMemoryBaseline,
+        promptMessage,
+      ]);
     }
     final recovery = await _sessionController.restoreSuspendedRun();
     agent.state.messages.addAll(

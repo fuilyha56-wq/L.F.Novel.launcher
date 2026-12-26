@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/themed_divider.dart';
-import 'package:nai_launcher/presentation/widgets/image_editor/tools/selection/magnetic_lasso_options.dart';
+import 'package:lfn_launcher/presentation/widgets/common/themed_divider.dart';
+import 'package:lfn_launcher/presentation/widgets/image_editor/tools/selection/magnetic_lasso_options.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tool_panel_matrix.dart';

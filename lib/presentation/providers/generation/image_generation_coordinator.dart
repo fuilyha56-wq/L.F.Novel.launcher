@@ -3,6 +3,8 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
+import 'package:dio/dio.dart' show CancelToken;
+
 import '../../../core/network/error_mappers/streaming_unsupported_error.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/datasources/remote/nai_generation_transport.dart';
@@ -539,7 +541,6 @@ class ImageGenerationCoordinator {
     }
   }
 
-<<<<<<< HEAD
   /// Runs one paid request with live preview streaming, strictly preserving
   /// zero automatic retries and zero stream->zip fallback.
   Stream<_RequestSignal> _runPaidRequest({

@@ -3,7 +3,7 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/windows_focus_loss_key_release.dart';
+import 'package:lfn_launcher/core/utils/windows_focus_loss_key_release.dart';
 
 import '../../helpers/window_focus_simulation.dart';
 

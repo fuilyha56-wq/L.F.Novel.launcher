@@ -2,10 +2,10 @@ import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/constants/storage_keys.dart';
-import 'package:nai_launcher/core/network/generation_rate_limit_provider.dart';
-import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_generation_pacer.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/network/generation_rate_limit_provider.dart';
+import 'package:lfn_launcher/core/storage/local_storage_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_generation_pacer.dart';
 
 import '../../../helpers/memory_local_storage.dart';
 

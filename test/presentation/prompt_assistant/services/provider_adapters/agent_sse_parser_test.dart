@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/agent_wire_helpers.dart';
+import 'package:lfn_launcher/presentation/prompt_assistant/services/provider_adapters/agent_wire_helpers.dart';
 
 typedef _Event = ({String event, String data});
 

@@ -4,10 +4,10 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/network/nai_api_endpoint_service.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_generation_pacer.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_generation_transport.dart';
-import 'package:nai_launcher/data/datasources/remote/nai_image_upload_cache.dart';
+import 'package:lfn_launcher/core/network/nai_api_endpoint_service.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_generation_pacer.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_generation_transport.dart';
+import 'package:lfn_launcher/data/datasources/remote/nai_image_upload_cache.dart';
 
 const _quietPeriod = NaiGenerationTransport.orphanQuietPeriod;
 const _tick = Duration(milliseconds: 1);

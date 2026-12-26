@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/widgets/common/draggable_number_input.dart';
+import 'package:lfn_launcher/presentation/widgets/common/draggable_number_input.dart';
 
 void main() {
   late List<int> changes;

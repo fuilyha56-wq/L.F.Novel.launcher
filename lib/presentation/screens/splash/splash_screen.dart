@@ -20,7 +20,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _breathController;
   late Animation<double> _breathAnimation;
-  late Animation<double> _glowAnimation;
   bool? _motionEnabled;
 
   @override
@@ -34,10 +33,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     );
 
     _breathAnimation = Tween<double>(begin: 0.95, end: 1.05).animate(
-      CurvedAnimation(parent: _breathController, curve: Curves.easeInOut),
-    );
-
-    _glowAnimation = Tween<double>(begin: 0.3, end: 0.8).animate(
       CurvedAnimation(parent: _breathController, curve: Curves.easeInOut),
     );
   }

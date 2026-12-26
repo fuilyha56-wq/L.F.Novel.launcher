@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/agent/agent_types.dart';
-import 'package:nai_launcher/core/agent/harness/env/dart_io_execution_env.dart';
-import 'package:nai_launcher/core/agent/harness/harness_types.dart';
-import 'package:nai_launcher/core/agent/harness/tools/edit.dart';
-import 'package:nai_launcher/core/agent/harness/tools/file_mutation_queue.dart';
-import 'package:nai_launcher/core/agent/harness/tools/path_utils.dart';
-import 'package:nai_launcher/core/agent/harness/tools/write.dart';
+import 'package:lfn_launcher/core/agent/agent_types.dart';
+import 'package:lfn_launcher/core/agent/harness/env/dart_io_execution_env.dart';
+import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
+import 'package:lfn_launcher/core/agent/harness/tools/edit.dart';
+import 'package:lfn_launcher/core/agent/harness/tools/file_mutation_queue.dart';
+import 'package:lfn_launcher/core/agent/harness/tools/path_utils.dart';
+import 'package:lfn_launcher/core/agent/harness/tools/write.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

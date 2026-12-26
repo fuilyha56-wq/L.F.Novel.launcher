@@ -2,8 +2,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/core/utils/magnetic_lasso/edge_cost_map.dart';
-import 'package:nai_launcher/core/utils/magnetic_lasso/live_wire.dart';
+import 'package:lfn_launcher/core/utils/magnetic_lasso/edge_cost_map.dart';
+import 'package:lfn_launcher/core/utils/magnetic_lasso/live_wire.dart';
 
 void main() {
   group('LiveWire', () {
