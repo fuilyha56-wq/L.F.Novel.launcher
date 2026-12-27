@@ -95,7 +95,7 @@ class FastTagService implements CompletionSource, TranslationResolver {
     );
     return {
       for (final entry in simplifiedBySource.entries)
-        if (resolvedBySimplified[entry.value] case final en?) entry.key: en,
+        entry.key: ?resolvedBySimplified[entry.value],
     };
   }
 

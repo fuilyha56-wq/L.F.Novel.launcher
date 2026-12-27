@@ -413,8 +413,8 @@ class LfnApiClient {
 
     final code = _normalizeCode(status, rawCode);
     final structuredBody = <String, dynamic>{
-      if (rawCode != null) 'code': rawCode,
-      if (errorType != null) 'type': errorType,
+      'code': ?rawCode,
+      'type': ?errorType,
     };
     return LfnException(
       code,

@@ -159,7 +159,7 @@ class OnlineGalleryToolbox {
         'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100},
       },
     ),
-    executeWithControl: (_, params, signal, __) => _executeBrowse(
+    executeWithControl: (_, params, signal, _) => _executeBrowse(
       {
         ...params,
         'source': GallerySourceId.characterAssets.key,

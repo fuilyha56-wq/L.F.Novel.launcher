@@ -192,7 +192,7 @@ class GenerationExecutionService {
       final state = _ref.read(imageGenerationNotifierProvider);
       final paths = {
         for (final image in state.history.followedBy(state.currentImages))
-          if (image.filePath case final path?) image.id: path,
+          image.id: ?image.filePath,
       };
       for (var i = 0; i < images.length; i++) {
         final path = paths[images[i].id];

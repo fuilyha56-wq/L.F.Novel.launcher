@@ -1279,7 +1279,7 @@ class OnlineGalleryDetailLauncher {
             .read(onlineGalleryRepositoryProvider)
             .downloadCharacterAsset(item);
         if (!dialogContext.mounted) return;
-        await WatermarkEditorLauncher.open(
+        await DerivativeEditorLauncher.open(
           context: dialogContext,
           sourceBytes: bytes,
           sourceFileName: GalleryMediaActions.characterAssetFileName(item),

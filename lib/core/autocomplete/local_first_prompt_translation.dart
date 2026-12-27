@@ -80,7 +80,7 @@ class LocalFirstPromptTranslationPipeline {
     // Ignore unsolicited keys both in the rendered prompt and in future calls.
     final delegated = {
       for (final tag in missing)
-        if (response[tag] case final value?) tag: value,
+        tag: ?response[tag],
     };
     if (toEnglish) {
       _localTranslations.addChineseToEnglishTranslations(delegated);

@@ -56,7 +56,8 @@ class WatermarkEditorLauncher {
   }) async {
     final file = File(path);
     Uint8List? bytes;
-    if (await file.exists()) {
+    final exists = await file.exists();
+    if (exists) {
       bytes = await file.readAsBytes();
     } else {
       bytes = fallbackBytes;
@@ -70,7 +71,7 @@ class WatermarkEditorLauncher {
       context: context,
       sourceBytes: bytes,
       sourceFileName: p.basename(path),
-      sourcePath: await file.exists() ? path : null,
+      sourcePath: exists ? path : null,
     );
   }
 

@@ -328,7 +328,7 @@ class ZhDictionaryService extends ChangeNotifier
     );
     return {
       for (final entry in simplifiedBySource.entries)
-        if (resolved[entry.value] case final en?) entry.key: en,
+        entry.key: ?resolved[entry.value],
     };
   }
 

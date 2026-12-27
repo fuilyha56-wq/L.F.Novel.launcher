@@ -8,8 +8,6 @@ import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/derivatives/derivative_kind.dart';
 import 'package:lfn_launcher/core/derivatives/derivative_registry.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
-import 'package:lfn_launcher/core/mosaic/mosaic_derivative_registry.dart';
-import 'package:lfn_launcher/core/watermark/watermark_derivative_registry.dart';
 import 'package:path/path.dart' as p;
 
 typedef _Variant = ({

@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/derivatives/derivative_kind.dart';
 import 'package:lfn_launcher/core/derivatives/derivative_render.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_copy_save_run.dart';
-import 'package:lfn_launcher/core/derivatives/derivative_registry.dart';
 
 import '../../../helpers/pending_derivative_copy_saver.dart';
 

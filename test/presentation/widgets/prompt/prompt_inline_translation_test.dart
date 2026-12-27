@@ -24,7 +24,7 @@ void main() {
         final lookup = TagTranslationLookup.fromResolver(
           (tags) async => {
             for (final tag in tags)
-              if (commonTagTranslations[tag] case final text?) tag: text,
+              tag: ?commonTagTranslations[tag],
           },
         );
         addTearDown(lookup.dispose);

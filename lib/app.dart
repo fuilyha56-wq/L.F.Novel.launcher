@@ -94,7 +94,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
       );
       _lfnSpendWatcherSubscription = ref.listenManual(
         lfnSpendWatcherProvider,
-        (_, __) {},
+        (_, _) {},
       );
       final usesTestOverrides =
           widget.kritaBridge != null ||

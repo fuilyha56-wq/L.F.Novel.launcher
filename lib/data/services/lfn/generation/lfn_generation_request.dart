@@ -196,7 +196,7 @@ final class LfnGenerationRequest {
               p.requestPreciseReferenceCapabilities.supportsFidelity,
             ),
         ],
-      if (vibes != null) 'reference_images': vibes,
+      'reference_images': ?vibes,
       if (encodeWithGeneration && vibes != null)
         'reference_information_extracted_multiple': [
           for (final ref in p.enabledVibeReferencesV4) ref.infoExtracted,

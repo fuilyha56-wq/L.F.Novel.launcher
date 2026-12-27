@@ -136,7 +136,7 @@ void main() {
     expect(await File(copy.imagePath).readAsBytes(), _pngBytes());
     final png = _pngBytes();
     final gallery = Archive()..addFile(ArchiveFile('a.png', png.length, png));
-    await renamed.writeAsBytes(ZipEncoder().encode(gallery)!);
+    await renamed.writeAsBytes(ZipEncoder().encode(gallery));
     await expectLater(
       archives.importFromPath(renamed.path),
       throwsFormatException,

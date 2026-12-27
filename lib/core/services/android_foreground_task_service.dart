@@ -204,11 +204,11 @@ class AndroidForegroundTaskService {
     }
     final session = _session;
     final payload = <String, dynamic>{
-      if (title != null) 'title': title,
-      if (text != null) 'text': text,
-      if (progress != null) 'progress': progress,
-      if (max != null) 'max': max,
-      if (indeterminate != null) 'indeterminate': indeterminate,
+      'title': ?title,
+      'text': ?text,
+      'progress': ?progress,
+      'max': ?max,
+      'indeterminate': ?indeterminate,
     };
     if (payload.isEmpty) return;
 

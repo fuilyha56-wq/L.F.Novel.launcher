@@ -914,7 +914,7 @@ class _MetadataInspectorScreenState
               Text(
                 [
                   item.extension.toUpperCase().replaceFirst('.', ''),
-                  if (sizeLabel != null) sizeLabel,
+                  ?sizeLabel,
                   '$kb KB',
                 ].join(' · '),
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -987,7 +987,7 @@ class _MetadataInspectorScreenState
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _items.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
                       final entry = _items[index];
                       final selected = index == _selectedIndex;

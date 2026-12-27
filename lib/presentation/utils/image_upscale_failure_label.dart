@@ -17,6 +17,7 @@ String? imageUpscaleFailureLabel(
   ImageUpscaleFailure.sourceMissing ||
   ImageUpscaleFailure.noResult ||
   ImageUpscaleFailure.busy ||
+  ImageUpscaleFailure.cancelled ||
   ImageUpscaleFailure.authenticationRequired ||
   ImageUpscaleFailure.requestFailed => null,
 };

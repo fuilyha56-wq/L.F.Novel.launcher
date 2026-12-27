@@ -251,7 +251,7 @@ void main() {
       when(
         () => checkService.checkForUpdates(ignoreSkipped: false),
       ).thenAnswer((_) async => info);
-      final gate = InteractiveWorkGate.forTesting();
+      final gate = InteractiveWorkGate.forTesting(now: DateTime.now);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -289,7 +289,7 @@ void main() {
       when(
         () => checkService.checkForUpdates(ignoreSkipped: false),
       ).thenAnswer((_) async => info);
-      final gate = InteractiveWorkGate.forTesting();
+      final gate = InteractiveWorkGate.forTesting(now: DateTime.now);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -337,7 +337,7 @@ void main() {
       when(
         () => checkService.checkForUpdates(ignoreSkipped: false),
       ).thenAnswer((_) async => info);
-      final gate = InteractiveWorkGate.forTesting();
+      final gate = InteractiveWorkGate.forTesting(now: DateTime.now);
       var blocked = true;
       late StateSetter setHostState;
 
@@ -416,7 +416,7 @@ void main() {
       when(
         () => checkService.checkForUpdates(ignoreSkipped: false),
       ).thenAnswer((_) async => info);
-      final gate = InteractiveWorkGate.forTesting();
+      final gate = InteractiveWorkGate.forTesting(now: DateTime.now);
 
       await tester.pumpWidget(
         ProviderScope(

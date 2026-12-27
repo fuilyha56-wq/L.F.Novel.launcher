@@ -543,7 +543,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
           invoke: outputs!.copy,
         ),
       if (outputs != null && image.showSaveAsButton) ...outputs.extraActions,
-      if (agent != null) agent,
+      ?agent,
       if (outputs != null && !hasShareDiscord)
         ImageCardAction(
           id: ImageCardActionId.shareDiscord,

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/watermark/watermark_font_catalog.dart';
-import '../../../core/watermark/watermark_scene.dart';
 import '../../../data/models/watermark/watermark_settings.dart';
 import '../../widgets/common/horizontal_segmented_control.dart';
 import '../../widgets/common/labeled_slider_rows.dart';

@@ -224,7 +224,7 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
       'publicationVersion': version,
       'approvedDetail': approvedDetail,
       'hasOriginal': exportable,
-      if (owner != null) 'ownerName': owner,
+      'ownerName': ?owner,
       for (final key in ['status', 'source', 'promptMode', 'downloads', 'uses'])
         if (row[key] is String || row[key] is num) key: row[key],
       if (board) ..._ranking(row) else ..._stats(row),
@@ -249,7 +249,7 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
       tags: (row['tags'] as List? ?? const []).whereType<String>().toList(
         growable: false,
       ),
-      searchTerms: [if (owner != null) owner],
+      searchTerms: [?owner],
       favoriteCount: metadata['likes'] as int?,
       // GalleryItem.score is integral; keep fractional board scores verbatim
       // in the metadata rather than rounding a participant's score.

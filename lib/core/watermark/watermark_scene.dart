@@ -104,8 +104,8 @@ class WatermarkScene {
     canvasSize: canvasSize,
     preset: WatermarkPreset.fromV1(settings, assetId: 'logo'),
     analysis: analysis,
-    logos: {if (logo != null) 'logo': logo},
-    luminance: {if (logoLuminance != null) 'logo': logoLuminance},
+    logos: {'logo': ?logo},
+    luminance: {'logo': ?logoLuminance},
   );
 
   static WatermarkAutoDecision decidePreset({
@@ -191,7 +191,7 @@ class WatermarkScene {
     canvas: canvas,
     canvasSize: canvasSize,
     preset: WatermarkPreset.fromV1(settings, assetId: 'logo'),
-    logos: {if (logo != null) 'logo': logo},
+    logos: {'logo': ?logo},
     decision: decision,
   );
 

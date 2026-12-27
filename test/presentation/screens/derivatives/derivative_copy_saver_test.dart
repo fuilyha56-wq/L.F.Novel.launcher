@@ -11,7 +11,6 @@ import 'package:lfn_launcher/core/save_naming/save_name_context.dart';
 import 'package:lfn_launcher/core/services/system_gallery_publisher.dart';
 import 'package:lfn_launcher/data/models/gallery/gallery_index_admission.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_copy_saver.dart';
-import 'package:lfn_launcher/core/derivatives/derivative_registry.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

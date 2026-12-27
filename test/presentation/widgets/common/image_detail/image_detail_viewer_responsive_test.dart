@@ -150,8 +150,7 @@ void main() {
     expect(actions.onSaveClean, isNull);
     expect(actions.onPublishLfn, isNull);
     expect(actions.onShare, isNull);
-    expect(actions.onWatermark, isNull);
-    expect(actions.onMosaic, isNull);
+    expect(actions.onWatermarkMosaic, isNull);
     expect(tester.takeException(), isNull);
   });
 

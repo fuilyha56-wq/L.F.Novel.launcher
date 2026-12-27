@@ -94,7 +94,7 @@ class OnlineGalleryGridState extends State<OnlineGalleryGrid> {
         (_decoded.isNotEmpty || _pending.isNotEmpty)) {
       final live = {
         for (final post in state.posts)
-          if (_mediaKey(post) case final key?) key,
+          ?_mediaKey(post),
       };
       _decoded.removeWhere((key, _) => !live.contains(key));
       _pending.removeWhere((key, _) => !live.contains(key));

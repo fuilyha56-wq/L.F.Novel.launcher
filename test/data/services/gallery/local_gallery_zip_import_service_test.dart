@@ -131,5 +131,5 @@ Uint8List _zip(Map<String, List<int>> files) {
   for (final file in files.entries) {
     archive.addFile(ArchiveFile(file.key, file.value.length, file.value));
   }
-  return Uint8List.fromList(ZipEncoder().encode(archive)!);
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }

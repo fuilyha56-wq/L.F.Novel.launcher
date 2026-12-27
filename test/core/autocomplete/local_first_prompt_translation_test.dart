@@ -118,7 +118,7 @@ void main() {
           const entries = {'猫': 'cat', '貓': 'cat', '蓝眼睛': 'blue_eyes'};
           return {
             for (final label in labels)
-              if (entries[label] case final tag?) label: tag,
+              label: ?entries[label],
           };
         },
       );

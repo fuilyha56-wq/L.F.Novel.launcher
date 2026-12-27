@@ -37,7 +37,7 @@ class WatermarkLibraryV2 {
   Set<String> get assetIds => {
     for (final p in presets)
       for (final l in p.layers)
-        if (l.assetId case final id?) id,
+        ?l.assetId,
   };
   bool acceptsName(String value, {String? exceptId}) {
     final name = value.trim().toLowerCase();

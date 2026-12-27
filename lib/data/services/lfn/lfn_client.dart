@@ -297,7 +297,7 @@ class LfnClient {
       if (data is Uint8List) 'content-type': 'application/octet-stream',
       ...?headers,
       'Origin': origin,
-      if (owner != null) 'X-LFN-Expected-Owner': owner,
+      'X-LFN-Expected-Owner': ?owner,
       if (_cookies.isNotEmpty)
         'Cookie': _cookies.entries
             .map((e) => '${e.key}=${e.value.value}')

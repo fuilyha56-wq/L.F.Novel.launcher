@@ -103,7 +103,7 @@ class AgentChatMessageImages extends StatelessWidget {
         fit: BoxFit.contain,
         gaplessPlayback: false,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => _brokenImage,
+        errorBuilder: (_, _, _) => _brokenImage,
       );
     } else if (source.url case final url?) {
       imageWidget = Image.network(
@@ -113,7 +113,7 @@ class AgentChatMessageImages extends StatelessWidget {
         fit: BoxFit.contain,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => _brokenImage,
+        errorBuilder: (_, _, _) => _brokenImage,
       );
     } else {
       imageWidget = _brokenImage;

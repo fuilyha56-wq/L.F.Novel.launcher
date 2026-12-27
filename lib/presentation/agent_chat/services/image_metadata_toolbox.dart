@@ -437,7 +437,7 @@ final _opaqueText = RegExp(
 
 Map<String, dynamic> _safeMap(Map<String, dynamic> fields) => {
   for (final entry in fields.entries)
-    if (_safeValue(entry.value, entry.key) case final value?) entry.key: value,
+    entry.key: ?_safeValue(entry.value, entry.key),
 };
 
 Object? _safeValue(Object? value, String key) {
@@ -456,7 +456,7 @@ Object? _safeValue(Object? value, String key) {
   if (value is List) {
     final values = [
       for (final entry in value.take(256))
-        if (_safeValue(entry, key) case final field?) field,
+        ?_safeValue(entry, key),
     ];
     return values.isEmpty ? null : values;
   }

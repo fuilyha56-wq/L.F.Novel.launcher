@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lfn_launcher/core/watermark/watermark_scene.dart';
 import 'package:lfn_launcher/data/models/mosaic/mosaic_settings.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_session.dart';

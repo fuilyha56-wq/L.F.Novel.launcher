@@ -11,7 +11,6 @@ import '../../../../data/services/auth_provider.dart';
 import '../../../../data/services/lfn/lfn_session.dart';
 import '../../../providers/cost_estimate_provider.dart';
 import '../../../providers/lfn_generation_billing.dart';
-import '../../../widgets/common/horizontal_segmented_control.dart';
 import 'img2img_novel_ai_upscale_controls.dart';
 import '../../../router/app_routes.dart';
 import 'package:go_router/go_router.dart';

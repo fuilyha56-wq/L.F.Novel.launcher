@@ -127,7 +127,7 @@ class WatermarkRenderService {
     }
     final assets = request.preset == null
         ? <String, Uint8List>{
-            if (request.logoBytes case final bytes?) 'logo': bytes,
+            'logo': ?request.logoBytes,
           }
         : Map<String, Uint8List>.unmodifiable(request.assets);
     ui.ImmutableBuffer? sourceBuffer;

@@ -43,7 +43,7 @@ Uint8List _zipPngs(List<Uint8List> images) {
   for (var i = 0; i < images.length; i++) {
     archive.addFile(ArchiveFile('image_$i.png', images[i].length, images[i]));
   }
-  return Uint8List.fromList(ZipEncoder().encode(archive)!);
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
 Uint8List _sizedSignedPng(int width, int height, String proof) {

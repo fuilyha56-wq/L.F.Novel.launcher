@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart' show Crc32;
+import 'package:archive/archive.dart' show getCrc32;
 
 /// Bounded-memory streaming PNG encoder using the PNG Sub filter and native
 /// zlib compression (default level 3).
@@ -165,11 +165,11 @@ final class TiledUpscaleBandWriter {
   void _chunk(List<int> name, List<int> data) {
     _prefix.setUint32(0, data.length);
     _prefix.buffer.asUint8List().setRange(4, 8, name);
-    final crc = Crc32()..add(name);
-    if (data.isNotEmpty) crc.add(data);
+    var crc = getCrc32(name);
+    if (data.isNotEmpty) crc = getCrc32(data, crc);
     _sink.write(_prefix.buffer.asUint8List());
     if (data.isNotEmpty) _sink.write(data);
-    _checksum.setUint32(0, crc.hash);
+    _checksum.setUint32(0, crc);
     _sink.write(_checksum.buffer.asUint8List());
   }
 

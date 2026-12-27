@@ -117,7 +117,7 @@ class LfnCreatorService {
     final data = await _call(
       () => session.client.get(
         path,
-        query: {'page': page, if (period != null) 'period': period},
+        query: {'page': page, 'period': ?period},
       ),
     );
     if (period != null && creatorObject(data['week'])['endsAt'] != period) {

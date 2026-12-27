@@ -7,8 +7,6 @@ import 'package:lfn_launcher/core/watermark/watermark_auto_placement.dart';
 import 'package:lfn_launcher/core/watermark/watermark_scene.dart';
 import 'package:lfn_launcher/core/watermark/watermark_tone.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
-import 'package:image/image.dart' as img;
-import 'package:lfn_launcher/core/watermark/watermark_render_service.dart';
 
 import '../../helpers/watermark_analysis_fixture.dart';
 

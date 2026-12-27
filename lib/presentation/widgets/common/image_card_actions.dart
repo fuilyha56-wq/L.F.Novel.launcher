@@ -12,7 +12,6 @@ import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../agent_chat/widgets/agent_image_attachment.dart';
-import '../../providers/share_image_settings_provider.dart';
 import '../../providers/copy_drag_watermark_provider.dart';
 import '../../providers/derivative_tools_settings_provider.dart';
 import '../../providers/share_image_settings_provider.dart';

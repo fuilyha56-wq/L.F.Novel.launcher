@@ -1673,7 +1673,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       );
       await _sessionController.startTurn();
       return () => agent.prompt([
-        if (firstTurnMemoryBaseline != null) firstTurnMemoryBaseline,
+        ?firstTurnMemoryBaseline,
         promptMessage,
       ]);
     }

@@ -8,7 +8,7 @@ import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 List<Uint8List> extractToolResultInlineImages(ToolResultMessage result) => [
   for (final content in result.content)
     if (content is ToolResultImageContent)
-      if (content.image.source.bytes case final bytes?) bytes,
+      ?content.image.source.bytes,
 ];
 
 List<String> extractToolResultRemoteImages(ToolResultMessage result) => [

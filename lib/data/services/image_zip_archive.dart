@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart' show Crc32;
+import 'package:archive/archive.dart' show getCrc32;
 
 /// 两个图片库导出的单卷 ZIP32（STORE / DEFLATE）。在后台 isolate 内
 /// 顺序读取；先限定目录、文件数和体积，再接触任何一个条目的压缩数据。
@@ -182,17 +182,17 @@ class ImageZipEntry {
   }
 
   Stream<List<int>> verifiedChunks() async* {
-    final crc = Crc32();
+    var crc = 0;
     var actual = 0;
     final chunks = _method == 8 ? ZLibDecoder(raw: true).bind(_raw()) : _raw();
     await for (final chunk in chunks) {
       actual += chunk.length;
       // 目录已限制全包声明总量；每项的实际输出不得超过已预留的大小。
       if (actual > size) throw const FormatException('ZIP size exceeded');
-      crc.add(chunk);
+      crc = getCrc32(chunk, crc);
       yield chunk;
     }
-    if (actual != size || crc.hash != _crc) {
+    if (actual != size || crc != _crc) {
       throw const FormatException('ZIP size or checksum mismatch');
     }
   }

@@ -65,7 +65,7 @@ Uint8List _makeWatermarkedPng(int width, int height, String payloadText) {
 Uint8List _zipPng(Uint8List pngBytes) {
   final archive = Archive()
     ..addFile(ArchiveFile('image_0.png', pngBytes.length, pngBytes));
-  return Uint8List.fromList(ZipEncoder().encode(archive)!);
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
 class _RecordedHttpRequest {
@@ -494,7 +494,7 @@ void main() {
       );
       final service = TiledUpscaleService(
         resolveGalleryRoot: () async => outDir.path,
-        indexSavedImage: (_, __, ___) async {},
+        indexSavedImage: (_, _, _) async {},
         tempBaseDirectory: outDir,
       );
 
@@ -565,7 +565,7 @@ void main() {
 
       final service = TiledUpscaleService(
         resolveGalleryRoot: () async => outDir.path,
-        indexSavedImage: (_, __, ___) async {},
+        indexSavedImage: (_, _, _) async {},
         tempBaseDirectory: outDir,
       );
 
@@ -598,7 +598,7 @@ void main() {
 
       final service = TiledUpscaleService(
         resolveGalleryRoot: () async => outDir.path,
-        indexSavedImage: (_, __, ___) async {},
+        indexSavedImage: (_, _, _) async {},
         tempBaseDirectory: outDir,
       );
 
@@ -633,7 +633,7 @@ void main() {
 
       final service = TiledUpscaleService(
         resolveGalleryRoot: () async => outDir.path,
-        indexSavedImage: (_, __, ___) async {},
+        indexSavedImage: (_, _, _) async {},
         tempBaseDirectory: outDir,
       );
 
@@ -702,7 +702,7 @@ void main() {
 
       final service = TiledUpscaleService(
         resolveGalleryRoot: () async => outDir.path,
-        indexSavedImage: (_, __, ___) async {},
+        indexSavedImage: (_, _, _) async {},
         delay: (d) async => delays.add(d),
         tempBaseDirectory: outDir,
       );
@@ -795,7 +795,7 @@ void main() {
 
       final service = TiledUpscaleService(
         resolveGalleryRoot: () async => outDir.path,
-        indexSavedImage: (_, __, ___) async {},
+        indexSavedImage: (_, _, _) async {},
         tempBaseDirectory: outDir,
       );
 
@@ -858,7 +858,7 @@ void main() {
 
       final service = TiledUpscaleService(
         resolveGalleryRoot: () async => outDir.path,
-        indexSavedImage: (_, __, ___) async {},
+        indexSavedImage: (_, _, _) async {},
         tempBaseDirectory: outDir,
         onRunStart: () =>
             container.read(tiledUpscaleActivityProvider.notifier).beginRun(),

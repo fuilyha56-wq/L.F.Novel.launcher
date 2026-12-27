@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/derivatives/derivative_kind.dart';
 import '../../../core/derivatives/derivative_render.dart';
 import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/services/native_share_service.dart';
@@ -149,7 +148,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     _lease.retain(_draft.library.assetIds);
     final ids = <String>{
       for (final l in _preset.visibleLogos)
-        if (l.assetId case final id?) id,
+        ?l.assetId,
     };
     if (ids.length != _requested.length || !_requested.containsAll(ids)) {
       _requested = ids;
@@ -311,7 +310,6 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
         return;
       }
     }
-    final l10n = context.l10n;
     final run = DerivativeCopySaveRun(
       saver: ref.read(derivativeCopySaverProvider),
       notices: DerivativeCopySaveNotices.capture(context),
