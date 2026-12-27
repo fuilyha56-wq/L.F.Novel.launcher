@@ -141,9 +141,15 @@ void main() {
             );
           } else {
             expect(tester.getTopLeft(preview).dy, closeTo(viewport.top, 0.01));
+            final configSummary = find.byKey(
+              const ValueKey('generation-mobile-config-summary'),
+            );
+            final topAnchor = configSummary.evaluate().isNotEmpty
+                ? tester.getRect(configSummary).top
+                : entry.top;
             expect(
               tester.getBottomLeft(preview).dy,
-              closeTo(entry.top - 8, 0.01),
+              closeTo(topAnchor - 8, 0.01),
             );
             expect(entry.bottom, closeTo(viewport.bottom - 12, 0.01));
             await tester.tap(launcher);

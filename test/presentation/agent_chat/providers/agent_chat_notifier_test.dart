@@ -2247,16 +2247,24 @@ User instructions.
         yield const AgentWireTextDelta('late summary');
         yield const AgentWireFinish(stopReason: StopReason.stop);
       };
+      final originalSessionId = container.read(provider).activeSessionId;
       final pending = notifier.compactNow();
       await started.future.timeout(const Duration(seconds: 5));
       await notifier.newSession();
+      expect(container.read(provider).activeSessionId, originalSessionId);
+      await notifier.abort();
+      finish.complete();
+      expect(await pending, isA<AgentChatCompactionCancelled>());
+      await notifier.newSession();
+      expect(
+        container.read(provider).activeSessionId,
+        isNot(originalSessionId),
+      );
       await store.upsert(
         kind: AgentMemoryKind.style,
         key: 'palette',
         content: 'new-session',
       );
-      finish.complete();
-      expect(await pending, isA<AgentChatCompactionCancelled>());
       expect(container.read(provider).messages, isEmpty);
       await notifier.send('fresh');
       expect(userTexts(requests.last), [await store.renderBaseline(), 'fresh']);

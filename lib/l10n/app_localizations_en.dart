@@ -650,10 +650,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The site will re-encode this image and review it again. Previous event scores will not carry over.';
 
   @override
-  String get lfnCreatorPreserve =>
-      'Disclosure editing is disabled because the site would re-encode the original.';
-
-  @override
   String get lfnCreatorMasked => 'Preview hidden by gallery settings';
 
   @override
@@ -16763,51 +16759,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentSettings_profileImported => 'Agent profile imported';
 
   @override
-  String get settings_watermarkTitle => 'Watermark';
-
-  @override
-  String get settings_watermarkSubtitle =>
-      'Create local watermarked copies without changing the original';
-
-  @override
-  String get settings_watermarkEnable => 'Enable watermark tool';
-
-  @override
-  String get settings_watermarkPreserveMetadata =>
-      'Keep metadata in watermark copies';
-
-  @override
-  String get settings_watermarkPreserveMetadataHint =>
-      'Off removes PNG text, EXIF, NovelAI stealth data, prompts, and seeds. On safely writes supported source metadata into the new PNG.';
-
-  @override
-  String get settings_watermarkCreateFromImage =>
-      'Choose an image and create a watermarked copy…';
-
-  @override
   String get settings_watermarkLayoutByOrientation =>
       'Remember layouts by image orientation';
 
   @override
   String get settings_watermarkLayoutByOrientationHint =>
       'Share text and style, but keep separate portrait, square, and landscape placement.';
-
-  @override
-  String get settings_watermarkConfigMigrated =>
-      'Older watermark settings were migrated for review. Save to confirm the current default.';
-
-  @override
-  String get settings_watermarkConfigCorrupted =>
-      'The watermark settings could not be read. Safe defaults are shown; save to replace the damaged data.';
-
-  @override
-  String get watermark_actionCreate => 'Create watermarked copy…';
-
-  @override
-  String get watermark_actionRegenerate => 'Recreate watermarked copy…';
-
-  @override
-  String get watermark_actionDownloadCreate => 'Download and add watermark…';
 
   @override
   String get watermark_editorTitle => 'Watermark editor';
@@ -16995,14 +16952,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not create the watermarked copy. Check the image and try again.';
 
   @override
-  String get watermark_systemGalleryExportFailed =>
-      'The copy is in the launcher\'s local gallery, but was not added to the system gallery.';
-
-  @override
-  String get watermark_galleryRefreshFailed =>
-      'The copy was saved, but the gallery could not refresh. Reopen the gallery to retry.';
-
-  @override
   String get watermark_sourceMissing =>
       'The original image is missing. Choose it again to recreate the watermark.';
 
@@ -17155,71 +17104,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagMode_drag => 'Long press and drag to reorder';
 
   @override
-  String get settings_mosaicTitle => 'Redaction & mosaic';
-
-  @override
-  String get settings_mosaicSubtitle =>
-      'Create privacy-safe image copies with pixelation, blur, solid covers, shapes, and a freehand brush.';
-
-  @override
-  String get settings_mosaicEnable => 'Enable redaction tools';
-
-  @override
-  String get settings_mosaicPreserveMetadata =>
-      'Preserve supported generation metadata';
-
-  @override
-  String get settings_mosaicPreserveMetadataHint =>
-      'For privacy-sensitive sharing, keeping this off is recommended.';
-
-  @override
   String get settings_mosaicRememberStyle =>
       'Remember the last redaction style';
 
   @override
   String get settings_mosaicRememberStyleHint =>
       'Automatically reuse the most recently saved effect settings.';
-
-  @override
-  String get settings_mosaicCreateFromImage =>
-      'Create a redacted copy from an image';
-
-  @override
-  String get settings_mosaicEditDefault => 'Edit default redaction style';
-
-  @override
-  String get settings_mosaicConfigCorrupted =>
-      'The saved redaction configuration is invalid. Save the safe defaults before enabling it.';
-
-  @override
-  String get settings_mosaicConfigMigrated =>
-      'The redaction configuration was upgraded. Save it once to finish migration.';
-
-  @override
-  String get mosaic_actionCreate => 'Create redacted copy';
-
-  @override
-  String get mosaic_actionRegenerate => 'Recreate redacted copy';
-
-  @override
-  String get mosaic_editorTitle => 'Redaction editor';
-
-  @override
-  String get mosaic_defaultsTitle => 'Default redaction style';
-
-  @override
-  String get mosaic_sourceMissing => 'Original image not found';
-
-  @override
-  String get mosaic_sourceMissingHint =>
-      'This appears to be a redacted derivative, but its original image is unavailable. Choose the original manually to avoid stacking effects.';
-
-  @override
-  String get mosaic_chooseOriginal => 'Choose original image';
-
-  @override
-  String get mosaic_sourceLoadFailed =>
-      'The source image could not be loaded. Choose another static image or try again.';
 
   @override
   String get mosaic_drawTool => 'Mask drawing tool';
@@ -17324,51 +17214,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mosaic_canvasHint =>
       'Draw on empty space. Select, move, resize, lock, duplicate, or disable any region.';
-
-  @override
-  String get mosaic_noRegionError =>
-      'Add at least one enabled redaction region before saving.';
-
-  @override
-  String get mosaic_defaultSaved => 'Default redaction style saved.';
-
-  @override
-  String get mosaic_saveDefaults => 'Save as default';
-
-  @override
-  String get mosaic_saveCopy => 'Save redacted copy';
-
-  @override
-  String get mosaic_saving => 'Saving…';
-
-  @override
-  String get mosaic_saved => 'Redacted copy saved';
-
-  @override
-  String get mosaic_open => 'Open';
-
-  @override
-  String get mosaic_share => 'Share';
-
-  @override
-  String get mosaic_failedGeneric => 'The redacted copy could not be created.';
-
-  @override
-  String get mosaic_galleryRefreshFailed =>
-      'The file was saved, but the local gallery could not be refreshed.';
-
-  @override
-  String get mosaic_systemGalleryExportFailed =>
-      'The app copy was saved, but system gallery export failed.';
-
-  @override
-  String get mosaic_undo => 'Undo';
-
-  @override
-  String get mosaic_redo => 'Redo';
-
-  @override
-  String get mosaic_reset => 'Reset';
 
   @override
   String get promptAssistant_concurrencyMode => 'Concurrency mode';

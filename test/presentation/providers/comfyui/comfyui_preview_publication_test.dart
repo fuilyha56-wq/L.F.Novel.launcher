@@ -184,7 +184,7 @@ void main() {
       await harness.progress.close();
       expect(await execution.timeout(const Duration(seconds: 1)), isNull);
       expect(harness.state.status, ComfyUITaskStatus.failed);
-      expect(harness.state.errorCode, ComfyUITaskErrorCode.connectionUnavailable);
+      expect(harness.state.errorCode, ComfyUITaskErrorCode.connectionLost);
       expect(harness.frames.hasListener, isFalse);
     });
 

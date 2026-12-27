@@ -64,6 +64,16 @@ class _MobileGenerationWorkspaceState extends State<MobileGenerationWorkspace> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (data.modelShortName.isNotEmpty) ...[
+          _MobileGenerationConfigSummary(
+            modelId: data.modelId,
+            modelShortName: data.modelShortName,
+            resolutionSummary: data.resolutionSummary,
+            sampleCount: data.sampleCount,
+            onTap: controller.openParameterDrawer,
+          ),
+          const SizedBox(height: 6),
+        ],
         MobileCollapsedPromptLauncher(
           prompt: data.promptSummary,
           characterCount: data.enabledCharacterCount,
@@ -72,16 +82,6 @@ class _MobileGenerationWorkspaceState extends State<MobileGenerationWorkspace> {
           fixedTagCount: data.fixedTagCount,
           onTap: controller.openPromptEditor,
         ),
-        if (data.modelShortName.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          _MobileGenerationConfigSummary(
-            modelId: data.modelId,
-            modelShortName: data.modelShortName,
-            resolutionSummary: data.resolutionSummary,
-            sampleCount: data.sampleCount,
-            onTap: controller.openParameterDrawer,
-          ),
-        ],
       ],
     );
     return KeyboardDismissRegion(

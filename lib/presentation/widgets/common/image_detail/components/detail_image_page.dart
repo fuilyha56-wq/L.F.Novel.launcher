@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../../core/utils/localization_extension.dart';
+import '../../../../adaptive/interaction_policy.dart';
 import '../../image_card_action.dart';
 import '../../image_card_context_menu.dart';
 import '../../image_viewport_surface.dart';
@@ -233,6 +234,7 @@ class _DetailImagePageState extends State<DetailImagePage>
           behavior: HitTestBehavior.translucent,
           onPointerDown: (event) {
             if (event.buttons != kSecondaryMouseButton) return;
+            InteractionPolicyScope.observePointer(context, event);
             if (widget.onSecondaryTap case final onSecondaryTap?) {
               onSecondaryTap(event.position);
               return;

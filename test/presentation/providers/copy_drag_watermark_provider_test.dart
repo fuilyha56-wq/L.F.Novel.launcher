@@ -9,7 +9,6 @@ import 'package:image/image.dart' as img;
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/core/utils/image_share_sanitizer.dart';
-import 'package:lfn_launcher/core/derivatives/derivative_render.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 import 'package:lfn_launcher/presentation/providers/copy_drag_watermark_provider.dart';
@@ -448,7 +447,7 @@ void main() {
           stripMetadata: false,
           transform: c.read(copyDragWatermarkProvider),
         ),
-        throwsA(isA<DerivativeRenderException>()),
+        throwsA(isA<WatermarkRenderException>()),
       );
       await c
           .read(watermarkSettingsProvider.notifier)

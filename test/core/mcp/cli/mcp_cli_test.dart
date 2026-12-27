@@ -128,7 +128,7 @@ void main() {
       final printed = await output.text();
       expect(
         printed,
-        contains(r'C:\\Programs\\Aaalice NAI Launcher\\nai_launcher_mcp.exe'),
+        contains(r'C:\\Programs\\Love for NAI\\lfn_launcher_mcp.exe'),
       );
       expect(printed, contains('"timeoutSeconds": 600'));
       expect(printed, isNot(contains('abc')));

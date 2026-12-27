@@ -833,7 +833,7 @@ void main() {
   );
 
   test(
-    'LFN regular outpaint (isOutpaint=true, non-focused) skips local compositing and editor-export',
+    'LFN regular outpaint (isOutpaint=true, non-focused) pastes back unmasked pixels and re-signs via editor-export',
     () async {
       final env = await _createSession();
       addTearDown(env.session.close);
@@ -897,11 +897,26 @@ void main() {
         },
       );
 
-      expect(placements, [null]);
-      expect(env.cookie.editorExports, isEmpty);
-      expect(env.cookie.verifiedBytes.single, orderedEquals(serverFinal));
-      expect(images.single, orderedEquals(serverFinal));
+      expect(placements, hasLength(1));
+      expect(placements.single, isNotNull);
+      expect(placements.single!.xPercent, 0);
+      expect(placements.single!.yPercent, 0);
+      expect(placements.single!.widthPercent, 1);
+      expect(placements.single!.heightPercent, 1);
+      expect(env.cookie.editorExports, hasLength(1));
+      expect(
+        env.cookie.editorExportHeaders.single['X-LFN-Export-Source'],
+        'editor',
+      );
+      expect(env.cookie.verifiedBytes, hasLength(1));
+      expect(images.single, orderedEquals(env.cookie.verifiedBytes.single));
       expect(await LfnOriginalLease.require(images.single), isNotNull);
+
+      final decoded = img.decodePng(images.single)!;
+      final generatedStrip = decoded.getPixel(16, 128);
+      expect((generatedStrip.r, generatedStrip.g, generatedStrip.b), (200, 180, 160));
+      final keptOriginal = decoded.getPixel(192, 128);
+      expect((keptOriginal.r, keptOriginal.g, keptOriginal.b), (15, 25, 35));
     },
   );
 

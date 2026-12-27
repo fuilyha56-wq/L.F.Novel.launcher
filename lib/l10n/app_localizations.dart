@@ -1262,12 +1262,6 @@ abstract class AppLocalizations {
   /// **'The site will re-encode this image and review it again. Previous event scores will not carry over.'**
   String get lfnCreatorEditInfo;
 
-  /// No description provided for @lfnCreatorPreserve.
-  ///
-  /// In en, this message translates to:
-  /// **'Disclosure editing is disabled because the site would re-encode the original.'**
-  String get lfnCreatorPreserve;
-
   /// No description provided for @lfnCreatorMasked.
   ///
   /// In en, this message translates to:
@@ -29027,42 +29021,6 @@ abstract class AppLocalizations {
   /// **'Agent profile imported'**
   String get agentSettings_profileImported;
 
-  /// No description provided for @settings_watermarkTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Watermark'**
-  String get settings_watermarkTitle;
-
-  /// No description provided for @settings_watermarkSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Create local watermarked copies without changing the original'**
-  String get settings_watermarkSubtitle;
-
-  /// No description provided for @settings_watermarkEnable.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable watermark tool'**
-  String get settings_watermarkEnable;
-
-  /// No description provided for @settings_watermarkPreserveMetadata.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep metadata in watermark copies'**
-  String get settings_watermarkPreserveMetadata;
-
-  /// No description provided for @settings_watermarkPreserveMetadataHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Off removes PNG text, EXIF, NovelAI stealth data, prompts, and seeds. On safely writes supported source metadata into the new PNG.'**
-  String get settings_watermarkPreserveMetadataHint;
-
-  /// No description provided for @settings_watermarkCreateFromImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose an image and create a watermarked copy…'**
-  String get settings_watermarkCreateFromImage;
-
   /// No description provided for @settings_watermarkLayoutByOrientation.
   ///
   /// In en, this message translates to:
@@ -29074,36 +29032,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share text and style, but keep separate portrait, square, and landscape placement.'**
   String get settings_watermarkLayoutByOrientationHint;
-
-  /// No description provided for @settings_watermarkConfigMigrated.
-  ///
-  /// In en, this message translates to:
-  /// **'Older watermark settings were migrated for review. Save to confirm the current default.'**
-  String get settings_watermarkConfigMigrated;
-
-  /// No description provided for @settings_watermarkConfigCorrupted.
-  ///
-  /// In en, this message translates to:
-  /// **'The watermark settings could not be read. Safe defaults are shown; save to replace the damaged data.'**
-  String get settings_watermarkConfigCorrupted;
-
-  /// No description provided for @watermark_actionCreate.
-  ///
-  /// In en, this message translates to:
-  /// **'Create watermarked copy…'**
-  String get watermark_actionCreate;
-
-  /// No description provided for @watermark_actionRegenerate.
-  ///
-  /// In en, this message translates to:
-  /// **'Recreate watermarked copy…'**
-  String get watermark_actionRegenerate;
-
-  /// No description provided for @watermark_actionDownloadCreate.
-  ///
-  /// In en, this message translates to:
-  /// **'Download and add watermark…'**
-  String get watermark_actionDownloadCreate;
 
   /// No description provided for @watermark_editorTitle.
   ///
@@ -29459,18 +29387,6 @@ abstract class AppLocalizations {
   /// **'Could not create the watermarked copy. Check the image and try again.'**
   String get watermark_failedGeneric;
 
-  /// No description provided for @watermark_systemGalleryExportFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The copy is in the launcher\'s local gallery, but was not added to the system gallery.'**
-  String get watermark_systemGalleryExportFailed;
-
-  /// No description provided for @watermark_galleryRefreshFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The copy was saved, but the gallery could not refresh. Reopen the gallery to retry.'**
-  String get watermark_galleryRefreshFailed;
-
   /// No description provided for @watermark_sourceMissing.
   ///
   /// In en, this message translates to:
@@ -29747,36 +29663,6 @@ abstract class AppLocalizations {
   /// **'Long press and drag to reorder'**
   String get tagMode_drag;
 
-  /// No description provided for @settings_mosaicTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Redaction & mosaic'**
-  String get settings_mosaicTitle;
-
-  /// No description provided for @settings_mosaicSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Create privacy-safe image copies with pixelation, blur, solid covers, shapes, and a freehand brush.'**
-  String get settings_mosaicSubtitle;
-
-  /// No description provided for @settings_mosaicEnable.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable redaction tools'**
-  String get settings_mosaicEnable;
-
-  /// No description provided for @settings_mosaicPreserveMetadata.
-  ///
-  /// In en, this message translates to:
-  /// **'Preserve supported generation metadata'**
-  String get settings_mosaicPreserveMetadata;
-
-  /// No description provided for @settings_mosaicPreserveMetadataHint.
-  ///
-  /// In en, this message translates to:
-  /// **'For privacy-sensitive sharing, keeping this off is recommended.'**
-  String get settings_mosaicPreserveMetadataHint;
-
   /// No description provided for @settings_mosaicRememberStyle.
   ///
   /// In en, this message translates to:
@@ -29788,78 +29674,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Automatically reuse the most recently saved effect settings.'**
   String get settings_mosaicRememberStyleHint;
-
-  /// No description provided for @settings_mosaicCreateFromImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Create a redacted copy from an image'**
-  String get settings_mosaicCreateFromImage;
-
-  /// No description provided for @settings_mosaicEditDefault.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit default redaction style'**
-  String get settings_mosaicEditDefault;
-
-  /// No description provided for @settings_mosaicConfigCorrupted.
-  ///
-  /// In en, this message translates to:
-  /// **'The saved redaction configuration is invalid. Save the safe defaults before enabling it.'**
-  String get settings_mosaicConfigCorrupted;
-
-  /// No description provided for @settings_mosaicConfigMigrated.
-  ///
-  /// In en, this message translates to:
-  /// **'The redaction configuration was upgraded. Save it once to finish migration.'**
-  String get settings_mosaicConfigMigrated;
-
-  /// No description provided for @mosaic_actionCreate.
-  ///
-  /// In en, this message translates to:
-  /// **'Create redacted copy'**
-  String get mosaic_actionCreate;
-
-  /// No description provided for @mosaic_actionRegenerate.
-  ///
-  /// In en, this message translates to:
-  /// **'Recreate redacted copy'**
-  String get mosaic_actionRegenerate;
-
-  /// No description provided for @mosaic_editorTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Redaction editor'**
-  String get mosaic_editorTitle;
-
-  /// No description provided for @mosaic_defaultsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Default redaction style'**
-  String get mosaic_defaultsTitle;
-
-  /// No description provided for @mosaic_sourceMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Original image not found'**
-  String get mosaic_sourceMissing;
-
-  /// No description provided for @mosaic_sourceMissingHint.
-  ///
-  /// In en, this message translates to:
-  /// **'This appears to be a redacted derivative, but its original image is unavailable. Choose the original manually to avoid stacking effects.'**
-  String get mosaic_sourceMissingHint;
-
-  /// No description provided for @mosaic_chooseOriginal.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose original image'**
-  String get mosaic_chooseOriginal;
-
-  /// No description provided for @mosaic_sourceLoadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The source image could not be loaded. Choose another static image or try again.'**
-  String get mosaic_sourceLoadFailed;
 
   /// No description provided for @mosaic_drawTool.
   ///
@@ -30058,90 +29872,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Draw on empty space. Select, move, resize, lock, duplicate, or disable any region.'**
   String get mosaic_canvasHint;
-
-  /// No description provided for @mosaic_noRegionError.
-  ///
-  /// In en, this message translates to:
-  /// **'Add at least one enabled redaction region before saving.'**
-  String get mosaic_noRegionError;
-
-  /// No description provided for @mosaic_defaultSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Default redaction style saved.'**
-  String get mosaic_defaultSaved;
-
-  /// No description provided for @mosaic_saveDefaults.
-  ///
-  /// In en, this message translates to:
-  /// **'Save as default'**
-  String get mosaic_saveDefaults;
-
-  /// No description provided for @mosaic_saveCopy.
-  ///
-  /// In en, this message translates to:
-  /// **'Save redacted copy'**
-  String get mosaic_saveCopy;
-
-  /// No description provided for @mosaic_saving.
-  ///
-  /// In en, this message translates to:
-  /// **'Saving…'**
-  String get mosaic_saving;
-
-  /// No description provided for @mosaic_saved.
-  ///
-  /// In en, this message translates to:
-  /// **'Redacted copy saved'**
-  String get mosaic_saved;
-
-  /// No description provided for @mosaic_open.
-  ///
-  /// In en, this message translates to:
-  /// **'Open'**
-  String get mosaic_open;
-
-  /// No description provided for @mosaic_share.
-  ///
-  /// In en, this message translates to:
-  /// **'Share'**
-  String get mosaic_share;
-
-  /// No description provided for @mosaic_failedGeneric.
-  ///
-  /// In en, this message translates to:
-  /// **'The redacted copy could not be created.'**
-  String get mosaic_failedGeneric;
-
-  /// No description provided for @mosaic_galleryRefreshFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The file was saved, but the local gallery could not be refreshed.'**
-  String get mosaic_galleryRefreshFailed;
-
-  /// No description provided for @mosaic_systemGalleryExportFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The app copy was saved, but system gallery export failed.'**
-  String get mosaic_systemGalleryExportFailed;
-
-  /// No description provided for @mosaic_undo.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get mosaic_undo;
-
-  /// No description provided for @mosaic_redo.
-  ///
-  /// In en, this message translates to:
-  /// **'Redo'**
-  String get mosaic_redo;
-
-  /// No description provided for @mosaic_reset.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset'**
-  String get mosaic_reset;
 
   /// No description provided for @promptAssistant_concurrencyMode.
   ///

@@ -163,14 +163,14 @@ void main() {
       final rendered = render(
         McpClientKind.antigravity,
         cliPath:
-            '/Applications/Aaalice NAI Launcher.app/Contents/MacOS/'
-            'nai_launcher_mcp',
+            '/Applications/Love for NAI.app/Contents/MacOS/'
+            'lfn_launcher_mcp',
       );
       expect(rendered, '''
 {
   "mcpServers": {
-    "nai-launcher": {
-      "command": "/Applications/Aaalice NAI Launcher.app/Contents/MacOS/nai_launcher_mcp",
+    "lfn-launcher": {
+      "command": "/Applications/Love for NAI.app/Contents/MacOS/lfn_launcher_mcp",
       "timeoutSeconds": 600
     }
   }

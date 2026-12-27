@@ -116,6 +116,15 @@ class InteractionPolicyScope extends StatefulWidget {
         ?.readPolicy();
   }
 
+  /// Synchronously updates the active modality before a descendant [Listener]
+  /// reacts to [event], because Flutter delivers [Listener.onPointerDown] from
+  /// leaf to root.
+  static void observePointer(BuildContext context, PointerEvent event) {
+    context
+        .findAncestorStateOfType<_InteractionPolicyScopeState>()
+        ?._handlePointer(event);
+  }
+
   @override
   State<InteractionPolicyScope> createState() => _InteractionPolicyScopeState();
 }

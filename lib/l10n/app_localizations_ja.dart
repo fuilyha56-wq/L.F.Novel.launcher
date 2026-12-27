@@ -622,9 +622,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnCreatorEditInfo => '画像が再変換され再審査に入ります。過去のイベント成績は引き継がれません。';
 
   @override
-  String get lfnCreatorPreserve => '公開設定の変更により元画像が再変換されるため、変更は無効です。';
-
-  @override
   String get lfnCreatorMasked => 'ギャラリー設定により非表示';
 
   @override
@@ -16295,47 +16292,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get agentSettings_profileImported => 'エージェント設定をインポートしました';
 
   @override
-  String get settings_watermarkTitle => 'ウォーターマーク';
-
-  @override
-  String get settings_watermarkSubtitle => '元画像を変更せず、ローカルで透かし入りコピーを作成します';
-
-  @override
-  String get settings_watermarkEnable => 'ウォーターマークツールを有効にする';
-
-  @override
-  String get settings_watermarkPreserveMetadata => '透かし入りコピーにメタデータを保持';
-
-  @override
-  String get settings_watermarkPreserveMetadataHint =>
-      'オフでは PNG テキスト、EXIF、NovelAI ステルス情報、プロンプト、シードを削除します。オンでは対応する元メタデータを新しい PNG に安全に書き戻します。';
-
-  @override
-  String get settings_watermarkCreateFromImage => '画像を選択して透かし入りコピーを作成…';
-
-  @override
   String get settings_watermarkLayoutByOrientation => '画像の向き別にレイアウトを記憶';
 
   @override
   String get settings_watermarkLayoutByOrientationHint =>
       '文字とスタイルを共有し、縦・正方形・横の配置を個別に保存します。';
-
-  @override
-  String get settings_watermarkConfigMigrated =>
-      '古いウォーターマーク設定を確認用に移行しました。現在の既定値を保存して確定してください。';
-
-  @override
-  String get settings_watermarkConfigCorrupted =>
-      'ウォーターマーク設定を読み込めませんでした。安全な既定値を表示しています。保存すると破損データを置き換えます。';
-
-  @override
-  String get watermark_actionCreate => '透かし入りコピーを作成…';
-
-  @override
-  String get watermark_actionRegenerate => '透かし入りコピーを再作成…';
-
-  @override
-  String get watermark_actionDownloadCreate => 'ダウンロードして透かしを追加…';
 
   @override
   String get watermark_editorTitle => 'ウォーターマークエディター';
@@ -16518,14 +16479,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get watermark_failedGeneric => '透かし入りコピーを作成できませんでした。画像を確認して再試行してください。';
 
   @override
-  String get watermark_systemGalleryExportFailed =>
-      'コピーはランチャーのローカルギャラリーに保存されましたが、システムギャラリーには追加されませんでした。';
-
-  @override
-  String get watermark_galleryRefreshFailed =>
-      'コピーは保存されましたが、ギャラリーを更新できませんでした。ギャラリーを開き直して再試行してください。';
-
-  @override
   String get watermark_sourceMissing => '元画像が見つかりません。再作成するには元画像を選び直してください。';
 
   @override
@@ -16671,65 +16624,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tagMode_drag => 'タグを長押ししてドラッグで並べ替え';
 
   @override
-  String get settings_mosaicTitle => 'モザイク・プライバシー保護';
-
-  @override
-  String get settings_mosaicSubtitle =>
-      'モザイク、ぼかし、単色塗り、矩形・楕円、フリーハンドで安全な複製を作成します。';
-
-  @override
-  String get settings_mosaicEnable => 'モザイク機能を有効にする';
-
-  @override
-  String get settings_mosaicPreserveMetadata => '対応する生成メタデータを保持';
-
-  @override
-  String get settings_mosaicPreserveMetadataHint =>
-      'プライバシー重視の共有では、プロンプトやシードを残さないためオフを推奨します。';
-
-  @override
   String get settings_mosaicRememberStyle => '最後のスタイルを記憶';
 
   @override
   String get settings_mosaicRememberStyleHint => '最後に保存した効果設定を次回も使用します。';
-
-  @override
-  String get settings_mosaicCreateFromImage => '画像からモザイク済みコピーを作成';
-
-  @override
-  String get settings_mosaicEditDefault => '既定のモザイク設定を編集';
-
-  @override
-  String get settings_mosaicConfigCorrupted =>
-      '保存された設定が無効です。安全な既定値を保存してから有効にしてください。';
-
-  @override
-  String get settings_mosaicConfigMigrated => '設定が更新されました。移行を完了するため一度保存してください。';
-
-  @override
-  String get mosaic_actionCreate => 'モザイク済みコピーを作成';
-
-  @override
-  String get mosaic_actionRegenerate => 'モザイク済みコピーを再作成';
-
-  @override
-  String get mosaic_editorTitle => 'モザイク編集';
-
-  @override
-  String get mosaic_defaultsTitle => '既定のモザイク設定';
-
-  @override
-  String get mosaic_sourceMissing => '元画像が見つかりません';
-
-  @override
-  String get mosaic_sourceMissingHint =>
-      'モザイク済み派生画像ですが元画像を利用できません。効果の重ね掛けを避けるため元画像を選択してください。';
-
-  @override
-  String get mosaic_chooseOriginal => '元画像を選択';
-
-  @override
-  String get mosaic_sourceLoadFailed => '画像を読み込めません。別の静止画像を選択するか再試行してください。';
 
   @override
   String get mosaic_drawTool => 'マスク描画ツール';
@@ -16831,50 +16729,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mosaic_canvasHint => '空白部分で描画できます。領域は選択、移動、サイズ変更、ロック、複製、無効化が可能です。';
-
-  @override
-  String get mosaic_noRegionError => '保存する前に、有効な領域を1つ以上追加してください。';
-
-  @override
-  String get mosaic_defaultSaved => '既定のモザイク設定を保存しました。';
-
-  @override
-  String get mosaic_saveDefaults => '既定として保存';
-
-  @override
-  String get mosaic_saveCopy => 'モザイク済みコピーを保存';
-
-  @override
-  String get mosaic_saving => '保存中…';
-
-  @override
-  String get mosaic_saved => 'モザイク済みコピーを保存しました';
-
-  @override
-  String get mosaic_open => '開く';
-
-  @override
-  String get mosaic_share => '共有';
-
-  @override
-  String get mosaic_failedGeneric => 'モザイク済みコピーを作成できませんでした。';
-
-  @override
-  String get mosaic_galleryRefreshFailed =>
-      'ファイルは保存されましたが、ローカルギャラリーを更新できませんでした。';
-
-  @override
-  String get mosaic_systemGalleryExportFailed =>
-      'アプリ内には保存されましたが、システムギャラリーへの書き出しに失敗しました。';
-
-  @override
-  String get mosaic_undo => '元に戻す';
-
-  @override
-  String get mosaic_redo => 'やり直す';
-
-  @override
-  String get mosaic_reset => 'リセット';
 
   @override
   String get promptAssistant_concurrencyMode => '同時リクエストモード';

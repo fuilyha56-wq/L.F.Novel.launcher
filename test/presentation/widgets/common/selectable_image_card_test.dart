@@ -578,7 +578,7 @@ void main() {
         itemIds.indexOf(ImageCardActionId.shareX.name),
         shareDiscordIndex + 1,
       );
-      expect(find.text('分享到 X（推特）'), findsOneWidget);
+      expect(find.text('分享到 X'), findsOneWidget);
     },
   );
 

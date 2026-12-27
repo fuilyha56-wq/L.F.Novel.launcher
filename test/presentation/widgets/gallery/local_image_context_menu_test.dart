@@ -171,7 +171,7 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    final x = find.text('Share to X (Twitter)');
+    final x = find.text('Share to X');
     await tester.scrollUntilVisible(
       x,
       120,

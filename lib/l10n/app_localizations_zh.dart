@@ -614,9 +614,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnCreatorEditInfo => '站点将重新编码图片并送审，活动旧成绩不带入新榜单。';
 
   @override
-  String get lfnCreatorPreserve => '修改公开方式会重新编码原图，已停用此操作。';
-
-  @override
   String get lfnCreatorMasked => '画廊设置已隐藏预览';
 
   @override
@@ -16000,46 +15997,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentSettings_profileImported => '智能体配置已导入';
 
   @override
-  String get settings_watermarkTitle => '水印';
-
-  @override
-  String get settings_watermarkSubtitle => '完全在本地创建水印副本，不改动原图';
-
-  @override
-  String get settings_watermarkEnable => '启用水印工具';
-
-  @override
-  String get settings_watermarkPreserveMetadata => '水印副本保留元数据';
-
-  @override
-  String get settings_watermarkPreserveMetadataHint =>
-      '关闭时清除 PNG 文本、EXIF、NovelAI 隐写数据、提示词和种子；开启时把原图中受支持的元数据安全写入新 PNG。';
-
-  @override
-  String get settings_watermarkCreateFromImage => '选择图片并创建水印副本…';
-
-  @override
   String get settings_watermarkLayoutByOrientation => '按图片方向分别记忆布局';
 
   @override
   String get settings_watermarkLayoutByOrientationHint =>
       '文字和样式共用，竖图、方图与横图分别保存位置。';
-
-  @override
-  String get settings_watermarkConfigMigrated => '旧版水印配置已迁移供检查，请保存以确认当前默认方案。';
-
-  @override
-  String get settings_watermarkConfigCorrupted =>
-      '水印配置无法读取，当前显示安全默认值；保存后才会替换损坏数据。';
-
-  @override
-  String get watermark_actionCreate => '创建水印副本…';
-
-  @override
-  String get watermark_actionRegenerate => '重新生成水印副本…';
-
-  @override
-  String get watermark_actionDownloadCreate => '下载并添加水印…';
 
   @override
   String get watermark_editorTitle => '水印编辑器';
@@ -16222,13 +16184,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get watermark_failedGeneric => '无法创建水印副本，请检查图片后重试。';
 
   @override
-  String get watermark_systemGalleryExportFailed =>
-      '副本已保存在启动器的本地图库中，但未能添加到系统相册。';
-
-  @override
-  String get watermark_galleryRefreshFailed => '副本已保存，但图库未能刷新；重新打开图库即可重试。';
-
-  @override
   String get watermark_sourceMissing => '找不到原图，请重新选择原图后再生成水印。';
 
   @override
@@ -16370,63 +16325,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tagMode_drag => '长按标签并拖动排序';
 
   @override
-  String get settings_mosaicTitle => '打码与隐私遮挡';
-
-  @override
-  String get settings_mosaicSubtitle => '用马赛克、模糊、纯色遮挡、矩形、椭圆和自由画笔制作隐私安全副本。';
-
-  @override
-  String get settings_mosaicEnable => '启用打码功能';
-
-  @override
-  String get settings_mosaicPreserveMetadata => '保留支持的生成元数据';
-
-  @override
-  String get settings_mosaicPreserveMetadataHint =>
-      '用于隐私发布时建议关闭，避免提示词、种子等信息随图片保留。';
-
-  @override
   String get settings_mosaicRememberStyle => '记住上次打码样式';
 
   @override
   String get settings_mosaicRememberStyleHint => '保存副本后自动复用最近一次的效果参数。';
-
-  @override
-  String get settings_mosaicCreateFromImage => '选择图片并创建打码副本';
-
-  @override
-  String get settings_mosaicEditDefault => '编辑默认打码样式';
-
-  @override
-  String get settings_mosaicConfigCorrupted => '保存的打码配置无效，请先保存安全默认值后再启用。';
-
-  @override
-  String get settings_mosaicConfigMigrated => '打码配置已升级，请保存一次以完成迁移。';
-
-  @override
-  String get mosaic_actionCreate => '创建打码副本';
-
-  @override
-  String get mosaic_actionRegenerate => '重新创建打码副本';
-
-  @override
-  String get mosaic_editorTitle => '打码编辑器';
-
-  @override
-  String get mosaic_defaultsTitle => '默认打码样式';
-
-  @override
-  String get mosaic_sourceMissing => '找不到原图';
-
-  @override
-  String get mosaic_sourceMissingHint =>
-      '当前图片看起来是打码副本，但关联原图已不存在。请手动选择原图，避免重复叠加打码。';
-
-  @override
-  String get mosaic_chooseOriginal => '选择原图';
-
-  @override
-  String get mosaic_sourceLoadFailed => '无法载入图片，请选择其他静态图片或重试。';
 
   @override
   String get mosaic_drawTool => '遮罩绘制工具';
@@ -16527,48 +16429,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mosaic_canvasHint => '在空白处拖动绘制；区域可选择、移动、缩放、锁定、复制或暂时禁用。';
-
-  @override
-  String get mosaic_noRegionError => '请至少添加并启用一个打码区域后再保存。';
-
-  @override
-  String get mosaic_defaultSaved => '默认打码样式已保存。';
-
-  @override
-  String get mosaic_saveDefaults => '设为默认';
-
-  @override
-  String get mosaic_saveCopy => '保存打码副本';
-
-  @override
-  String get mosaic_saving => '正在保存…';
-
-  @override
-  String get mosaic_saved => '打码副本已保存';
-
-  @override
-  String get mosaic_open => '打开';
-
-  @override
-  String get mosaic_share => '分享';
-
-  @override
-  String get mosaic_failedGeneric => '无法创建打码副本。';
-
-  @override
-  String get mosaic_galleryRefreshFailed => '文件已保存，但本地图库刷新失败。';
-
-  @override
-  String get mosaic_systemGalleryExportFailed => '应用内副本已保存，但导出到系统相册失败。';
-
-  @override
-  String get mosaic_undo => '撤销';
-
-  @override
-  String get mosaic_redo => '重做';
-
-  @override
-  String get mosaic_reset => '重置';
 
   @override
   String get promptAssistant_concurrencyMode => '并发模式';
@@ -18177,9 +18037,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lfnCreatorEditInfo => '站點將重新編碼圖片並送審，活動舊成績不帶入新榜單。';
-
-  @override
-  String get lfnCreatorPreserve => '修改公開方式會重新編碼原圖，已停用此操作。';
 
   @override
   String get lfnCreatorMasked => '畫廊設定已隱藏預覽';
@@ -33568,46 +33425,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get agentSettings_profileImported => '智慧體設定已匯入';
 
   @override
-  String get settings_watermarkTitle => '浮水印';
-
-  @override
-  String get settings_watermarkSubtitle => '完全在本機建立浮水印副本，不修改原圖';
-
-  @override
-  String get settings_watermarkEnable => '啟用浮水印工具';
-
-  @override
-  String get settings_watermarkPreserveMetadata => '浮水印副本保留中繼資料';
-
-  @override
-  String get settings_watermarkPreserveMetadataHint =>
-      '關閉時清除 PNG 文字、EXIF、NovelAI 隱寫資料、提示詞和種子；開啟時把原圖中支援的中繼資料安全寫入新 PNG。';
-
-  @override
-  String get settings_watermarkCreateFromImage => '選擇圖片並建立浮水印副本…';
-
-  @override
   String get settings_watermarkLayoutByOrientation => '依圖片方向分別記憶版面';
 
   @override
   String get settings_watermarkLayoutByOrientationHint =>
       '文字和樣式共用，直向、方形與橫向圖片分別儲存位置。';
-
-  @override
-  String get settings_watermarkConfigMigrated => '舊版浮水印設定已遷移供檢查，請儲存以確認目前預設方案。';
-
-  @override
-  String get settings_watermarkConfigCorrupted =>
-      '浮水印設定無法讀取，目前顯示安全預設值；儲存後才會取代損壞資料。';
-
-  @override
-  String get watermark_actionCreate => '建立浮水印副本…';
-
-  @override
-  String get watermark_actionRegenerate => '重新產生浮水印副本…';
-
-  @override
-  String get watermark_actionDownloadCreate => '下載並加入浮水印…';
 
   @override
   String get watermark_editorTitle => '浮水印編輯器';
@@ -33790,13 +33612,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get watermark_failedGeneric => '無法建立浮水印副本，請檢查圖片後再試一次。';
 
   @override
-  String get watermark_systemGalleryExportFailed =>
-      '副本已儲存在啟動器的本機圖庫中，但未能加入系統相簿。';
-
-  @override
-  String get watermark_galleryRefreshFailed => '副本已儲存，但圖庫無法重新整理；重新開啟圖庫即可重試。';
-
-  @override
   String get watermark_sourceMissing => '找不到原圖，請重新選擇原圖後再產生浮水印。';
 
   @override
@@ -33939,63 +33754,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get tagMode_drag => '長按標籤並拖動排序';
 
   @override
-  String get settings_mosaicTitle => '打碼與隱私遮擋';
-
-  @override
-  String get settings_mosaicSubtitle => '用馬賽克、模糊、純色遮擋、矩形、橢圓和自由畫筆製作隱私安全副本。';
-
-  @override
-  String get settings_mosaicEnable => '啟用打碼功能';
-
-  @override
-  String get settings_mosaicPreserveMetadata => '保留支援的生成中繼資料';
-
-  @override
-  String get settings_mosaicPreserveMetadataHint =>
-      '用於隱私分享時建議關閉，避免提示詞、種子等資訊隨圖片保留。';
-
-  @override
   String get settings_mosaicRememberStyle => '記住上次打碼樣式';
 
   @override
   String get settings_mosaicRememberStyleHint => '儲存副本後自動沿用最近一次的效果參數。';
-
-  @override
-  String get settings_mosaicCreateFromImage => '選擇圖片並建立打碼副本';
-
-  @override
-  String get settings_mosaicEditDefault => '編輯預設打碼樣式';
-
-  @override
-  String get settings_mosaicConfigCorrupted => '儲存的打碼設定無效，請先儲存安全預設值後再啟用。';
-
-  @override
-  String get settings_mosaicConfigMigrated => '打碼設定已升級，請儲存一次以完成遷移。';
-
-  @override
-  String get mosaic_actionCreate => '建立打碼副本';
-
-  @override
-  String get mosaic_actionRegenerate => '重新建立打碼副本';
-
-  @override
-  String get mosaic_editorTitle => '打碼編輯器';
-
-  @override
-  String get mosaic_defaultsTitle => '預設打碼樣式';
-
-  @override
-  String get mosaic_sourceMissing => '找不到原圖';
-
-  @override
-  String get mosaic_sourceMissingHint =>
-      '目前圖片看起來是打碼副本，但關聯原圖已不存在。請手動選擇原圖，避免重複疊加打碼。';
-
-  @override
-  String get mosaic_chooseOriginal => '選擇原圖';
-
-  @override
-  String get mosaic_sourceLoadFailed => '無法載入圖片，請選擇其他靜態圖片或重試。';
 
   @override
   String get mosaic_drawTool => '遮罩繪製工具';
@@ -34096,48 +33858,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get mosaic_canvasHint => '在空白處拖曳繪製；區域可選擇、移動、縮放、鎖定、複製或暫時停用。';
-
-  @override
-  String get mosaic_noRegionError => '請至少新增並啟用一個打碼區域後再儲存。';
-
-  @override
-  String get mosaic_defaultSaved => '預設打碼樣式已儲存。';
-
-  @override
-  String get mosaic_saveDefaults => '設為預設';
-
-  @override
-  String get mosaic_saveCopy => '儲存打碼副本';
-
-  @override
-  String get mosaic_saving => '正在儲存…';
-
-  @override
-  String get mosaic_saved => '打碼副本已儲存';
-
-  @override
-  String get mosaic_open => '開啟';
-
-  @override
-  String get mosaic_share => '分享';
-
-  @override
-  String get mosaic_failedGeneric => '無法建立打碼副本。';
-
-  @override
-  String get mosaic_galleryRefreshFailed => '檔案已儲存，但本機圖庫重新整理失敗。';
-
-  @override
-  String get mosaic_systemGalleryExportFailed => '應用程式內副本已儲存，但匯出至系統相簿失敗。';
-
-  @override
-  String get mosaic_undo => '復原';
-
-  @override
-  String get mosaic_redo => '重做';
-
-  @override
-  String get mosaic_reset => '重設';
 
   @override
   String get promptAssistant_concurrencyMode => '並行模式';
