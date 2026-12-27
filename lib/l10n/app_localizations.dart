@@ -1736,6 +1736,78 @@ abstract class AppLocalizations {
   /// **'Too many requests. Retry later.'**
   String get lfnCreatorRate;
 
+  /// No description provided for @lfnCreatorAddEventTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Add event tags'**
+  String get lfnCreatorAddEventTags;
+
+  /// No description provided for @lfnCreatorEventMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched'**
+  String get lfnCreatorEventMatched;
+
+  /// No description provided for @lfnCreatorMetadataReadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Original generation metadata detected. Choose how much to disclose.'**
+  String get lfnCreatorMetadataReadable;
+
+  /// No description provided for @lfnCreatorMetadataMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable NAI generation metadata found. This will be classified as No source data.'**
+  String get lfnCreatorMetadataMissing;
+
+  /// No description provided for @lfnCreatorPartialHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only trim original text. Do not add, rewrite, change weights, or duplicate tags.'**
+  String get lfnCreatorPartialHint;
+
+  /// No description provided for @lfnCreatorPartialManualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the subset you want to disclose manually; the server validates it against the private source.'**
+  String get lfnCreatorPartialManualHint;
+
+  /// No description provided for @lfnCreatorPartialFillAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill original'**
+  String get lfnCreatorPartialFillAll;
+
+  /// No description provided for @lfnCreatorPartialClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get lfnCreatorPartialClearAll;
+
+  /// No description provided for @lfnCreatorPartialRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get lfnCreatorPartialRestore;
+
+  /// No description provided for @lfnCreatorPartialSubsetError.
+  ///
+  /// In en, this message translates to:
+  /// **'Contains added, rewritten, re-weighted, or duplicated content'**
+  String get lfnCreatorPartialSubsetError;
+
+  /// No description provided for @lfnCreatorPartialAddCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'Add character prompt'**
+  String get lfnCreatorPartialAddCharacter;
+
+  /// No description provided for @lfnCreatorPartialSourceRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Source character'**
+  String get lfnCreatorPartialSourceRole;
+
   /// No description provided for @lfnPresetsTitle.
   ///
   /// In en, this message translates to:

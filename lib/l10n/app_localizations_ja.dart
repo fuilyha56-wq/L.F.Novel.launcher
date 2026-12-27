@@ -863,6 +863,44 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnCreatorRate => 'リクエストが多いため、しばらくしてから再試行してください。';
 
   @override
+  String get lfnCreatorAddEventTags => 'イベントタグを追加';
+
+  @override
+  String get lfnCreatorEventMatched => '条件一致';
+
+  @override
+  String get lfnCreatorMetadataReadable => '元の生成メタデータを読み取りました。公開範囲を選択できます。';
+
+  @override
+  String get lfnCreatorMetadataMissing =>
+      '有効な生成メタデータが見つかりませんでした。投稿後は「元データなし」に分類されます。';
+
+  @override
+  String get lfnCreatorPartialHint => '元の内容の削除のみ可能です。追加・書き換え・重み変更・重複追加はできません。';
+
+  @override
+  String get lfnCreatorPartialManualHint =>
+      '原文プレビューがない場合は公開したい部分を手入力してください。サーバー側で元のデータと照合されます。';
+
+  @override
+  String get lfnCreatorPartialFillAll => '原文をすべて入力';
+
+  @override
+  String get lfnCreatorPartialClearAll => 'クリア';
+
+  @override
+  String get lfnCreatorPartialRestore => '原文に戻す';
+
+  @override
+  String get lfnCreatorPartialSubsetError => '追加・書き換え・重み変更・重複増加が含まれています';
+
+  @override
+  String get lfnCreatorPartialAddCharacter => '公開キャラプロンプトを追加';
+
+  @override
+  String get lfnCreatorPartialSourceRole => '対象キャラクター';
+
+  @override
   String get lfnPresetsTitle => '透かしプリセット';
 
   @override

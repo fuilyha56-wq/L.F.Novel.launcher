@@ -59,11 +59,14 @@ class _ActionFormState extends ConsumerState<_ActionForm> {
   bool _busy = false, _ready = false;
   bool get _current => mounted && widget.service.session.isCurrent;
   late CreatorDisclosure _disclosure = CreatorDisclosure(
-    mode: widget.work.mode == CreatorMode.partial
-        ? CreatorMode.hidden
-        : widget.work.mode,
-    lock: widget.work.mode == CreatorMode.full && widget.work.lock,
+    mode: widget.work.mode,
+    lock: widget.work.mode.exposes && widget.work.lock,
     upscaled: widget.work.upscaled,
+    partialPrompt: widget.work.mode == CreatorMode.partial ? '' : null,
+    partialNegativePrompt: widget.work.mode == CreatorMode.partial ? '' : null,
+    partialCharacters: widget.work.mode == CreatorMode.partial
+        ? const []
+        : null,
   );
   @override
   void initState() {

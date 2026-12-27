@@ -130,14 +130,31 @@ void main() {
         'requireLikeForParameters': false,
         'upscaled': false,
       });
-      final unknown = CreatorHistory.fromJson({
+      // LFN-watermarked history also supports hidden, partial, and like-lock modes.
+      final watermarked = CreatorHistory.fromJson({
         'id': 'k',
-        'parameters': {'prompt': 'rain'},
+        'watermarkStatus': 'embedded',
+        'parameters': {'prompt': 'rain, neon', 'uc': 'fog'},
       });
-      expect(
-        () => _draft(history: unknown).request([]),
-        throwsA(CreatorIssue.signed),
-      );
+      final partial = CreatorSubmission(
+        image: null,
+        history: watermarked,
+        title: 'Watermarked',
+        author: 'Artist',
+        source: CreatorSource.lfn,
+        rating: CreatorRating.general,
+        tagText: 'rain',
+        disclosure: const CreatorDisclosure(
+          mode: CreatorMode.partial,
+          lock: true,
+          partialPrompt: 'rain',
+          partialNegativePrompt: '',
+        ),
+      ).request([]) as CreatorJson;
+      expect(partial['historyId'], 'k');
+      expect(partial['promptMode'], 'partial');
+      expect(partial['partialPrompt'], 'rain');
+      expect(partial['requireLikeForParameters'], isTrue);
     },
   );
 
@@ -175,20 +192,17 @@ void main() {
   );
 
   test(
-    'protection blocks every re-encode and refuses unknown or invalid formats',
+    'protected images support all valid disclosure modes while enforcing metadata and pixel limits',
     () async {
       final signed = await CreatorImage.capture(_png(), (_) async => true);
+      expect(_draft(image: signed).request([]), isA<FormData>());
       expect(
-        () => _draft(image: signed).request([]),
-        throwsA(CreatorIssue.signed),
-      );
-      expect(
-        () => _draft(
+        _draft(
           image: signed,
           mode: CreatorMode.full,
           lock: true,
         ).request([]),
-        throwsA(CreatorIssue.signed),
+        isA<FormData>(),
       );
       expect(
         _draft(image: signed, mode: CreatorMode.full).request([]),
@@ -200,7 +214,19 @@ void main() {
       );
       expect(
         () => _draft(image: unreadable, mode: CreatorMode.full).request([]),
-        throwsA(CreatorIssue.signed),
+        throwsA(CreatorIssue.disclosure),
+      );
+      expect(
+        () => _draft(
+          image: unreadable,
+          mode: CreatorMode.partial,
+          selected: {0},
+        ).request([]),
+        throwsA(CreatorIssue.disclosure),
+      );
+      expect(
+        _draft(image: unreadable, mode: CreatorMode.none).request([]),
+        isA<FormData>(),
       );
       await expectLater(
         CreatorImage.capture(Uint8List(16), (_) async => false),
@@ -219,6 +245,91 @@ void main() {
       await expectLater(
         CreatorImage.capture(large, (_) async => false),
         throwsA(CreatorIssue.media),
+      );
+    },
+  );
+
+  test(
+    'custom partial subset enforces exact atoms, weights, and true character sourceIndex',
+    () async {
+      final raw = img.Image(width: 2, height: 2);
+      raw.textData = {
+        'Software': 'NovelAI',
+        'Comment': jsonEncode({
+          'prompt': '1.2::masterpiece, {sky}::, alice_(wonderland), rain',
+          'uc': 'blurry, lowres',
+          'characterPrompts': [
+            {'prompt': '', 'negative': ''},
+            {'prompt': 'red scarf, coat', 'negative': 'hat'},
+          ],
+        }),
+      };
+      final captured = await CreatorImage.capture(
+        img.encodePng(raw),
+        (_) async => true,
+      );
+      expect(captured.prompts!.characterSlots.single.sourceIndex, 1);
+
+      final valid = CreatorSubmission(
+        image: captured,
+        history: null,
+        title: 'Subset',
+        author: 'Artist',
+        source: CreatorSource.local,
+        rating: CreatorRating.general,
+        tagText: 'rain',
+        disclosure: const CreatorDisclosure(
+          mode: CreatorMode.partial,
+          lock: true,
+          partialPrompt: '1.2::{sky}::, alice_(wonderland)',
+          partialNegativePrompt: 'blurry',
+          partialCharacters: [
+            CreatorPartialCharacter(
+              sourceIndex: 1,
+              prompt: 'red scarf',
+              negativePrompt: '',
+            ),
+          ],
+        ),
+      ).request([]) as FormData;
+      final fields = Map.fromEntries(valid.fields);
+      expect(fields['partialPrompt'], '1.2::{sky}::, alice_(wonderland)');
+      expect(fields['partialNegativePrompt'], 'blurry');
+      expect(jsonDecode(fields['partialCharacters']!), [
+        {'sourceIndex': 1, 'prompt': 'red scarf', 'negativePrompt': ''},
+      ]);
+
+      // Rejects weight removal, added tokens, and duplicate inflation.
+      for (final bad in [
+        'sky',
+        'rain, added_tag',
+        'rain, rain',
+        '1.2::{sky',
+      ]) {
+        expect(
+          () => CreatorSubmission(
+            image: captured,
+            history: null,
+            title: 'Bad',
+            author: 'Artist',
+            source: CreatorSource.local,
+            rating: CreatorRating.general,
+            tagText: 'rain',
+            disclosure: CreatorDisclosure(
+              mode: CreatorMode.partial,
+              partialPrompt: bad,
+            ),
+          ).request([]),
+          throwsA(CreatorIssue.disclosure),
+          reason: bad,
+        );
+      }
+
+      expect(
+        extractSelectablePromptSegments(
+          '1.2::masterpiece, {sky}::, alice_(a, b), rain',
+        ),
+        ['1.2::masterpiece, {sky}::', 'alice_(a, b)', 'rain'],
       );
     },
   );

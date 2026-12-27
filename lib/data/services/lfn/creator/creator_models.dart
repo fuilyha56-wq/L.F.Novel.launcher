@@ -105,9 +105,8 @@ class CreatorWork {
     CreatorStatus.unknown => null,
   };
 
-  // PATCH unconditionally re-encodes the public image on the reference server.
-  bool get canEdit =>
-      stripped && thumbnail != null && status != CreatorStatus.unknown;
+  // Server preserves and re-signs valid LFN watermarks during PATCH re-encode.
+  bool get canEdit => thumbnail != null && status != CreatorStatus.unknown;
 }
 
 enum CreatorMetric {

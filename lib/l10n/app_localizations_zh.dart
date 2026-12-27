@@ -853,6 +853,43 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnCreatorRate => '请求频繁，请稍后再试。';
 
   @override
+  String get lfnCreatorAddEventTags => '添加活动标签';
+
+  @override
+  String get lfnCreatorEventMatched => '已匹配';
+
+  @override
+  String get lfnCreatorMetadataReadable => '已读取原始生成元数据，可按需选择公开范围。';
+
+  @override
+  String get lfnCreatorMetadataMissing => '未读取到有效原始生成元数据，提交后会自动归入「无原数据」。';
+
+  @override
+  String get lfnCreatorPartialHint => '只能删减原图已有内容，不得新增、改写、改变权重或增加重复次数。';
+
+  @override
+  String get lfnCreatorPartialManualHint =>
+      '未提供原文预览时请手动填写需要公开的部分提示词，站点将按私有来源校验。';
+
+  @override
+  String get lfnCreatorPartialFillAll => '全部填入原文';
+
+  @override
+  String get lfnCreatorPartialClearAll => '清空';
+
+  @override
+  String get lfnCreatorPartialRestore => '恢复原文';
+
+  @override
+  String get lfnCreatorPartialSubsetError => '包含新增、改写、权重变化或重复增加的内容';
+
+  @override
+  String get lfnCreatorPartialAddCharacter => '添加公开角色提示词';
+
+  @override
+  String get lfnCreatorPartialSourceRole => '来源角色';
+
+  @override
   String get lfnPresetsTitle => '水印预设';
 
   @override
@@ -18379,6 +18416,43 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lfnCreatorRate => '請求頻繁，請稍後再試。';
+
+  @override
+  String get lfnCreatorAddEventTags => '加入活動標籤';
+
+  @override
+  String get lfnCreatorEventMatched => '已符合';
+
+  @override
+  String get lfnCreatorMetadataReadable => '已讀取原始生成中繼資料，可依需求選擇公開範圍。';
+
+  @override
+  String get lfnCreatorMetadataMissing => '未讀取到有效原始生成中繼資料，提交後會自動歸入「無原資料」。';
+
+  @override
+  String get lfnCreatorPartialHint => '只能刪減原圖已有內容，不得新增、改寫、改變權重或增加重複次數。';
+
+  @override
+  String get lfnCreatorPartialManualHint =>
+      '未提供原文預覽時請手動填寫需要公開的部分提示詞，站點將依私有來源校驗。';
+
+  @override
+  String get lfnCreatorPartialFillAll => '全部填入原文';
+
+  @override
+  String get lfnCreatorPartialClearAll => '清空';
+
+  @override
+  String get lfnCreatorPartialRestore => '恢復原文';
+
+  @override
+  String get lfnCreatorPartialSubsetError => '包含新增、改寫、權重變化或重複增加的內容';
+
+  @override
+  String get lfnCreatorPartialAddCharacter => '新增公開角色提示詞';
+
+  @override
+  String get lfnCreatorPartialSourceRole => '來源角色';
 
   @override
   String get lfnPresetsTitle => '浮水印預設';

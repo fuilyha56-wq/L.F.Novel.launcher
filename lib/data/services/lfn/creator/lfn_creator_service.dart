@@ -11,6 +11,7 @@ import 'creator_submission.dart';
 
 export 'creator_media.dart';
 export 'creator_models.dart';
+export 'creator_prompt_subset.dart';
 export 'creator_submission.dart';
 
 /// A single instance per signed-in session. Never retries a non-idempotent
@@ -214,7 +215,7 @@ class LfnCreatorService {
 
   Future<CreatorPrompts?> publication(CreatorWork work) async {
     _owner(work.owner);
-    if (!work.canEdit) throw CreatorIssue.signed;
+    if (!work.canEdit) throw CreatorIssue.stale;
     final data = await _get('/api/gallery/${Uri.encodeComponent(work.id)}');
     final item = creatorObject(data['item']);
     _owner(item['ownerId']);
@@ -222,8 +223,7 @@ class LfnCreatorService {
     if (latest.id != work.id ||
         latest.version != work.version ||
         latest.submittedAt != work.submittedAt ||
-        latest.status != work.status ||
-        !latest.stripped) {
+        latest.status != work.status) {
       throw CreatorIssue.stale;
     }
     // After a partial publication, returned roles no longer have their original
@@ -238,7 +238,10 @@ class LfnCreatorService {
         if (work.upscaled && !disclosure.upscaled) {
           throw CreatorIssue.disclosure;
         }
-        final fields = disclosure.fields(prompts: prompts);
+        final fields = disclosure.fields(
+          prompts: prompts,
+          allowManualPartial: work.readable || work.mode.exposes,
+        );
         await _send(
           work.id,
           () => session.client.patch(

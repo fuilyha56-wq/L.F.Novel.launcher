@@ -52,7 +52,7 @@ void main() {
       final data = await service.mine();
       expect(data.byId['masked']!.thumbnail, isNull);
       expect(data.byId['masked']!.canEdit, isFalse);
-      expect(data.byId['published']!.canEdit, isFalse);
+      expect(data.byId['published']!.canEdit, isTrue);
       expect(data.total(CreatorMetric.likes), 14);
       expect(data.total(CreatorMetric.uses, approvedOnly: true), 4);
       expect(data.total(CreatorMetric.downloads), isNull);
@@ -186,21 +186,56 @@ void main() {
     },
   );
 
-  test('no retry on rate limits and no PATCH of unstripped images', () async {
+  test('no retry on rate limits and PATCH supports unstripped full works', () async {
     when(
       () => client.get('/api/gallery/mine'),
     ).thenThrow(const LfnException('rate', status: 429, retryAfter: 20));
     await expectLater(service.mine(), throwsA(isA<LfnException>()));
     await expectLater(service.mine(), throwsA(isA<LfnException>()));
     verify(() => client.get('/api/gallery/mine')).called(1);
-    await expectLater(
-      service.edit(
-        CreatorWork.fromJson(_item('x')),
-        const CreatorDisclosure(mode: CreatorMode.hidden),
-      ),
-      throwsA(CreatorIssue.signed),
+
+    final unstripped = CreatorWork.fromJson({
+      ..._item('x'),
+      'promptMode': 'full',
+      'metadataState': 'readable',
+    });
+    expect(unstripped.canEdit, isTrue);
+
+    final freshService = LfnCreatorService(session);
+    when(() => client.get('/api/gallery/x')).thenAnswer(
+      (_) async => {
+        'item': {
+          ..._item('x'),
+          'promptMode': 'full',
+          'metadataState': 'readable',
+          'parameters': {'prompt': 'sky, rain', 'uc': 'fog'},
+        },
+      },
     );
-    verifyNever(() => client.patch(any(), data: any(named: 'data')));
+    when(
+      () => client.patch('/api/gallery/x', data: any(named: 'data')),
+    ).thenAnswer((_) async => {'item': _item('x', status: 'pending')});
+
+    await freshService.edit(
+      unstripped,
+      const CreatorDisclosure(
+        mode: CreatorMode.partial,
+        lock: true,
+        partialPrompt: 'sky',
+        partialNegativePrompt: '',
+      ),
+    );
+    final sent =
+        verify(
+              () => client.patch(
+                '/api/gallery/x',
+                data: captureAny(named: 'data'),
+              ),
+            ).captured.single
+            as CreatorJson;
+    expect(sent['promptMode'], 'partial');
+    expect(sent['partialPrompt'], 'sky');
+    expect(sent['requireLikeForParameters'], isTrue);
   });
 
   test('rewards use sourceTotals and origin, not type or recent net sum', () {

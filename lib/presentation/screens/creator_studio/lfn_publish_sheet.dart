@@ -102,7 +102,9 @@ class _PublishFormState extends ConsumerState<_PublishForm> {
   CreatorRating? _rating;
   CreatorImage? _proof;
   late CreatorDisclosure _disclosure = CreatorDisclosure(
-    mode: CreatorMode.hidden,
+    mode: (widget.image?.prompts ?? widget.history?.prompts) != null
+        ? CreatorMode.full
+        : CreatorMode.none,
     upscaled: widget.history?.upscaled == true,
   );
   bool _busy = false;
@@ -110,8 +112,6 @@ class _PublishFormState extends ConsumerState<_PublishForm> {
   CreatorSubmission? _review;
   List<CreatorWork>? _rechecked;
   bool get _current => mounted && widget.service.session.isCurrent;
-  bool get _signed =>
-      widget.image?.protected ?? widget.history?.protected ?? true;
 
   @override
   void dispose() {
@@ -175,13 +175,39 @@ class _PublishFormState extends ConsumerState<_PublishForm> {
   }
 
   void _setProof(CreatorImage? proof) {
+    final fallbackMode =
+        (widget.image?.prompts ?? widget.history?.prompts) != null
+            ? CreatorMode.full
+            : CreatorMode.none;
     setState(() {
       _proof = proof;
       _error = null;
       _disclosure = CreatorDisclosure(
-        mode: CreatorMode.hidden,
+        mode: proof != null ? CreatorMode.none : fallbackMode,
         upscaled: _disclosure.upscaled,
       );
+    });
+  }
+
+  static String _canonicalTag(String raw) {
+    final tag = raw.trim().toLowerCase();
+    return tag == '万圣节' ? 'halloween' : tag;
+  }
+
+  void _addCampaignTags(CreatorCampaign event) {
+    final current = CreatorSubmission.splitTags(_tags.text);
+    final existing = current.map(_canonicalTag).toSet();
+    final additions = <String>[
+      for (final tag in event.requiredTags)
+        if (existing.add(_canonicalTag(tag))) tag,
+    ];
+    if (event.anyTags.isNotEmpty &&
+        !event.anyTags.any((tag) => existing.contains(_canonicalTag(tag)))) {
+      additions.add(event.anyTags.first);
+    }
+    if (additions.isEmpty) return;
+    setState(() {
+      _tags.text = [...current, ...additions].join(', ');
     });
   }
 
@@ -303,12 +329,11 @@ class _PublishFormState extends ConsumerState<_PublishForm> {
                     ref.invalidate(creatorOptionsProvider(widget.service)),
               ),
             if (events.isNotEmpty) _events(events),
-            if (_proof != null || (!_signed && matched.any((e) => e.proof)))
+            if (_proof != null || matched.any((e) => e.proof))
               _proofSection(),
             CreatorDisclosureEditor(
               value: _disclosure,
               prompts: draft.prompts,
-              signed: _signed,
               stickyUpscale: widget.history?.upscaled == true,
               changed: (next) => setState(() => _disclosure = next),
             ),
@@ -422,6 +447,7 @@ class _PublishFormState extends ConsumerState<_PublishForm> {
                     _rating!.name,
                     CreatorSubmission.splitTags(_tags.text),
                   ),
+              onAddTags: () => _addCampaignTags(event),
             ),
         ],
       ),
@@ -472,9 +498,12 @@ class _PublishFormState extends ConsumerState<_PublishForm> {
           if (draft.tags.isNotEmpty) Text(draft.tags.join(', ')),
           Text('${l.lfnCreatorMode}: ${modeText(l, mode)}'),
           if (mode == CreatorMode.partial)
-            for (final (index, label, text) in promptChoices(l, draft.prompts!))
-              if (draft.disclosure.selected.contains(index))
-                Text('$label: $text'),
+            for (final (label, text) in partialDisclosureEntries(
+              l,
+              draft.disclosure,
+              draft.prompts,
+            ))
+              Text('$label: $text'),
           if (draft.disclosure.upscaled) Text(l.lfnCreatorUpscaled),
           if (draft.disclosure.lock) Text(l.lfnCreatorLock),
           if (mode == CreatorMode.full) Text(l.lfnCreatorFullWarn),

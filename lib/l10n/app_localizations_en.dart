@@ -914,6 +914,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnCreatorRate => 'Too many requests. Retry later.';
 
   @override
+  String get lfnCreatorAddEventTags => 'Add event tags';
+
+  @override
+  String get lfnCreatorEventMatched => 'Matched';
+
+  @override
+  String get lfnCreatorMetadataReadable =>
+      'Original generation metadata detected. Choose how much to disclose.';
+
+  @override
+  String get lfnCreatorMetadataMissing =>
+      'No readable NAI generation metadata found. This will be classified as No source data.';
+
+  @override
+  String get lfnCreatorPartialHint =>
+      'Only trim original text. Do not add, rewrite, change weights, or duplicate tags.';
+
+  @override
+  String get lfnCreatorPartialManualHint =>
+      'Enter the subset you want to disclose manually; the server validates it against the private source.';
+
+  @override
+  String get lfnCreatorPartialFillAll => 'Fill original';
+
+  @override
+  String get lfnCreatorPartialClearAll => 'Clear';
+
+  @override
+  String get lfnCreatorPartialRestore => 'Restore';
+
+  @override
+  String get lfnCreatorPartialSubsetError =>
+      'Contains added, rewritten, re-weighted, or duplicated content';
+
+  @override
+  String get lfnCreatorPartialAddCharacter => 'Add character prompt';
+
+  @override
+  String get lfnCreatorPartialSourceRole => 'Source character';
+
+  @override
   String get lfnPresetsTitle => 'Watermark presets';
 
   @override

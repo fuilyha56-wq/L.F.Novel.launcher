@@ -5,6 +5,39 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'creator_media.dart';
 import 'creator_models.dart';
+import 'creator_prompt_subset.dart';
+
+class CreatorPartialCharacter {
+  const CreatorPartialCharacter({
+    required this.sourceIndex,
+    this.prompt = '',
+    this.negativePrompt = '',
+  });
+
+  final int sourceIndex;
+  final String prompt;
+  final String negativePrompt;
+
+  CreatorPartialCharacter copyWith({
+    int? sourceIndex,
+    String? prompt,
+    String? negativePrompt,
+  }) => CreatorPartialCharacter(
+    sourceIndex: sourceIndex ?? this.sourceIndex,
+    prompt: prompt ?? this.prompt,
+    negativePrompt: negativePrompt ?? this.negativePrompt,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is CreatorPartialCharacter &&
+      other.sourceIndex == sourceIndex &&
+      other.prompt == prompt &&
+      other.negativePrompt == negativePrompt;
+
+  @override
+  int get hashCode => Object.hash(sourceIndex, prompt, negativePrompt);
+}
 
 class CreatorDisclosure {
   const CreatorDisclosure({
@@ -12,14 +45,48 @@ class CreatorDisclosure {
     this.lock = false,
     this.upscaled = false,
     this.selected = const {},
+    this.partialPrompt,
+    this.partialNegativePrompt,
+    this.partialCharacters,
   });
+
   final CreatorMode mode;
   final bool lock, upscaled;
-  // Even indexes select the positive text, odd indexes the negative text.
-  // Pair 0 is the base prompt. Subsequent pairs are original role indexes.
+  // Legacy whole-block selection: even indexes select positive, odd negative.
   final Set<int> selected;
+  final String? partialPrompt;
+  final String? partialNegativePrompt;
+  final List<CreatorPartialCharacter>? partialCharacters;
 
-  CreatorJson fields({CreatorPrompts? prompts}) {
+  bool get hasCustomPartial =>
+      partialPrompt != null ||
+      partialNegativePrompt != null ||
+      partialCharacters != null;
+
+  static CreatorDisclosure partialFromPrompts(
+    CreatorPrompts prompts, {
+    bool lock = false,
+    bool upscaled = false,
+  }) => CreatorDisclosure(
+    mode: CreatorMode.partial,
+    lock: lock,
+    upscaled: upscaled,
+    partialPrompt: prompts.main.prompt,
+    partialNegativePrompt: prompts.main.negative,
+    partialCharacters: [
+      for (final slot in prompts.characterSlots)
+        CreatorPartialCharacter(
+          sourceIndex: slot.sourceIndex,
+          prompt: slot.prompt,
+          negativePrompt: slot.negative,
+        ),
+    ],
+  );
+
+  CreatorJson fields({
+    CreatorPrompts? prompts,
+    bool allowManualPartial = false,
+  }) {
     final data = <String, dynamic>{
       'promptMode': mode.name,
       'exposeParameters': mode.exposes,
@@ -27,11 +94,18 @@ class CreatorDisclosure {
       'upscaled': upscaled,
     };
     if (mode != CreatorMode.partial) return data;
+    if (hasCustomPartial) {
+      return _customPartialFields(
+        data,
+        prompts: prompts,
+        allowManualPartial: allowManualPartial,
+      );
+    }
     if (prompts == null ||
-        prompts.characters.length > 6 ||
+        prompts.characterSlots.length > 6 ||
         selected.isEmpty ||
         selected.any(
-          (i) => i < 0 || i >= (prompts.characters.length + 1) * 2,
+          (i) => i < 0 || i >= (prompts.characterSlots.length + 1) * 2,
         )) {
       throw CreatorIssue.disclosure;
     }
@@ -46,14 +120,79 @@ class CreatorDisclosure {
     data['partialPrompt'] = include(0, prompts.main.prompt);
     data['partialNegativePrompt'] = include(1, prompts.main.negative);
     data['partialCharacters'] = [
-      for (final (i, role) in prompts.characters.indexed)
+      for (final (i, slot) in prompts.characterSlots.indexed)
         if (selected.contains(i * 2 + 2) || selected.contains(i * 2 + 3))
           {
-            'sourceIndex': i,
-            'prompt': include(i * 2 + 2, role.prompt),
-            'negativePrompt': include(i * 2 + 3, role.negative),
+            'sourceIndex': slot.sourceIndex,
+            'prompt': include(i * 2 + 2, slot.prompt),
+            'negativePrompt': include(i * 2 + 3, slot.negative),
           },
     ];
+    return data;
+  }
+
+  CreatorJson _customPartialFields(
+    CreatorJson data, {
+    required CreatorPrompts? prompts,
+    required bool allowManualPartial,
+  }) {
+    if (prompts == null && !allowManualPartial) {
+      throw CreatorIssue.disclosure;
+    }
+    final prompt = partialPrompt ?? '';
+    final negative = partialNegativePrompt ?? '';
+    final characters = partialCharacters ?? const <CreatorPartialCharacter>[];
+    if (prompt.length > 20000 ||
+        negative.length > 20000 ||
+        characters.length > 6) {
+      throw CreatorIssue.disclosure;
+    }
+    if (prompts != null) {
+      try {
+        assertPromptSubset(prompts.main.prompt, prompt);
+        assertPromptSubset(prompts.main.negative, negative);
+      } on CreatorPromptSubsetException {
+        throw CreatorIssue.disclosure;
+      }
+    }
+    final seen = <int>{};
+    final serializedCharacters = <Map<String, dynamic>>[];
+    for (final character in characters) {
+      if (character.sourceIndex < 0 ||
+          character.sourceIndex >= 6 ||
+          !seen.add(character.sourceIndex) ||
+          character.prompt.length > 20000 ||
+          character.negativePrompt.length > 20000) {
+        throw CreatorIssue.disclosure;
+      }
+      if (character.prompt.trim().isEmpty &&
+          character.negativePrompt.trim().isEmpty) {
+        continue;
+      }
+      if (prompts != null) {
+        final origin = prompts.slotAt(character.sourceIndex);
+        if (origin == null) throw CreatorIssue.disclosure;
+        try {
+          assertPromptSubset(origin.prompt, character.prompt);
+          assertPromptSubset(origin.negative, character.negativePrompt);
+        } on CreatorPromptSubsetException {
+          throw CreatorIssue.disclosure;
+        }
+      }
+      serializedCharacters.add({
+        'sourceIndex': character.sourceIndex,
+        'prompt': character.prompt,
+        'negativePrompt': character.negativePrompt,
+      });
+    }
+    if (prompt.trim().isEmpty &&
+        negative.trim().isEmpty &&
+        serializedCharacters.isEmpty) {
+      throw CreatorIssue.disclosure;
+    }
+    data['partialPrompt'] = prompt;
+    data['partialNegativePrompt'] = negative;
+    data['partialCharacters'] = serializedCharacters;
     return data;
   }
 }
@@ -124,7 +263,6 @@ class CreatorSubmission {
         disclosure.lock ||
         proof != null ||
         prompts == null;
-    if (reencode && protected) throw CreatorIssue.signed;
     if (reencode && (image?.pixels ?? 0) > CreatorImage.maxCleanPixels) {
       throw CreatorIssue.reencode;
     }

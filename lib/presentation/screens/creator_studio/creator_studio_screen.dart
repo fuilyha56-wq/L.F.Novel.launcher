@@ -322,11 +322,6 @@ class _WorkCard extends StatelessWidget {
                 Text('${metricText(l, m)}: ${m.of(work) ?? '—'}'),
             ],
           ),
-          if (!work.stripped)
-            Text(
-              l.lfnCreatorPreserve,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
           Wrap(
             alignment: WrapAlignment.end,
             spacing: 8,

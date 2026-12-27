@@ -25,13 +25,37 @@ enum CreatorIssue {
 }
 
 typedef CreatorPromptPair = ({String prompt, String negative});
+typedef CreatorCharacterSlot = ({
+  int sourceIndex,
+  String prompt,
+  String negative,
+});
 
-/// Only original, unedited text may be selected for a partial disclosure.
+/// Extracted original generation prompts with true character source indexes.
 /// No embedded model DTO is forwarded to /api/gallery.
 class CreatorPrompts {
-  const CreatorPrompts(this.main, this.characters);
+  CreatorPrompts(this.main, List<CreatorPromptPair> characters)
+    : characterSlots = List.unmodifiable([
+        for (final (i, role) in characters.indexed)
+          (sourceIndex: i, prompt: role.prompt, negative: role.negative),
+      ]);
+
+  const CreatorPrompts.withSlots(this.main, this.characterSlots);
+
   final CreatorPromptPair main;
-  final List<CreatorPromptPair> characters;
+  final List<CreatorCharacterSlot> characterSlots;
+
+  List<CreatorPromptPair> get characters => List.unmodifiable([
+    for (final slot in characterSlots)
+      (prompt: slot.prompt, negative: slot.negative),
+  ]);
+
+  CreatorCharacterSlot? slotAt(int sourceIndex) {
+    for (final slot in characterSlots) {
+      if (slot.sourceIndex == sourceIndex) return slot;
+    }
+    return null;
+  }
 
   static CreatorPrompts? read(CreatorJson data) {
     String text(List<Object?> candidates, [int limit = 20000]) {
@@ -51,7 +75,7 @@ class CreatorPrompts {
       6,
       direct is List ? direct.length : math.max(p.length, n.length),
     );
-    final roles = <CreatorPromptPair>[];
+    final roles = <CreatorCharacterSlot>[];
     for (var i = 0; i < count; i++) {
       final item = creatorObject(items(direct).elementAtOrNull(i));
       final prompt = text([
@@ -65,7 +89,7 @@ class CreatorPrompts {
         creatorObject(n.elementAtOrNull(i))['char_caption'],
       ], 4000);
       if (prompt.trim().isNotEmpty || negative.trim().isNotEmpty) {
-        roles.add((prompt: prompt, negative: negative));
+        roles.add((sourceIndex: i, prompt: prompt, negative: negative));
       }
     }
     final main = (
@@ -80,7 +104,7 @@ class CreatorPrompts {
     if (main.prompt.isEmpty && main.negative.isEmpty && roles.isEmpty) {
       return null;
     }
-    return CreatorPrompts(main, List.unmodifiable(roles));
+    return CreatorPrompts.withSlots(main, List.unmodifiable(roles));
   }
 
   /// Match the reference server's readable carriers only: PNG tEXt or
@@ -120,7 +144,12 @@ class CreatorPrompts {
         return read({
           ...obj,
           ...nested,
-          'prompt': obj['prompt'] ?? obj['input'] ?? nested['prompt'],
+          'prompt':
+              obj['prompt'] ??
+              obj['input'] ??
+              nested['prompt'] ??
+              fields['Description'] ??
+              fields['description'],
           'negative_prompt':
               obj['uc'] ??
               obj['negative_prompt'] ??
@@ -164,7 +193,12 @@ class CreatorPrompts {
         continue;
       }
       if (type == 0x74455874) {
-        result[key] = latin1.decode(data.sublist(zero + 1));
+        final raw = data.sublist(zero + 1);
+        try {
+          result[key] = utf8.decode(raw);
+        } on FormatException {
+          result[key] = latin1.decode(raw);
+        }
       } else if (size > zero + 3 && data[zero + 1] == 0) {
         final language = data.indexOf(0, zero + 3);
         final translated = language == -1 ? -1 : data.indexOf(0, language + 1);
