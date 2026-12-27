@@ -416,23 +416,10 @@ class ComfyUITask extends _$ComfyUITask {
       'Queue prompt start: template=$templateId, clientId=${conn.clientId}',
       _tag,
     );
-    final pendingQueue = conn.api!.queuePrompt(
+    final result = await conn.api!.queuePrompt(
       workflow: workflow,
       clientId: conn.clientId,
     );
-    final ComfyUIPromptResult result;
-    try {
-      result = await run.wait(pendingQueue);
-    } on _ComfyRunCancelled {
-      // 取消时还没有任务号，提交返回后再撤回
-      unawaited(
-        pendingQueue.then(
-          (lateResult) => conn.api!.cancelPrompt(lateResult.promptId),
-          onError: (Object _, StackTrace _) {},
-        ),
-      );
-      rethrow;
-    }
     if (run.isCancelled) {
       // 取消时还没有任务号，提交返回后再撤回
       unawaited(conn.api!.cancelPrompt(result.promptId));

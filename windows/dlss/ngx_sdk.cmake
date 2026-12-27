@@ -11,14 +11,29 @@ function(lfn_ngx_input remote local sha256)
   endif()
   get_filename_component(parent "${output}" DIRECTORY)
   file(MAKE_DIRECTORY "${parent}")
-  file(DOWNLOAD
-    "https://raw.githubusercontent.com/NVIDIA/DLSS/${LFN_NGX_REVISION}/${remote}"
-    "${output}" EXPECTED_HASH "SHA256=${sha256}" TLS_VERIFY ON
-    TIMEOUT 120 STATUS download_status)
-  list(GET download_status 0 status_code)
-  if(NOT status_code EQUAL 0)
-    message(FATAL_ERROR "NGX SDK download failed: ${remote}: ${download_status}")
-  endif()
+  set(status_code 1)
+  foreach(attempt RANGE 1 3)
+    file(REMOVE "${output}")
+    file(DOWNLOAD
+      "https://raw.githubusercontent.com/NVIDIA/DLSS/${LFN_NGX_REVISION}/${remote}"
+      "${output}" TLS_VERIFY ON
+      TIMEOUT 120 STATUS download_status)
+    list(GET download_status 0 status_code)
+    if(status_code EQUAL 0)
+      file(SHA256 "${output}" downloaded_sha)
+      if(downloaded_sha STREQUAL sha256)
+        return()
+      endif()
+      set(status_code 1)
+      set(download_status "1;SHA256 mismatch: expected ${sha256}, got ${downloaded_sha}")
+    endif()
+    if(attempt LESS 3)
+      message(STATUS "Retrying NGX SDK download (${attempt}/3) for ${remote}: ${download_status}")
+      execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 5)
+    endif()
+  endforeach()
+  file(REMOVE "${output}")
+  message(FATAL_ERROR "NGX SDK download failed: ${remote}: ${download_status}")
 endfunction()
 lfn_ngx_input("include/nvsdk_ngx.h" "include/nvsdk_ngx.h"
   "f6014a256f9d75ccec1278ac6e23d596b398a76cc3960048ca1a274b378b1989")

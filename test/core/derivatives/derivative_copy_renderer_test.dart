@@ -446,7 +446,7 @@ void main() {
       expect((output.width, output.height), (40, 60));
       final ifd = readImageIfd(pngExifPayload(result.bytes)!);
       expect(ifd.orientation, 1);
-      expect(ifd.make, exifCameraMake);
+      expect(ifd.make, 'LFN Camera');
     });
 
     test('kept exif never carries a preview of the unredacted image', () async {
