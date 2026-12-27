@@ -179,7 +179,7 @@ class _ImagePreviewWidgetState extends ConsumerState<ImagePreviewWidget> {
         .where((image) => image.canBulkSelect)
         .map((image) => image.id)
         .toList();
-    final selectedImages = panelImages.selectableMergedImages
+    final selectedImages = panelImages.bulkSelectableImages
         .where((image) => selection.isSelected(image.id))
         .toList();
 
@@ -189,6 +189,7 @@ class _ImagePreviewWidgetState extends ConsumerState<ImagePreviewWidget> {
       targetIds: selection.selectedIds,
       actions: GenerationImageBatchActions(
         context: context,
+        ref: ref,
         images: selectedImages,
         selection: selectionNotifier,
         deletion: GenerationImageDeletion(context: context, ref: ref),

@@ -1738,7 +1738,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_generationAutoContinueSubtitle =>
-      'When on, the queue runs to its end, ×N counts generate one after another, and failures are retried. When off, each click sends one request, the queue stops after every task until you continue, and failures are not retried.';
+      'When on, the queue runs to its end, ×N counts generate one after another, NovelAI batch upscaling keeps going, and failed generations are retried. When off, each click sends one request, the queue and batch upscaling stop after every item until you continue, and failures are not retried.';
 
   @override
   String get settings_autoContinueConfirmTitle =>
@@ -1746,11 +1746,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_autoContinueConfirmUnlimited =>
-      'NovelAI requires a person to start every generation and does not allow looped or batched automatic generation. When this is on, the queue, ×N counts, and retries keep sending requests without you, which can get your account restricted or banned.\n\nIf you still want it, limit the generation frequency as well so that requests are spaced out. This only reduces bursts of requests; it does not remove the risk.';
+      'NovelAI requires a person to start every generation and does not allow looped or batched automatic generation. When this is on, the queue, ×N counts, batch upscaling, and retries keep sending requests without you, which can get your account restricted or banned.\n\nIf you still want it, limit the generation frequency as well so that requests are spaced out. This only reduces bursts of requests; it does not remove the risk.';
 
   @override
   String settings_autoContinueConfirmLimited(int seconds) {
-    return 'NovelAI requires a person to start every generation and does not allow looped or batched automatic generation. When this is on, the queue, ×N counts, and retries keep sending requests without you, which can get your account restricted or banned.\n\nGeneration frequency is limited: at least $seconds seconds between requests. This only reduces bursts of requests; it does not remove the risk.';
+    return 'NovelAI requires a person to start every generation and does not allow looped or batched automatic generation. When this is on, the queue, ×N counts, batch upscaling, and retries keep sending requests without you, which can get your account restricted or banned.\n\nGeneration frequency is limited: at least $seconds seconds between requests. This only reduces bursts of requests; it does not remove the risk.';
   }
 
   @override
@@ -9913,8 +9913,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String settings_queueRetryIntervalValue(Object seconds) {
-    return '$seconds seconds';
+  String settings_queueRetryIntervalValue(Object min, Object max) {
+    return 'Random $min–$max seconds';
   }
 
   @override
@@ -12325,14 +12325,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_limitGenerationIntervalSubtitle =>
-      'Keep at least the configured time between the end of one generation and the start of the next. Applies to manual clicks, batches, retries, the queue, agents, and Krita, whether or not protection mode is on. Upscaling, director tools, and Vibe encoding are not limited.';
+      'Keep at least the configured time between the end of one generation and the start of the next. Applies to manual clicks, batches, retries, the queue, agents, Krita, and NovelAI batch upscaling, whether or not protection mode is on. Single-image upscaling, director tools, and Vibe encoding are not limited.';
 
   @override
   String get settings_generationIntervalTitle => 'Generation interval';
 
   @override
-  String settings_generationIntervalValue(Object seconds) {
-    return '$seconds seconds';
+  String settings_generationIntervalValue(Object min, Object max) {
+    return 'Random $min–$max seconds';
   }
 
   @override
@@ -12340,7 +12340,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_generationIntervalHelper =>
-      'Enter 1–3600 seconds, counted from the end of the previous generation.';
+      'Enter 1–3600 seconds, counted from the end of the previous generation. Each wait is randomly lengthened by up to 20%.';
 
   @override
   String get settings_selectLocalOnnxTaggerFolder =>
@@ -18008,4 +18008,369 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get metadataInspector_protectedError =>
       'This image contains protected LFN provenance data that cannot be altered';
+
+  @override
+  String get comfyTask_errorConnectionLost =>
+      'The connection to ComfyUI was lost';
+
+  @override
+  String get settings_derivativeSubtitle =>
+      'Create redacted or watermarked copies locally without changing the original. Both can be used on the same copy.';
+
+  @override
+  String get settings_derivativeEnable => 'Enable watermark & redaction tools';
+
+  @override
+  String get settings_derivativeEnableHint =>
+      'Shows the entry in image menus, the detail view, and multi-select actions.';
+
+  @override
+  String get settings_derivativeAddWatermark => 'Add the watermark by default';
+
+  @override
+  String get settings_derivativeAddWatermarkHint =>
+      'Opens the editor with the saved watermark already on. You can still turn it off for a copy.';
+
+  @override
+  String get settings_derivativePickImages => 'Choose images to process…';
+
+  @override
+  String get settings_derivativeEditDefaults => 'Edit default style';
+
+  @override
+  String get settings_derivativeConfigMigrated =>
+      'Older watermark or redaction settings were upgraded. Save to confirm the current default style.';
+
+  @override
+  String get settings_derivativeConfigCorrupted =>
+      'The watermark or redaction settings could not be read. Safe defaults are shown; save to replace the damaged data.';
+
+  @override
+  String get derivative_preserveMetadata => 'Keep metadata in copies';
+
+  @override
+  String get derivative_preserveMetadataHint =>
+      'Off removes PNG text, EXIF, NovelAI stealth data, prompts, and seeds. On safely writes supported source metadata into the new PNG.';
+
+  @override
+  String get derivative_action => 'Watermark & redact…';
+
+  @override
+  String get derivative_actionDownload => 'Download, then watermark or redact…';
+
+  @override
+  String get derivative_editorTitle => 'Watermark & redaction';
+
+  @override
+  String get derivative_toolMosaic => 'Redaction';
+
+  @override
+  String get derivative_toolWatermark => 'Watermark';
+
+  @override
+  String get derivative_addWatermark => 'Add watermark';
+
+  @override
+  String get derivative_addWatermarkHint =>
+      'When off, copies carry no watermark. The watermark style you set up is kept.';
+
+  @override
+  String get derivative_skipWatermark => 'No watermark on this image';
+
+  @override
+  String get derivative_applyRegionsToAll => 'Use these regions on every image';
+
+  @override
+  String get derivative_sharedStyleHint =>
+      'All images share this style. Regions and “No watermark” are set per image.';
+
+  @override
+  String derivative_imagePosition(int current, int total) {
+    return 'Image $current of $total';
+  }
+
+  @override
+  String get derivative_output => 'Output';
+
+  @override
+  String get watermark_color => 'Text color';
+
+  @override
+  String get watermark_content => 'Watermark content';
+
+  @override
+  String get watermark_placement => 'Size & position';
+
+  @override
+  String get derivative_saveDefaults => 'Set as default';
+
+  @override
+  String get derivative_defaultsSaved => 'Default style updated';
+
+  @override
+  String get derivative_saveCopy => 'Save copy';
+
+  @override
+  String derivative_saveCopies(int count) {
+    return 'Save $count copies';
+  }
+
+  @override
+  String get derivative_nothingToSave =>
+      'Nothing to save yet. Draw a redaction region or turn on the watermark first.';
+
+  @override
+  String get derivative_previewFailed =>
+      'The redaction preview could not be created.';
+
+  @override
+  String get derivative_copyTitle => 'This image is already a processed copy';
+
+  @override
+  String derivative_copyContent(String applied) {
+    return 'It already has: $applied. Continuing adds to this copy. Starting over from the original means redacting and watermarking again.';
+  }
+
+  @override
+  String get derivative_originalMissing =>
+      'The linked original is no longer in its original location, so you need to choose it again to start over.';
+
+  @override
+  String get derivative_redoFromOriginal => 'Start over from original';
+
+  @override
+  String get derivative_continueOnCopy => 'Continue on this copy';
+
+  @override
+  String derivative_unredactedTitle(int count) {
+    return '$count images have no redaction';
+  }
+
+  @override
+  String derivative_unredactedWatermarked(int count) {
+    return '$count of them will only get the watermark.';
+  }
+
+  @override
+  String derivative_unredactedSkipped(int count) {
+    return '$count of them have nothing applied and will be skipped.';
+  }
+
+  @override
+  String get derivative_saveAnyway => 'Save anyway';
+
+  @override
+  String get derivative_watermarkUnavailable => 'The watermark isn\'t ready';
+
+  @override
+  String get derivative_saveRedactionOnly => 'Save redaction only';
+
+  @override
+  String get derivative_saved => 'Copy saved';
+
+  @override
+  String get derivative_openCopy => 'Open';
+
+  @override
+  String get derivative_failed =>
+      'Could not create the copy. Check the image and try again.';
+
+  @override
+  String get derivative_systemGalleryFailed =>
+      'The copy was saved in Aaalice, but could not be added to the system gallery.';
+
+  @override
+  String get derivative_galleryIndexFailed =>
+      'The copy was saved, but the gallery could not refresh. Reopen the gallery to retry.';
+
+  @override
+  String get derivative_chooseOriginal => 'Choose original image';
+
+  @override
+  String get derivative_moveLeft => 'Move left';
+
+  @override
+  String get derivative_moveRight => 'Move right';
+
+  @override
+  String get derivative_moveUp => 'Move up';
+
+  @override
+  String get derivative_moveDown => 'Move down';
+
+  @override
+  String get derivative_sourceLoadFailed =>
+      'This image could not be opened. Check that it is a valid, static PNG, JPEG, WebP, or BMP image, then try again.';
+
+  @override
+  String get derivative_defaultsTitle => 'Default watermark & redaction style';
+
+  @override
+  String get derivative_sourceMissing => 'Image file not found';
+
+  @override
+  String get derivative_sourceMissingHint =>
+      'The file is no longer in its original location. You can choose the image again to continue.';
+
+  @override
+  String get mosaic_selectedRegion => 'Selected region';
+
+  @override
+  String get derivative_saving => 'Saving…';
+
+  @override
+  String get imageBatch_title => 'Batch processing';
+
+  @override
+  String get imageBatch_upscaleTitle => 'Batch upscale';
+
+  @override
+  String get imageBatch_enhanceTitle => 'Batch DLSSNR image enhancement';
+
+  @override
+  String get imageBatch_watermarkTitle => 'Batch watermark & redaction';
+
+  @override
+  String get imageBatch_toolsMenu => 'Process images';
+
+  @override
+  String get imageBatch_output =>
+      'Results are saved to your Local Library as new files. The originals stay untouched.';
+
+  @override
+  String get imageBatch_outputWithHistory =>
+      'Results are saved to your Local Library as new files and added to the history. The originals stay untouched.';
+
+  @override
+  String imageBatch_leftOutOfHistory(int count) {
+    return 'Not added to the history: $count. They are only in your Local Library. If the history is full, save its oldest image first.';
+  }
+
+  @override
+  String imageBatch_cost(int cost) {
+    return 'Estimated cost: $cost Anlas';
+  }
+
+  @override
+  String get imageBatch_costFree => 'Free with Opus, no Anlas needed';
+
+  @override
+  String get imageBatch_costCalculating => 'Calculating the cost…';
+
+  @override
+  String imageBatch_skippedSources(int count) {
+    return '$count images can’t be read or exceed NovelAI’s size limit for upscaling, so they will be skipped.';
+  }
+
+  @override
+  String get imageBatch_oneByOneNotice =>
+      'NovelAI requires a person to start every request, so each click upscales one image.';
+
+  @override
+  String get imageBatch_allowContinuous => 'Allow continuous requests…';
+
+  @override
+  String get imageBatch_continuousNotice =>
+      'Continuous requests are allowed, so images are sent one after another. Any error stops the batch, and nothing is resent automatically.';
+
+  @override
+  String imageBatch_start(int count) {
+    return 'Process $count images';
+  }
+
+  @override
+  String get imageBatch_startFirst => 'Upscale the first image';
+
+  @override
+  String get imageBatch_next => 'Upscale the next image';
+
+  @override
+  String get imageBatch_stop => 'Stop';
+
+  @override
+  String get imageBatch_stopping => 'Stopping…';
+
+  @override
+  String get imageBatch_stoppingAfterCurrent =>
+      'The request is already sent. Stopping after this image…';
+
+  @override
+  String imageBatch_progress(int done, int total) {
+    return '$done of $total done';
+  }
+
+  @override
+  String imageBatch_failedCount(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String imageBatch_remainingCount(int count) {
+    return '$count not processed yet';
+  }
+
+  @override
+  String get imageBatch_closeHint =>
+      'You can close this panel and it keeps running. Come back any time from “Batch processing” in the navigation.';
+
+  @override
+  String imageBatch_continueRemaining(int count) {
+    return 'Continue with $count remaining';
+  }
+
+  @override
+  String imageBatch_retryFailed(int count) {
+    return 'Retry $count failed';
+  }
+
+  @override
+  String get imageBatch_discardRest => 'Discard the rest';
+
+  @override
+  String get imageBatch_statusPending => 'Waiting';
+
+  @override
+  String get imageBatch_statusRunning => 'Processing…';
+
+  @override
+  String imageBatch_statusSaved(int width, int height) {
+    return 'Saved · $width × $height';
+  }
+
+  @override
+  String imageBatch_waitingForInterval(int seconds) {
+    return 'Waiting ${seconds}s for the generation interval';
+  }
+
+  @override
+  String imageBatch_finishedToast(String title, int count) {
+    return '$title: $count images saved to your Local Library';
+  }
+
+  @override
+  String imageBatch_pausedToast(String title, int done, int total) {
+    return '$title: $done of $total done. Open “Batch processing” to check or continue.';
+  }
+
+  @override
+  String get imageBatch_alreadyRunning =>
+      'A batch is already in progress. Finish or stop it before starting another.';
+
+  @override
+  String get imageBatch_unsavedResults =>
+      'The previous batch still has results that were not saved. Retry saving them, or choose “Discard the rest”.';
+
+  @override
+  String get imageBatch_saveFailed =>
+      'The result could not be written to the library. Retrying only saves it again, without reprocessing.';
+
+  @override
+  String get imageBatch_sourceUnreadable => 'This image file could not be read';
+
+  @override
+  String get imageBatch_sourceTooLarge =>
+      'Exceeds NovelAI’s size limit for upscaling';
+
+  @override
+  String get imageBatch_noResult => 'No upscaled image was returned';
 }

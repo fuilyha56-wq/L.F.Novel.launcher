@@ -1667,18 +1667,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settings_generationAutoContinueSubtitle =>
-      'オンにするとキューが最後まで自動で進み、×N 枚を続けて生成し、失敗時は自動で再試行します。オフのときは 1 回のクリックで送るリクエストは 1 件だけで、キューは 1 件ごとに止まって操作を待ち、失敗しても自動で再試行しません。';
+      'オンにするとキューが最後まで自動で進み、×N 枚を続けて生成し、NovelAI の一括拡大も続けて処理して、生成の失敗時は自動で再試行します。オフのときは 1 回のクリックで送るリクエストは 1 件だけで、キューと一括拡大は 1 件ごとに止まって操作を待ち、失敗しても自動で再試行しません。';
 
   @override
   String get settings_autoContinueConfirmTitle => '自動連続生成をオンにしますか？';
 
   @override
   String get settings_autoContinueConfirmUnlimited =>
-      'NovelAI は、すべての生成を人の操作で開始することを求めており、ループや一括での自動生成を認めていません。オンにすると、キュー、×N 枚、失敗時の再試行が操作なしでリクエストを送り続けるため、アカウントが制限または停止される可能性があります。\n\nそれでもオンにする場合は、画像生成の頻度も制限してリクエストの間隔をあけることをおすすめします。短時間の集中を減らせるだけで、リスクはなくなりません。';
+      'NovelAI は、すべての生成を人の操作で開始することを求めており、ループや一括での自動生成を認めていません。オンにすると、キュー、×N 枚、一括拡大、失敗時の再試行が操作なしでリクエストを送り続けるため、アカウントが制限または停止される可能性があります。\n\nそれでもオンにする場合は、画像生成の頻度も制限してリクエストの間隔をあけることをおすすめします。短時間の集中を減らせるだけで、リスクはなくなりません。';
 
   @override
   String settings_autoContinueConfirmLimited(int seconds) {
-    return 'NovelAI は、すべての生成を人の操作で開始することを求めており、ループや一括での自動生成を認めていません。オンにすると、キュー、×N 枚、失敗時の再試行が操作なしでリクエストを送り続けるため、アカウントが制限または停止される可能性があります。\n\n画像生成の頻度は制限中です（リクエストの間隔は $seconds 秒以上）。短時間の集中を減らせるだけで、リスクはなくなりません。';
+    return 'NovelAI は、すべての生成を人の操作で開始することを求めており、ループや一括での自動生成を認めていません。オンにすると、キュー、×N 枚、一括拡大、失敗時の再試行が操作なしでリクエストを送り続けるため、アカウントが制限または停止される可能性があります。\n\n画像生成の頻度は制限中です（リクエストの間隔は $seconds 秒以上）。短時間の集中を減らせるだけで、リスクはなくなりません。';
   }
 
   @override
@@ -9637,8 +9637,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String settings_queueRetryIntervalValue(Object seconds) {
-    return '$seconds 秒';
+  String settings_queueRetryIntervalValue(Object min, Object max) {
+    return 'ランダム $min～$max 秒';
   }
 
   @override
@@ -11984,14 +11984,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settings_limitGenerationIntervalSubtitle =>
-      '前の生成が終わってから次の生成を始めるまで、設定した秒数以上あけます。手動のクリック、バッチ、自動再試行、キュー、エージェント、Krita に適用され、保護モードのオン・オフには影響されません。アップスケール、ディレクターツール、Vibe エンコードは対象外です。';
+      '前の生成が終わってから次の生成を始めるまで、設定した秒数以上あけます。手動のクリック、バッチ、自動再試行、キュー、エージェント、Krita、NovelAI の一括拡大に適用され、保護モードのオン・オフには影響されません。1 枚だけのアップスケール、ディレクターツール、Vibe エンコードは対象外です。';
 
   @override
   String get settings_generationIntervalTitle => '画像生成の間隔';
 
   @override
-  String settings_generationIntervalValue(Object seconds) {
-    return '$seconds 秒';
+  String settings_generationIntervalValue(Object min, Object max) {
+    return 'ランダム $min～$max 秒';
   }
 
   @override
@@ -11999,7 +11999,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settings_generationIntervalHelper =>
-      '1～3600 秒で設定できます。前の生成が終わった時点から計測します。';
+      '1～3600 秒で設定できます。前の生成が終わった時点から計測します。待ち時間は毎回ランダムに最大 2 割長くなります。';
 
   @override
   String get settings_selectLocalOnnxTaggerFolder =>
@@ -17494,4 +17494,360 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get metadataInspector_protectedError =>
       '保護された LFN 来歴データを含むため保護項目は変更できません';
+
+  @override
+  String get comfyTask_errorConnectionLost => 'ComfyUI との接続が切れました';
+
+  @override
+  String get settings_derivativeSubtitle =>
+      '元画像を変更せず、モザイクや透かしを入れたコピーをローカルで作成します。両方を同時に使えます。';
+
+  @override
+  String get settings_derivativeEnable => '透かし・モザイクツールを有効にする';
+
+  @override
+  String get settings_derivativeEnableHint => '画像メニュー、詳細画面、複数選択の操作に項目を表示します。';
+
+  @override
+  String get settings_derivativeAddWatermark => '既定で透かしを追加';
+
+  @override
+  String get settings_derivativeAddWatermarkHint =>
+      '編集画面を開いたとき、保存済みの透かしを最初から入れます。コピーごとにオフにもできます。';
+
+  @override
+  String get settings_derivativePickImages => '処理する画像を選択…';
+
+  @override
+  String get settings_derivativeEditDefaults => '既定のスタイルを編集';
+
+  @override
+  String get settings_derivativeConfigMigrated =>
+      '古い透かし・モザイク設定を更新しました。現在の既定スタイルを保存して確定してください。';
+
+  @override
+  String get settings_derivativeConfigCorrupted =>
+      '透かし・モザイク設定を読み込めませんでした。安全な既定値を表示しています。保存すると破損データを置き換えます。';
+
+  @override
+  String get derivative_preserveMetadata => 'コピーにメタデータを保持';
+
+  @override
+  String get derivative_preserveMetadataHint =>
+      'オフでは PNG テキスト、EXIF、NovelAI ステルス情報、プロンプト、シードを削除します。オンでは対応する元メタデータを新しい PNG に安全に書き戻します。';
+
+  @override
+  String get derivative_action => '透かし・モザイク…';
+
+  @override
+  String get derivative_actionDownload => 'ダウンロードして透かし・モザイク…';
+
+  @override
+  String get derivative_editorTitle => '透かし・モザイク';
+
+  @override
+  String get derivative_toolMosaic => 'モザイク';
+
+  @override
+  String get derivative_toolWatermark => '透かし';
+
+  @override
+  String get derivative_addWatermark => '透かしを追加';
+
+  @override
+  String get derivative_addWatermarkHint =>
+      'オフにするとコピーに透かしは入りません。調整した透かしのスタイルは残ります。';
+
+  @override
+  String get derivative_skipWatermark => 'この画像には透かしを入れない';
+
+  @override
+  String get derivative_applyRegionsToAll => 'この領域をすべての画像に適用';
+
+  @override
+  String get derivative_sharedStyleHint =>
+      'スタイルは全画像で共通です。領域と「透かしを入れない」は画像ごとに設定します。';
+
+  @override
+  String derivative_imagePosition(int current, int total) {
+    return '$total 枚中 $current 枚目';
+  }
+
+  @override
+  String get derivative_output => '出力';
+
+  @override
+  String get watermark_color => '文字色';
+
+  @override
+  String get watermark_content => '透かしの内容';
+
+  @override
+  String get watermark_placement => 'サイズと位置';
+
+  @override
+  String get derivative_saveDefaults => '既定に設定';
+
+  @override
+  String get derivative_defaultsSaved => '既定のスタイルを更新しました';
+
+  @override
+  String get derivative_saveCopy => 'コピーを保存';
+
+  @override
+  String derivative_saveCopies(int count) {
+    return '$count 枚のコピーを保存';
+  }
+
+  @override
+  String get derivative_nothingToSave =>
+      '保存する内容がありません。モザイク領域を描くか、透かしをオンにしてください。';
+
+  @override
+  String get derivative_previewFailed => 'モザイクのプレビューを作成できませんでした。';
+
+  @override
+  String get derivative_copyTitle => 'この画像は処理済みのコピーです';
+
+  @override
+  String derivative_copyContent(String applied) {
+    return '適用済み：$applied。このコピーで続けると処理が重なります。元画像からやり直す場合は、モザイクと透かしをもう一度設定します。';
+  }
+
+  @override
+  String get derivative_originalMissing =>
+      '関連付けられた元画像が元の場所にありません。やり直すには選び直してください。';
+
+  @override
+  String get derivative_redoFromOriginal => '元画像からやり直す';
+
+  @override
+  String get derivative_continueOnCopy => 'このコピーで続ける';
+
+  @override
+  String derivative_unredactedTitle(int count) {
+    return 'モザイクのない画像が $count 枚あります';
+  }
+
+  @override
+  String derivative_unredactedWatermarked(int count) {
+    return 'うち $count 枚には透かしだけが入ります。';
+  }
+
+  @override
+  String derivative_unredactedSkipped(int count) {
+    return 'うち $count 枚は処理がないため、コピーを作成しません。';
+  }
+
+  @override
+  String get derivative_saveAnyway => 'このまま保存';
+
+  @override
+  String get derivative_watermarkUnavailable => '透かしをまだ追加できません';
+
+  @override
+  String get derivative_saveRedactionOnly => 'モザイクだけ保存';
+
+  @override
+  String get derivative_saved => 'コピーを保存しました';
+
+  @override
+  String get derivative_openCopy => '開く';
+
+  @override
+  String get derivative_failed => 'コピーを作成できませんでした。画像を確認して再試行してください。';
+
+  @override
+  String get derivative_systemGalleryFailed =>
+      'コピーは Aaalice に保存されましたが、システムギャラリーに追加できませんでした。';
+
+  @override
+  String get derivative_galleryIndexFailed =>
+      'コピーは保存されましたが、ギャラリーを更新できませんでした。ギャラリーを開き直して再試行してください。';
+
+  @override
+  String get derivative_chooseOriginal => '元画像を選択';
+
+  @override
+  String get derivative_moveLeft => '左へ移動';
+
+  @override
+  String get derivative_moveRight => '右へ移動';
+
+  @override
+  String get derivative_moveUp => '上へ移動';
+
+  @override
+  String get derivative_moveDown => '下へ移動';
+
+  @override
+  String get derivative_sourceLoadFailed =>
+      'この画像を開けませんでした。有効な静止 PNG、JPEG、WebP、または BMP 画像であることを確認して、もう一度お試しください。';
+
+  @override
+  String get derivative_defaultsTitle => '透かし・モザイクの既定スタイル';
+
+  @override
+  String get derivative_sourceMissing => '画像ファイルが見つかりません';
+
+  @override
+  String get derivative_sourceMissingHint => 'ファイルが元の場所にありません。画像を選び直して続けられます。';
+
+  @override
+  String get mosaic_selectedRegion => '選択中の領域';
+
+  @override
+  String get derivative_saving => '保存中…';
+
+  @override
+  String get imageBatch_title => '一括処理';
+
+  @override
+  String get imageBatch_upscaleTitle => '一括拡大';
+
+  @override
+  String get imageBatch_enhanceTitle => '一括 DLSSNR 画像強化';
+
+  @override
+  String get imageBatch_watermarkTitle => '一括 透かし・モザイク';
+
+  @override
+  String get imageBatch_toolsMenu => '画像処理';
+
+  @override
+  String get imageBatch_output => '結果は別ファイルとしてローカルライブラリに保存され、元の画像は変わりません。';
+
+  @override
+  String get imageBatch_outputWithHistory =>
+      '結果は別ファイルとしてローカルライブラリに保存され、履歴にも追加されます。元の画像は変わりません。';
+
+  @override
+  String imageBatch_leftOutOfHistory(int count) {
+    return '$count 枚の結果は履歴に追加されず、ローカルライブラリにのみ保存されました。履歴がいっぱいの場合は、最も古い画像を先に保存してください。';
+  }
+
+  @override
+  String imageBatch_cost(int cost) {
+    return '推定消費: $cost Anlas';
+  }
+
+  @override
+  String get imageBatch_costFree => 'Opus の無料範囲内のため、Anlas は消費しません';
+
+  @override
+  String get imageBatch_costCalculating => '費用を計算中…';
+
+  @override
+  String imageBatch_skippedSources(int count) {
+    return '$count 枚は読み込めないか、NovelAI の拡大サイズ上限を超えているため処理されません。';
+  }
+
+  @override
+  String get imageBatch_oneByOneNotice =>
+      'NovelAI はリクエストごとに人の操作を求めているため、1 回のクリックで拡大するのは 1 枚だけです。';
+
+  @override
+  String get imageBatch_allowContinuous => '自動連続を許可…';
+
+  @override
+  String get imageBatch_continuousNotice =>
+      '自動連続が許可されているため、1 枚ずつ続けて送信します。エラーが起きるとその時点で止まり、自動で再送することはありません。';
+
+  @override
+  String imageBatch_start(int count) {
+    return '$count 枚を処理';
+  }
+
+  @override
+  String get imageBatch_startFirst => '最初の 1 枚を拡大';
+
+  @override
+  String get imageBatch_next => '次の 1 枚を拡大';
+
+  @override
+  String get imageBatch_stop => '停止';
+
+  @override
+  String get imageBatch_stopping => '停止しています…';
+
+  @override
+  String get imageBatch_stoppingAfterCurrent => 'リクエストは送信済みです。この画像の完了後に停止します…';
+
+  @override
+  String imageBatch_progress(int done, int total) {
+    return '$done / $total 枚完了';
+  }
+
+  @override
+  String imageBatch_failedCount(int count) {
+    return '$count 枚失敗';
+  }
+
+  @override
+  String imageBatch_remainingCount(int count) {
+    return '未処理 $count 枚';
+  }
+
+  @override
+  String get imageBatch_closeHint =>
+      'このパネルを閉じても処理は続きます。ナビゲーションの「一括処理」からいつでも確認できます。';
+
+  @override
+  String imageBatch_continueRemaining(int count) {
+    return '残り $count 枚を続行';
+  }
+
+  @override
+  String imageBatch_retryFailed(int count) {
+    return '失敗した $count 枚を再試行';
+  }
+
+  @override
+  String get imageBatch_discardRest => '残りは処理しない';
+
+  @override
+  String get imageBatch_statusPending => '待機中';
+
+  @override
+  String get imageBatch_statusRunning => '処理中…';
+
+  @override
+  String imageBatch_statusSaved(int width, int height) {
+    return '保存済み · $width × $height';
+  }
+
+  @override
+  String imageBatch_waitingForInterval(int seconds) {
+    return '生成間隔のため、あと $seconds 秒待機します';
+  }
+
+  @override
+  String imageBatch_finishedToast(String title, int count) {
+    return '$title：$count 枚をローカルライブラリに保存しました';
+  }
+
+  @override
+  String imageBatch_pausedToast(String title, int done, int total) {
+    return '$title：$done / $total 枚完了。「一括処理」を開いて確認または続行できます。';
+  }
+
+  @override
+  String get imageBatch_alreadyRunning => '一括処理が進行中です。完了または停止してから新しく開始してください。';
+
+  @override
+  String get imageBatch_unsavedResults =>
+      '前回の一括処理に保存できていない結果があります。保存を再試行するか、「残りは処理しない」を選んでください。';
+
+  @override
+  String get imageBatch_saveFailed =>
+      '結果をライブラリに書き込めませんでした。再試行すると再処理せずに保存だけやり直します。';
+
+  @override
+  String get imageBatch_sourceUnreadable => 'この画像ファイルを読み込めませんでした';
+
+  @override
+  String get imageBatch_sourceTooLarge => 'NovelAI の拡大サイズ上限を超えています';
+
+  @override
+  String get imageBatch_noResult => '拡大結果を取得できませんでした';
 }

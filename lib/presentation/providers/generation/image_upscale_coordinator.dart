@@ -75,11 +75,15 @@ final class ImageUpscaleRequest {
     required this.settings,
     this.cancelToken,
     this.onPass,
+    this.announces = true,
   });
   final Uint8List source;
   final UpscaleWorkflowSettings settings;
   final CancelToken? cancelToken;
   final void Function(int current, int total)? onPass;
+
+  /// 由生成页提示结果；批量任务自己汇报进度，不逐张提示。
+  final bool announces;
 }
 
 /// 后端产出的放大结果，由调用方决定如何登记。
@@ -158,16 +162,18 @@ base class ImageUpscaleCoordinator {
       );
     }
     final settings = request.settings;
-    AppLogger.i('Execute: ${_settingsSummary(settings)}', _logTag);
-    if (settings.backend == UpscaleBackend.novelai) {
-      return _runNovelAi(request, adopt);
-    }
-    // 两个 ComfyUI provider 是 autoDispose，生成页未挂载时得自己订阅住整次执行。
+    // 两个 ComfyUI provider 是 autoDispose，生成页未挂载时得自己订阅住整次执行；
+    // 清单一订阅就会去拉，用不上时不碰它。
     final keepAlive = [
       ref.listen(comfyUITaskProvider, (_, _) {}),
-      ref.listen(comfyUISeedvr2ModelsProvider, (_, _) {}),
+      if (settings.needsComfyModelList)
+        ref.listen(comfyUISeedvr2ModelsProvider, (_, _) {}),
     ];
     try {
+      AppLogger.i('Execute: ${_settingsSummary(settings)}', _logTag);
+      if (settings.backend == UpscaleBackend.novelai) {
+        return await _runNovelAi(request, adopt);
+      }
       return await switch (settings.comfyModule) {
         ComfyUpscaleModule.regular => _runRegular(request, adopt),
         ComfyUpscaleModule.seedvr2 => _runSeedVr2(request, adopt),
@@ -193,6 +199,7 @@ base class ImageUpscaleCoordinator {
           scale: request.settings.novelAiScale,
           cancelToken: request.cancelToken,
           onPass: request.onPass,
+          announces: request.announces,
           adopt: (bytes) {
             final size = NaiResolutionAdapter.readImageSize(bytes);
             width = size?.$1;

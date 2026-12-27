@@ -240,6 +240,18 @@ class WatermarkSettingsNotifier extends Notifier<WatermarkSettingsState> {
     if (ref.mounted && generation == _generation) state = _read();
   }
 
+  /// 只存水印样式；编辑器打开后启用或元数据开关可能已经改过，不能用旧值盖回去。
+  Future<void> saveStyle(WatermarkSettings style) async {
+    if (_opening case final opening?) await opening;
+    if (!ref.mounted || state.loadIssue != null) return;
+    await _persistConfiguration(
+      style.copyWith(
+        enabled: state.configuration.enabled,
+        preserveMetadata: state.configuration.preserveMetadata,
+      ),
+    );
+  }
+
   /// Old global switches retain their portable V1 representation. Do not
   /// flatten a layered preset or copy paths into the cloud whitelist.
   Future<void> updateConfiguration(WatermarkSettings configuration) async {

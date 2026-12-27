@@ -19,6 +19,7 @@ class NovelAiUpscaleTaskState {
     this.pass = 1,
     this.passes = 1,
     this.registering = false,
+    this.announces = true,
   });
 
   final NovelAiUpscaleTaskStatus status;
@@ -26,6 +27,9 @@ class NovelAiUpscaleTaskState {
   final int pass;
   final int passes;
   final bool registering;
+
+  /// 生成页是否提示这次的结果；批量任务有自己的进度面板。
+  final bool announces;
 
   bool get isRunning => status == NovelAiUpscaleTaskStatus.running;
   bool get canCancel => isRunning && !registering;
@@ -89,6 +93,7 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
     int scale = 2,
     CancelToken? cancelToken,
     void Function(int current, int total)? onPass,
+    bool announces = true,
   }) async {
     if (state.isRunning || _active != null) {
       return const NovelAiUpscaleSkipped(NovelAiUpscaleSkipReason.busy);
@@ -134,6 +139,7 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
           state = NovelAiUpscaleTaskState(
             status: NovelAiUpscaleTaskStatus.failed,
             errorMessage: error.toString(),
+            announces: announces,
           );
           AppLogger.e(
             'LFN upscale capability check failed',
@@ -162,6 +168,7 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
     state = NovelAiUpscaleTaskState(
       status: NovelAiUpscaleTaskStatus.running,
       passes: passes,
+      announces: announces,
     );
     AppLogger.i(
       'Upscale begin: scale=$scale, sourceBytes=${sourceImage.length}',
@@ -181,6 +188,7 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
               status: NovelAiUpscaleTaskStatus.running,
               pass: pass,
               passes: total,
+              announces: announces,
             );
             onPass?.call(pass, total);
           },
@@ -191,12 +199,14 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
           pass: passes,
           passes: passes,
           registering: true,
+          announces: announces,
         );
         if (sameSession() && !token.isCancelled) await adopt(result);
       }, context: 'NovelAIUpscale');
       if (!sameSession() || token.isCancelled) return _cancelled(token);
-      state = const NovelAiUpscaleTaskState(
+      state = NovelAiUpscaleTaskState(
         status: NovelAiUpscaleTaskStatus.completed,
+        announces: announces,
       );
       return const NovelAiUpscaleCompleted();
     } catch (error, stackTrace) {
@@ -204,6 +214,7 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
       state = NovelAiUpscaleTaskState(
         status: NovelAiUpscaleTaskStatus.failed,
         errorMessage: error.toString(),
+        announces: announces,
       );
       AppLogger.e('Upscale failed', error, stackTrace, _tag);
       return NovelAiUpscaleFailed(error.toString());

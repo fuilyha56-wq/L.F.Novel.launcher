@@ -310,7 +310,7 @@ class GenerationExecutionService {
   void _reportInterval(int seconds, AgentToolUpdateCallback? onUpdate) =>
       onUpdate?.call(
         agentToolTextResult(
-          'Waiting for the minimum generation interval (${seconds}s)...',
+          'Waiting for the generation interval (${seconds}s)...',
         ),
       );
 

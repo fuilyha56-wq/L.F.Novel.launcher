@@ -4,15 +4,23 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lfn_launcher/core/derivatives/derivative_registry.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_kind.dart';
 import 'package:lfn_launcher/core/derivatives/derivative_render.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_copy_save_run.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_registry.dart';
 
 import '../../../helpers/pending_derivative_copy_saver.dart';
 
 void main() {
   final sourceBytes = Uint8List.fromList([1, 2, 3]);
-  final copy = _Copy(Uint8List.fromList([4, 5, 6]), 'source_watermarked.png');
+  final copy = DerivativeRenderedCopy(
+    bytes: Uint8List.fromList([4, 5, 6]),
+    fileName: 'source_watermarked.png',
+    kinds: const {DerivativeKind.watermark},
+    width: 1,
+    height: 1,
+    metadataPreserved: false,
+  );
 
   late PendingDerivativeCopySaver pending;
   late DerivativeCopySaveRun run;
@@ -27,7 +35,6 @@ void main() {
     OverlayState? overlay,
   }) {
     pending = PendingDerivativeCopySaver(
-      DerivativeKind.watermark,
       holdGalleryRoot: holdGalleryRoot,
       holdWrites: holdWrites,
       galleryRootPath: galleryRootPath,
@@ -58,7 +65,7 @@ void main() {
               return render();
             },
             sourceBytes: sourceBytes,
-            sourcePath: 'source.png',
+            originalPath: 'source.png',
           )
           .then((value) => outcome = value),
     );
@@ -218,13 +225,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
-}
-
-class _Copy implements DerivativeRenderedCopy {
-  _Copy(this.bytes, this.fileName);
-
-  @override
-  final Uint8List bytes;
-  @override
-  final String fileName;
 }

@@ -3251,7 +3251,7 @@ abstract class AppLocalizations {
   /// No description provided for @settings_generationAutoContinueSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'When on, the queue runs to its end, ×N counts generate one after another, and failures are retried. When off, each click sends one request, the queue stops after every task until you continue, and failures are not retried.'**
+  /// **'When on, the queue runs to its end, ×N counts generate one after another, NovelAI batch upscaling keeps going, and failed generations are retried. When off, each click sends one request, the queue and batch upscaling stop after every item until you continue, and failures are not retried.'**
   String get settings_generationAutoContinueSubtitle;
 
   /// No description provided for @settings_autoContinueConfirmTitle.
@@ -3263,13 +3263,13 @@ abstract class AppLocalizations {
   /// No description provided for @settings_autoContinueConfirmUnlimited.
   ///
   /// In en, this message translates to:
-  /// **'NovelAI requires a person to start every generation and does not allow looped or batched automatic generation. When this is on, the queue, ×N counts, and retries keep sending requests without you, which can get your account restricted or banned.\n\nIf you still want it, limit the generation frequency as well so that requests are spaced out. This only reduces bursts of requests; it does not remove the risk.'**
+  /// **'NovelAI requires a person to start every generation and does not allow looped or batched automatic generation. When this is on, the queue, ×N counts, batch upscaling, and retries keep sending requests without you, which can get your account restricted or banned.\n\nIf you still want it, limit the generation frequency as well so that requests are spaced out. This only reduces bursts of requests; it does not remove the risk.'**
   String get settings_autoContinueConfirmUnlimited;
 
   /// No description provided for @settings_autoContinueConfirmLimited.
   ///
   /// In en, this message translates to:
-  /// **'NovelAI requires a person to start every generation and does not allow looped or batched automatic generation. When this is on, the queue, ×N counts, and retries keep sending requests without you, which can get your account restricted or banned.\n\nGeneration frequency is limited: at least {seconds} seconds between requests. This only reduces bursts of requests; it does not remove the risk.'**
+  /// **'NovelAI requires a person to start every generation and does not allow looped or batched automatic generation. When this is on, the queue, ×N counts, batch upscaling, and retries keep sending requests without you, which can get your account restricted or banned.\n\nGeneration frequency is limited: at least {seconds} seconds between requests. This only reduces bursts of requests; it does not remove the risk.'**
   String settings_autoContinueConfirmLimited(int seconds);
 
   /// No description provided for @settings_autoContinueConfirmLimitOption.
@@ -17449,8 +17449,8 @@ abstract class AppLocalizations {
   /// No description provided for @settings_queueRetryIntervalValue.
   ///
   /// In en, this message translates to:
-  /// **'{seconds} seconds'**
-  String settings_queueRetryIntervalValue(Object seconds);
+  /// **'Random {min}–{max} seconds'**
+  String settings_queueRetryIntervalValue(Object min, Object max);
 
   /// No description provided for @settings_decreaseValue.
   ///
@@ -21550,7 +21550,7 @@ abstract class AppLocalizations {
   /// No description provided for @settings_limitGenerationIntervalSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Keep at least the configured time between the end of one generation and the start of the next. Applies to manual clicks, batches, retries, the queue, agents, and Krita, whether or not protection mode is on. Upscaling, director tools, and Vibe encoding are not limited.'**
+  /// **'Keep at least the configured time between the end of one generation and the start of the next. Applies to manual clicks, batches, retries, the queue, agents, Krita, and NovelAI batch upscaling, whether or not protection mode is on. Single-image upscaling, director tools, and Vibe encoding are not limited.'**
   String get settings_limitGenerationIntervalSubtitle;
 
   /// No description provided for @settings_generationIntervalTitle.
@@ -21562,8 +21562,8 @@ abstract class AppLocalizations {
   /// No description provided for @settings_generationIntervalValue.
   ///
   /// In en, this message translates to:
-  /// **'{seconds} seconds'**
-  String settings_generationIntervalValue(Object seconds);
+  /// **'Random {min}–{max} seconds'**
+  String settings_generationIntervalValue(Object min, Object max);
 
   /// No description provided for @settings_setGenerationIntervalTitle.
   ///
@@ -21574,7 +21574,7 @@ abstract class AppLocalizations {
   /// No description provided for @settings_generationIntervalHelper.
   ///
   /// In en, this message translates to:
-  /// **'Enter 1–3600 seconds, counted from the end of the previous generation.'**
+  /// **'Enter 1–3600 seconds, counted from the end of the previous generation. Each wait is randomly lengthened by up to 20%.'**
   String get settings_generationIntervalHelper;
 
   /// No description provided for @settings_selectLocalOnnxTaggerFolder.
@@ -31264,6 +31264,606 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This image contains protected LFN provenance data that cannot be altered'**
   String get metadataInspector_protectedError;
+
+  /// No description provided for @comfyTask_errorConnectionLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection to ComfyUI was lost'**
+  String get comfyTask_errorConnectionLost;
+
+  /// No description provided for @settings_derivativeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create redacted or watermarked copies locally without changing the original. Both can be used on the same copy.'**
+  String get settings_derivativeSubtitle;
+
+  /// No description provided for @settings_derivativeEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable watermark & redaction tools'**
+  String get settings_derivativeEnable;
+
+  /// No description provided for @settings_derivativeEnableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the entry in image menus, the detail view, and multi-select actions.'**
+  String get settings_derivativeEnableHint;
+
+  /// No description provided for @settings_derivativeAddWatermark.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the watermark by default'**
+  String get settings_derivativeAddWatermark;
+
+  /// No description provided for @settings_derivativeAddWatermarkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the editor with the saved watermark already on. You can still turn it off for a copy.'**
+  String get settings_derivativeAddWatermarkHint;
+
+  /// No description provided for @settings_derivativePickImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose images to process…'**
+  String get settings_derivativePickImages;
+
+  /// No description provided for @settings_derivativeEditDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit default style'**
+  String get settings_derivativeEditDefaults;
+
+  /// No description provided for @settings_derivativeConfigMigrated.
+  ///
+  /// In en, this message translates to:
+  /// **'Older watermark or redaction settings were upgraded. Save to confirm the current default style.'**
+  String get settings_derivativeConfigMigrated;
+
+  /// No description provided for @settings_derivativeConfigCorrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'The watermark or redaction settings could not be read. Safe defaults are shown; save to replace the damaged data.'**
+  String get settings_derivativeConfigCorrupted;
+
+  /// No description provided for @derivative_preserveMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep metadata in copies'**
+  String get derivative_preserveMetadata;
+
+  /// No description provided for @derivative_preserveMetadataHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off removes PNG text, EXIF, NovelAI stealth data, prompts, and seeds. On safely writes supported source metadata into the new PNG.'**
+  String get derivative_preserveMetadataHint;
+
+  /// No description provided for @derivative_action.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark & redact…'**
+  String get derivative_action;
+
+  /// No description provided for @derivative_actionDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download, then watermark or redact…'**
+  String get derivative_actionDownload;
+
+  /// No description provided for @derivative_editorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark & redaction'**
+  String get derivative_editorTitle;
+
+  /// No description provided for @derivative_toolMosaic.
+  ///
+  /// In en, this message translates to:
+  /// **'Redaction'**
+  String get derivative_toolMosaic;
+
+  /// No description provided for @derivative_toolWatermark.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark'**
+  String get derivative_toolWatermark;
+
+  /// No description provided for @derivative_addWatermark.
+  ///
+  /// In en, this message translates to:
+  /// **'Add watermark'**
+  String get derivative_addWatermark;
+
+  /// No description provided for @derivative_addWatermarkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, copies carry no watermark. The watermark style you set up is kept.'**
+  String get derivative_addWatermarkHint;
+
+  /// No description provided for @derivative_skipWatermark.
+  ///
+  /// In en, this message translates to:
+  /// **'No watermark on this image'**
+  String get derivative_skipWatermark;
+
+  /// No description provided for @derivative_applyRegionsToAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Use these regions on every image'**
+  String get derivative_applyRegionsToAll;
+
+  /// No description provided for @derivative_sharedStyleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'All images share this style. Regions and “No watermark” are set per image.'**
+  String get derivative_sharedStyleHint;
+
+  /// No description provided for @derivative_imagePosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Image {current} of {total}'**
+  String derivative_imagePosition(int current, int total);
+
+  /// No description provided for @derivative_output.
+  ///
+  /// In en, this message translates to:
+  /// **'Output'**
+  String get derivative_output;
+
+  /// No description provided for @watermark_color.
+  ///
+  /// In en, this message translates to:
+  /// **'Text color'**
+  String get watermark_color;
+
+  /// No description provided for @watermark_content.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark content'**
+  String get watermark_content;
+
+  /// No description provided for @watermark_placement.
+  ///
+  /// In en, this message translates to:
+  /// **'Size & position'**
+  String get watermark_placement;
+
+  /// No description provided for @derivative_saveDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default'**
+  String get derivative_saveDefaults;
+
+  /// No description provided for @derivative_defaultsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Default style updated'**
+  String get derivative_defaultsSaved;
+
+  /// No description provided for @derivative_saveCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Save copy'**
+  String get derivative_saveCopy;
+
+  /// No description provided for @derivative_saveCopies.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {count} copies'**
+  String derivative_saveCopies(int count);
+
+  /// No description provided for @derivative_nothingToSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to save yet. Draw a redaction region or turn on the watermark first.'**
+  String get derivative_nothingToSave;
+
+  /// No description provided for @derivative_previewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The redaction preview could not be created.'**
+  String get derivative_previewFailed;
+
+  /// No description provided for @derivative_copyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This image is already a processed copy'**
+  String get derivative_copyTitle;
+
+  /// No description provided for @derivative_copyContent.
+  ///
+  /// In en, this message translates to:
+  /// **'It already has: {applied}. Continuing adds to this copy. Starting over from the original means redacting and watermarking again.'**
+  String derivative_copyContent(String applied);
+
+  /// No description provided for @derivative_originalMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The linked original is no longer in its original location, so you need to choose it again to start over.'**
+  String get derivative_originalMissing;
+
+  /// No description provided for @derivative_redoFromOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over from original'**
+  String get derivative_redoFromOriginal;
+
+  /// No description provided for @derivative_continueOnCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue on this copy'**
+  String get derivative_continueOnCopy;
+
+  /// No description provided for @derivative_unredactedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} images have no redaction'**
+  String derivative_unredactedTitle(int count);
+
+  /// No description provided for @derivative_unredactedWatermarked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of them will only get the watermark.'**
+  String derivative_unredactedWatermarked(int count);
+
+  /// No description provided for @derivative_unredactedSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of them have nothing applied and will be skipped.'**
+  String derivative_unredactedSkipped(int count);
+
+  /// No description provided for @derivative_saveAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Save anyway'**
+  String get derivative_saveAnyway;
+
+  /// No description provided for @derivative_watermarkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The watermark isn\'t ready'**
+  String get derivative_watermarkUnavailable;
+
+  /// No description provided for @derivative_saveRedactionOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Save redaction only'**
+  String get derivative_saveRedactionOnly;
+
+  /// No description provided for @derivative_saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy saved'**
+  String get derivative_saved;
+
+  /// No description provided for @derivative_openCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get derivative_openCopy;
+
+  /// No description provided for @derivative_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create the copy. Check the image and try again.'**
+  String get derivative_failed;
+
+  /// No description provided for @derivative_systemGalleryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy was saved in Aaalice, but could not be added to the system gallery.'**
+  String get derivative_systemGalleryFailed;
+
+  /// No description provided for @derivative_galleryIndexFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy was saved, but the gallery could not refresh. Reopen the gallery to retry.'**
+  String get derivative_galleryIndexFailed;
+
+  /// No description provided for @derivative_chooseOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose original image'**
+  String get derivative_chooseOriginal;
+
+  /// No description provided for @derivative_moveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Move left'**
+  String get derivative_moveLeft;
+
+  /// No description provided for @derivative_moveRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Move right'**
+  String get derivative_moveRight;
+
+  /// No description provided for @derivative_moveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get derivative_moveUp;
+
+  /// No description provided for @derivative_moveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get derivative_moveDown;
+
+  /// No description provided for @derivative_sourceLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This image could not be opened. Check that it is a valid, static PNG, JPEG, WebP, or BMP image, then try again.'**
+  String get derivative_sourceLoadFailed;
+
+  /// No description provided for @derivative_defaultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Default watermark & redaction style'**
+  String get derivative_defaultsTitle;
+
+  /// No description provided for @derivative_sourceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Image file not found'**
+  String get derivative_sourceMissing;
+
+  /// No description provided for @derivative_sourceMissingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is no longer in its original location. You can choose the image again to continue.'**
+  String get derivative_sourceMissingHint;
+
+  /// No description provided for @mosaic_selectedRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected region'**
+  String get mosaic_selectedRegion;
+
+  /// No description provided for @derivative_saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get derivative_saving;
+
+  /// No description provided for @imageBatch_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch processing'**
+  String get imageBatch_title;
+
+  /// No description provided for @imageBatch_upscaleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch upscale'**
+  String get imageBatch_upscaleTitle;
+
+  /// No description provided for @imageBatch_enhanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch DLSSNR image enhancement'**
+  String get imageBatch_enhanceTitle;
+
+  /// No description provided for @imageBatch_watermarkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch watermark & redaction'**
+  String get imageBatch_watermarkTitle;
+
+  /// No description provided for @imageBatch_toolsMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Process images'**
+  String get imageBatch_toolsMenu;
+
+  /// No description provided for @imageBatch_output.
+  ///
+  /// In en, this message translates to:
+  /// **'Results are saved to your Local Library as new files. The originals stay untouched.'**
+  String get imageBatch_output;
+
+  /// No description provided for @imageBatch_outputWithHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Results are saved to your Local Library as new files and added to the history. The originals stay untouched.'**
+  String get imageBatch_outputWithHistory;
+
+  /// No description provided for @imageBatch_leftOutOfHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Not added to the history: {count}. They are only in your Local Library. If the history is full, save its oldest image first.'**
+  String imageBatch_leftOutOfHistory(int count);
+
+  /// No description provided for @imageBatch_cost.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated cost: {cost} Anlas'**
+  String imageBatch_cost(int cost);
+
+  /// No description provided for @imageBatch_costFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free with Opus, no Anlas needed'**
+  String get imageBatch_costFree;
+
+  /// No description provided for @imageBatch_costCalculating.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculating the cost…'**
+  String get imageBatch_costCalculating;
+
+  /// No description provided for @imageBatch_skippedSources.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} images can’t be read or exceed NovelAI’s size limit for upscaling, so they will be skipped.'**
+  String imageBatch_skippedSources(int count);
+
+  /// No description provided for @imageBatch_oneByOneNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'NovelAI requires a person to start every request, so each click upscales one image.'**
+  String get imageBatch_oneByOneNotice;
+
+  /// No description provided for @imageBatch_allowContinuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow continuous requests…'**
+  String get imageBatch_allowContinuous;
+
+  /// No description provided for @imageBatch_continuousNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous requests are allowed, so images are sent one after another. Any error stops the batch, and nothing is resent automatically.'**
+  String get imageBatch_continuousNotice;
+
+  /// No description provided for @imageBatch_start.
+  ///
+  /// In en, this message translates to:
+  /// **'Process {count} images'**
+  String imageBatch_start(int count);
+
+  /// No description provided for @imageBatch_startFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Upscale the first image'**
+  String get imageBatch_startFirst;
+
+  /// No description provided for @imageBatch_next.
+  ///
+  /// In en, this message translates to:
+  /// **'Upscale the next image'**
+  String get imageBatch_next;
+
+  /// No description provided for @imageBatch_stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get imageBatch_stop;
+
+  /// No description provided for @imageBatch_stopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping…'**
+  String get imageBatch_stopping;
+
+  /// No description provided for @imageBatch_stoppingAfterCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'The request is already sent. Stopping after this image…'**
+  String get imageBatch_stoppingAfterCurrent;
+
+  /// No description provided for @imageBatch_progress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} done'**
+  String imageBatch_progress(int done, int total);
+
+  /// No description provided for @imageBatch_failedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String imageBatch_failedCount(int count);
+
+  /// No description provided for @imageBatch_remainingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} not processed yet'**
+  String imageBatch_remainingCount(int count);
+
+  /// No description provided for @imageBatch_closeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can close this panel and it keeps running. Come back any time from “Batch processing” in the navigation.'**
+  String get imageBatch_closeHint;
+
+  /// No description provided for @imageBatch_continueRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with {count} remaining'**
+  String imageBatch_continueRemaining(int count);
+
+  /// No description provided for @imageBatch_retryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry {count} failed'**
+  String imageBatch_retryFailed(int count);
+
+  /// No description provided for @imageBatch_discardRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the rest'**
+  String get imageBatch_discardRest;
+
+  /// No description provided for @imageBatch_statusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get imageBatch_statusPending;
+
+  /// No description provided for @imageBatch_statusRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing…'**
+  String get imageBatch_statusRunning;
+
+  /// No description provided for @imageBatch_statusSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved · {width} × {height}'**
+  String imageBatch_statusSaved(int width, int height);
+
+  /// No description provided for @imageBatch_waitingForInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting {seconds}s for the generation interval'**
+  String imageBatch_waitingForInterval(int seconds);
+
+  /// No description provided for @imageBatch_finishedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}: {count} images saved to your Local Library'**
+  String imageBatch_finishedToast(String title, int count);
+
+  /// No description provided for @imageBatch_pausedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}: {done} of {total} done. Open “Batch processing” to check or continue.'**
+  String imageBatch_pausedToast(String title, int done, int total);
+
+  /// No description provided for @imageBatch_alreadyRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'A batch is already in progress. Finish or stop it before starting another.'**
+  String get imageBatch_alreadyRunning;
+
+  /// No description provided for @imageBatch_unsavedResults.
+  ///
+  /// In en, this message translates to:
+  /// **'The previous batch still has results that were not saved. Retry saving them, or choose “Discard the rest”.'**
+  String get imageBatch_unsavedResults;
+
+  /// No description provided for @imageBatch_saveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The result could not be written to the library. Retrying only saves it again, without reprocessing.'**
+  String get imageBatch_saveFailed;
+
+  /// No description provided for @imageBatch_sourceUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This image file could not be read'**
+  String get imageBatch_sourceUnreadable;
+
+  /// No description provided for @imageBatch_sourceTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Exceeds NovelAI’s size limit for upscaling'**
+  String get imageBatch_sourceTooLarge;
+
+  /// No description provided for @imageBatch_noResult.
+  ///
+  /// In en, this message translates to:
+  /// **'No upscaled image was returned'**
+  String get imageBatch_noResult;
 }
 
 class _AppLocalizationsDelegate

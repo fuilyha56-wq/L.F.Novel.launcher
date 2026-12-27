@@ -36,8 +36,8 @@ import '../../providers/online_gallery_prompt_tag_settings_provider.dart';
 import '../../providers/online_gallery_provider.dart';
 import '../../providers/replication_queue_provider.dart';
 import '../../providers/reverse_prompt_provider.dart';
+import '../../providers/derivative_tools_settings_provider.dart';
 import '../../providers/tag_library_page_provider.dart';
-import '../../providers/watermark_settings_provider.dart';
 import '../../services/gallery_prompt_projection_service.dart';
 import '../../services/generation_prompt_transfer_service.dart';
 import '../../agent_chat/widgets/agent_image_attachment.dart';
@@ -49,8 +49,8 @@ import '../../widgets/queue/enqueue_result_toast.dart';
 import '../../widgets/online_gallery/gallery_detail_dialog.dart';
 import '../../widgets/online_gallery/gallery_generation_transfer_dialog.dart';
 import '../../widgets/online_gallery/gallery_prompt_copy_dialog.dart';
+import '../derivatives/derivative_editor_launcher.dart';
 import '../tag_library_page/widgets/entry_add_dialog.dart';
-import '../watermark/watermark_editor_launcher.dart';
 import 'online_gallery_detail_loading_dialog.dart';
 import 'online_gallery_screen_controller.dart';
 import 'online_gallery_utils.dart';
@@ -338,9 +338,8 @@ class OnlineGalleryDetailLauncher {
       );
       final stableKey = item.stableKey;
       final isFavorited = galleryNotifier.isFavorited(item);
-      final watermarkEnabled = ref
-          .read(watermarkSettingsProvider)
-          .configuration
+      final derivativeToolsEnabled = ref
+          .read(derivativeToolsSettingsProvider)
           .enabled;
       // A pending swipe can finish while the copy sheet is already open.
       int? mediaPage;
@@ -465,7 +464,7 @@ class OnlineGalleryDetailLauncher {
                 downloadOriginal: item.sourceId == GallerySourceId.quickTagCloud
                     ? l10n.onlineGallery_codexDownloadOriginal
                     : l10n.common_download,
-                downloadAndWatermark: l10n.watermark_actionDownloadCreate,
+                downloadAndWatermark: l10n.derivative_actionDownload,
                 previousImage: l10n.onlineGallery_previousPage,
                 nextImage: l10n.onlineGallery_nextPage,
                 close: l10n.common_close,
@@ -537,7 +536,7 @@ class OnlineGalleryDetailLauncher {
                 }
                 await _downloadCodexMedia(context, item, media);
               },
-              onDownloadAndWatermark: !isLfn && watermarkEnabled
+              onDownloadAndWatermark: !isLfn && derivativeToolsEnabled
                   ? (media) => _downloadAndWatermark(ctx, item, media)
                   : null,
               onTagSearch: (tag) {
@@ -1290,11 +1289,11 @@ class OnlineGalleryDetailLauncher {
       final download = await _resolveDownloadedMedia(item, media);
       final bytes = await download.file.readAsBytes();
       if (!dialogContext.mounted) return;
-      await WatermarkEditorLauncher.open(
+      await DerivativeEditorLauncher.open(
         context: dialogContext,
         sourceBytes: bytes,
         sourceFileName: download.fileName,
-        sourcePath: download.file.path,
+        originalPath: download.file.path,
       );
     } catch (error) {
       if (dialogContext.mounted) {

@@ -11,19 +11,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/cache/local_gallery_thumbnail_provider.dart';
 import '../../../core/lfn/lfn_image_container.dart';
-import '../../../core/mosaic/mosaic_derivative_registry.dart';
 import '../lfn/lfn_image_outputs.dart';
-import '../../../core/storage/local_storage_service.dart';
 import '../../adaptive/interaction_policy.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
-import '../../../core/watermark/watermark_derivative_registry.dart';
 import '../../../data/models/gallery/local_image_record.dart';
-import '../../providers/mosaic_settings_provider.dart';
+import '../../providers/derivative_tools_settings_provider.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../providers/copy_drag_watermark_provider.dart';
-import '../../providers/watermark_settings_provider.dart';
 import '../../services/social_image_share.dart';
 import '../../utils/clipboard_image.dart';
 import '../common/app_toast.dart';
@@ -479,13 +475,6 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
 
   List<ImageCardAction> _buildActions() {
     final l10n = context.l10n;
-    final watermarkEnabled = ref.watch(
-      watermarkSettingsProvider.select((s) => s.configuration.enabled),
-    );
-    final mosaicEnabled = ref.watch(
-      mosaicSettingsProvider.select((s) => s.configuration.enabled),
-    );
-    final storage = ref.read(localStorageServiceProvider);
     LfnImageOutputs.watchScope(ref);
     final record = widget.record;
     final metadata = record.metadata;
@@ -543,18 +532,9 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
           hasSeed: metadata?.seed != null,
           isKritaConnected: widget.isKritaConnected,
           inAlbum: widget.inAlbum,
-          watermarkEnabled: watermarkEnabled,
-          isWatermarkDerivative:
-              watermarkEnabled &&
-              WatermarkDerivativeRegistry(
-                storage,
-              ).isDerivative(widget.record.path),
-          mosaicEnabled: mosaicEnabled,
-          isMosaicDerivative:
-              mosaicEnabled &&
-              MosaicDerivativeRegistry(
-                storage,
-              ).isDerivative(widget.record.path),
+          derivativeToolsEnabled: ref.watch(
+            derivativeToolsSettingsProvider.select((s) => s.enabled),
+          ),
         ).where(
           (a) =>
               widget.enableAddToAgent || a.id != ImageCardActionId.addToAgent,

@@ -294,7 +294,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('Android 触屏菜单提供水印操作', (tester) async {
+  testWidgets('Android 触屏菜单提供水印与打码操作', (tester) async {
     final tempDirectory = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('nai_local_card_watermark_'),
     ))!;
@@ -356,7 +356,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.more_vert_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    final action = find.text('Create watermarked copy…');
+    final action = find.text('Watermark & redact…');
     await tester.scrollUntilVisible(
       action,
       160,
@@ -367,7 +367,7 @@ void main() {
     await tester.tap(action);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(actions, contains(LocalImageContextAction.createWatermark));
+    expect(actions, contains(LocalImageContextAction.watermarkMosaic));
   });
 
   testWidgets('Android 窄卡片不显示图片元数据信息层', (tester) async {

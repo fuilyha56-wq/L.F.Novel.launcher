@@ -1,20 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:lfn_launcher/core/derivatives/derivative_registry.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_kind.dart';
 import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
 import 'package:lfn_launcher/core/save_naming/image_save_naming.dart';
 import 'package:lfn_launcher/core/save_naming/save_name_context.dart';
 import 'package:lfn_launcher/core/services/system_gallery_publisher.dart';
 import 'package:lfn_launcher/data/models/gallery/gallery_index_admission.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_copy_saver.dart';
+import 'package:lfn_launcher/core/derivatives/derivative_registry.dart';
 import 'package:path/path.dart' as p;
 
 /// 写入之后的每一步都挂起，直到用例逐一放行；
 /// [holdGalleryRoot]、[holdWrites] 时取图库目录与写入本身也要等 [resolvingRoot]、[writing] 放行。
 class PendingDerivativeCopySaver {
-  PendingDerivativeCopySaver(
-    this.kind, {
+  PendingDerivativeCopySaver({
     this.holdGalleryRoot = false,
     this.holdWrites = false,
     this.galleryRootPath = galleryRoot,
@@ -22,10 +22,12 @@ class PendingDerivativeCopySaver {
 
   static const galleryRoot = 'gallery-root';
 
-  final DerivativeKind kind;
   final bool holdGalleryRoot;
   final bool holdWrites;
   final String? galleryRootPath;
+
+  /// 非空时写入以此失败。
+  Object? writeError;
   final resolvingRoot = Completer<void>();
   final writing = Completer<void>();
   final registering = Completer<void>();
@@ -35,9 +37,9 @@ class PendingDerivativeCopySaver {
   final writeRequests = <String>[];
   final writes = <String>[];
   final admissions = <List<String>>[];
+  final registrations = <(String, String, Set<DerivativeKind>)>[];
 
   late final DerivativeCopySaver saver = DerivativeCopySaver(
-    kind: kind,
     resolveGalleryRootPath: () async {
       if (holdGalleryRoot) await resolvingRoot.future;
       return galleryRootPath;
@@ -46,10 +48,13 @@ class PendingDerivativeCopySaver {
     resolveSystemGallery: () => SystemGalleryPublisher(
       syncEnabled: true,
       capabilities: PlatformCapabilities.forPlatform(TargetPlatform.android),
-      writeImage: (bytes, fileName, mimeType) => publishing.future,
+      writeFile: (sourcePath, fileName, mimeType) => publishing.future,
     ),
-    registerDerivative: ({required outputPath, required sourcePath}) =>
-        registering.future,
+    registerDerivative:
+        ({required outputPath, required sourcePath, required kinds}) {
+          registrations.add((outputPath, sourcePath, kinds));
+          return registering.future;
+        },
     copyFixedTagUsage: ({required sourceBytes, required outputBytes}) =>
         copyingUsage.future,
     addGalleryImages: (filePaths) {
@@ -84,6 +89,7 @@ class PendingDerivativeCopySaver {
     );
     writeRequests.add(path);
     if (holdWrites) await writing.future;
+    if (writeError case final error?) throw error;
     writes.add(path);
     return path;
   }

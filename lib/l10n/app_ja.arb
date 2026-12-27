@@ -677,10 +677,10 @@
   "settings_generationAllowCancel": "生成のキャンセルを許可",
   "settings_generationAllowCancelSubtitle": "オンにすると生成中にキャンセルでき、その後 10 秒以内の次の生成は待ってから始まります。オフのときは生成の完了を待つしかありません。",
   "settings_generationAutoContinue": "自動連続生成を許可",
-  "settings_generationAutoContinueSubtitle": "オンにするとキューが最後まで自動で進み、×N 枚を続けて生成し、失敗時は自動で再試行します。オフのときは 1 回のクリックで送るリクエストは 1 件だけで、キューは 1 件ごとに止まって操作を待ち、失敗しても自動で再試行しません。",
+  "settings_generationAutoContinueSubtitle": "オンにするとキューが最後まで自動で進み、×N 枚を続けて生成し、NovelAI の一括拡大も続けて処理して、生成の失敗時は自動で再試行します。オフのときは 1 回のクリックで送るリクエストは 1 件だけで、キューと一括拡大は 1 件ごとに止まって操作を待ち、失敗しても自動で再試行しません。",
   "settings_autoContinueConfirmTitle": "自動連続生成をオンにしますか？",
-  "settings_autoContinueConfirmUnlimited": "NovelAI は、すべての生成を人の操作で開始することを求めており、ループや一括での自動生成を認めていません。オンにすると、キュー、×N 枚、失敗時の再試行が操作なしでリクエストを送り続けるため、アカウントが制限または停止される可能性があります。\n\nそれでもオンにする場合は、画像生成の頻度も制限してリクエストの間隔をあけることをおすすめします。短時間の集中を減らせるだけで、リスクはなくなりません。",
-  "settings_autoContinueConfirmLimited": "NovelAI は、すべての生成を人の操作で開始することを求めており、ループや一括での自動生成を認めていません。オンにすると、キュー、×N 枚、失敗時の再試行が操作なしでリクエストを送り続けるため、アカウントが制限または停止される可能性があります。\n\n画像生成の頻度は制限中です（リクエストの間隔は {seconds} 秒以上）。短時間の集中を減らせるだけで、リスクはなくなりません。",
+  "settings_autoContinueConfirmUnlimited": "NovelAI は、すべての生成を人の操作で開始することを求めており、ループや一括での自動生成を認めていません。オンにすると、キュー、×N 枚、一括拡大、失敗時の再試行が操作なしでリクエストを送り続けるため、アカウントが制限または停止される可能性があります。\n\nそれでもオンにする場合は、画像生成の頻度も制限してリクエストの間隔をあけることをおすすめします。短時間の集中を減らせるだけで、リスクはなくなりません。",
+  "settings_autoContinueConfirmLimited": "NovelAI は、すべての生成を人の操作で開始することを求めており、ループや一括での自動生成を認めていません。オンにすると、キュー、×N 枚、一括拡大、失敗時の再試行が操作なしでリクエストを送り続けるため、アカウントが制限または停止される可能性があります。\n\n画像生成の頻度は制限中です（リクエストの間隔は {seconds} 秒以上）。短時間の集中を減らせるだけで、リスクはなくなりません。",
   "@settings_autoContinueConfirmLimited": {
     "placeholders": {
       "seconds": {
@@ -4877,10 +4877,11 @@
       "count": {}
     }
   },
-  "settings_queueRetryIntervalValue": "{seconds} 秒",
+  "settings_queueRetryIntervalValue": "ランダム {min}～{max} 秒",
   "@settings_queueRetryIntervalValue": {
     "placeholders": {
-      "seconds": {}
+      "min": {},
+      "max": {}
     }
   },
   "settings_decreaseValue": "{field}を減らす",
@@ -6263,16 +6264,17 @@
   "settings_highAnlasCostThresholdHelper": "1 回の生成にかかる推定コストがこの値以上になった場合に確認を表示します。",
   "settings_generationFrequencySection": "画像生成の頻度",
   "settings_limitGenerationIntervalTitle": "画像生成の頻度を制限",
-  "settings_limitGenerationIntervalSubtitle": "前の生成が終わってから次の生成を始めるまで、設定した秒数以上あけます。手動のクリック、バッチ、自動再試行、キュー、エージェント、Krita に適用され、保護モードのオン・オフには影響されません。アップスケール、ディレクターツール、Vibe エンコードは対象外です。",
+  "settings_limitGenerationIntervalSubtitle": "前の生成が終わってから次の生成を始めるまで、設定した秒数以上あけます。手動のクリック、バッチ、自動再試行、キュー、エージェント、Krita、NovelAI の一括拡大に適用され、保護モードのオン・オフには影響されません。1 枚だけのアップスケール、ディレクターツール、Vibe エンコードは対象外です。",
   "settings_generationIntervalTitle": "画像生成の間隔",
-  "settings_generationIntervalValue": "{seconds} 秒",
+  "settings_generationIntervalValue": "ランダム {min}～{max} 秒",
   "@settings_generationIntervalValue": {
     "placeholders": {
-      "seconds": {}
+      "min": {},
+      "max": {}
     }
   },
   "settings_setGenerationIntervalTitle": "画像生成の間隔を設定",
-  "settings_generationIntervalHelper": "1～3600 秒で設定できます。前の生成が終わった時点から計測します。",
+  "settings_generationIntervalHelper": "1～3600 秒で設定できます。前の生成が終わった時点から計測します。待ち時間は毎回ランダムに最大 2 割長くなります。",
   "settings_selectLocalOnnxTaggerFolder": "ONNX タガー モデル フォルダーを選択してください",
   "settings_localOnnxTaggerFolderSaved": "ONNX タガー モデル フォルダーが保存されました",
   "settings_localOnnxTaggerFolder": "ローカル ONNX タガー モデル",
@@ -9113,5 +9115,256 @@
   "metadataInspector_fieldSampler": "Sampler",
   "metadataInspector_editModeForm": "基本項目",
   "metadataInspector_editModeRaw": "生チャンク",
-  "metadataInspector_protectedError": "保護された LFN 来歴データを含むため保護項目は変更できません"
+  "metadataInspector_protectedError": "保護された LFN 来歴データを含むため保護項目は変更できません",
+  "comfyTask_errorConnectionLost": "ComfyUI との接続が切れました",
+  "settings_derivativeSubtitle": "元画像を変更せず、モザイクや透かしを入れたコピーをローカルで作成します。両方を同時に使えます。",
+  "settings_derivativeEnable": "透かし・モザイクツールを有効にする",
+  "settings_derivativeEnableHint": "画像メニュー、詳細画面、複数選択の操作に項目を表示します。",
+  "settings_derivativeAddWatermark": "既定で透かしを追加",
+  "settings_derivativeAddWatermarkHint": "編集画面を開いたとき、保存済みの透かしを最初から入れます。コピーごとにオフにもできます。",
+  "settings_derivativePickImages": "処理する画像を選択…",
+  "settings_derivativeEditDefaults": "既定のスタイルを編集",
+  "settings_derivativeConfigMigrated": "古い透かし・モザイク設定を更新しました。現在の既定スタイルを保存して確定してください。",
+  "settings_derivativeConfigCorrupted": "透かし・モザイク設定を読み込めませんでした。安全な既定値を表示しています。保存すると破損データを置き換えます。",
+  "derivative_preserveMetadata": "コピーにメタデータを保持",
+  "derivative_preserveMetadataHint": "オフでは PNG テキスト、EXIF、NovelAI ステルス情報、プロンプト、シードを削除します。オンでは対応する元メタデータを新しい PNG に安全に書き戻します。",
+  "derivative_action": "透かし・モザイク…",
+  "derivative_actionDownload": "ダウンロードして透かし・モザイク…",
+  "derivative_editorTitle": "透かし・モザイク",
+  "derivative_toolMosaic": "モザイク",
+  "derivative_toolWatermark": "透かし",
+  "derivative_addWatermark": "透かしを追加",
+  "derivative_addWatermarkHint": "オフにするとコピーに透かしは入りません。調整した透かしのスタイルは残ります。",
+  "derivative_skipWatermark": "この画像には透かしを入れない",
+  "derivative_applyRegionsToAll": "この領域をすべての画像に適用",
+  "derivative_sharedStyleHint": "スタイルは全画像で共通です。領域と「透かしを入れない」は画像ごとに設定します。",
+  "derivative_imagePosition": "{total} 枚中 {current} 枚目",
+  "@derivative_imagePosition": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "derivative_output": "出力",
+  "watermark_color": "文字色",
+  "watermark_content": "透かしの内容",
+  "watermark_placement": "サイズと位置",
+  "derivative_saveDefaults": "既定に設定",
+  "derivative_defaultsSaved": "既定のスタイルを更新しました",
+  "derivative_saveCopy": "コピーを保存",
+  "derivative_saveCopies": "{count} 枚のコピーを保存",
+  "@derivative_saveCopies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "derivative_nothingToSave": "保存する内容がありません。モザイク領域を描くか、透かしをオンにしてください。",
+  "derivative_previewFailed": "モザイクのプレビューを作成できませんでした。",
+  "derivative_copyTitle": "この画像は処理済みのコピーです",
+  "derivative_copyContent": "適用済み：{applied}。このコピーで続けると処理が重なります。元画像からやり直す場合は、モザイクと透かしをもう一度設定します。",
+  "@derivative_copyContent": {
+    "placeholders": {
+      "applied": {
+        "type": "String"
+      }
+    }
+  },
+  "derivative_originalMissing": "関連付けられた元画像が元の場所にありません。やり直すには選び直してください。",
+  "derivative_redoFromOriginal": "元画像からやり直す",
+  "derivative_continueOnCopy": "このコピーで続ける",
+  "derivative_unredactedTitle": "モザイクのない画像が {count} 枚あります",
+  "@derivative_unredactedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "derivative_unredactedWatermarked": "うち {count} 枚には透かしだけが入ります。",
+  "@derivative_unredactedWatermarked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "derivative_unredactedSkipped": "うち {count} 枚は処理がないため、コピーを作成しません。",
+  "@derivative_unredactedSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "derivative_saveAnyway": "このまま保存",
+  "derivative_watermarkUnavailable": "透かしをまだ追加できません",
+  "derivative_saveRedactionOnly": "モザイクだけ保存",
+  "derivative_saved": "コピーを保存しました",
+  "derivative_openCopy": "開く",
+  "derivative_failed": "コピーを作成できませんでした。画像を確認して再試行してください。",
+  "derivative_systemGalleryFailed": "コピーは Aaalice に保存されましたが、システムギャラリーに追加できませんでした。",
+  "derivative_galleryIndexFailed": "コピーは保存されましたが、ギャラリーを更新できませんでした。ギャラリーを開き直して再試行してください。",
+  "derivative_chooseOriginal": "元画像を選択",
+  "derivative_moveLeft": "左へ移動",
+  "derivative_moveRight": "右へ移動",
+  "derivative_moveUp": "上へ移動",
+  "derivative_moveDown": "下へ移動",
+  "derivative_sourceLoadFailed": "この画像を開けませんでした。有効な静止 PNG、JPEG、WebP、または BMP 画像であることを確認して、もう一度お試しください。",
+  "derivative_defaultsTitle": "透かし・モザイクの既定スタイル",
+  "derivative_sourceMissing": "画像ファイルが見つかりません",
+  "derivative_sourceMissingHint": "ファイルが元の場所にありません。画像を選び直して続けられます。",
+  "mosaic_selectedRegion": "選択中の領域",
+  "derivative_saving": "保存中…",
+  "imageBatch_title": "一括処理",
+  "imageBatch_upscaleTitle": "一括拡大",
+  "imageBatch_enhanceTitle": "一括 DLSSNR 画像強化",
+  "imageBatch_watermarkTitle": "一括 透かし・モザイク",
+  "imageBatch_toolsMenu": "画像処理",
+  "imageBatch_output": "結果は別ファイルとしてローカルライブラリに保存され、元の画像は変わりません。",
+  "imageBatch_outputWithHistory": "結果は別ファイルとしてローカルライブラリに保存され、履歴にも追加されます。元の画像は変わりません。",
+  "imageBatch_leftOutOfHistory": "{count} 枚の結果は履歴に追加されず、ローカルライブラリにのみ保存されました。履歴がいっぱいの場合は、最も古い画像を先に保存してください。",
+  "@imageBatch_leftOutOfHistory": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_cost": "推定消費: {cost} Anlas",
+  "@imageBatch_cost": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_costFree": "Opus の無料範囲内のため、Anlas は消費しません",
+  "imageBatch_costCalculating": "費用を計算中…",
+  "imageBatch_skippedSources": "{count} 枚は読み込めないか、NovelAI の拡大サイズ上限を超えているため処理されません。",
+  "@imageBatch_skippedSources": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_oneByOneNotice": "NovelAI はリクエストごとに人の操作を求めているため、1 回のクリックで拡大するのは 1 枚だけです。",
+  "imageBatch_allowContinuous": "自動連続を許可…",
+  "imageBatch_continuousNotice": "自動連続が許可されているため、1 枚ずつ続けて送信します。エラーが起きるとその時点で止まり、自動で再送することはありません。",
+  "imageBatch_start": "{count} 枚を処理",
+  "@imageBatch_start": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_startFirst": "最初の 1 枚を拡大",
+  "imageBatch_next": "次の 1 枚を拡大",
+  "imageBatch_stop": "停止",
+  "imageBatch_stopping": "停止しています…",
+  "imageBatch_stoppingAfterCurrent": "リクエストは送信済みです。この画像の完了後に停止します…",
+  "imageBatch_progress": "{done} / {total} 枚完了",
+  "@imageBatch_progress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_failedCount": "{count} 枚失敗",
+  "@imageBatch_failedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_remainingCount": "未処理 {count} 枚",
+  "@imageBatch_remainingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_closeHint": "このパネルを閉じても処理は続きます。ナビゲーションの「一括処理」からいつでも確認できます。",
+  "imageBatch_continueRemaining": "残り {count} 枚を続行",
+  "@imageBatch_continueRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_retryFailed": "失敗した {count} 枚を再試行",
+  "@imageBatch_retryFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_discardRest": "残りは処理しない",
+  "imageBatch_statusPending": "待機中",
+  "imageBatch_statusRunning": "処理中…",
+  "imageBatch_statusSaved": "保存済み · {width} × {height}",
+  "@imageBatch_statusSaved": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_waitingForInterval": "生成間隔のため、あと {seconds} 秒待機します",
+  "@imageBatch_waitingForInterval": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_finishedToast": "{title}：{count} 枚をローカルライブラリに保存しました",
+  "@imageBatch_finishedToast": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_pausedToast": "{title}：{done} / {total} 枚完了。「一括処理」を開いて確認または続行できます。",
+  "@imageBatch_pausedToast": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "imageBatch_alreadyRunning": "一括処理が進行中です。完了または停止してから新しく開始してください。",
+  "imageBatch_unsavedResults": "前回の一括処理に保存できていない結果があります。保存を再試行するか、「残りは処理しない」を選んでください。",
+  "imageBatch_saveFailed": "結果をライブラリに書き込めませんでした。再試行すると再処理せずに保存だけやり直します。",
+  "imageBatch_sourceUnreadable": "この画像ファイルを読み込めませんでした",
+  "imageBatch_sourceTooLarge": "NovelAI の拡大サイズ上限を超えています",
+  "imageBatch_noResult": "拡大結果を取得できませんでした"
 }

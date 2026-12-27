@@ -76,6 +76,7 @@ class ComfyUISettingsState {
 @Riverpod(keepAlive: true)
 class ComfyUIConnection extends _$ComfyUIConnection {
   ComfyUIConnectionManager? _manager;
+  Future<bool>? _connecting;
 
   @override
   ComfyUIConnectionStatus build() {
@@ -88,30 +89,39 @@ class ComfyUIConnection extends _$ComfyUIConnection {
 
   ComfyUIConnectionManager? get manager => _manager;
 
-  Future<bool> connect() async {
-    final settings = ref.read(comfyUISettingsProvider);
+  /// 拉模型清单和执行任务可能同时来连：正在连同一个地址时等同一次结果，
+  /// 不能把对方连到一半的连接换掉。
+  Future<bool> connect() {
+    final serverUrl = normalizeComfyUIBaseUrl(
+      ref.read(comfyUISettingsProvider).serverUrl,
+    );
+    final current = _connecting;
+    if (current != null && _manager?.serverUrl == serverUrl) return current;
+    final run = _open(serverUrl);
+    _connecting = run;
+    return run.whenComplete(() {
+      if (identical(_connecting, run)) _connecting = null;
+    });
+  }
+
+  Future<bool> _open(String serverUrl) async {
     _manager?.dispose();
-    final connection = ComfyUIConnectionManager(serverUrl: settings.serverUrl);
-    _manager = connection;
-
+    final manager = _manager = ComfyUIConnectionManager(serverUrl: serverUrl);
     state = ComfyUIConnectionStatus.connecting;
-    final ok = await connection.connect();
-    if (!ref.mounted || !identical(_manager, connection)) return false;
-    state = ok
-        ? ComfyUIConnectionStatus.connected
-        : ComfyUIConnectionStatus.error;
-
-    if (ok) {
-      connection.statusStream.listen((s) {
-        if (ref.mounted && identical(_manager, connection)) state = s;
-      });
-    }
+    final ok = await manager.connect();
+    // 等待期间断开或换了服务器，现在的状态属于别的连接
+    if (!ref.mounted || !identical(manager, _manager)) return false;
+    state = manager.status;
+    manager.statusStream.listen((status) {
+      if (ref.mounted && identical(manager, _manager)) state = status;
+    });
     return ok;
   }
 
   void disconnect() {
-    _manager?.disconnect();
+    _manager?.dispose();
     _manager = null;
+    _connecting = null;
     state = ComfyUIConnectionStatus.disconnected;
   }
 
@@ -289,6 +299,7 @@ class ComfyUITask extends _$ComfyUITask {
     required Map<String, Uint8List> inputImages,
     required Map<String, dynamic> paramValues,
   }) async {
+    _previewPublication.clear();
     final connNotifier = ref.read(comfyUIConnectionProvider.notifier);
     final connStatus = ref.read(comfyUIConnectionProvider);
     final workflows = ref.read(comfyUIWorkflowsProvider.notifier);
@@ -408,7 +419,11 @@ class ComfyUITask extends _$ComfyUITask {
     final result = await run.wait(
       conn.api!.queuePrompt(workflow: workflow, clientId: conn.clientId),
     );
-    if (run.isCancelled) return null;
+    if (run.isCancelled) {
+      // 取消时还没有任务号，提交返回后再撤回
+      unawaited(conn.api!.cancelPrompt(result.promptId));
+      return null;
+    }
     conn.ws!.trackPrompt(result.promptId);
     AppLogger.i(
       'Queue prompt returned: template=$templateId, '
@@ -501,20 +516,36 @@ class ComfyUITask extends _$ComfyUITask {
       progressSub = socket.progressStream.listen(
         onProgress,
         onError: fail,
-        onDone: () => fail(const _ComfyUITaskLocalizedException(
-          ComfyUITaskErrorCode.connectionUnavailable,
-        )),
-      );
-      await run.wait(done.future).timeout(
-        const Duration(minutes: 10),
-        onTimeout: () => throw const _ComfyUITaskLocalizedException(
-          ComfyUITaskErrorCode.timeout,
+        onDone: () => fail(
+          const _ComfyUITaskLocalizedException(
+            ComfyUITaskErrorCode.connectionLost,
+          ),
         ),
       );
+      await run
+          .wait(
+            Future.any([
+              done.future,
+              socket.closed.then(
+                (_) => throw const _ComfyUITaskLocalizedException(
+                  ComfyUITaskErrorCode.connectionLost,
+                ),
+              ),
+            ]),
+          )
+          .timeout(
+            const Duration(minutes: 10),
+            onTimeout: () => throw const _ComfyUITaskLocalizedException(
+              ComfyUITaskErrorCode.timeout,
+            ),
+          );
       if (websocket) {
         // Some nodes deliver the final image just after the completion event.
         final settled = Completer<void>();
-        settle = Timer(const Duration(milliseconds: 500), () => settled.complete());
+        settle = Timer(
+          const Duration(milliseconds: 500),
+          () => settled.complete(),
+        );
         await run.wait(settled.future);
         if (images.isNotEmpty) return images;
       }
@@ -559,6 +590,9 @@ class ComfyUITask extends _$ComfyUITask {
   }
 
   void cancel() {
+    final promptId = state.status == ComfyUITaskStatus.running
+        ? state.promptId
+        : null;
     final apis = <ComfyUIApiService>{};
     for (final run in _runs) {
       if (run.isCancelled) continue;
@@ -566,6 +600,13 @@ class ComfyUITask extends _$ComfyUITask {
       if (run.api case final api?) apis.add(api);
     }
     _previewPublication.clear();
+    if (promptId != null) {
+      ref
+          .read(comfyUIConnectionProvider.notifier)
+          .manager
+          ?.api
+          ?.cancelPrompt(promptId);
+    }
     state = state.copyWith(status: ComfyUITaskStatus.cancelled);
     for (final api in apis) {
       unawaited(_interrupt(api));
@@ -842,6 +883,7 @@ class ComfyUISeedvr2Models extends _$ComfyUISeedvr2Models {
 enum ComfyUITaskErrorCode {
   connectionFailed,
   connectionUnavailable,
+  connectionLost,
   workflowNotFound,
   executionFailed,
   timeout,
@@ -852,6 +894,10 @@ class _ComfyUITaskLocalizedException implements Exception {
 
   final ComfyUITaskErrorCode code;
   final String? details;
+
+  /// 只写错误码；[details] 来自服务器，可能带有用户内容。
+  @override
+  String toString() => 'ComfyUITaskException: ${code.name}';
 }
 
 class ComfyUITaskState {
@@ -892,6 +938,7 @@ class ComfyUITaskState {
         l10n.comfyTask_errorConnectionFailed,
       ComfyUITaskErrorCode.connectionUnavailable =>
         l10n.comfyTask_errorConnectionUnavailable,
+      ComfyUITaskErrorCode.connectionLost => l10n.comfyTask_errorConnectionLost,
       ComfyUITaskErrorCode.workflowNotFound =>
         l10n.comfyTask_errorWorkflowNotFound(errorDetails ?? ''),
       ComfyUITaskErrorCode.executionFailed =>

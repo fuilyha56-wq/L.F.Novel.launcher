@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/platform/platform_capabilities.dart';
 import '../../core/utils/localization_extension.dart';
 import '../adaptive/keyboard_viewport.dart';
+import '../image_batch/image_batch_notifier.dart';
 import '../mcp/widgets/mcp_approval_banner.dart';
 import '../providers/mobile_shell_overlay_provider.dart';
 import '../providers/replication_queue_provider.dart';
@@ -53,6 +54,10 @@ class MobileShell extends StatelessWidget {
     final queueCount = ref.watch(
       replicationQueueNotifierProvider.select((state) => state.count),
     );
+    final hasImageBatch = ref.watch(
+      imageBatchProvider.select((job) => job != null),
+    );
+    final showMoreBadge = queueCount > 0 || showUpdateBadge || hasImageBatch;
     final keyboardVisible = KeyboardVisibilityScope.of(context);
     final shellOverlayActive =
         navigationShell.currentIndex == AppBranch.generation.index &&
@@ -143,7 +148,7 @@ class MobileShell extends StatelessWidget {
                   ),
                   NavigationDestination(
                     icon: Badge(
-                      isLabelVisible: queueCount > 0 || showUpdateBadge,
+                      isLabelVisible: showMoreBadge,
                       label: queueCount > 0
                           ? Text(
                               queueCount > 99 ? '99+' : queueCount.toString(),
@@ -153,7 +158,7 @@ class MobileShell extends StatelessWidget {
                       child: const Icon(Icons.apps_outlined),
                     ),
                     selectedIcon: Badge(
-                      isLabelVisible: queueCount > 0 || showUpdateBadge,
+                      isLabelVisible: showMoreBadge,
                       label: queueCount > 0
                           ? Text(
                               queueCount > 99 ? '99+' : queueCount.toString(),

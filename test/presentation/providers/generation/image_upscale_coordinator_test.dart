@@ -348,6 +348,51 @@ void main() {
     );
   });
 
+  test('only the generation page has its results announced there', () async {
+    final harness = _Harness(
+      source: png,
+      module: ComfyUpscaleModule.regular,
+      scale: 1.0,
+      results: null,
+      backend: UpscaleBackend.novelai,
+      novelAiOutcome: const NovelAiUpscaleCompleted(),
+    );
+    addTearDown(harness.dispose);
+    await harness.run();
+    await harness.coordinator.execute(
+      ImageUpscaleRequest(
+        source: png,
+        settings: const UpscaleWorkflowSettings(
+          backend: UpscaleBackend.novelai,
+        ),
+        announces: false,
+      ),
+      adopt: (_) async {},
+    );
+    expect(harness.announced, [true, false]);
+  });
+
+  test('the model list is only loaded when a model has to be picked', () async {
+    for (final (backend, module, mounts) in [
+      (UpscaleBackend.novelai, ComfyUpscaleModule.regular, 0),
+      (UpscaleBackend.comfyui, ComfyUpscaleModule.rtx, 0),
+      (UpscaleBackend.comfyui, ComfyUpscaleModule.regular, 1),
+    ]) {
+      final harness = _Harness(
+        source: png,
+        module: module,
+        scale: 1.0,
+        results: [png],
+        backend: backend,
+        novelAiOutcome: const NovelAiUpscaleCompleted(),
+        keepsModelList: false,
+      );
+      addTearDown(harness.dispose);
+      await harness.run();
+      expect(harness.modelListMounts, mounts, reason: '$backend $module');
+    }
+  });
+
   test(
     'the generation page registers with its params, auto-save and source',
     () async {
@@ -443,6 +488,7 @@ final class _Harness {
     UpscaleBackend backend = UpscaleBackend.comfyui,
     NovelAiUpscaleOutcome? novelAiOutcome,
     ComfyUITaskErrorCode? comfyErrorCode,
+    bool keepsModelList = true,
   }) : _task = _StubComfyTask(results, comfyErrorCode),
        _novelAi = _StubNovelAiUpscaleTask(novelAiOutcome),
        _registrar = _RecordingImageGenerationNotifier() {
@@ -468,10 +514,11 @@ final class _Harness {
           ),
         ),
         comfyUISeedvr2ModelsProvider.overrideWith(
-          () => _StubSeedvr2Models(const [
-            _regularModel,
-            _legacySeedvr2Model,
-          ], _legacyCapabilities),
+          () => _StubSeedvr2Models(
+            const [_regularModel, _legacySeedvr2Model],
+            _legacyCapabilities,
+            onMount: () => modelListMounts++,
+          ),
         ),
         comfyUITaskProvider.overrideWith(() => _task),
         novelAiUpscaleTaskProvider.overrideWith(() => _novelAi),
@@ -484,9 +531,12 @@ final class _Harness {
     // 两个 ComfyUI provider 是 autoDispose，订阅住才能保证桩 Notifier 只挂载一次。
     _subscriptions = [
       _container.listen(comfyUITaskProvider, (_, _) {}),
-      _container.listen(comfyUISeedvr2ModelsProvider, (_, _) {}),
+      if (keepsModelList)
+        _container.listen(comfyUISeedvr2ModelsProvider, (_, _) {}),
     ];
   }
+
+  int modelListMounts = 0;
 
   final _StubComfyTask _task;
   final _StubNovelAiUpscaleTask _novelAi;
@@ -500,8 +550,11 @@ final class _Harness {
   List<String> get registrarEvents => _registrar.events;
   _RecordingImageGenerationNotifier get registrar => _registrar;
 
-  Future<ImageUpscaleResult> run() =>
-      _container.read(imageUpscaleCoordinatorProvider).runFromGenerationPage();
+  List<bool> get announced => _novelAi.announced;
+  ImageUpscaleCoordinator get coordinator =>
+      _container.read(imageUpscaleCoordinatorProvider);
+
+  Future<ImageUpscaleResult> run() => coordinator.runFromGenerationPage();
 
   void dispose() {
     for (final subscription in _subscriptions) {
@@ -530,16 +583,20 @@ final class _StubWorkflowController extends ImageWorkflowController {
 }
 
 final class _StubSeedvr2Models extends ComfyUISeedvr2Models {
-  _StubSeedvr2Models(this._models, this._capabilities);
+  _StubSeedvr2Models(this._models, this._capabilities, {required this.onMount});
 
   final List<String> _models;
   final ComfySeedvr2Capabilities _capabilities;
+  final void Function() onMount;
 
   @override
   ComfySeedvr2Capabilities get capabilities => _capabilities;
 
   @override
-  List<String> build() => _models;
+  List<String> build() {
+    onMount();
+    return _models;
+  }
 }
 
 final class _StubComfyTask extends ComfyUITask {
@@ -570,6 +627,7 @@ final class _StubNovelAiUpscaleTask extends NovelAiUpscaleTaskNotifier {
   _StubNovelAiUpscaleTask(this._outcome);
 
   final NovelAiUpscaleOutcome? _outcome;
+  final announced = <bool>[];
 
   @override
   Future<NovelAiUpscaleOutcome> execute({
@@ -578,7 +636,9 @@ final class _StubNovelAiUpscaleTask extends NovelAiUpscaleTaskNotifier {
     int scale = 2,
     CancelToken? cancelToken,
     void Function(int current, int total)? onPass,
+    bool announces = true,
   }) async {
+    announced.add(announces);
     final outcome = _outcome!;
     if (outcome is NovelAiUpscaleCompleted) await adopt(_novelAiUpscaled);
     return outcome;

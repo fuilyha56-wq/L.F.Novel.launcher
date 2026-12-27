@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/derivatives/derivative_registry.dart';
+import '../../../core/derivatives/derivative_kind.dart';
 import '../../../core/derivatives/derivative_render.dart';
 import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/services/native_share_service.dart';
@@ -313,14 +313,8 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     }
     final l10n = context.l10n;
     final run = DerivativeCopySaveRun(
-      saver: ref.read(derivativeCopySaverProvider(DerivativeKind.watermark)),
-      notices: DerivativeCopySaveNotices.capture(
-        context,
-        saved: l10n.watermark_saved,
-        failed: l10n.watermark_failedGeneric,
-        systemGalleryFailed: l10n.watermark_systemGalleryExportFailed,
-        galleryIndexFailed: l10n.watermark_galleryRefreshFailed,
-      ),
+      saver: ref.read(derivativeCopySaverProvider),
+      notices: DerivativeCopySaveNotices.capture(context),
     );
     final globals = ref.read(watermarkSettingsProvider).configuration;
     final render = widget.renderCopy;
@@ -372,7 +366,7 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
         return result;
       },
       sourceBytes: source,
-      sourcePath: _sourcePath,
+      originalPath: _sourcePath,
     );
     if (outcome case DerivativeCopyFailed(:final error, :final stackTrace)) {
       AppLogger.e(

@@ -1,19 +1,28 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/derivatives/derivative_registry.dart';
+import '../../../../core/save_naming/save_name_context.dart';
+import '../../../../core/storage/local_storage_service.dart';
 import '../../../../core/utils/image_file_signature.dart';
+import '../../../../core/utils/image_save_utils.dart';
 import '../../../../core/utils/localization_extension.dart';
+import '../../../image_batch/image_batch_actions.dart';
 import '../../../providers/generation/image_card_selection_provider.dart';
 import '../../../providers/image_generation_provider.dart';
+import '../../../providers/image_save_settings_provider.dart';
 import '../../../utils/zip_export_progress.dart';
 import '../../../widgets/common/app_toast.dart';
 import '../../../widgets/common/image_card_action.dart';
+import '../../derivatives/derivative_source.dart';
 import 'generation_image_deletion.dart';
 
 class GenerationImageBatchActions {
   GenerationImageBatchActions({
     required this.context,
+    required this.ref,
     required this.images,
     required this.selection,
     required this.deletion,
@@ -21,6 +30,7 @@ class GenerationImageBatchActions {
     required this.saveImagesToFolder,
   });
   final BuildContext context;
+  final WidgetRef ref;
   final List<GeneratedImage> images;
   final GenerationImageCardSelection selection;
   final GenerationImageDeletion deletion;
@@ -54,6 +64,13 @@ class GenerationImageBatchActions {
       supportsBatch: true,
       invoke: _saveSelectedImagesToFolder,
     ),
+    ...imageBatchActions(
+      context: context,
+      ref: ref,
+      resolveSources: _resolveSources,
+      addsToHistory: true,
+      onStarted: _deselectImages,
+    ),
     ImageCardAction(
       id: ImageCardActionId.delete,
       icon: Icons.delete_outline,
@@ -63,20 +80,48 @@ class GenerationImageBatchActions {
       invoke: () => deletion.confirmAndDelete(images),
     ),
   ];
+
+  void _deselectImages() =>
+      selection.deselectAll(images.map((image) => image.id));
+
+  /// 没保存过的图按保存命名规则起名，结果的文件名才看得出来自哪张。
+  Future<List<DerivativeSource>> _resolveSources() async {
+    final links = DerivativeLinks(ref.read(localStorageServiceProvider));
+    final naming = ref.read(imageSaveSettingsNotifierProvider).naming;
+    return [
+      for (final (index, image) in images.indexed)
+        if (image.filePath case final path?)
+          DerivativeSource.file(path, links, bytes: image.bytes)
+        else
+          DerivativeSource.memory(
+            bytes: image.bytes,
+            fileName: await ImageSaveUtils.galleryFileName(
+              bytes: image.bytes,
+              naming: naming,
+              context: SaveNameContext(
+                createdAt: image.createdAt,
+                metadata: image.metadata,
+                imageId: image.id,
+                index: index,
+                width: image.width,
+                height: image.height,
+                fileNameSuffix: image.fileNameSuffix,
+              ),
+            ),
+          ),
+    ];
+  }
+
   Future<void> _saveSelectedImages() async {
     if (images.isEmpty) return;
     // 部分失败时保留选择，重试会复用已保存的文件，不会重复落盘。
-    if (await saveImages(images) && context.mounted) {
-      selection.deselectAll(images.map((image) => image.id));
-    }
+    if (await saveImages(images) && context.mounted) _deselectImages();
   }
 
   Future<void> _saveSelectedImagesToFolder() async {
     if (images.isEmpty) return;
     // 部分失败或取消时保留选择，方便重试。
-    if (await saveImagesToFolder(images) && context.mounted) {
-      selection.deselectAll(images.map((image) => image.id));
-    }
+    if (await saveImagesToFolder(images) && context.mounted) _deselectImages();
   }
 
   /// 打包选中的图片成压缩包
@@ -120,7 +165,7 @@ class GenerationImageBatchActions {
           ),
         );
       } else if (result.succeeded) {
-        selection.deselectAll(images.map((image) => image.id));
+        _deselectImages();
       }
     } catch (e) {
       if (context.mounted) {

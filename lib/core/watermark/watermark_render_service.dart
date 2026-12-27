@@ -5,8 +5,8 @@ import 'dart:ui' as ui;
 
 import '../../data/models/watermark/watermark_preset.dart';
 import '../../data/models/watermark/watermark_settings.dart';
+import '../derivatives/derivative_kind.dart';
 import '../derivatives/derivative_metadata_transfer.dart';
-import '../derivatives/derivative_registry.dart';
 import '../derivatives/derivative_render.dart';
 import '../lfn/lfn_image_carrier.dart';
 import '../utils/decoded_image_size.dart';
@@ -52,22 +52,15 @@ class WatermarkRenderRequest {
   final String sourceFileName;
 }
 
-class WatermarkRenderResult implements DerivativeRenderedCopy {
+class WatermarkRenderResult extends DerivativeRenderedCopy {
   const WatermarkRenderResult({
-    required this.bytes,
-    required this.fileName,
-    required this.width,
-    required this.height,
-    required this.metadataPreserved,
+    required super.bytes,
+    required super.fileName,
+    required super.width,
+    required super.height,
+    required super.metadataPreserved,
+    super.kinds = const {DerivativeKind.watermark},
   });
-
-  @override
-  final Uint8List bytes;
-  @override
-  final String fileName;
-  final int width;
-  final int height;
-  final bool metadataPreserved;
 }
 
 typedef WatermarkRenderOperation =
@@ -291,8 +284,9 @@ class WatermarkRenderService {
 
       return WatermarkRenderResult(
         bytes: outputBytes,
-        fileName: DerivativeKind.watermark.outputFileName(
+        fileName: DerivativeFileName.forOutput(
           request.sourceFileName,
+          const {DerivativeKind.watermark},
         ),
         width: width,
         height: height,

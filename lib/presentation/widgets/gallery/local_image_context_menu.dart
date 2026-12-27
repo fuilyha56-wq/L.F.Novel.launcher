@@ -20,8 +20,7 @@ enum LocalImageContextAction {
   dlssEnhance,
   shareToDiscord,
   shareToX,
-  createWatermark,
-  createMosaic,
+  watermarkMosaic,
   importMetadata,
   copyPrompt,
   copySeed,
@@ -57,9 +56,8 @@ class LocalImageContextMenu {
     LocalImageContextAction.dlssEnhance => ImageCardActionId.dlssEnhance,
     LocalImageContextAction.shareToDiscord => ImageCardActionId.shareDiscord,
     LocalImageContextAction.shareToX => ImageCardActionId.shareX,
-    LocalImageContextAction.createWatermark =>
-      ImageCardActionId.createWatermark,
-    LocalImageContextAction.createMosaic => ImageCardActionId.createMosaic,
+    LocalImageContextAction.watermarkMosaic =>
+      ImageCardActionId.watermarkMosaic,
     LocalImageContextAction.importMetadata => ImageCardActionId.importMetadata,
     LocalImageContextAction.copyPrompt => ImageCardActionId.copyPrompt,
     LocalImageContextAction.copySeed => ImageCardActionId.copySeed,
@@ -76,10 +74,7 @@ class LocalImageContextMenu {
     required bool hasSeed,
     required bool isKritaConnected,
     bool inAlbum = false,
-    bool watermarkEnabled = false,
-    bool isWatermarkDerivative = false,
-    bool mosaicEnabled = false,
-    bool isMosaicDerivative = false,
+    bool derivativeToolsEnabled = false,
   }) async {
     LocalImageContextAction? selected;
     await ImageCardContextMenu.show(
@@ -95,10 +90,7 @@ class LocalImageContextMenu {
         hasSeed: hasSeed,
         isKritaConnected: isKritaConnected,
         inAlbum: inAlbum,
-        watermarkEnabled: watermarkEnabled,
-        isWatermarkDerivative: isWatermarkDerivative,
-        mosaicEnabled: mosaicEnabled,
-        isMosaicDerivative: isMosaicDerivative,
+        derivativeToolsEnabled: derivativeToolsEnabled,
       ),
     );
     return selected;
@@ -112,10 +104,7 @@ class LocalImageContextMenu {
     required bool hasSeed,
     required bool isKritaConnected,
     bool inAlbum = false,
-    bool watermarkEnabled = false,
-    bool isWatermarkDerivative = false,
-    bool mosaicEnabled = false,
-    bool isMosaicDerivative = false,
+    bool derivativeToolsEnabled = false,
   }) {
     final action = _factory(context, onAction);
     return [
@@ -145,21 +134,11 @@ class LocalImageContextMenu {
           icon: Icons.playlist_remove,
           label: context.l10n.localGallery_removeFromAlbum,
         ),
-      if (watermarkEnabled)
+      if (derivativeToolsEnabled)
         action(
-          value: LocalImageContextAction.createWatermark,
+          value: LocalImageContextAction.watermarkMosaic,
           icon: Icons.branding_watermark_outlined,
-          label: isWatermarkDerivative
-              ? context.l10n.watermark_actionRegenerate
-              : context.l10n.watermark_actionCreate,
-        ),
-      if (mosaicEnabled)
-        action(
-          value: LocalImageContextAction.createMosaic,
-          icon: Icons.grid_on_rounded,
-          label: isMosaicDerivative
-              ? context.l10n.mosaic_actionRegenerate
-              : context.l10n.mosaic_actionCreate,
+          label: context.l10n.derivative_action,
         ),
       if (hasImportableMetadata)
         action(
@@ -204,10 +183,7 @@ class LocalImageContextMenu {
     BuildContext context, {
     required Future<void> Function(LocalImageContextAction) onAction,
     required bool isKritaConnected,
-    bool watermarkEnabled = false,
-    bool isWatermarkDerivative = false,
-    bool mosaicEnabled = false,
-    bool isMosaicDerivative = false,
+    bool derivativeToolsEnabled = false,
   }) {
     final action = _factory(context, onAction);
     return [
@@ -249,13 +225,13 @@ class LocalImageContextMenu {
       ),
       action(
         value: LocalImageContextAction.upscale,
-        icon: Icons.zoom_in,
+        icon: Icons.zoom_out_map_rounded,
         label: context.l10n.gallery_upscale,
       ),
       if (PlatformCapabilities.current.supportsDlssEnhancement)
         action(
           value: LocalImageContextAction.dlssEnhance,
-          icon: Icons.auto_awesome,
+          icon: Icons.tonality_outlined,
           label: context.l10n.dlss_menu,
         ),
       action(
@@ -268,21 +244,11 @@ class LocalImageContextMenu {
         icon: Icons.send_rounded,
         label: context.l10n.socialShare_x,
       ),
-      if (watermarkEnabled)
+      if (derivativeToolsEnabled)
         action(
-          value: LocalImageContextAction.createWatermark,
+          value: LocalImageContextAction.watermarkMosaic,
           icon: Icons.branding_watermark_outlined,
-          label: isWatermarkDerivative
-              ? context.l10n.watermark_actionRegenerate
-              : context.l10n.watermark_actionCreate,
-        ),
-      if (mosaicEnabled)
-        action(
-          value: LocalImageContextAction.createMosaic,
-          icon: Icons.grid_on_rounded,
-          label: isMosaicDerivative
-              ? context.l10n.mosaic_actionRegenerate
-              : context.l10n.mosaic_actionCreate,
+          label: context.l10n.derivative_action,
         ),
     ];
   }

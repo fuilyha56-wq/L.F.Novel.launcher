@@ -24,9 +24,8 @@ import '../../../../core/windowing/workspace_side_panel_contract.dart';
 import '../../../adaptive/adaptive_presenter.dart';
 import '../../../agent_chat/widgets/agent_image_attachment.dart';
 import '../../../providers/share_image_settings_provider.dart';
+import '../../../screens/derivatives/derivative_editor_launcher.dart';
 import '../../lfn/lfn_image_outputs.dart';
-import '../../../screens/mosaic/mosaic_editor_launcher.dart';
-import '../../../screens/watermark/watermark_editor_launcher.dart';
 import '../../shortcuts/shortcuts.dart';
 import '../app_toast.dart';
 import '../app_state_view.dart';
@@ -1105,14 +1104,9 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
                     }
                   }
                 : null,
-            onWatermark: canExport
+            onWatermarkMosaic: canExport
                 ? () {
-                    if (stillHere()) unawaited(_openWatermarkEditor(context));
-                  }
-                : null,
-            onMosaic: canExport
-                ? () {
-                    if (stillHere()) unawaited(_openMosaicEditor(context));
+                    if (stillHere()) unawaited(_openDerivativeEditor(context));
                   }
                 : null,
             onSendToImg2Img: widget.callbacks?.onSendToImg2Img != null
@@ -1189,13 +1183,14 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
     );
   }
 
-  Future<void> _openWatermarkEditor(BuildContext context) async {
+  Future<void> _openDerivativeEditor(BuildContext context) async {
     final image = _currentImage;
-    final fileInfo = image is FileImageDetailData && image.protectedOriginal != null
+    final fileInfo =
+        image is FileImageDetailData && image.protectedOriginal != null
         ? null
         : image.fileInfo;
     if (fileInfo != null) {
-      await WatermarkEditorLauncher.openForLocalPath(
+      await DerivativeEditorLauncher.openForLocalPath(
         context: context,
         path: fileInfo.path,
       );
@@ -1211,36 +1206,7 @@ class _ImageDetailViewerState extends ConsumerState<ImageDetailViewer> {
         !identical(image, _currentImage)) {
       return;
     }
-    await WatermarkEditorLauncher.open(
-      context: context,
-      sourceBytes: bytes,
-      sourceFileName: 'image.png',
-    );
-  }
-
-  Future<void> _openMosaicEditor(BuildContext context) async {
-    final image = _currentImage;
-    final fileInfo = image is FileImageDetailData && image.protectedOriginal != null
-        ? null
-        : image.fileInfo;
-    if (fileInfo != null) {
-      await MosaicEditorLauncher.openForLocalPath(
-        context: context,
-        path: fileInfo.path,
-      );
-      return;
-    }
-    final revision = _mediaRevision;
-    final bytes = await image.getImageBytes();
-    if (!context.mounted ||
-        revision != _mediaRevision ||
-        _isClosing ||
-        _deleting ||
-        _images.isEmpty ||
-        !identical(image, _currentImage)) {
-      return;
-    }
-    await MosaicEditorLauncher.open(
+    await DerivativeEditorLauncher.open(
       context: context,
       sourceBytes: bytes,
       sourceFileName: 'image.png',
