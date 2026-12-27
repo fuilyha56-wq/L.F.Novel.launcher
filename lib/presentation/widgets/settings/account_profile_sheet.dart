@@ -672,7 +672,7 @@ class _AccountProfileBottomSheetState
                       : Row(
                           children: [
                             Expanded(child: label),
-                            if (badge != null) badge,
+                            ?badge,
                           ],
                         ),
                 ),

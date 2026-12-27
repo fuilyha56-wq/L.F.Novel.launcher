@@ -90,7 +90,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
       if (!mounted) return;
       _anlasWatcherSubscription = ref.listenManual(
         widget.anlasWatcher ?? anlasBalanceWatcherProvider,
-        (_, __) {},
+        (_, _) {},
       );
       _lfnSpendWatcherSubscription = ref.listenManual(
         lfnSpendWatcherProvider,
@@ -135,19 +135,19 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
         PlatformCapabilities.current.supportsKritaBridge) {
       _kritaBridgeSubscription = ref.listenManual(
         widget.kritaBridge ?? kritaBridgeNotifierProvider,
-        (_, __) {},
+        (_, _) {},
       );
     }
     if (widget.mcpServer != null ||
         PlatformCapabilities.current.supportsMcpServer) {
       _mcpServerSubscription = ref.listenManual(
         widget.mcpServer ?? mcpServerNotifierProvider,
-        (_, __) {},
+        (_, _) {},
       );
     }
     _cooccurrenceDataPackSubscription = ref.listenManual(
       widget.cooccurrenceDataPack ?? cooccurrenceDataPackStartupProvider,
-      (_, __) {},
+      (_, _) {},
     );
   }
 
@@ -161,7 +161,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
         }
         _kritaBridgeSubscription = ref.listenManual(
           kritaBridgeNotifierProvider,
-          (_, __) {},
+          (_, _) {},
         );
       },
     );
@@ -174,7 +174,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
         }
         _mcpServerSubscription = ref.listenManual(
           mcpServerNotifierProvider,
-          (_, __) {},
+          (_, _) {},
         );
       },
     );
@@ -184,7 +184,7 @@ class _AppBootstrapEffectsState extends ConsumerState<AppBootstrapEffects>
         if (!mounted) return;
         _cooccurrenceDataPackSubscription = ref.listenManual(
           cooccurrenceDataPackStartupProvider,
-          (_, __) {},
+          (_, _) {},
         );
         await ref.read(cooccurrenceDataPackStartupProvider.future);
       },

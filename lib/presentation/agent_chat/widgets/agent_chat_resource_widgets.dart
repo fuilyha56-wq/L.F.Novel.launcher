@@ -103,7 +103,7 @@ class AgentChatPendingImageCard extends StatelessWidget {
               fit: BoxFit.contain,
               gaplessPlayback: false,
               filterQuality: FilterQuality.medium,
-              errorBuilder: (_, __, ___) =>
+              errorBuilder: (_, _, _) =>
                   const Icon(Icons.broken_image_outlined, size: 18),
             ),
           ),
@@ -405,7 +405,7 @@ abstract final class AgentChatResourcePicker {
       minChildSize: 0.5,
       maxChildSize: 0.96,
       dialogWidth: 720,
-      builder: (_, __) => _AgentChatResourcePickerBody(
+      builder: (_, _) => _AgentChatResourcePickerBody(
         mode: _PickerMode.gallery,
         onSelected: onSelected,
       ),
@@ -429,7 +429,7 @@ abstract final class AgentChatResourcePicker {
       minChildSize: 0.5,
       maxChildSize: 0.96,
       dialogWidth: 720,
-      builder: (_, __) => _AgentChatResourcePickerBody(
+      builder: (_, _) => _AgentChatResourcePickerBody(
         mode: _PickerMode.library,
         onSelected: onSelected,
       ),
@@ -792,7 +792,7 @@ class _AgentChatResourcePickerBodyState
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
       itemCount:
           _localRecords.length + (_localLoading || _localError != null ? 1 : 0),
-      separatorBuilder: (_, __) => const SizedBox(height: 4),
+      separatorBuilder: (_, _) => const SizedBox(height: 4),
       itemBuilder: (context, index) {
         if (index == _localRecords.length) {
           if (_localError != null) {
@@ -932,7 +932,7 @@ class _AgentChatResourcePickerBodyState
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
       itemCount: children.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 4),
+      separatorBuilder: (_, _) => const SizedBox(height: 4),
       itemBuilder: (_, index) => children[index],
     );
   }
@@ -1001,7 +1001,7 @@ class _PickerItem extends StatelessWidget {
             ),
             fit: BoxFit.contain,
             filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) => fallbackPreview,
+            errorBuilder: (_, _, _) => fallbackPreview,
           )
         : fallbackPreview;
     return Material(

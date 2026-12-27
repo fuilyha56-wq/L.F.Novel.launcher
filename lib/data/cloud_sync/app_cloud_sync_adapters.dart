@@ -76,8 +76,8 @@ CloudSyncDataAdapterRegistry createAppCloudSyncAdapterRegistry({
     if (watermarkAssets != null)
       WatermarkLibraryCloudSyncAdapter(localStorage, watermarkAssets),
     AgentSystemPromptCloudSyncAdapter(localStorage),
-    if (agentMemory != null) agentMemory,
-    if (agentSkills != null) agentSkills,
+    ?agentMemory,
+    ?agentSkills,
     GalleryBlacklistCloudSyncAdapter(
       OnlineGalleryBlacklistRepository(localStorage),
     ),

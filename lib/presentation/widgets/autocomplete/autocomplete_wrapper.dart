@@ -920,7 +920,7 @@ class _AutocompleteWrapperState extends ConsumerState<AutocompleteWrapper> {
         );
       }
     });
-    ref.listen(zhDictionaryServiceProvider, (_, __) {
+    ref.listen(zhDictionaryServiceProvider, (_, _) {
       _overlayEntry?.markNeedsBuild();
     });
     return SizedBox(

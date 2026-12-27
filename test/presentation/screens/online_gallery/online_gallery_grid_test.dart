@@ -65,7 +65,7 @@ void main() {
           child: OnlineGalleryVisibilityDrivenItem(
             visibilityKey: 'post-1',
             scrolling: scrolling,
-            onVisibilityChanged: (_, __, ___) {},
+            onVisibilityChanged: (_, _, _) {},
             builder: (context, hasBeenVisible, isScrolling, isVisible) {
               builds++;
               lastHasBeenVisible = hasBeenVisible;
@@ -982,7 +982,7 @@ void main() {
               child: OnlineGalleryGrid(
                 state: state,
                 controller: controller,
-                itemBuilder: (_, __, ___, ____) => const SizedBox.expand(),
+                itemBuilder: (_, _, _, _) => const SizedBox.expand(),
               ),
             ),
           ),
@@ -1058,7 +1058,7 @@ void main() {
               child: OnlineGalleryGrid(
                 state: state,
                 controller: controller,
-                itemBuilder: (_, __, ___, ____) => const SizedBox.expand(),
+                itemBuilder: (_, _, _, _) => const SizedBox.expand(),
               ),
             ),
           ),

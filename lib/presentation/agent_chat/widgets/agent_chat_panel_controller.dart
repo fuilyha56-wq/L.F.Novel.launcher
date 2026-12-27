@@ -580,7 +580,7 @@ class AgentChatPanelController extends ChangeNotifier {
               fit: BoxFit.contain,
               gaplessPlayback: false,
               filterQuality: FilterQuality.medium,
-              errorBuilder: (_, __, ___) => Center(
+              errorBuilder: (_, _, _) => Center(
                 child: Icon(
                   Icons.broken_image_outlined,
                   color: Theme.of(overlayContext).colorScheme.outline,

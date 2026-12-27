@@ -336,7 +336,7 @@ void main() {
         final info = AiTagGenerationInfo(
           software: 'NovelAI',
           model: source,
-          extra: {if (modelId != null) 'Model ID': modelId},
+          extra: {'Model ID': ?modelId},
           prettyJson: '{}',
           rawJson: '{}',
         );

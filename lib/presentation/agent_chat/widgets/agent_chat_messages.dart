@@ -203,7 +203,7 @@ class AgentChatMessages extends StatelessWidget {
                   width: 64,
                   height: 64,
                   filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, _, _) => Container(
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
@@ -700,6 +700,7 @@ class AgentChatMessages extends StatelessWidget {
     }
     return references;
   }
+
 
   Widget _markdownImage(Uri uri, String? alt) {
     Uint8List? dataBytes;

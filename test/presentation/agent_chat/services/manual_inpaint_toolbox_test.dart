@@ -115,7 +115,7 @@ void main() {
           anlasEstimator: (_, _) => cost,
           workspaceDir: root.path,
           repository: repository,
-          editorLauncher: (_, __, ___) => ManualInpaintEditorSession(
+          editorLauncher: (_, _, _) => ManualInpaintEditorSession(
             result: editorResult.future,
             close: () {},
           ),
@@ -218,7 +218,7 @@ void main() {
       anlasEstimator: (_, _) => 0,
       workspaceDir: root.path,
       repository: repository,
-      editorLauncher: (_, __, ___) => ManualInpaintEditorSession(
+      editorLauncher: (_, _, _) => ManualInpaintEditorSession(
         result: editorResult.future,
         close: () {
           closed = true;
@@ -265,7 +265,7 @@ void main() {
       anlasEstimator: (_, _) => 0,
       workspaceDir: root.path,
       repository: repository,
-      editorLauncher: (_, __, ___) =>
+      editorLauncher: (_, _, _) =>
           ManualInpaintEditorSession(result: editorResult.future, close: () {}),
     );
     final tools = {for (final tool in toolbox.tools()) tool.name: tool};
@@ -320,8 +320,10 @@ void main() {
       anlasEstimator: (_, _) => 0,
       workspaceDir: root.path,
       repository: repository,
-      editorLauncher: (_, __, ___) =>
-          ManualInpaintEditorSession(result: editorResult.future, close: () {}),
+      editorLauncher: (_, _, _) => ManualInpaintEditorSession(
+        result: editorResult.future,
+        close: () {},
+      ),
     );
     final tools = {for (final tool in toolbox.tools()) tool.name: tool};
     final created = _json(
@@ -377,7 +379,7 @@ void main() {
           reference: value,
         ),
         activeSessionId: () => sessionId,
-        editorLauncher: (_, __, ___) {
+        editorLauncher: (_, _, _) {
           editorLaunches += 1;
           return ManualInpaintEditorSession(
             result: Future<ImageEditorResult?>.value(),
@@ -414,7 +416,7 @@ void main() {
       resourceLoader: (value) async => value == reference
           ? (bytes: source, filePath: null, reference: value)
           : null,
-      editorLauncher: (_, __, ___) =>
+      editorLauncher: (_, _, _) =>
           ManualInpaintEditorSession(result: editorResult.future, close: () {}),
     );
     final tools = {for (final tool in toolbox.tools()) tool.name: tool};
@@ -461,7 +463,7 @@ void main() {
       anlasEstimator: (_, _) => cost,
       workspaceDir: root.path,
       repository: repository,
-      editorLauncher: (_, __, ___) =>
+      editorLauncher: (_, _, _) =>
           ManualInpaintEditorSession(result: editorResult.future, close: () {}),
       submitter: (_) async {
         submissions++;
@@ -968,7 +970,7 @@ void main() {
             pricedSizes.add((params.width, params.height));
             return params.width * params.height > paidAbovePixels ? 9 : 0;
           },
-          editorLauncher: (_, __, ___) {
+          editorLauncher: (_, _, _) {
             editorResult = Completer<ImageEditorResult?>();
             return ManualInpaintEditorSession(
               result: editorResult.future,
