@@ -171,6 +171,8 @@ class GenerationResultLifecycleService {
     String? directoryPath,
     bool syncToGalleryIndex = true,
     WatermarkSettingsState? watermark,
+    Future<Uint8List> Function(Uint8List)? stripWatermarkCopy,
+    Future<Uint8List> Function(Uint8List)? signWatermarkCopy,
     bool Function()? isCurrent,
   }) async {
     String? rootPath;
@@ -225,28 +227,36 @@ class GenerationResultLifecycleService {
             watermark.configuration.enabled &&
             !image.preserveOriginalBytesOnSave) {
           try {
-            if (!await LfnArtifacts.isProtected(image.bytes)) {
+            final preserveMetadata = watermark.configuration.preserveMetadata;
+            final canSignProtected = preserveMetadata
+                ? signWatermarkCopy != null
+                : stripWatermarkCopy != null;
+            if (canSignProtected || !await LfnArtifacts.isProtected(image.bytes)) {
               final copy = await watermark.renderCopy(
                 saved.bytes,
                 fileName: p.basename(path),
-                preserveMetadata: watermark.configuration.preserveMetadata,
+                preserveMetadata: preserveMetadata,
+                stripImage: preserveMetadata ? null : stripWatermarkCopy,
+                signExport: preserveMetadata ? signWatermarkCopy : null,
               );
-              copies.add(
-                await ImageSaveUtils.saveBytesToGallery(
-                  rootPath: rootPath,
-                  bytes: copy.bytes,
-                  naming: dependencies.saveNaming,
-                  context: SaveNameContext(
-                    createdAt: image.createdAt,
-                    imageId: image.id,
-                    index: index,
-                    width: copy.width,
-                    height: copy.height,
-                    fileNameSuffix: '_watermark',
+              if (isCurrent?.call() != false) {
+                copies.add(
+                  await ImageSaveUtils.saveBytesToGallery(
+                    rootPath: rootPath,
+                    bytes: copy.bytes,
+                    naming: dependencies.saveNaming,
+                    context: SaveNameContext(
+                      createdAt: image.createdAt,
+                      imageId: image.id,
+                      index: index,
+                      width: copy.width,
+                      height: copy.height,
+                      fileNameSuffix: '_watermark',
+                    ),
+                    preferredFileName: copy.fileName,
                   ),
-                  preferredFileName: copy.fileName,
-                ),
-              );
+                );
+              }
             }
           } catch (error, stackTrace) {
             // A failed optional derivative must never invalidate or replace the original.

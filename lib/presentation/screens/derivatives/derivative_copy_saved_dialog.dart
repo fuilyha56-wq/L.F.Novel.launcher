@@ -7,6 +7,7 @@ import '../../../core/services/native_share_service.dart';
 import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../providers/share_image_settings_provider.dart';
+import '../../services/social_image_share.dart';
 
 /// 单张副本保存后告诉用户存到了哪里，并提供打开与分享。
 class DerivativeCopySavedDialog extends ConsumerWidget {
@@ -32,7 +33,7 @@ class DerivativeCopySavedDialog extends ConsumerWidget {
           label: Text(l10n.derivative_openCopy),
         ),
         TextButton.icon(
-          onPressed: () => _share(ref),
+          onPressed: () => _share(context, ref),
           icon: const Icon(Icons.share_outlined),
           label: Text(l10n.common_share),
         ),
@@ -49,14 +50,31 @@ class DerivativeCopySavedDialog extends ConsumerWidget {
     mode: LaunchMode.externalApplication,
   );
 
-  Future<void> _share(WidgetRef ref) async {
+  Future<void> _share(BuildContext context, WidgetRef ref) async {
+    final stripMetadata =
+        copy.metadataPreserved &&
+        ref
+            .read(shareImageSettingsProvider)
+            .effectiveStripMetadataForCopyAndDrag;
+    if (!stripMetadata) {
+      await NativeShareService.shareImage(
+        bytes: copy.bytes,
+        fileName: copy.fileName,
+        mimeType: 'image/png',
+      );
+      return;
+    }
+    final operation = ImageShareOperation.capture(
+      ProviderScope.containerOf(context, listen: false),
+      isCurrent: () => context.mounted,
+    );
     final prepared = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
       copy.bytes,
       fileName: copy.fileName,
-      stripMetadata: ref
-          .read(shareImageSettingsProvider)
-          .effectiveStripMetadataForCopyAndDrag,
+      stripMetadata: true,
+      stripImage: operation.stripImage,
     );
+    if (!operation.isCurrent()) return;
     await NativeShareService.shareImage(
       bytes: prepared.bytes,
       fileName: prepared.fileName,

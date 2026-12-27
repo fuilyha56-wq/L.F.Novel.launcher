@@ -17,13 +17,18 @@ class DerivativeCopyTask {
   final DerivativeWatermarkLayer? watermark;
   final bool preservesMetadata;
 
-  DerivativeRenderRequest requestFor(Uint8List bytes) =>
-      DerivativeRenderRequest(
-        sourceBytes: bytes,
-        sourceFileName: source.fileName,
-        sourceKinds: source.kinds,
-        preserveMetadata: preservesMetadata,
-        mosaic: mosaic,
-        watermark: watermark,
-      );
+  DerivativeRenderRequest requestFor(
+    Uint8List bytes, {
+    Future<Uint8List> Function(Uint8List)? stripImage,
+    Future<Uint8List> Function(Uint8List)? signExport,
+  }) => DerivativeRenderRequest(
+    sourceBytes: bytes,
+    sourceFileName: source.fileName,
+    sourceKinds: source.kinds,
+    preserveMetadata: preservesMetadata,
+    mosaic: mosaic,
+    watermark: watermark,
+    stripImage: stripImage,
+    signExport: signExport,
+  );
 }

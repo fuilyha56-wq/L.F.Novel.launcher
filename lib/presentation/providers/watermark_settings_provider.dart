@@ -38,6 +38,8 @@ class WatermarkSettingsState {
     required String fileName,
     required bool preserveMetadata,
     bool stripHandledByShare = false,
+    Future<Uint8List> Function(Uint8List)? stripImage,
+    Future<Uint8List> Function(Uint8List)? signExport,
   }) async {
     if (loadIssue != null) {
       throw const WatermarkRenderException(
@@ -65,6 +67,8 @@ class WatermarkSettingsState {
           logoBytes: legacyLogo,
           preserveMetadata: preserveMetadata,
           stripHandledByShare: stripHandledByShare,
+          stripImage: stripImage,
+          signExport: signExport,
         ),
       );
     } finally {

@@ -48,9 +48,19 @@ final class ImageShareOperation {
   Future<Uint8List> Function(Uint8List)? get stripImage =>
       _session == null ? null : _strip;
 
+  Future<Uint8List> Function(Uint8List)? get signExport =>
+      _session == null ? null : _signExport;
+
   Future<Uint8List> _strip(Uint8List bytes) async {
     checkCurrent();
     final result = await LfnCleanCopy.create(bytes, session: _session);
+    checkCurrent();
+    return result;
+  }
+
+  Future<Uint8List> _signExport(Uint8List bytes) async {
+    checkCurrent();
+    final result = await LfnCleanCopy.signLossless(bytes, session: _session!);
     checkCurrent();
     return result;
   }

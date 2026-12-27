@@ -9,13 +9,10 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/derivatives/derivative_render.dart';
-import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/services/native_share_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
-import '../../../data/services/lfn/artifacts/lfn_clean_copy.dart';
-import '../../../data/services/lfn/lfn_session.dart';
 import '../../../data/services/watermark/watermark_assets.dart';
 import '../../../data/models/watermark/watermark_preset.dart';
 import '../../../core/watermark/watermark_render_service.dart';
@@ -26,6 +23,7 @@ import '../../adaptive/adaptive_layout.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../providers/watermark_settings_provider.dart';
 import '../../router/app_routes.dart';
+import '../../services/social_image_share.dart';
 import '../../themes/core/layered_surface_style.dart';
 import '../../widgets/common/themed_confirm_dialog.dart';
 import '../derivatives/derivative_copy_save_run.dart';
@@ -318,19 +316,10 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     final render = widget.renderCopy;
     final source = _sourceBytes;
     final name = _sourceFileName;
-    final clean = !globals.preserveMetadata ||
-        LfnImageContainer.inspect(source).hasMarker;
-    final session = clean ? ref.read(lfnSessionProvider) : null;
-    void checkSession() {
-      if (!clean) return;
-      if (!mounted || run.isClosed) {
-        throw const DerivativeRenderCancelledException();
-      }
-      if (!identical(ref.read(lfnSessionProvider), session) ||
-          session?.isCurrent == false) {
-        throw const LfnException('session_changed');
-      }
-    }
+    final operation = ImageShareOperation.capture(
+      ProviderScope.containerOf(context, listen: false),
+      isCurrent: () => mounted && !run.isClosed,
+    );
 
     final lease = _assets.retain(preset.visibleLogos.map((l) => l.assetId!));
     setState(() => _saveRun = run);
@@ -348,19 +337,15 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
               preserveMetadata: globals.preserveMetadata,
               preset: preset,
               assets: snapshot,
-              stripImage: clean
-                  ? (bytes) {
-                      checkSession();
-                      return LfnCleanCopy.create(bytes, session: session);
-                    }
-                  : null,
+              stripImage: globals.preserveMetadata ? null : operation.stripImage,
+              signExport: globals.preserveMetadata ? operation.signExport : null,
             ),
             cancellationToken: cancellationToken,
           );
         } finally {
           await lease.close();
         }
-        checkSession();
+        operation.checkCurrent();
         return result;
       },
       sourceBytes: source,
@@ -438,21 +423,31 @@ class _WatermarkEditorScreenState extends ConsumerState<WatermarkEditorScreen> {
     final stripMetadata =
         !alreadyStripped &&
         ref.read(shareImageSettingsProvider).effectiveStripMetadataForCopyAndDrag;
-    final session = stripMetadata ? ref.read(lfnSessionProvider) : null;
+    if (!stripMetadata) {
+      try {
+        await NativeShareService.shareImage(
+          bytes: result.bytes,
+          fileName: result.fileName,
+          mimeType: 'image/png',
+        );
+      } on Object {
+        if (mounted) _showError(context.l10n.watermark_failedGeneric);
+      }
+      return;
+    }
+    final operation = ImageShareOperation.capture(
+      ProviderScope.containerOf(context, listen: false),
+      isCurrent: () => mounted,
+    );
     try {
       final prepared =
           await ImageShareSanitizer.prepareForCopyOrDragInBackground(
             result.bytes,
             fileName: result.fileName,
-            stripMetadata: stripMetadata,
-            stripImage: (bytes) => LfnCleanCopy.create(bytes, session: session),
+            stripMetadata: true,
+            stripImage: operation.stripImage,
           );
-      if (!mounted) return;
-      if (stripMetadata &&
-          (!identical(ref.read(lfnSessionProvider), session) ||
-              session?.isCurrent == false)) {
-        throw const LfnException('session_changed');
-      }
+      if (!operation.isCurrent()) return;
       await NativeShareService.shareImage(
         bytes: prepared.bytes,
         fileName: prepared.fileName,

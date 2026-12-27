@@ -17,6 +17,7 @@ import '../../../data/models/watermark/watermark_settings.dart';
 import '../../providers/derivative_tools_settings_provider.dart';
 import '../../providers/mosaic_settings_provider.dart';
 import '../../providers/watermark_settings_provider.dart';
+import '../../services/social_image_share.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../widgets/common/themed_confirm_dialog.dart';
 import 'derivative_copy_save_run.dart';
@@ -423,10 +424,18 @@ class _DerivativeEditorScreenState
       saver: ref.read(derivativeCopySaverProvider),
       notices: DerivativeCopySaveNotices.capture(context),
     );
+    final operation = ImageShareOperation.capture(
+      ProviderScope.containerOf(context, listen: false),
+      isCurrent: () => mounted && !run.isClosed,
+    );
     setState(() => _saveRun = run);
     final outcome = await run.save(
       render: (cancellationToken) => widget.renderCopy(
-        task.requestFor(bytes),
+        task.requestFor(
+          bytes,
+          stripImage: task.preservesMetadata ? null : operation.stripImage,
+          signExport: task.preservesMetadata ? operation.signExport : null,
+        ),
         cancellationToken: cancellationToken,
       ),
       sourceBytes: bytes,

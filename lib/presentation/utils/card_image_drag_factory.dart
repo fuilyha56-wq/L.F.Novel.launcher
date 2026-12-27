@@ -24,22 +24,44 @@ final class ImageDragResource extends CardDragResource {
     required super.localData,
     required super.readyFile,
     required this.stripMetadata,
-    required Future<Uint8List> Function(ImageDragStrip?) prepareImage,
+    required this.hasTransform,
+    required Future<Uint8List> Function(
+      ImageDragStrip? stripImage,
+      ImageDragStrip? signExport,
+    )
+    prepareImage,
   }) : _prepareImage = prepareImage,
-       super(prepare: () => prepareImage(null));
+       super(prepare: () => prepareImage(null, null));
 
   final bool stripMetadata;
-  final Future<Uint8List> Function(ImageDragStrip?) _prepareImage;
+  final bool hasTransform;
+  final Future<Uint8List> Function(
+    ImageDragStrip? stripImage,
+    ImageDragStrip? signExport,
+  )
+  _prepareImage;
 
-  CardDragResource forExport(ImageDragStrip? stripImage) {
-    if (!stripMetadata || stripImage == null) return this;
+  bool needsRemoteExport({
+    ImageDragStrip? stripImage,
+    ImageDragStrip? signExport,
+  }) =>
+      (stripMetadata && stripImage != null) ||
+      (!stripMetadata && hasTransform && signExport != null);
+
+  CardDragResource forExport(
+    ImageDragStrip? stripImage, {
+    ImageDragStrip? signExport,
+  }) {
+    if (!needsRemoteExport(stripImage: stripImage, signExport: signExport)) {
+      return this;
+    }
     return CardDragResource(
       id: id,
       fileName: fileName,
       format: format,
       reference: reference,
       localData: localData,
-      prepare: () => _prepareImage(stripImage),
+      prepare: () => _prepareImage(stripImage, signExport),
     );
   }
 }
@@ -88,6 +110,7 @@ ImageDragResource imageCardDragResource({
     localData: localData,
     format: imageDragFileFormat(outputName),
     stripMetadata: stripMetadata,
+    hasTransform: transform != null,
     readyFile: () async {
       // A preheated file is never a substitute for this gesture's clean copy.
       if (stripMetadata || displayedOriginal != null) return null;
@@ -106,7 +129,7 @@ ImageDragResource imageCardDragResource({
       }
       return null;
     },
-    prepareImage: (stripImage) async {
+    prepareImage: (stripImage, signExport) async {
       final original = displayedOriginal ??
           (filePath != null && filePath.isNotEmpty
               ? await File(filePath).readAsBytes()
@@ -123,6 +146,7 @@ ImageDragResource imageCardDragResource({
         stripMetadata: stripMetadata,
         transform: transform,
         stripImage: stripImage,
+        signExport: !stripMetadata && transform != null ? signExport : null,
       );
       // The native drag format is fixed before a server can return a JPEG/WebP.
       return imageBytesAsPng(image.bytes);

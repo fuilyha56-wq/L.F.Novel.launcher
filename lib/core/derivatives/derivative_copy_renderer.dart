@@ -3,7 +3,10 @@ import 'dart:ui' as ui;
 
 import '../../data/models/mosaic/mosaic_settings.dart';
 import '../../data/models/watermark/watermark_settings.dart';
+import '../lfn/lfn_image_carrier.dart';
 import '../mosaic/mosaic_scene.dart';
+import '../utils/decoded_image_size.dart';
+import '../utils/image_file_signature.dart';
 import '../utils/image_share_sanitizer.dart';
 import '../watermark/watermark_scene.dart';
 import '../watermark/watermark_source_analysis.dart';
@@ -35,6 +38,8 @@ class DerivativeRenderRequest {
     this.watermark,
     this.sourceFileName = 'image.png',
     this.sourceKinds = const {},
+    this.stripImage,
+    this.signExport,
   });
 
   final Uint8List sourceBytes;
@@ -45,6 +50,12 @@ class DerivativeRenderRequest {
 
   /// 来源自身就是副本时已带的处理；文件名可能被改过，不能只靠后缀判断。
   final Set<DerivativeKind> sourceKinds;
+
+  /// 登录 LFN 且不保留元数据时，通过服务端清理元数据并重新写入有效 LFN 签名。
+  final Future<Uint8List> Function(Uint8List)? stripImage;
+
+  /// 登录 LFN 且保留元数据时，在搬运元数据后由服务端无损重写有效 LFN 签名。
+  final Future<Uint8List> Function(Uint8List)? signExport;
 }
 
 typedef DerivativeRenderOperation =
@@ -68,23 +79,51 @@ class DerivativeCopyRenderer {
       final raster = await _rasterize(request, token);
       // 下一步要排 ComputeGate，已取消就不再占槽位
       token.throwIfCancelled();
-      final sanitized =
-          await ImageShareSanitizer.prepareForCopyOrDragInBackground(
-            raster.png,
-            fileName: 'derivative.png',
-            stripMetadata: true,
-          );
-      token.throwIfCancelled();
-      var bytes = sanitized.bytes;
+      final Uint8List bytes;
       var metadataPreserved = false;
       if (request.preserveMetadata) {
+        final sanitized =
+            await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+              raster.png,
+              fileName: 'derivative.png',
+              stripMetadata: true,
+            );
+        token.throwIfCancelled();
         final transfer = await DerivativeMetadataTransfer.preserveInBackground(
           source: request.sourceBytes,
-          targetPng: bytes,
+          targetPng: sanitized.bytes,
         );
-        bytes = transfer.bytes;
         metadataPreserved = transfer.preserved;
         token.throwIfCancelled();
+        if (request.signExport != null) {
+          final signed = await request.signExport!(transfer.bytes);
+          token.throwIfCancelled();
+          if (detectImageExtensionFromHeader(signed) != '.png' ||
+              DecodedImageSize.readHeader(signed) !=
+                  (raster.width, raster.height)) {
+            throw const DerivativeRenderException('Invalid signed PNG.');
+          }
+          bytes = signed;
+        } else {
+          bytes = transfer.bytes;
+        }
+      } else {
+        final sanitized =
+            await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+              request.stripImage != null
+                  ? raster.png
+                  : LfnImageCarrier.preserve(request.sourceBytes, raster.png),
+              fileName: 'derivative.png',
+              stripMetadata: true,
+              stripImage: request.stripImage,
+            );
+        token.throwIfCancelled();
+        if (sanitized.mimeType != 'image/png' ||
+            DecodedImageSize.readHeader(sanitized.bytes) !=
+                (raster.width, raster.height)) {
+          throw const DerivativeRenderException('Invalid rendered PNG.');
+        }
+        bytes = sanitized.bytes;
       }
       final kinds = {
         ...DerivativeFileName.parse(request.sourceFileName).kinds,

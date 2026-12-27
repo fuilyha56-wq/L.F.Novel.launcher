@@ -182,6 +182,47 @@ void main() {
   });
 
   test(
+    'non-stripped transforms delegate final signing to signExport without touching originals',
+    () async {
+      final bytes = _markedWithComment();
+      var signCalls = 0;
+      final signed = signedPng('editor-signed');
+      final untouched = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+        bytes,
+        fileName: 'x.png',
+        stripMetadata: false,
+        signExport: (_) async {
+          signCalls++;
+          return signed;
+        },
+      );
+      expect(signCalls, 0);
+      expect(untouched.bytes, orderedEquals(bytes));
+
+      final transformed = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+        bytes,
+        fileName: 'x.png',
+        stripMetadata: false,
+        transform: ShareImageTransform(
+          cacheKey: 'user-watermark',
+          apply: (image, {required stripMetadata}) async => SanitizedShareImage(
+            bytes: ordinaryPng(),
+            fileName: image.fileName,
+            mimeType: 'image/png',
+          ),
+        ),
+        signExport: (input) async {
+          signCalls++;
+          expect(input, orderedEquals(ordinaryPng()));
+          return signed;
+        },
+      );
+      expect(signCalls, 1);
+      expect(transformed.bytes, same(signed));
+    },
+  );
+
+  test(
     'agent and MCP exports preserve originals and enforce file checks',
     () async {
       final original = _markedWithComment();

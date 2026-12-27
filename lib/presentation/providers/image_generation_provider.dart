@@ -32,6 +32,7 @@ import '../../data/services/statistics_cache_service.dart';
 import '../services/generation_history_storage_service.dart';
 import '../services/prompt_formatting_policy.dart';
 import '../../data/services/auth_provider.dart';
+import '../../data/services/lfn/artifacts/lfn_clean_copy.dart';
 import '../../data/services/lfn/generation/lfn_generation_input.dart';
 import '../../data/services/lfn/lfn_session.dart';
 import 'lfn_generation_billing.dart';
@@ -1421,19 +1422,36 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       return GenerationSaveResult(images, const []);
     }
     final lifecycle = _lifecycle();
+    bool sessionCurrent() =>
+        session == null ||
+        (_isCurrentLifecycle(epoch) &&
+            session.isCurrent &&
+            identical(ref.read(lfnSessionProvider), session));
     final result = await lifecycle.saveImages(
       images,
       directoryPath: directoryPath,
       syncToGalleryIndex: syncToGalleryIndex,
-      watermark: renderCopy && session == null
-          ? ref.read(watermarkSettingsProvider)
-          : null,
-      isCurrent: session == null
+      watermark: renderCopy ? ref.read(watermarkSettingsProvider) : null,
+      stripWatermarkCopy: session == null
           ? null
-          : () =>
-                _isCurrentLifecycle(epoch) &&
-                session.isCurrent &&
-                identical(ref.read(lfnSessionProvider), session),
+          : (bytes) async {
+              if (!sessionCurrent()) throw const LfnException('session_changed');
+              final clean = await LfnCleanCopy.create(bytes, session: session);
+              if (!sessionCurrent()) throw const LfnException('session_changed');
+              return clean;
+            },
+      signWatermarkCopy: session == null
+          ? null
+          : (bytes) async {
+              if (!sessionCurrent()) throw const LfnException('session_changed');
+              final signed = await LfnCleanCopy.signLossless(
+                bytes,
+                session: session,
+              );
+              if (!sessionCurrent()) throw const LfnException('session_changed');
+              return signed;
+            },
+      isCurrent: session == null ? null : sessionCurrent,
     );
     if (!_isCurrentLifecycle(epoch) ||
         session != null &&

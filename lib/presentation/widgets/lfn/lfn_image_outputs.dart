@@ -184,6 +184,13 @@ final class LfnImageOutputs {
     return clean;
   }
 
+  Future<Uint8List> _signExport(Uint8List source) async {
+    if (!_live()) throw const LfnException('session_changed');
+    final signed = await LfnCleanCopy.signLossless(source, session: _session!);
+    if (!_live()) throw const LfnException('session_changed');
+    return signed;
+  }
+
   Future<void> _saveClean(Uint8List source) async {
     final l10n = context.l10n;
     final clean = await _strip(source);
@@ -216,12 +223,16 @@ final class LfnImageOutputs {
     final strip = _container
         .read(shareImageSettingsProvider)
         .effectiveStripMetadataForCopyAndDrag;
+    final transform = _container.read(copyDragWatermarkProvider);
     final prepared = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
       source,
       fileName: fileName,
       stripMetadata: strip,
       stripImage: strip ? _strip : null,
-      transform: _container.read(copyDragWatermarkProvider),
+      signExport: !strip && transform != null && _session != null
+          ? _signExport
+          : null,
+      transform: transform,
     );
     if (!_live()) return;
     await writeClipboard(prepared.bytes, isCurrent: _live);

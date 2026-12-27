@@ -19,6 +19,8 @@ class _StripClient extends Fake implements LfnClient {
   @override
   String origin = 'https://images.invalid';
   final requests = <({Uint8List bytes, String mimeType})>[];
+  final losslessRequests =
+      <({String path, Uint8List bytes, String mimeType, Map<String, String>? headers})>[];
   Uint8List output = signedPng('renewed');
   String outputType = 'image/png';
   void Function()? onPost;
@@ -34,6 +36,27 @@ class _StripClient extends Fake implements LfnClient {
     expect(path, '/api/images/metadata-strip');
     expect(maxBytes, LfnCleanCopy.maxBytes);
     requests.add((bytes: data, mimeType: mimeType));
+    onPost?.call();
+    return (bytes: output, mimeType: outputType);
+  }
+
+  @override
+  Future<({Uint8List bytes, String mimeType})> postImageWithHeaders(
+    String path, {
+    required Uint8List data,
+    required String mimeType,
+    Map<String, String>? headers,
+    int maxBytes = 0,
+    CancelToken? cancelToken,
+  }) async {
+    expect(path, '/api/images/editor-export');
+    expect(maxBytes, LfnCleanCopy.maxLosslessBytes);
+    losslessRequests.add((
+      path: path,
+      bytes: data,
+      mimeType: mimeType,
+      headers: headers,
+    ));
     onPost?.call();
     return (bytes: output, mimeType: outputType);
   }
@@ -283,5 +306,42 @@ void main() {
       expect(latin1.decode(clean), isNot(contains('LFN Camera')));
       expect(LfnCleanCopy.formatOf(clean).extension, 'png');
     }
+  });
+
+  test('signLossless posts to editor-export with editor header and verifies carrier', () async {
+    final session = _StripSession();
+    final source = ImageMetadataContainerCodec.embedTextChunks(ordinaryPng(), {
+      'Comment': '{"prompt":"sky"}',
+      'Software': 'NovelAI',
+    });
+    final expectedSigned = ImageMetadataContainerCodec.embedTextChunks(
+      source,
+      {'LFN-Watermark': 'lfn-watermark-v2.signed'},
+    );
+    session.client.output = expectedSigned;
+    final signed = await LfnCleanCopy.signLossless(source, session: session);
+    expect(signed, same(expectedSigned));
+    final req = session.client.losslessRequests.single;
+    expect(req.path, '/api/images/editor-export');
+    expect(req.mimeType, 'image/png');
+    expect(req.headers, {'X-LFN-Export-Source': 'editor'});
+    expect(req.bytes, orderedEquals(source));
+
+    // Unsigned server response must fail closed.
+    session.client.output = ordinaryPng();
+    await expectLater(
+      LfnCleanCopy.signLossless(source, session: session),
+      throwsFormatException,
+    );
+
+    // Session change mid-request must discard response.
+    session.client.output = expectedSigned;
+    session.client.onPost = () => session.isCurrent = false;
+    await expectLater(
+      LfnCleanCopy.signLossless(source, session: session),
+      throwsA(
+        isA<LfnException>().having((e) => e.code, 'code', 'session_changed'),
+      ),
+    );
   });
 }

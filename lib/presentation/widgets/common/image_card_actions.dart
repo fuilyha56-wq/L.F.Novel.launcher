@@ -430,6 +430,7 @@ class ImageCardActionCoordinator {
           stripMetadata: strip,
           transform: transform,
           stripImage: strip ? operation.stripImage : null,
+          signExport: !strip && transform != null ? operation.signExport : null,
         );
         await writeImageBytesToClipboardAsPng(
           image.bytes,

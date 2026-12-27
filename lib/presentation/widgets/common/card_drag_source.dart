@@ -126,15 +126,28 @@ class _CardDragSourceState extends State<CardDragSource> {
     );
     if (snapshot.isEmpty || operation?.isCurrent() == false) return null;
     final stripImage = operation?.stripImage;
-    final requiresRemoteStrip = stripImage != null &&
-        snapshot.whereType<ImageDragResource>().any((r) => r.stripMetadata);
+    final signExport = operation?.signExport;
+    final requiresRemoteExport = snapshot
+        .whereType<ImageDragResource>()
+        .any(
+          (r) => r.needsRemoteExport(
+            stripImage: stripImage,
+            signExport: signExport,
+          ),
+        );
     if (snapshot.map((resource) => resource.id).toSet().length !=
         snapshot.length) {
       throw StateError('Duplicate resource identities in drag snapshot');
     }
     final readyFiles = await Future.wait([
       for (final resource in snapshot)
-        resource.readyFile?.call() ?? Future<File?>.value(),
+        resource is ImageDragResource &&
+                resource.needsRemoteExport(
+                  stripImage: stripImage,
+                  signExport: signExport,
+                )
+            ? Future<File?>.value()
+            : (resource.readyFile?.call() ?? Future<File?>.value()),
     ]);
     if (operation?.isCurrent() == false) return null;
     final exports = <CardDragResource>[];
@@ -144,7 +157,9 @@ class _CardDragSourceState extends State<CardDragSource> {
       if (cardDragNeedsExport(resource, readyFiles[index])) {
         exportSlots[index] = exports.length;
         exports.add(
-          resource is ImageDragResource ? resource.forExport(stripImage) : resource,
+          resource is ImageDragResource
+              ? resource.forExport(stripImage, signExport: signExport)
+              : resource,
         );
       }
     }
@@ -196,7 +211,7 @@ class _CardDragSourceState extends State<CardDragSource> {
     if (operation?.isCurrent() == false) return null;
     if (exportMode == DragFileExportMode.onDemandFile &&
         exportSlots.isNotEmpty &&
-        !requiresRemoteStrip) {
+        !requiresRemoteExport) {
       // Only local work may run speculatively when the cursor leaves.
       CardDragExitWatcher(
         session: request.session,

@@ -655,12 +655,14 @@ class ImageShareSanitizer {
     required bool stripMetadata,
     ShareImageTransform? transform,
     Future<Uint8List> Function(Uint8List)? stripImage,
+    Future<Uint8List> Function(Uint8List)? signExport,
   }) => _prepare(
     bytes,
     fileName: fileName,
     stripMetadata: stripMetadata,
     transform: transform,
     stripImage: stripImage,
+    signExport: signExport,
     prepareImage: _prepareLocal,
   );
 
@@ -670,12 +672,14 @@ class ImageShareSanitizer {
     required bool stripMetadata,
     ShareImageTransform? transform,
     Future<Uint8List> Function(Uint8List)? stripImage,
+    Future<Uint8List> Function(Uint8List)? signExport,
   }) => _prepare(
     bytes,
     fileName: fileName,
     stripMetadata: stripMetadata,
     transform: transform,
     stripImage: stripImage,
+    signExport: signExport,
     prepareImage: _prepareLocalInBackground,
   );
 
@@ -688,8 +692,10 @@ class ImageShareSanitizer {
     required ShareImageTransform? transform,
     required ShareImagePrepareFunction prepareImage,
     Future<Uint8List> Function(Uint8List)? stripImage,
+    Future<Uint8List> Function(Uint8List)? signExport,
   }) async {
     final stripFinal = stripMetadata ? stripImage : null;
+    final signFinal = !stripMetadata ? signExport : null;
     if (transform == null) {
       if (stripFinal != null) {
         return sanitizeForShare(
@@ -738,6 +744,10 @@ class ImageShareSanitizer {
         await _requireCarrierReplacement(stripped.bytes, size);
       }
       return stripped;
+    }
+    if (signFinal != null) {
+      _requireImage(result.bytes);
+      return _stripFinalImage(result.bytes, result.fileName, signFinal);
     }
     if (detectImageExtensionFromHeader(result.bytes) != '.png') return result;
     final output = LfnImageCarrier.preserve(bytes, result.bytes);

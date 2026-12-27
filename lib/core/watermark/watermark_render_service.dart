@@ -10,6 +10,7 @@ import '../derivatives/derivative_metadata_transfer.dart';
 import '../derivatives/derivative_render.dart';
 import '../lfn/lfn_image_carrier.dart';
 import '../utils/decoded_image_size.dart';
+import '../utils/image_file_signature.dart';
 import '../utils/image_share_sanitizer.dart';
 import 'watermark_scene.dart';
 import 'watermark_source_analysis.dart';
@@ -35,14 +36,18 @@ class WatermarkRenderRequest {
     this.assets = const {},
     this.sourceFileName = 'image.png',
     this.stripImage,
+    this.signExport,
     this.stripHandledByShare = false,
   });
 
-  /// Copy/drag strips the input locally or the final image via its own callback.
+  /// Copy/drag strips the input locally or signs/strips the final image via its own callback.
   final bool stripHandledByShare;
 
-  /// Only an explicit save may supply a session-bound cleanup.
+  /// Session-bound metadata-strip + signing callback used when [preserveMetadata] is false.
   final Future<Uint8List> Function(Uint8List)? stripImage;
+
+  /// Session-bound lossless signing callback used LAST when [preserveMetadata] is true.
+  final Future<Uint8List> Function(Uint8List)? signExport;
   final Uint8List sourceBytes;
   final Uint8List? logoBytes;
   final WatermarkPreset? preset;
@@ -245,40 +250,63 @@ class WatermarkRenderService {
       // Do not start local cleanup or an explicit export after cancellation.
       token.throwIfCancelled();
       final rendered = Uint8List.sublistView(byteData);
-      // A preheat also sets stripHandledByShare. Only the explicit share
-      // pipeline can defer an ambiguous carrier to its final strip callback.
-      final deferCarrier = request.stripHandledByShare &&
-          !request.preserveMetadata &&
-          ImageShareSanitizer.deferAmbiguousCarrier(
-            request.sourceBytes,
-            (width, height),
-          );
-      var outputBytes = deferCarrier
-          ? rendered
-          : LfnImageCarrier.preserve(request.sourceBytes, rendered);
-      if (!request.stripHandledByShare) {
-        final cleaned = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
-          outputBytes,
-          fileName: 'watermarked.png',
-          stripMetadata: true,
-          stripImage: request.stripImage,
-        );
-        token.throwIfCancelled();
-        if (cleaned.mimeType != 'image/png' ||
-            DecodedImageSize.readHeader(cleaned.bytes) != (width, height)) {
-          throw const WatermarkRenderException('Invalid rendered PNG.');
-        }
-        outputBytes = cleaned.bytes;
-      }
-
+      var outputBytes = rendered;
       var metadataPreserved = false;
       if (request.preserveMetadata) {
+        if (!request.stripHandledByShare) {
+          final scrubbed =
+              await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+                rendered,
+                fileName: 'watermarked.png',
+                stripMetadata: true,
+              );
+          token.throwIfCancelled();
+          outputBytes = scrubbed.bytes;
+        }
         final transfer = await _preserveMetadata(
           request.sourceBytes,
           outputBytes,
         );
         outputBytes = transfer.bytes;
         metadataPreserved = transfer.preserved;
+        token.throwIfCancelled();
+        if (!request.stripHandledByShare && request.signExport != null) {
+          final signed = await request.signExport!(outputBytes);
+          token.throwIfCancelled();
+          if (detectImageExtensionFromHeader(signed) != '.png' ||
+              DecodedImageSize.readHeader(signed) != (width, height)) {
+            throw const WatermarkRenderException('Invalid signed PNG.');
+          }
+          outputBytes = signed;
+        }
+      } else {
+        // A preheat also sets stripHandledByShare. Only the explicit share
+        // pipeline can defer an ambiguous carrier to its final strip callback.
+        final deferCarrier = request.stripHandledByShare &&
+            ImageShareSanitizer.deferAmbiguousCarrier(
+              request.sourceBytes,
+              (width, height),
+            );
+        final useRemoteStrip =
+            !request.stripHandledByShare && request.stripImage != null;
+        outputBytes = deferCarrier || useRemoteStrip
+            ? rendered
+            : LfnImageCarrier.preserve(request.sourceBytes, rendered);
+        if (!request.stripHandledByShare) {
+          final cleaned =
+              await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+                outputBytes,
+                fileName: 'watermarked.png',
+                stripMetadata: true,
+                stripImage: request.stripImage,
+              );
+          token.throwIfCancelled();
+          if (cleaned.mimeType != 'image/png' ||
+              DecodedImageSize.readHeader(cleaned.bytes) != (width, height)) {
+            throw const WatermarkRenderException('Invalid rendered PNG.');
+          }
+          outputBytes = cleaned.bytes;
+        }
       }
       token.throwIfCancelled();
 

@@ -652,6 +652,80 @@ void main() {
       );
     });
   });
+
+  group('LFN provenance signing order', () {
+    test(
+      'preserveMetadata transfers NAI chunks before signExport and returns signed bytes verbatim',
+      () async {
+        final source = _withText(_plainSource(), {
+          'Software': 'NovelAI',
+          'Comment': jsonEncode({'prompt': 'starlight', 'steps': 28}),
+          'LFN-Watermark': 'stale-original-proof',
+        });
+        Uint8List? seenBySigner;
+        Uint8List? signedOutput;
+        final expectedSigned = _withText(_plainSource(), {
+          'Software': 'NovelAI',
+          'Comment': jsonEncode({'prompt': 'starlight', 'steps': 28}),
+          'LFN-Watermark': 'fresh-editor-proof',
+        });
+        final result = await DerivativeCopyRenderer.render(
+          DerivativeRenderRequest(
+            sourceBytes: source,
+            preserveMetadata: true,
+            watermark: _textWatermark,
+            signExport: (bytes) async {
+              seenBySigner = Uint8List.fromList(bytes);
+              signedOutput = expectedSigned;
+              return signedOutput!;
+            },
+          ),
+        );
+
+        expect(seenBySigner, isNotNull);
+        final signerText = UnifiedMetadataParser.extractPngTextData(
+          seenBySigner!,
+        );
+        expect(signerText['Software'], 'NovelAI');
+        expect(signerText['Comment'], contains('starlight'));
+        expect(result.metadataPreserved, isTrue);
+        expect(result.bytes, same(signedOutput));
+      },
+    );
+
+    test(
+      'preserveMetadata false delegates final cleanup and signing to stripImage',
+      () async {
+        final source = _withText(_plainSource(), {
+          'Software': 'NovelAI',
+          'Comment': jsonEncode({'prompt': 'secret'}),
+          'LFN-Watermark': 'stale-original-proof',
+        });
+        var stripCalls = 0;
+        Uint8List? strippedOutput;
+        final result = await DerivativeCopyRenderer.render(
+          DerivativeRenderRequest(
+            sourceBytes: source,
+            preserveMetadata: false,
+            watermark: _textWatermark,
+            stripImage: (bytes) async {
+              stripCalls++;
+              strippedOutput = UnifiedMetadataParser.embedTextChunkOnly(
+                bytes,
+                'LFN-Watermark',
+                'fresh-strip-proof',
+              );
+              return strippedOutput!;
+            },
+          ),
+        );
+
+        expect(stripCalls, 1);
+        expect(result.metadataPreserved, isFalse);
+        expect(result.bytes, same(strippedOutput));
+      },
+    );
+  });
 }
 
 const _autoWatermark = DerivativeWatermarkLayer(

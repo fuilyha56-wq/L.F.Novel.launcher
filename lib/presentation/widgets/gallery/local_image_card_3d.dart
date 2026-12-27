@@ -213,6 +213,9 @@ class _LocalImageCard3DState extends ConsumerState<LocalImageCard3D> {
             fileName: sourceName,
             stripMetadata: stripMetadata,
             stripImage: stripMetadata ? operation.stripImage : null,
+            signExport: !stripMetadata && transform != null
+                ? operation.signExport
+                : null,
             transform: transform,
           );
 

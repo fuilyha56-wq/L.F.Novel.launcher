@@ -105,8 +105,10 @@ class ImageBatchLauncher {
     await DerivativeEditorLauncher.openSources(
       context: context,
       sources: sources,
-      onSubmitBatch: (tasks) =>
-          started = _start(navigator, (_) => DerivativeBatchOperation(tasks)),
+      onSubmitBatch: (tasks) => started = _start(
+        navigator,
+        (ref) => DerivativeBatchOperation(tasks, ref: ref),
+      ),
     );
     return started;
   }
