@@ -123,4 +123,41 @@ void main() {
     ]);
     expect(order, ['read', 'change', 'next']);
   });
+
+  test('query 与 queryBatch 跳过画师分类条目，queryArtistTags 返回画师标签', () async {
+    sqfliteFfiInit();
+    final database = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+    );
+    final source = TranslationDataSource(database: database);
+    addTearDown(source.dispose);
+    await database.execute('''
+      CREATE TABLE tags(name TEXT, cn_name TEXT, category INTEGER, post_count INTEGER)
+    ''');
+    await database.execute('''
+      INSERT INTO tags VALUES
+        ('solo', '单人', 0, 1000),
+        ('watakokyu', '我呼吸', 1, 500),
+        ('chen_bin', '陈斌', 1, 400),
+        ('loundraw', 'loundraw', 1, 300)
+    ''');
+
+    expect(await source.query('solo'), '单人');
+    expect(await source.query('watakokyu'), isNull);
+    expect(await source.query('chen_bin'), isNull);
+    expect(
+      await source.queryBatch(['solo', 'watakokyu', 'chen_bin', 'loundraw']),
+      {'solo': '单人'},
+    );
+    expect(
+      await source.queryArtistTags([
+        'solo',
+        'watakokyu',
+        'chen_bin',
+        'loundraw',
+        'missing',
+      ]),
+      {'watakokyu', 'chen_bin', 'loundraw'},
+    );
+  });
 }

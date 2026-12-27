@@ -68,7 +68,11 @@ class LocalFirstPromptTranslationPipeline {
       final key = toEnglish ? label : TagTranslationLookup.normalizeTag(label);
       if (!plan.localTranslations.containsKey(key)) return null;
     }
-    final missing = plan.unresolvedTags;
+    final missing = toEnglish
+        ? plan.unresolvedTags
+        : plan.unresolvedTags
+            .where((tag) => !TagTranslationLookup.isArtistTag(tag))
+            .toList(growable: false);
     if (missing.isEmpty) return plan.render();
     if (!toEnglish && missing.any((tag) => !_canonicalTag.hasMatch(tag))) {
       return null;

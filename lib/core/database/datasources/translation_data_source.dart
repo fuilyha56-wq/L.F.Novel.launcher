@@ -88,7 +88,7 @@ class TranslationDataSource {
       final cached = _cache.get(normalized);
       if (cached != null) return cached;
       final rows = await database.rawQuery(
-        'SELECT cn_name FROM tags WHERE name = ? AND cn_name IS NOT NULL AND TRIM(cn_name) <> \'\' LIMIT 1',
+        'SELECT cn_name FROM tags WHERE name = ? AND category <> 1 AND cn_name IS NOT NULL AND TRIM(cn_name) <> \'\' LIMIT 1',
         [normalized],
       );
       if (rows.isEmpty) return null;
@@ -124,7 +124,7 @@ class TranslationDataSource {
       final chunk = missing.skip(offset).take(400).toList();
       final placeholders = List.filled(chunk.length, '?').join(',');
       final rows = await database.rawQuery(
-        'SELECT name, cn_name FROM tags WHERE name IN ($placeholders) AND cn_name IS NOT NULL AND TRIM(cn_name) <> \'\'',
+        'SELECT name, cn_name FROM tags WHERE name IN ($placeholders) AND category <> 1 AND cn_name IS NOT NULL AND TRIM(cn_name) <> \'\'',
         chunk,
       );
       for (final row in rows) {
@@ -136,6 +136,32 @@ class TranslationDataSource {
       }
     }
     return result;
+  }
+
+  /// Returns canonical tag names classified as artists (`category = 1`).
+  Future<Set<String>> queryArtistTags(List<String> enTags) async {
+    final normalized = enTags
+        .map(_normalize)
+        .where((tag) => tag.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (normalized.isEmpty) return const {};
+    return read(const <String>{}, (database) async {
+      final artists = <String>{};
+      for (var offset = 0; offset < normalized.length; offset += 400) {
+        final chunk = normalized.skip(offset).take(400).toList(growable: false);
+        final placeholders = List.filled(chunk.length, '?').join(',');
+        final rows = await database.rawQuery(
+          'SELECT name FROM tags WHERE category = 1 AND name IN ($placeholders)',
+          chunk,
+        );
+        for (final row in rows) {
+          final name = (row['name'] as String?)?.trim();
+          if (name != null && name.isNotEmpty) artists.add(name);
+        }
+      }
+      return artists;
+    });
   }
 
   /// Resolves exact Chinese tag labels to their highest-post-count English tags.

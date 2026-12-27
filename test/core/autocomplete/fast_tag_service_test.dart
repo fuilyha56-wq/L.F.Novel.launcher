@@ -24,6 +24,7 @@ void main() {
       CREATE VIRTUAL TABLE tag_search USING fts5(term, search_key, tag_id UNINDEXED, kind UNINDEXED);
       CREATE TABLE zh_translations(tag TEXT PRIMARY KEY, zh_cn TEXT NOT NULL, mode INTEGER NOT NULL);
       INSERT INTO tags VALUES (1, 'masterpiece', 0, 1000);
+      INSERT INTO tags VALUES (2, 'loundraw', 1, 500);
       INSERT INTO tag_search VALUES ('masterpiece', 'masterpiece', 1, 0);
       INSERT INTO zh_translations VALUES ('masterpiece', '杰作', 0);
       INSERT INTO zh_translations VALUES ('extra', '额外', 1);
@@ -166,6 +167,38 @@ void main() {
       {'new_tag': '新标签'},
     );
   });
+
+  test('年份画风自动补译且跳过画师标签，并识别内置与词库画师名', () async {
+    final artistAwareService = FastTagService(
+      catalog: catalog,
+      dictionary: _FakeDictionary(
+        const {'masterpiece': '杰作'},
+        artistTags: const {'watakokyu', 'chen_bin'},
+      ),
+    );
+
+    final resolved = await artistAwareService.resolve([
+      'year_2025',
+      'year_2026',
+      'artist:watakokyu',
+      'masterpiece',
+    ], locale: 'zh-CN');
+    expect(resolved, {
+      'year_2025': '2025年画风',
+      'year_2026': '2026年画风',
+      'masterpiece': '杰作',
+    });
+
+    final artists = await artistAwareService.resolveArtistTags([
+      'loundraw',
+      'by_loundraw',
+      'watakokyu',
+      'chen_bin',
+      'masterpiece',
+      'vertical_portrait_composition',
+    ]);
+    expect(artists, {'loundraw', 'by_loundraw', 'watakokyu', 'chen_bin'});
+  });
 }
 
 CompletionQuery _query(String token) => CompletionQuery(
@@ -179,9 +212,10 @@ CompletionQuery _query(String token) => CompletionQuery(
 );
 
 class _FakeDictionary extends Fake implements ZhDictionaryService {
-  _FakeDictionary(this.values);
+  _FakeDictionary(this.values, {this.artistTags = const {}});
 
   final Map<String, String> values;
+  final Set<String> artistTags;
 
   @override
   Future<List<CompletionCandidate>> search(CompletionQuery query) async =>
@@ -199,6 +233,12 @@ class _FakeDictionary extends Fake implements ZhDictionaryService {
   @override
   Future<Map<String, String>> resolveFuzzy(List<String> canonicalTags) async =>
       const {};
+
+  @override
+  Future<Set<String>> resolveArtistTags(List<String> canonicalTags) async => {
+    for (final tag in canonicalTags)
+      if (artistTags.contains(tag)) tag,
+  };
 }
 
 class _ReverseDictionary extends Fake implements ZhDictionaryService {

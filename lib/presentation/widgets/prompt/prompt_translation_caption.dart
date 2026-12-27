@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/autocomplete/prompt_phrase_translator.dart';
 import '../../../core/autocomplete/tag_translation_lookup.dart';
 import '../../../core/utils/localization_extension.dart';
+import '../../providers/autocomplete_services_provider.dart';
 import 'prompt_translation_controller.dart';
 
 class PromptTranslationCaption extends ConsumerStatefulWidget {
@@ -17,6 +19,7 @@ class _PromptTranslationCaptionState
     extends ConsumerState<PromptTranslationCaption> {
   PromptTranslationController? _translation;
   TagTranslationLookup? _lookup;
+  PromptPhraseTranslator? _translator;
   @override
   void dispose() {
     _translation?.dispose();
@@ -25,17 +28,24 @@ class _PromptTranslationCaptionState
 
   @override
   Widget build(BuildContext context) {
-    if (Localizations.localeOf(context).languageCode != 'zh') {
+    if (Localizations.localeOf(context).languageCode != 'zh' ||
+        TagTranslationLookup.isArtistTag(widget.text)) {
       _translation?.dispose();
       _translation = null;
       _lookup = null;
+      _translator = null;
       return const SizedBox.shrink();
     }
     final lookup = ref.watch(tagTranslationLookupProvider);
-    if (!identical(lookup, _lookup)) {
+    final translator = ref.watch(promptPhraseTranslatorProvider);
+    if (!identical(lookup, _lookup) || !identical(translator, _translator)) {
       _translation?.dispose();
       _lookup = lookup;
-      _translation = PromptTranslationController(lookup);
+      _translator = translator;
+      _translation = PromptTranslationController(
+        lookup,
+        remoteTranslate: translator?.translatePhrases,
+      );
     }
     _translation!.update([widget.text]);
     return ListenableBuilder(
@@ -58,6 +68,9 @@ class PromptTranslationLabel extends StatelessWidget {
   final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) {
+    if (value?.status == PromptTranslationStatus.skipped) {
+      return const SizedBox.shrink();
+    }
     final l10n = context.l10n;
     final text = switch (value?.status) {
       PromptTranslationStatus.translated => value!.text!,

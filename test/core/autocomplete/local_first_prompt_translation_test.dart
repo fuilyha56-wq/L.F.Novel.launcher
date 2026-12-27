@@ -271,4 +271,31 @@ void main() {
       isNull,
     );
   });
+
+  test('英译中本地优先流程跳过画师前缀标签，不交给 AI 翻译', () async {
+    final delegated = <List<String>>[];
+    final pipeline = LocalFirstPromptTranslationPipeline(
+      TagTranslationLookup.fromResolver(
+        (tags) async => {if (tags.contains('1girl')) '1girl': '单人女性'},
+      ),
+    );
+
+    final result = await pipeline.translate(
+      '1girl, 0.8::artist:chen_bin::, 1.4::artist:watakokyu::, '
+      'atmospheric_emotional_storytelling',
+      translateMissing: (tags) async {
+        delegated.add(tags);
+        return {'atmospheric_emotional_storytelling': '富有情感氛围的叙事'};
+      },
+    );
+
+    expect(delegated, [
+      ['atmospheric_emotional_storytelling'],
+    ]);
+    expect(
+      result?.text,
+      '单人女性, 0.8::artist:chen_bin::, 1.4::artist:watakokyu::, 富有情感氛围的叙事',
+    );
+    expect(result?.translatedTagCount, 2);
+  });
 }

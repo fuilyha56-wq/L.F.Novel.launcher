@@ -215,4 +215,24 @@ void main() {
       expect(lookup.cachedTranslation('unknown'), isNull);
     },
   );
+
+  test('artist tags are excluded from caption translation requests', () async {
+    final service = container.read(promptAssistantServiceProvider);
+    await service
+        .translateTagLabels(
+          '0.8::artist:chen_bin::, 1.4::artist:watakokyu::, '
+          'vertical_portrait_composition',
+          sessionId: 'artist-skip',
+        )
+        .toList();
+    expect(api.batches, [
+      ['vertical_portrait_composition'],
+    ]);
+    expect(lookup.cachedTranslation('artist:chen_bin'), isNull);
+    expect(lookup.cachedTranslation('artist:watakokyu'), isNull);
+    expect(
+      lookup.cachedTranslation('vertical_portrait_composition'),
+      '译文 vertical_portrait_composition',
+    );
+  });
 }

@@ -225,7 +225,7 @@ void main() {
     expect(result.translatedTagCount, 23);
   });
 
-  test('完整提示词支持转义、画师前缀、通配符、复数和安全错字回退', () async {
+  test('完整提示词支持转义、通配符、复数和安全错字回退并跳过画师前缀', () async {
     const source =
         r'year\_2026, year\_2025, 30::best\_quality::, '
         r'10::very\_aesthetic::, 2::amazing\_quality, masterpiece, '
@@ -271,25 +271,71 @@ void main() {
 
     final result = await lookup.translateTagText(source);
 
-    expect(result.text, contains(r'1.55::本领花流::'));
-    expect(result.text, contains(r'1.20::Rido（画师）::'));
+    expect(result.text, contains(r'1.55::artist:honnryou\_hanaru::'));
+    expect(result.text, contains(r'1.20::artist:rido*(ridograph)::'));
     expect(result.text, contains(r'1.45::幼儿::'));
-    expect(result.text, contains(r'1.40::Mx2J::'));
+    expect(result.text, contains(r'1.40::artist:mx2j::'));
     expect(result.text, contains(r'1.7::Blender（绘图软件）, 3d::'));
     expect(result.text, contains(r'1.3::realistic, photorealistic, 照片（载体）::'));
     expect(result.text, contains(r'[[油腻皮肤]]'));
-    expect(result.text, contains(r'::, AS109, 1.30::气味::'));
+    expect(result.text, contains(r'::, artist:as109, 1.30::气味::'));
     expect(result.text, contains(r'-2.00::artist\_name, 水印, ::'));
+    expect(exactRequests, containsAll(<String>['artist_name', 'watermark']));
     expect(
       exactRequests,
-      containsAll(<String>[
-        'honnryou_hanaru',
-        'rido_(ridograph)',
-        'mx2j',
-        'watermark',
-      ]),
+      isNot(
+        anyElement(
+          isIn(<String>[
+            'honnryou_hanaru',
+            'rido_(ridograph)',
+            'mx2j',
+            'as109',
+            'artist:honnryou_hanaru',
+            'artist:mx2j',
+            'artist:as109',
+          ]),
+        ),
+      ),
     );
     expect(fuzzyRequests, contains('todder'));
-    expect(result.translatedTagCount, 12);
+    expect(result.translatedTagCount, 8);
+  });
+
+  test('画师语法与冗余英文回显识别准确且不误伤常规标签', () {
+    expect(TagTranslationLookup.isArtistTag('artist:watakokyu'), isTrue);
+    expect(TagTranslationLookup.isArtistTag('0.8::artist:chen_bin::'), isTrue);
+    expect(
+      TagTranslationLookup.isArtistTag('2::artist:mimoza (96mimo414)'),
+      isTrue,
+    );
+    expect(TagTranslationLookup.isArtistTag('artist_name'), isFalse);
+    expect(TagTranslationLookup.isArtistTag('artist_signature'), isFalse);
+
+    expect(
+      TagTranslationLookup.isRedundantTranslation('loundraw', 'loundraw'),
+      isTrue,
+    );
+    expect(
+      TagTranslationLookup.isRedundantTranslation('kieed', 'Kieed'),
+      isTrue,
+    );
+    expect(
+      TagTranslationLookup.isRedundantTranslation(
+        'mimoza_(96mimo414)',
+        'mimoza（96mimo414）',
+      ),
+      isTrue,
+    );
+    expect(
+      TagTranslationLookup.isRedundantTranslation(
+        'blender_(medium)',
+        'Blender（媒介）',
+      ),
+      isFalse,
+    );
+    expect(
+      TagTranslationLookup.isRedundantTranslation('1girl', '单人女性'),
+      isFalse,
+    );
   });
 }

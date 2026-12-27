@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/autocomplete/fast_tag_service_provider.dart';
 import '../../../core/autocomplete/local_first_prompt_translation.dart';
 import '../../../core/autocomplete/tag_translation_lookup.dart';
 import '../../../core/utils/app_logger.dart';
@@ -188,8 +189,8 @@ class PromptAssistantService {
         return;
       }
       final instruction = targetLanguage == null || targetLanguage.isEmpty
-          ? 'Automatically detect the source language and translate between Chinese and English. Return only the translation.'
-          : 'Translate the text into $targetLanguage. Return only the translation.';
+          ? 'Automatically detect the source language and translate between Chinese and English. Preserve NovelAI syntax (such as weights like 1.2::...::, brackets, and artist:... tags) unchanged. Return only the translation.'
+          : 'Translate the text into $targetLanguage. Preserve NovelAI syntax (such as weights like 1.2::...::, brackets, and artist:... tags) unchanged. Return only the translation.';
       yield* _runTask(
         sessionId: sessionId,
         taskType: AssistantTaskType.translate,
@@ -203,7 +204,7 @@ class PromptAssistantService {
     }
   }
 
-  static const int tagTranslationPromptVersion = 1;
+  static const int tagTranslationPromptVersion = 2;
 
   /// Fills tag captions without replacing the editable prompt with Chinese.
   Stream<StreamingChunk> translateTagLabels(
@@ -223,12 +224,27 @@ class PromptAssistantService {
                     !span.label.contains(PromptLiteralMask.tokenStart)),
           )
           .map((span) => TagTranslationLookup.normalizeTag(span.label))
-          .where((tag) => tag.isNotEmpty)
+          .where((tag) => tag.isNotEmpty && !TagTranslationLookup.isArtistTag(tag))
           .toSet()
           .toList();
       final local = await lookup.translateBatch(tags);
       operation.throwIfCancelled();
-      final missing = tags.where((tag) => !local.containsKey(tag)).toList();
+      var missing = tags.where((tag) => !local.containsKey(tag)).toList();
+      if (missing.isNotEmpty && lookup.supportsRemoteFallback) {
+        try {
+          final artists = await _ref
+              .read(fastTagServiceProvider)
+              .resolveArtistTags(missing);
+          operation.throwIfCancelled();
+          if (artists.isNotEmpty) {
+            missing = missing
+                .where((tag) => !artists.contains(tag))
+                .toList(growable: false);
+          }
+        } catch (_) {
+          // Proceed with explicit artist: filtering if catalog is unavailable.
+        }
+      }
       final result = await _translateTags(
         missing,
         sessionId: sessionId,
@@ -238,6 +254,23 @@ class PromptAssistantService {
       operation.throwIfCancelled();
       lookup.addTranslations(result.translations);
       yield const StreamingChunk(delta: '', done: true);
+    } finally {
+      _finishOperation(sessionId, operation);
+    }
+  }
+
+  Future<TagTranslationBatchResult> translateNaturalLanguageTags(
+    List<String> phrases, {
+    required String sessionId,
+  }) async {
+    final operation = _startOperation(sessionId);
+    try {
+      return await _translateTags(
+        phrases,
+        sessionId: sessionId,
+        operation: operation,
+        naturalLanguage: true,
+      );
     } finally {
       _finishOperation(sessionId, operation);
     }
@@ -331,6 +364,7 @@ Prompt version: $tagTranslationPromptVersion
               .trim()
         : '''
 ${naturalLanguage ? 'Translate image-generation tags and natural-language descriptions into Simplified Chinese. Underscores may represent spaces. Preserve the complete meaning of each description.' : 'You translate Danbooru image-generation tags into concise Simplified Chinese labels.'}
+Do not translate artist names or handles (such as artist:...); keep any proper artist handle unchanged if present.
 Return exactly one JSON object. Every key must be copied verbatim from the input array and every value must be a non-empty Simplified Chinese string.
 Do not add keys, Markdown, comments, explanations, or code fences.
 Example JSON: {"blue_eyes":"蓝眼睛"}

@@ -32,6 +32,8 @@ class FastTagService implements CompletionSource, TranslationResolver {
     ], query: query);
   }
 
+  static final RegExp _yearStyleTag = RegExp(r'^year_(\d{4})$');
+
   /// Resolves reviewed corrections before ffdkj and bundled gap-fillers after
   /// it. A later ffdkj update can therefore replace an ordinary fallback but
   /// cannot reintroduce a confirmed mistranslation.
@@ -45,7 +47,7 @@ class FastTagService implements CompletionSource, TranslationResolver {
     }
     final normalized = canonicalTags
         .map((tag) => tag.trim().toLowerCase().replaceAll(' ', '_'))
-        .where((tag) => tag.isNotEmpty)
+        .where((tag) => tag.isNotEmpty && !tag.startsWith('artist:'))
         .toSet()
         .toList(growable: false);
     if (normalized.isEmpty) return const {};
@@ -57,9 +59,67 @@ class FastTagService implements CompletionSource, TranslationResolver {
     for (final tag in normalized) {
       if (commonTagTranslations[tag] case final fallback?) {
         result.putIfAbsent(tag, () => fallback);
+      } else if (_yearStyleTag.firstMatch(tag) case final yearMatch?) {
+        result.putIfAbsent(tag, () => '${yearMatch.group(1)}年画风');
       }
     }
     return result;
+  }
+
+  /// Identifies Danbooru artist-category tags from both the bundled catalog
+  /// and the optional ffdkj dictionary so bare artist handles are never
+  /// machine-translated into Chinese.
+  Future<Set<String>> resolveArtistTags(List<String> canonicalTags) async {
+    final normalized = canonicalTags
+        .map((tag) => tag.trim().toLowerCase().replaceAll(' ', '_'))
+        .where((tag) => tag.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (normalized.isEmpty) return const {};
+    final lookupNames = <String>{};
+    final byPrefixOrigin = <String, String>{};
+    for (final tag in normalized) {
+      if (tag.startsWith('artist:')) {
+        continue;
+      }
+      lookupNames.add(tag);
+      if (tag.startsWith('by_') && tag.length > 3) {
+        final handle = tag.substring(3);
+        lookupNames.add(handle);
+        byPrefixOrigin[handle] = tag;
+      }
+    }
+    final artists = <String>{
+      for (final tag in normalized)
+        if (tag.startsWith('artist:')) tag,
+    };
+    if (lookupNames.isEmpty) return artists;
+    final queryList = lookupNames.toList(growable: false);
+    try {
+      final records = await _catalog.recordsByCanonicalTag(queryList);
+      for (final entry in records.entries) {
+        if (entry.value.category == TagCategory.artist) {
+          artists.add(entry.key);
+          if (byPrefixOrigin[entry.key] case final original?) {
+            artists.add(original);
+          }
+        }
+      }
+    } catch (_) {
+      // Fall back to optional dictionary lookup when bundled catalog is absent.
+    }
+    try {
+      final dictArtists = await _dictionary.resolveArtistTags(queryList);
+      for (final name in dictArtists) {
+        artists.add(name);
+        if (byPrefixOrigin[name] case final original?) {
+          artists.add(original);
+        }
+      }
+    } catch (_) {
+      // Optional dictionary may be absent or mocked without artist lookup.
+    }
+    return artists;
   }
 
   /// Resolves Chinese tag labels to English tags with the same precedence

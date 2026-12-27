@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/autocomplete/tag_translation_lookup.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../autocomplete/autocomplete_wrapper.dart';
 import '../autocomplete/autocomplete_overlay_handle.dart';
@@ -224,7 +225,10 @@ class _TagEditorCapsuleState extends State<TagEditorCapsule> {
               ),
           ],
         ),
-        if (widget.showTranslation && !widget.editing)
+        if (widget.showTranslation &&
+            !widget.editing &&
+            !TagTranslationLookup.isArtistTag(span.label) &&
+            widget.translation?.status != PromptTranslationStatus.skipped)
           Padding(
             padding: const EdgeInsets.only(top: 3),
             child: PromptTranslationLabel(

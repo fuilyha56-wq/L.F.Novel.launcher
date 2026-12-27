@@ -62,6 +62,7 @@ class TagTranslationLookup extends ChangeNotifier {
     ZhDictionaryService dictionary, {
     Future<Map<String, String>> Function(List<String> zhLabels)?
     chineseToEnglishResolver,
+    this.supportsRemoteFallback = false,
     int maxCacheEntries = 4096,
   }) : assert(maxCacheEntries > 0),
        _dictionary = dictionary,
@@ -76,6 +77,7 @@ class TagTranslationLookup extends ChangeNotifier {
     Future<Map<String, String>> Function(List<String> tags)? fuzzyResolver,
     Future<Map<String, String>> Function(List<String> zhLabels)?
     chineseToEnglishResolver,
+    this.supportsRemoteFallback = false,
     int maxCacheEntries = 4096,
   }) : assert(maxCacheEntries > 0),
        _dictionary = null,
@@ -83,6 +85,10 @@ class TagTranslationLookup extends ChangeNotifier {
        _fuzzyResolver = fuzzyResolver,
        _chineseToEnglishResolver = chineseToEnglishResolver,
        _maxCacheEntries = maxCacheEntries;
+
+  /// True when backed by the live app tag catalog/dictionary and eligible for
+  /// automatic online/LLM phrase translation on unresolved editor captions.
+  final bool supportsRemoteFallback;
 
   final ZhDictionaryService? _dictionary;
   final Future<Map<String, String>> Function(List<String> tags)? _resolver;
@@ -103,8 +109,41 @@ class TagTranslationLookup extends ChangeNotifier {
   static final RegExp _trailingWeightSeparator = RegExp(r'::$');
   static final RegExp _unescapedParenthesis = RegExp(r'(^|[^_])\(');
   static final RegExp _pluralCandidate = RegExp(r'^[a-z][a-z0-9_]*s$');
+  static final RegExp _cjkCharacter = RegExp(r'[\u3400-\u9fff\u3040-\u30ff]');
+  static final RegExp _redundantNoise = RegExp(r'[\s_]+');
 
-  String? cachedTranslation(String tag) => _cache[normalizeTag(tag)];
+  /// Returns true for explicit artist syntax (`artist:...`) that must keep its
+  /// original handle verbatim and never be translated into Chinese.
+  static bool isArtistTag(String tag) {
+    final canonical = normalizeTag(tag);
+    return canonical.startsWith('artist:') && canonical.length > 7;
+  }
+
+  /// Returns true when [translation] contains no CJK characters and merely
+  /// echoes [source] (e.g. `loundraw` -> `loundraw` or `mimoza_(96mimo414)` ->
+  /// `mimoza（96mimo414）`).
+  static bool isRedundantTranslation(String source, String translation) {
+    final trimmed = translation.trim();
+    if (trimmed.isEmpty) return true;
+    if (_cjkCharacter.hasMatch(trimmed)) return false;
+    String canonicalize(String value) {
+      var text = normalizeTag(value);
+      if (text.startsWith('artist:')) text = text.substring(7);
+      return text
+          .replaceAll('（', '(')
+          .replaceAll('）', ')')
+          .replaceAll(_redundantNoise, '')
+          .toLowerCase();
+    }
+
+    return canonicalize(source) == canonicalize(trimmed);
+  }
+
+  String? cachedTranslation(String tag) {
+    final normalized = normalizeTag(tag);
+    if (normalized.isEmpty || isArtistTag(normalized)) return null;
+    return _cache[normalized];
+  }
 
   /// Explicit assistant results refresh mounted captions and subsequent lookups.
   /// They remain an in-memory cache, never part of prompt text or cloud backups.
@@ -114,7 +153,12 @@ class TagTranslationLookup extends ChangeNotifier {
     for (final entry in translations.entries) {
       final key = normalizeTag(entry.key);
       final value = entry.value.trim();
-      if (key.isEmpty || value.isEmpty || _cache[key] == value) continue;
+      if (key.isEmpty ||
+          value.isEmpty ||
+          isArtistTag(key) ||
+          _cache[key] == value) {
+        continue;
+      }
       _writeCached(key, value);
       changed = true;
     }
@@ -137,7 +181,7 @@ class TagTranslationLookup extends ChangeNotifier {
   Future<Map<String, String>> translateBatch(List<String> tags) async {
     final normalized = tags
         .map(normalizeTag)
-        .where((tag) => tag.isNotEmpty)
+        .where((tag) => tag.isNotEmpty && !isArtistTag(tag))
         .toSet()
         .toList(growable: false);
     if (normalized.isEmpty) return const {};
@@ -472,7 +516,7 @@ class TagTranslationLookup extends ChangeNotifier {
   /// the tag's meaning. The first dictionary hit wins.
   static List<String> lookupCandidates(String tag) {
     final canonical = normalizeTag(tag);
-    if (canonical.isEmpty) return const [];
+    if (canonical.isEmpty || isArtistTag(canonical)) return const [];
     final candidates = <String>{canonical};
 
     void addFormattingVariants(String value) {
@@ -490,9 +534,6 @@ class TagTranslationLookup extends ChangeNotifier {
     }
 
     addFormattingVariants(canonical);
-    if (canonical.startsWith('artist:')) {
-      addFormattingVariants(canonical.substring('artist:'.length));
-    }
     for (final candidate in candidates.toList(growable: false)) {
       if (candidate.length > 4 &&
           candidate.endsWith('s') &&
@@ -602,6 +643,7 @@ final tagTranslationLookupProvider = Provider<TagTranslationLookup>((ref) {
     (tags) => service.resolve(tags, locale: 'zh-CN'),
     fuzzyResolver: service.resolveFuzzy,
     chineseToEnglishResolver: service.resolveChineseToEnglish,
+    supportsRemoteFallback: true,
   );
   ref.onDispose(lookup.dispose);
   return lookup;

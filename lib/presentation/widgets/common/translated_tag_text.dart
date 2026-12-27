@@ -82,7 +82,16 @@ class _TranslatedTagTextState extends ConsumerState<TranslatedTagText> {
   @override
   Widget build(BuildContext context) {
     final display = TagNormalizer.toDisplay(widget.tag);
-    final translation = _translation?.trim();
+    final rawTranslation = _translation?.trim();
+    final translation =
+        rawTranslation != null &&
+            rawTranslation.isNotEmpty &&
+            !TagTranslationLookup.isRedundantTranslation(
+              widget.tag,
+              rawTranslation,
+            )
+        ? rawTranslation
+        : null;
     final baseStyle = widget.style ?? DefaultTextStyle.of(context).style;
     final secondaryStyle =
         widget.translationStyle ?? _defaultTranslationStyle(context, baseStyle);
@@ -176,12 +185,20 @@ class _TranslatedPromptTextState extends ConsumerState<TranslatedPromptText> {
     final seen = <String>{};
     for (final tag in tags) {
       final normalized = TagTranslationLookup.normalizeTag(tag);
-      final translation = values[normalized]?.trim();
-      final display = translation?.isNotEmpty == true
-          ? translation!
-          : widget.includeUntranslated
-          ? TagNormalizer.toDisplay(normalized)
+      final rawTranslation = values[normalized]?.trim();
+      final translation =
+          rawTranslation != null &&
+              rawTranslation.isNotEmpty &&
+              !TagTranslationLookup.isRedundantTranslation(
+                normalized,
+                rawTranslation,
+              )
+          ? rawTranslation
           : null;
+      final display = translation ??
+          (widget.includeUntranslated
+              ? TagNormalizer.toDisplay(normalized)
+              : null);
       if (display != null && display.isNotEmpty && seen.add(display)) {
         translations.add(display);
       }

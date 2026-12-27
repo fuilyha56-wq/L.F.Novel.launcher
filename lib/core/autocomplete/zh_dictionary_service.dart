@@ -309,6 +309,13 @@ class ZhDictionaryService extends ChangeNotifier
     return _translations.queryBatch(canonicalTags);
   }
 
+  Future<Set<String>> resolveArtistTags(List<String> canonicalTags) async {
+    if (canonicalTags.isEmpty) return const {};
+    await initialize();
+    if (!_state.isInstalled) return const {};
+    return _translations.queryArtistTags(canonicalTags);
+  }
+
   /// Resolves Simplified or Traditional Chinese tag labels to English tags.
   Future<Map<String, String>> resolveChineseToEnglish(
     List<String> zhLabels,
@@ -378,6 +385,7 @@ class ZhDictionaryService extends ChangeNotifier
         SELECT name, cn_name FROM tags
         WHERE name >= ? AND name < ?
           AND LENGTH(name) = ?
+          AND category <> 1
           AND cn_name IS NOT NULL
           AND TRIM(cn_name) <> ''
         ORDER BY post_count DESC

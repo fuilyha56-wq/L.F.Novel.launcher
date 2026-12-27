@@ -162,4 +162,90 @@ void main() {
     );
     expect(logs.where((line) => line.contains('lighthouse')), isEmpty);
   });
+
+  testWidgets(
+    'artist tags are skipped while missing natural-language phrases invoke remote fallback',
+    (tester) async {
+      final remoteRequests = <List<String>>[];
+      final lookup = TagTranslationLookup.fromResolver(
+        (tags) async => {if (tags.contains('1girl')) '1girl': '单人女性'},
+      );
+      addTearDown(lookup.dispose);
+      final controller = PromptTranslationController(
+        lookup,
+        remoteTranslate: (rawTexts) async {
+          remoteRequests.add(rawTexts);
+          return {
+            'quiet_dim_rhodes_island_bedroom_interior': '安静昏暗的罗德岛卧室内部',
+          };
+        },
+      );
+      addTearDown(controller.dispose);
+
+      controller.update([
+        '1girl',
+        '0.8::artist:chen_bin::',
+        '1.4::artist:watakokyu::',
+        'quiet_dim_Rhodes_Island_bedroom_interior',
+      ], immediate: true);
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        controller.values['0.8::artist:chen_bin::']!.status,
+        PromptTranslationStatus.skipped,
+      );
+      expect(
+        controller.values['1.4::artist:watakokyu::']!.status,
+        PromptTranslationStatus.skipped,
+      );
+      expect(controller.values['1girl']!.text, '单人女性');
+      expect(
+        controller.values['quiet_dim_Rhodes_Island_bedroom_interior']!.text,
+        '安静昏暗的罗德岛卧室内部',
+      );
+      expect(remoteRequests, [
+        ['quiet_dim_Rhodes_Island_bedroom_interior'],
+      ]);
+    },
+  );
+
+  testWidgets(
+    'deleting a neighbor tag keeps pending remote fallback for remaining phrases',
+    (tester) async {
+      final remoteRequests = <List<String>>[];
+      final lookup = TagTranslationLookup.fromResolver(
+        (tags) async => {if (tags.contains('solo')) 'solo': '单人'},
+      );
+      addTearDown(lookup.dispose);
+      final controller = PromptTranslationController(
+        lookup,
+        remoteTranslate: (rawTexts) async {
+          remoteRequests.add(rawTexts);
+          return {'vertical_portrait_composition': '竖幅人像构图'};
+        },
+      );
+      addTearDown(controller.dispose);
+
+      controller.update(['solo', 'vertical_portrait_composition']);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(
+        controller.values['vertical_portrait_composition']!.status,
+        PromptTranslationStatus.missing,
+      );
+      // Delete neighbor tag before the 350ms remote debounce expires.
+      await tester.pump(const Duration(milliseconds: 100));
+      controller.update(['vertical_portrait_composition']);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+
+      expect(remoteRequests, [
+        ['vertical_portrait_composition'],
+      ]);
+      expect(
+        controller.values['vertical_portrait_composition']!.text,
+        '竖幅人像构图',
+      );
+    },
+  );
 }

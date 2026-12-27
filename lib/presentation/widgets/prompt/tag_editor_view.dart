@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/autocomplete/autocomplete_providers.dart';
+import '../../../core/autocomplete/prompt_phrase_translator.dart';
 import '../../../core/autocomplete/tag_translation_lookup.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/prompt_edit_document.dart';
 import '../../adaptive/interaction_policy.dart';
 import '../../adaptive/pointer_press_tracker.dart';
+import '../../providers/autocomplete_services_provider.dart';
 import '../../themes/core/layered_surface_style.dart';
 import '../../themes/core/input_surface_style.dart';
 import '../../router/app_routes.dart';
@@ -72,6 +74,7 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
   late final ScrollController _scroll;
   PromptTranslationController? _translations;
   TagTranslationLookup? _lookup;
+  PromptPhraseTranslator? _translator;
   bool _chinese = false;
   bool _dictionaryNotified = false;
   bool _composing = false;
@@ -908,12 +911,19 @@ class _TagEditorViewState extends ConsumerState<TagEditorView> {
   Widget build(BuildContext context) {
     _chinese = Localizations.localeOf(context).languageCode == 'zh';
     final lookup = _chinese ? ref.watch(tagTranslationLookupProvider) : null;
-    if (!identical(lookup, _lookup)) {
+    final translator = _chinese
+        ? ref.watch(promptPhraseTranslatorProvider)
+        : null;
+    if (!identical(lookup, _lookup) || !identical(translator, _translator)) {
       _translations?.dispose();
       _lookup = lookup;
+      _translator = translator;
       _translations = lookup == null
           ? null
-          : (PromptTranslationController(lookup)..addListener(_translated));
+          : (PromptTranslationController(
+              lookup,
+              remoteTranslate: translator?.translatePhrases,
+            )..addListener(_translated));
       _syncTranslations(immediate: true);
     }
     return PopScope(
