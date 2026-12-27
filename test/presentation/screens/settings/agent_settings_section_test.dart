@@ -905,7 +905,7 @@ void main() {
       );
       archive.addFile(ArchiveFile('$name/SKILL.md', manifest.length, manifest));
     }
-    final bytes = Uint8List.fromList(ZipEncoder().encode(archive)!);
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
     final preview = (await tester.runAsync(
       () => const SkillArchiveService().previewImport(
         bytes: bytes,
@@ -1042,7 +1042,7 @@ void main() {
     }
     final preview = (await tester.runAsync(
       () => const SkillArchiveService().previewImport(
-        bytes: Uint8List.fromList(ZipEncoder().encode(archive)!),
+        bytes: Uint8List.fromList(ZipEncoder().encode(archive)),
         targetDirectory: target,
       ),
     ))!;
