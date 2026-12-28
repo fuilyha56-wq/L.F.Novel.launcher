@@ -51,6 +51,19 @@ class StatisticsCacheMetadata {
 class StatisticsCacheService {
   Box get _cacheBox => Hive.box(StorageKeys.statisticsCacheBox);
 
+  /// 统计页首次使用时打开。缓存不可用时仍能从图库计算统计。
+  Future<void> ensureOpen() async {
+    if (Hive.isBoxOpen(StorageKeys.statisticsCacheBox)) return;
+    try {
+      await Hive.openBox<dynamic>(StorageKeys.statisticsCacheBox);
+    } catch (error) {
+      AppLogger.w(
+        'Statistics cache unavailable: ${error.runtimeType}',
+        'StatisticsCacheService',
+      );
+    }
+  }
+
   // 盒子打开之前就要求作废时记在进程内，下次访问缓存之前补清
   static bool _invalidationPending = false;
 
@@ -93,6 +106,8 @@ class StatisticsCacheService {
     int imageCount, {
     String? galleryPath,
   }) async {
+    await ensureOpen();
+    if (!Hive.isBoxOpen(StorageKeys.statisticsCacheBox)) return;
     if (_hasApplicableInvalidation) await clearCache();
     try {
       // 保存统计数据
@@ -128,6 +143,7 @@ class StatisticsCacheService {
   ///
   /// 返回 null 如果缓存不存在或解析失败
   GalleryStatistics? getCache() {
+    if (!Hive.isBoxOpen(StorageKeys.statisticsCacheBox)) return null;
     _applyPendingInvalidation();
     try {
       final statsJson =
@@ -148,6 +164,7 @@ class StatisticsCacheService {
 
   /// 获取缓存元信息
   StatisticsCacheMetadata? getCacheMetadata() {
+    if (!Hive.isBoxOpen(StorageKeys.statisticsCacheBox)) return null;
     _applyPendingInvalidation();
     try {
       final metaJson =
@@ -221,6 +238,11 @@ class StatisticsCacheService {
   /// [addedCount] 新增的图片数量
   Future<void> incrementImageCount(int addedCount) async {
     if (addedCount <= 0) return;
+    if (!Hive.isBoxOpen(StorageKeys.statisticsCacheBox)) {
+      // 尚未使用统计功能，无需为每次生图打开旧缓存。
+      _invalidationPending = true;
+      return;
+    }
 
     try {
       final metadata = getCacheMetadata();
@@ -253,6 +275,10 @@ class StatisticsCacheService {
 
   /// 清除缓存
   Future<void> clearCache() async {
+    if (!Hive.isBoxOpen(StorageKeys.statisticsCacheBox)) {
+      _invalidationPending = true;
+      return;
+    }
     _invalidationPending = false;
     try {
       // 两个键在同一次调用里同步从内存删除，之后再落盘

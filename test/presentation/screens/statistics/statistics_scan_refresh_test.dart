@@ -56,6 +56,7 @@ void main() {
       () => databaseManager.getDataSource<GalleryDataSource>('gallery'),
     ).thenReturn(sandbox.dataSource);
     final statisticsCache = _MockStatisticsCacheService();
+    when(statisticsCache.ensureOpen).thenAnswer((_) async {});
     when(statisticsCache.getCache).thenReturn(null);
     when(() => statisticsCache.isCacheValid(any())).thenReturn(false);
     when(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -39,9 +40,10 @@ class GalleryAlbumImportCoordinator {
   final GalleryDataSource _dataSource;
   final LocalStorageService _localStorage;
   final GalleryAlbumSidecarService _sidecarService;
-  final List<ImageCollection> Function() _readLegacyCollections;
+  final FutureOr<List<ImageCollection>> Function() _readLegacyCollections;
 
-  static List<ImageCollection> _defaultLegacyCollections() {
+  static Future<List<ImageCollection>> _defaultLegacyCollections() async {
+    await CollectionRepository.instance.initialize();
     return CollectionRepository.instance.getAllCollections();
   }
 
@@ -138,7 +140,7 @@ class GalleryAlbumImportCoordinator {
   }
 
   Future<void> _importFromLegacyCollections() async {
-    final collections = _readLegacyCollections();
+    final collections = await _readLegacyCollections();
     if (collections.isEmpty) return;
 
     final rootPath = await _resolveRootPath();

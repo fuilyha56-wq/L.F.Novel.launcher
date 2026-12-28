@@ -185,7 +185,7 @@ class ImageMetadataService {
     }
 
     final hashed = await _hashCalculator.snapshot(path);
-    return _withRecordedFixedTags(
+    return _loadRecordedFixedTags(
       hashed.hash,
       await _resolveMetadataImmediate(
         path,
@@ -292,7 +292,7 @@ class ImageMetadataService {
     }
 
     final hashed = await _hashCalculator.snapshot(path);
-    return _withRecordedFixedTags(
+    return _loadRecordedFixedTags(
       hashed.hash,
       await _resolveMetadata(
         path,
@@ -396,7 +396,7 @@ class ImageMetadataService {
   /// 从字节数组获取元数据
   Future<NaiImageMetadata?> getMetadataFromBytes(Uint8List bytes) async {
     final hash = await _hashCalculator.calculateFromBytesInBackground(bytes);
-    return _withRecordedFixedTags(
+    return _loadRecordedFixedTags(
       hash,
       await _resolveMetadataFromBytes(bytes, hash: hash),
     );
@@ -454,7 +454,7 @@ class ImageMetadataService {
     final cached = await _cacheManager.lookup(hash);
     if (cached != null) {
       return MetadataParseResult.success(
-        _withRecordedFixedTags(hash, cached)!,
+        (await _loadRecordedFixedTags(hash, cached))!,
         'cache',
         cached.rawJson ?? '',
         const ['cache'],
@@ -482,7 +482,7 @@ class ImageMetadataService {
           stopwatch.elapsed,
         );
       }
-      return _withRecordedFixedTagsResult(hash, result);
+      return await _withRecordedFixedTagsResult(hash, result);
     } catch (e, stack) {
       _statistics.recordFailure(
         'exception: ${e.runtimeType}',
@@ -512,7 +512,7 @@ class ImageMetadataService {
   Future<NaiImageMetadata?> getCachedAsync(String path) async {
     final hash = await _hashCalculator.verifiedHashForPath(path);
     if (hash == null) return null;
-    return _withRecordedFixedTags(hash, await _cacheManager.lookup(hash));
+    return _loadRecordedFixedTags(hash, await _cacheManager.lookup(hash));
   }
 
   /// 清除 L1 与路径哈希缓存；L2 保留
@@ -562,6 +562,26 @@ class ImageMetadataService {
 
   // ==================== 私有方法 ====================
 
+  Future<NaiImageMetadata?> _loadRecordedFixedTags(
+    String hash,
+    NaiImageMetadata? metadata,
+  ) async {
+    if (metadata == null || metadata.fixedTagUsageData != null) return metadata;
+    try {
+      final snapshot = await _fixedTagUsageRecords.lookupAsync(hash);
+      return snapshot == null
+          ? metadata
+          : metadata.withFixedTagUsageData(snapshot.toJson());
+    } catch (error) {
+      // 可选旁路记录不可用时，仍返回 PNG 自身的元数据。
+      AppLogger.w(
+        'Fixed-tag lookup unavailable: ${error.runtimeType}',
+        'ImageMetadataService',
+      );
+      return metadata;
+    }
+  }
+
   /// 挂载旁路记录库里的固定词快照；PNG 内已有结构化快照时以 PNG 为准。
   ///
   /// 结果不回写缓存：缓存语义是解析后的 PNG 快照，云同步拉回的记录必须立即生效。
@@ -575,13 +595,13 @@ class ImageMetadataService {
     return metadata.withFixedTagUsageData(snapshot.toJson());
   }
 
-  MetadataParseResult _withRecordedFixedTagsResult(
+  Future<MetadataParseResult> _withRecordedFixedTagsResult(
     String hash,
     MetadataParseResult result,
-  ) {
+  ) async {
     final metadata = result.metadata;
     if (!result.success || metadata == null) return result;
-    final mounted = _withRecordedFixedTags(hash, metadata);
+    final mounted = await _loadRecordedFixedTags(hash, metadata);
     if (identical(mounted, metadata)) return result;
     return MetadataParseResult.success(
       mounted!,

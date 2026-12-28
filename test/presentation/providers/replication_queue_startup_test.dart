@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/storage/queue_index_box.dart';
 import 'package:lfn_launcher/core/storage/queue_state_storage.dart';
 import 'package:lfn_launcher/core/storage/replication_queue_blob_store.dart';
 import 'package:lfn_launcher/core/storage/replication_queue_blob_store_provider.dart';
@@ -134,6 +135,149 @@ void main() {
       store(),
     );
     expect(params.sourceImage, source);
+  });
+
+  test(
+    'mobile queue compaction preserves current values and pending writes',
+    () async {
+      const name = StorageKeys.queueExecutionStateBox;
+      const key = StorageKeys.queueExecutionStateData;
+      const failed = StorageKeys.queueFailedTasksData;
+      final old = await Hive.openLazyBox<String>(name);
+      final stale = 'x' * (1 << 20);
+      for (var i = 0; i < 9; i++) {
+        await old.put(key, stale);
+      }
+      await old.put(key, 'latest');
+      await old.put(failed, 'failed tasks');
+      final file = File(old.path!);
+      await old.close();
+      expect(await file.length(), greaterThan(8 << 20));
+
+      final indexes = QueueIndexBoxes();
+      await indexes.openLazy(root.path);
+      final compacting = indexes.state.compact();
+      expect(indexes.state.get(key), 'latest');
+      final writing = indexes.state.put(key, 'updated');
+      await Future.wait([compacting, writing]);
+      expect(await file.length(), lessThan(1024));
+      expect(indexes.state.get(key), 'updated');
+      await Hive.close();
+      await indexes.openLazy(root.path);
+      expect(indexes.state.get(key), 'updated');
+      expect(indexes.state.get(failed), 'failed tasks');
+    },
+  );
+
+  test(
+    'mobile queue with an unreadable value stays intact and cannot be swept',
+    () async {
+      const name = StorageKeys.replicationQueueBox;
+      const key = StorageKeys.replicationQueueData;
+      final old = await Hive.openBox<dynamic>(name);
+      await old.put(key, 123);
+      await old.close();
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final indexes = container.read(queueIndexBoxesProvider);
+      var scheduled = false;
+      await prepareReplicationQueue(
+        hivePath: root.path,
+        blobStore: store(),
+        lazyIndexes: indexes,
+        deferMaintenance: (_) => scheduled = true,
+      );
+      final queue = container.read(replicationQueueStorageProvider);
+      expect(queue.load(), isEmpty);
+      expect(queue.lastLoadUnreadable, isTrue);
+      expect(scheduled, isFalse);
+      await expectLater(queue.save([]), throwsA(isA<HiveError>()));
+      await Hive.close();
+      expect((await Hive.openBox<dynamic>(name)).get(key), 123);
+    },
+  );
+
+  test(
+    'mobile lazy indexes migrate legacy pictures and preserve newer writes across reopen',
+    () async {
+      await writeLegacyQueue();
+      final box = await Hive.openBox<String>(
+        StorageKeys.queueExecutionStateBox,
+      );
+      // 过去的执行历史不属于首屏索引，不应被压缩或写入丢掉。
+      await box.put(StorageKeys.queueExecutionHistory, 'keep');
+      await box.close();
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      Future<void> start() async {
+        ReplicationQueueStartupGate.close();
+        await prepareReplicationQueue(
+          hivePath: root.path,
+          blobStore: store(),
+          lazyIndexes: container.read(queueIndexBoxesProvider),
+        );
+      }
+
+      await start();
+      expect(
+        Hive.lazyBox<String>(StorageKeys.replicationQueueBox).isOpen,
+        isTrue,
+      );
+      final queue = container.read(replicationQueueStorageProvider);
+      final state = container.read(queueStateStorageProvider);
+      final migrated = queue.load().single;
+      expect(migrated.generationSnapshot!['schemaVersion'], 2);
+      expect(
+        container.read(replicationQueueNotifierProvider).tasks.single.id,
+        'legacy',
+      );
+      await state.saveFailedTasks([migrated]);
+      await state.saveExecutionState(
+        const QueueExecutionStateData(completedCount: 3),
+      );
+      await queue.clear();
+      expect(queue.load(), isEmpty);
+      expect(state.loadExecutionState().completedCount, 3);
+      expect(state.loadFailedTasks().single.id, 'legacy');
+      await Hive.close();
+      await start();
+      expect(container.read(replicationQueueStorageProvider).load(), isEmpty);
+      expect(
+        container.read(queueStateStorageProvider).loadFailedTasks().single.id,
+        'legacy',
+      );
+      expect(
+        container
+            .read(queueStateStorageProvider)
+            .loadExecutionState()
+            .completedCount,
+        3,
+      );
+      final reopened = Hive.lazyBox<String>(StorageKeys.queueExecutionStateBox);
+      expect(await reopened.get(StorageKeys.queueExecutionHistory), 'keep');
+    },
+  );
+
+  test('idle sweep skips a queue changed after migration', () async {
+    await writeLegacyQueue();
+    final indexes = QueueIndexBoxes();
+    final blobs = store();
+    late Future<void> Function() maintenance;
+    await prepareReplicationQueue(
+      hivePath: root.path,
+      blobStore: blobs,
+      lazyIndexes: indexes,
+      deferMaintenance: (action) => maintenance = action,
+    );
+    final lease = await blobs.put([
+      Uint8List.fromList([4, 3, 2]),
+    ]);
+    final digest = lease.refs.single.sha256;
+    lease.release();
+    final file = File(p.join(await blobs.directory(), digest));
+    await indexes.queue.put(StorageKeys.replicationQueueData, '{"tasks":[]}');
+    await maintenance();
+    expect(await file.exists(), isTrue);
   });
 
   test('a read while the gate is closed is remembered for the run', () {

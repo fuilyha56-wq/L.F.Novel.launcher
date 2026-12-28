@@ -495,6 +495,7 @@ void _scheduleDeferredStartup(
     unawaited(
       InteractiveWorkGate.instance.runWhenIdle(
         priority: InteractiveWorkPriority.userVisible,
+        minimumDelay: const Duration(milliseconds: 300),
         quietPeriod: const Duration(milliseconds: 300),
         action: () => _runNonFatalStartupStep(
           'History preview',
@@ -513,26 +514,29 @@ void _scheduleDeferredStartup(
         ),
       ),
     );
+  } else {
+    // 移动端由素材库页面、助手选择器和导入入口按需初始化。
+    unawaited(
+      InteractiveWorkGate.instance.runWhenIdle(
+        minimumDelay: const Duration(milliseconds: 800),
+        priority: InteractiveWorkPriority.normal,
+        action: () async {
+          await _runNonFatalStartupStep(
+            'Vibe library initialization',
+            () => container
+                .read(vibeLibraryNotifierProvider.notifier)
+                .initialize(),
+          );
+          await _runNonFatalStartupStep(
+            'Precise reference library initialization',
+            () => container
+                .read(preciseRefLibraryNotifierProvider.notifier)
+                .initialize(),
+          );
+        },
+      ),
+    );
   }
-  unawaited(
-    InteractiveWorkGate.instance.runWhenIdle(
-      minimumDelay: const Duration(milliseconds: 800),
-      priority: InteractiveWorkPriority.normal,
-      action: () async {
-        await _runNonFatalStartupStep(
-          'Vibe library initialization',
-          () =>
-              container.read(vibeLibraryNotifierProvider.notifier).initialize(),
-        );
-        await _runNonFatalStartupStep(
-          'Precise reference library initialization',
-          () => container
-              .read(preciseRefLibraryNotifierProvider.notifier)
-              .initialize(),
-        );
-      },
-    ),
-  );
   unawaited(
     InteractiveWorkGate.instance.runWhenIdle(
       minimumDelay: const Duration(seconds: 5),
@@ -559,7 +563,7 @@ Future<void> _runDeferredStartup(
   DateTime launchedAt,
 ) async {
   await _runNonFatalStartupStep(
-    'Legacy gallery album import',
+    'Queue maintenance and legacy gallery album import',
     () => container
         .read(startupInitializationTasksProvider)
         .runDeferredDataMaintenance(),
@@ -579,10 +583,22 @@ Future<void> _runDeferredStartup(
       );
     }
   });
-  await _runNonFatalStartupStep('L2 cache cleanup', () async {
-    await MetadataCacheManager().initialize();
-    await L2CacheCleaner().checkAndClean();
-  });
+  if (PlatformCapabilities.current.isMobile) {
+    // 不为定时维护专门打开图库的元数据缓存。第一次使用后另等一次空闲。
+    MetadataCacheManager().whenReady(() {
+      unawaited(
+        InteractiveWorkGate.instance.runWhenIdle(
+          priority: InteractiveWorkPriority.maintenance,
+          action: L2CacheCleaner().checkAndClean,
+        ),
+      );
+    });
+  } else {
+    await _runNonFatalStartupStep('L2 cache cleanup', () async {
+      await MetadataCacheManager().initialize();
+      await L2CacheCleaner().checkAndClean();
+    });
+  }
   await _runNonFatalStartupStep(
     'Temp files cleanup',
     () => TempImageService().cleanupOldTempFiles(),

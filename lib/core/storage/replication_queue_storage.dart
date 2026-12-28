@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../constants/storage_keys.dart';
@@ -8,6 +7,7 @@ import '../utils/app_logger.dart';
 import '../../data/models/queue/replication_task.dart';
 
 import 'base_hive_storage.dart';
+import 'queue_index_box.dart';
 import 'replication_queue_startup_gate.dart';
 
 part 'replication_queue_storage.g.dart';
@@ -15,13 +15,13 @@ part 'replication_queue_storage.g.dart';
 /// 复刻队列存储服务
 ///
 /// 使用独立的 Hive Box 存储队列数据，以 JSON 字符串形式保存
-/// 注意: Box 在 main.dart 中已预先打开，此处直接同步获取
+/// 启动迁移完成后，队列和执行器同步读取同一份当前索引。
 class ReplicationQueueStorage extends BaseHiveStorage<void> {
-  ReplicationQueueStorage()
-    : super(boxName: StorageKeys.replicationQueueBox, useLazyLoading: false);
+  ReplicationQueueStorage({QueueIndexBox? index})
+    : _queueBox = index ?? QueueIndexBox(StorageKeys.replicationQueueBox),
+      super(boxName: StorageKeys.replicationQueueBox, useLazyLoading: false);
 
-  Box<String> get _queueBox =>
-      Hive.box<String>(StorageKeys.replicationQueueBox);
+  final QueueIndexBox _queueBox;
 
   bool _lastLoadUnreadable = false;
 
@@ -70,5 +70,7 @@ class ReplicationQueueStorage extends BaseHiveStorage<void> {
 /// 复刻队列存储服务 Provider
 @riverpod
 ReplicationQueueStorage replicationQueueStorage(Ref ref) {
-  return ReplicationQueueStorage();
+  return ReplicationQueueStorage(
+    index: ref.read(queueIndexBoxesProvider).queue,
+  );
 }

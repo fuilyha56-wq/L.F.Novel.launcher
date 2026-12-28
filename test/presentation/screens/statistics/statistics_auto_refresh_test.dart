@@ -62,6 +62,7 @@ void main() {
       () => databaseManager.getDataSource<GalleryDataSource>('gallery'),
     ).thenReturn(dataSource);
     statisticsCache = _MockStatisticsCacheService();
+    when(statisticsCache.ensureOpen).thenAnswer((_) async {});
     when(statisticsCache.getCache).thenReturn(null);
     when(() => statisticsCache.isCacheValid(any())).thenReturn(false);
     when(
@@ -140,10 +141,10 @@ void main() {
       () => statisticsCache.saveCache(captureAny(), any()),
     ).captured.cast<GalleryStatistics>();
     // The first load and the follow-up reload are saved; the stale one is not.
-    expect([for (final statistics in saved) statistics.totalImages], [
-      1234,
-      42,
-    ]);
+    expect(
+      [for (final statistics in saved) statistics.totalImages],
+      [1234, 42],
+    );
   });
 
   testWidgets('a reload due while a query runs waits for it, then reloads', (

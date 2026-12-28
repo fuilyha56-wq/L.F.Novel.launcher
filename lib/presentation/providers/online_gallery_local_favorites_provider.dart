@@ -41,12 +41,12 @@ class OnlineGalleryLocalFavoritesState {
 final onlineGalleryLocalFavoritesStorageReadyProvider =
     Provider<bool Function()>(
       (ref) =>
-          () => OnlineGalleryLocalFavoritesRepository.isStorageOpen,
+          () => OnlineGalleryLocalFavoritesRepository.canInitialize,
     );
 
 final onlineGalleryLocalFavoritesRepositoryProvider =
     Provider<OnlineGalleryLocalFavoritesRepository>((ref) {
-      return OnlineGalleryLocalFavoritesRepository.fromOpenedBox(
+      return OnlineGalleryLocalFavoritesRepository(
         legacyStorage: ref.watch(localStorageServiceProvider),
       );
     });

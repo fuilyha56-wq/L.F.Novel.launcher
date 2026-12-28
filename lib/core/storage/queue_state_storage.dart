@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../constants/storage_keys.dart';
@@ -8,6 +7,7 @@ import '../../data/models/queue/replication_task.dart';
 
 import '../../data/models/queue/failure_handling_strategy.dart';
 import 'base_hive_storage.dart';
+import 'queue_index_box.dart';
 import 'replication_queue_startup_gate.dart';
 
 part 'queue_state_storage.g.dart';
@@ -91,13 +91,14 @@ class QueueExecutionStateData {
 }
 
 /// 队列执行状态存储服务
-/// 注意: Box 在 main.dart 中已预先打开，此处直接同步获取
+/// 启动迁移完成后，队列和执行器同步读取同一份当前索引。
 class QueueStateStorage extends BaseHiveStorage<void> {
-  QueueStateStorage()
-    : super(boxName: StorageKeys.queueExecutionStateBox, useLazyLoading: false);
+  QueueStateStorage({QueueIndexBox? index})
+    : _queueStateBox =
+          index ?? QueueIndexBox(StorageKeys.queueExecutionStateBox),
+      super(boxName: StorageKeys.queueExecutionStateBox, useLazyLoading: false);
 
-  Box<String> get _queueStateBox =>
-      Hive.box<String>(StorageKeys.queueExecutionStateBox);
+  final QueueIndexBox _queueStateBox;
 
   /// 保存执行状态
   Future<void> saveExecutionState(QueueExecutionStateData state) async {
@@ -161,5 +162,5 @@ class QueueStateStorage extends BaseHiveStorage<void> {
 /// 队列状态存储服务 Provider
 @riverpod
 QueueStateStorage queueStateStorage(Ref ref) {
-  return QueueStateStorage();
+  return QueueStateStorage(index: ref.read(queueIndexBoxesProvider).state);
 }

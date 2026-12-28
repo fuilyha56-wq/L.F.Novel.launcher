@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
+import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
 import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
 import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
@@ -50,6 +51,50 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test(
+    'cold lookups share initialization and restore legacy records on demand',
+    () async {
+      await store.record(contentHash: _hashA, snapshot: _snapshot);
+      await Hive.close();
+      expect(store.isReady, isFalse);
+      final reads = await Future.wait([
+        store.lookupAsync(_hashA),
+        store.lookupAsync(_hashB),
+      ]);
+      expect(reads.first?.entries.single.fixedTagId, 'fixed-a');
+      expect(reads.last, isNull);
+      expect(store.lookup(_hashA), isNotNull);
+      for (final name in [
+        StorageKeys.fixedTagUsageRecordsBox,
+        StorageKeys.fixedTagUsageSnapshotsBox,
+      ]) {
+        expect(Hive.lazyBox<String>(name).isOpen, isTrue);
+      }
+      await store.removeUsage(_hashA);
+      expect(await store.lookupAsync(_hashA), isNull);
+    },
+  );
+
+  test(
+    'derivative copy opens the record store on first use after restart',
+    () async {
+      final source = Uint8List.fromList([1, 2, 3]);
+      final output = Uint8List.fromList([4, 5, 6]);
+      await store.record(
+        contentHash: contentHashOf(source),
+        snapshot: _snapshot,
+      );
+      await Hive.close();
+      await store.copyForDerivative(sourceBytes: source, outputBytes: output);
+      expect(
+        (await store.lookupAsync(
+          contentHashOf(output),
+        ))?.entries.single.fixedTagId,
+        'fixed-a',
+      );
+    },
+  );
+
   test('records and looks up a snapshot by content hash', () async {
     await store.record(contentHash: _hashA, snapshot: _snapshot);
 
@@ -87,10 +132,7 @@ void main() {
     );
     final source = image(3);
     final output = image(5);
-    await store.record(
-      contentHash: contentHashOf(source),
-      snapshot: _snapshot,
-    );
+    await store.record(contentHash: contentHashOf(source), snapshot: _snapshot);
 
     await expectQueuedBehindSharedComputeGate(
       () => store.copyForDerivative(sourceBytes: source, outputBytes: output),
@@ -159,8 +201,8 @@ void main() {
       await store.record(contentHash: _hashA, snapshot: _snapshot);
       await store.record(contentHash: _hashB, snapshot: _snapshot);
 
-      final usage = store.exportUsage();
-      final snapshots = store.exportSnapshots();
+      final usage = await store.exportUsage();
+      final snapshots = await store.exportSnapshots();
 
       expect(usage.map((record) => record.contentHash), [_hashA, _hashB]);
       expect(snapshots, hasLength(1));

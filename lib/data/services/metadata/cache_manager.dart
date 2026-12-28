@@ -27,6 +27,18 @@ class MetadataCacheManager {
 
   LazyBox<String>? _persistentBox;
   Future<void>? _opening;
+
+  /// 启动器在移动端等待缓存首次实际打开后，再于空闲时安排维护。
+  void Function()? _onReady;
+
+  void whenReady(void Function() callback) {
+    if (_opening == null && (_persistentBox?.isOpen ?? false)) {
+      callback();
+    } else {
+      _onReady = callback;
+    }
+  }
+
   final _memoryCache = _LRUCache<String, _MemoryEntry>(
     capacity: _memoryCacheCapacity,
   );
@@ -52,6 +64,9 @@ class MetadataCacheManager {
           : await Hive.openLazyBox<String>(StorageKeys.localMetadataCacheBox);
 
       await _migrateCacheIfNeeded();
+      final ready = _onReady;
+      _onReady = null;
+      ready?.call();
 
       AppLogger.i(
         'MetadataCacheManager initialized: persistent cache has ${_persistentBox!.length} entries',

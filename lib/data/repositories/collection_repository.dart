@@ -31,6 +31,7 @@ class CollectionRepository {
 
   /// 创建新集合
   Future<ImageCollection> createCollection(String name, {String? description}) async {
+    await initialize();
     final collection = ImageCollection(
       id: _generateId(name),
       name: name,
@@ -76,6 +77,7 @@ class CollectionRepository {
   /// 更新集合
   Future<bool> updateCollection(ImageCollection collection) async {
     try {
+      await initialize();
       await _safeBox.put(collection.id, collection.toJson());
       AppLogger.i('Updated collection: ${collection.name}', 'CollectionRepo');
       return true;
@@ -88,6 +90,7 @@ class CollectionRepository {
   /// 删除集合
   Future<bool> deleteCollection(String id) async {
     try {
+      await initialize();
       await _safeBox.delete(id);
       AppLogger.i('Deleted collection: $id', 'CollectionRepo');
       return true;
@@ -100,6 +103,7 @@ class CollectionRepository {
   /// 添加图片到集合
   Future<int> addImagesToCollection(String collectionId, List<String> imagePaths) async {
     try {
+      await initialize();
       final collection = getCollection(collectionId);
       if (collection == null) {
         AppLogger.w('Collection not found: $collectionId', 'CollectionRepo');
@@ -125,6 +129,7 @@ class CollectionRepository {
   /// 从集合移除图片
   Future<int> removeImagesFromCollection(String collectionId, List<String> imagePaths) async {
     try {
+      await initialize();
       final collection = getCollection(collectionId);
       if (collection == null) {
         AppLogger.w('Collection not found: $collectionId', 'CollectionRepo');
@@ -163,6 +168,7 @@ class CollectionRepository {
 
   /// 清空所有集合
   Future<void> clearAllCollections() async {
+    await initialize();
     await _safeBox.clear();
     AppLogger.i('Cleared all collections', 'CollectionRepo');
   }

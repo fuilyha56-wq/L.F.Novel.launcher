@@ -76,9 +76,18 @@ class OnlineGalleryLifecycleService {
     if (_ref.read(onlineGalleryLocalFavoritesStorageReadyProvider)()) {
       Future.microtask(() async {
         if (_disposed) return;
-        await _ref
-            .read(onlineGalleryLocalFavoritesProvider.notifier)
-            .initialize();
+        try {
+          await _ref
+              .read(onlineGalleryLocalFavoritesProvider.notifier)
+              .initialize();
+        } catch (error) {
+          // 错误已保留在收藏状态中，仍可访问其他在线来源并重试。
+          AppLogger.w(
+            'Local favorites unavailable: ${error.runtimeType}',
+            'OnlineGallery',
+          );
+          return;
+        }
         if (_disposed) return;
         _handleLocalFavoritesChanged(reloadFavorites: false);
       });

@@ -17,6 +17,7 @@ import '../../core/utils/hive_storage_helper.dart';
 import '../../core/utils/log_url_redaction.dart';
 import '../../core/database/datasources/gallery_data_source.dart';
 import '../../core/storage/local_storage_service.dart';
+import '../../core/storage/queue_index_box.dart';
 import '../../core/storage/replication_queue_blob_store_provider.dart';
 import '../../data/repositories/collection_repository.dart';
 import '../../data/services/gallery/gallery_album_import_coordinator.dart';
@@ -64,7 +65,7 @@ class StartupInitializationTasks {
 final startupStagesProvider = Provider((ref) {
   final mobile = PlatformCapabilities.current.isMobile;
   final stages = (
-    // LazyBox 打开时仍须扫描历史帧，不与旧队列图片迁移等大文件操作重叠。
+    // 旧队列可能带有内联图片，移动端不与其他文件操作并行。
     services: StartupStage(
       'criticalServices',
       maxConcurrent: mobile ? 1 : null,
@@ -79,6 +80,7 @@ final startupStagesProvider = Provider((ref) {
 final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
   (ref) {
     MigrationResult? completedMigration;
+    Future<void> Function()? queueMaintenance;
     return StartupInitializationTasks(
       initializeRuntimeConfiguration: () async {
         final localStorage = ref.read(localStorageServiceProvider);
@@ -174,32 +176,38 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
         final blobs = ref.read(replicationQueueBlobStoreProvider);
         final hivePath = await HiveStorageHelper.instance.getPath();
         if (!ref.mounted) return;
-        // 旧版 gallery / tags 已无 Hive 消费者；不要把旧文件整箱解码到主 isolate。
+        // 移动端只准备有同步首屏消费者的存储。收藏、统计和逐图记录由
+        // 各自的读写入口按需打开，不能在首页显示后再集中补开。
+        final mobile = PlatformCapabilities.current.isMobile;
         await services.runParallel({
-          if (!PlatformCapabilities.current.isMobile)
+          if (!mobile) ...{
             'history': () => HiveStartupBoxOpener.openLazyBox<dynamic>(
               StorageKeys.historyBox,
               hivePath: hivePath,
             ),
-          'localFavorites': () => HiveStartupBoxOpener.openBox(
-            StorageKeys.localFavoritesBox,
-            hivePath: hivePath,
-          ),
-          'statisticsCache': () => HiveStartupBoxOpener.openBox(
-            StorageKeys.statisticsCacheBox,
-            hivePath: hivePath,
-          ),
-          'collections': () async {
-            await HiveStartupBoxOpener.openBox(
-              StorageKeys.collectionsBox,
+            'localFavorites': () => HiveStartupBoxOpener.openBox(
+              StorageKeys.localFavoritesBox,
               hivePath: hivePath,
-            );
-            await CollectionRepository.instance.initialize();
+            ),
+            'statisticsCache': () => HiveStartupBoxOpener.openBox(
+              StorageKeys.statisticsCacheBox,
+              hivePath: hivePath,
+            ),
+            'collections': () async {
+              await HiveStartupBoxOpener.openBox(
+                StorageKeys.collectionsBox,
+                hivePath: hivePath,
+              );
+              await CollectionRepository.instance.initialize();
+            },
+            'fixedTagUsage': () => FixedTagUsageRecordStore().initialize(),
           },
-          'replicationQueue': () =>
-              prepareReplicationQueue(hivePath: hivePath, blobStore: blobs),
-          // 固定词使用记录有同步消费者。可重建的图片元数据缓存按需打开。
-          'fixedTagUsage': () => FixedTagUsageRecordStore().initialize(),
+          'replicationQueue': () => prepareReplicationQueue(
+            hivePath: hivePath,
+            blobStore: blobs,
+            lazyIndexes: mobile ? ref.read(queueIndexBoxesProvider) : null,
+            deferMaintenance: (action) => queueMaintenance = action,
+          ),
           'shortcuts': () => ShortcutStorage().init(),
         });
       },
@@ -207,29 +215,32 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
         // Only create first-view futures here. Local gallery and category
         // enumeration start at gallery entry; statistics load on visibility.
         final shell = ref.read(startupStagesProvider).shell;
-        // 账号头像由可见头像控件按需加载；随机词库与标签组由各自入口加载。
+        final mobile = PlatformCapabilities.current.isMobile;
         await shell.runParallel({
           'auth': () async {
             await ref.read(accountManagerNotifierProvider.notifier).whenLoaded;
             if (!ref.mounted) return;
             await ref.read(authNotifierProvider.notifier).whenInitialized;
           },
-          'agentChat': () async {
-            final layoutState = ref.read(layoutStateNotifierProvider);
-            if (ref
-                .read(agentChatDockProvider)
-                .chatVisibleAtStartup(
-                  rightPanelExpanded: layoutState.rightPanelExpanded,
-                )) {
-              await ref
-                  .read(agentChatNotifierProvider.notifier)
-                  .ensureInitialized();
-            }
-          },
+          // 手机的全屏助手由 AgentChatPanel 首次挂载时恢复。
+          // 旧的右栏/浮窗偏好不能触发隐藏会话回放。
+          if (!mobile)
+            'agentChat': () async {
+              final layoutState = ref.read(layoutStateNotifierProvider);
+              if (ref
+                  .read(agentChatDockProvider)
+                  .chatVisibleAtStartup(
+                    rightPanelExpanded: layoutState.rightPanelExpanded,
+                  )) {
+                await ref
+                    .read(agentChatNotifierProvider.notifier)
+                    .ensureInitialized();
+              }
+            },
           'generationState': () => ref
               .read(generationParamsNotifierProvider.notifier)
               .restoreGenerationState(),
-          if (!PlatformCapabilities.current.isMobile)
+          if (!mobile)
             'historyPage': () => ref
                 .read(imageGenerationNotifierProvider.notifier)
                 .restoreFirstHistoryPage(),
@@ -238,13 +249,25 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
           'viewState': () async {
             // 这些包含同步本地解码；提前创建可避免首次切页时集中占用 UI isolate。
             ref.read(fixedTagsNotifierProvider);
-            ref.read(tagLibraryPageNotifierProvider);
+            if (!mobile) ref.read(tagLibraryPageNotifierProvider);
             ref.read(characterPromptNotifierProvider);
-            ref.read(onlineGalleryNotifierProvider);
+            if (!mobile) ref.read(onlineGalleryNotifierProvider);
           },
         });
       },
       runDeferredDataMaintenance: () async {
+        final maintain = queueMaintenance;
+        queueMaintenance = null;
+        if (maintain != null) {
+          try {
+            await maintain();
+          } catch (error) {
+            AppLogger.w(
+              'Queue maintenance failed: ${error.runtimeType}',
+              'Warmup',
+            );
+          }
+        }
         // 索引未就绪的成员路径会进入 pending，由扫描协调器后续补绑。
         await GalleryAlbumImportCoordinator(
           dataSource: GalleryDataSource(),

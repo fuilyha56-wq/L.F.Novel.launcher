@@ -63,6 +63,8 @@ class CollectionNotifier extends _$CollectionNotifier {
   Future<void> _loadCollections() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
+      await _repository.initialize();
+      if (!ref.mounted) return;
       final collections = _repository.getAllCollections();
       state = state.copyWith(
         collections: collections,
@@ -73,6 +75,7 @@ class CollectionNotifier extends _$CollectionNotifier {
         'CollectionNotifier',
       );
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(error: e.toString(), isLoading: false);
       AppLogger.e(
         'Failed to load collections',

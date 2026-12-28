@@ -23,12 +23,11 @@ class FixedTagUsageCloudSyncAdapter extends ValidatingCloudSyncDataAdapter {
   @override
   Stream<PortableSyncRecord> exportRecords() async* {
     await _store.initialize();
-    final usage = _store.exportUsage();
+    final usage = await _store.exportUsage();
     if (usage.isEmpty) return;
     final referenced = {for (final record in usage) record.fingerprint};
-    final snapshots = _store.exportSnapshots();
     for (final fingerprint in referenced.toList()..sort()) {
-      final snapshot = snapshots[fingerprint];
+      final snapshot = (await _store.snapshotOf(fingerprint))?.toJson();
       if (snapshot == null) continue;
       yield PortableSyncRecord(
         adapterId: id,
@@ -80,7 +79,7 @@ class FixedTagUsageCloudSyncAdapter extends ValidatingCloudSyncDataAdapter {
       if (record.kind != 'usage' || record.deleted) continue;
       final fingerprint = record.data['fingerprint']! as String;
       if (batchFingerprints.contains(fingerprint)) continue;
-      if (_store.snapshotOf(fingerprint) != null) continue;
+      if (await _store.snapshotOf(fingerprint) != null) continue;
       throw CloudSyncPreflightException(
         'Fixed-tag usage references a missing snapshot: $fingerprint',
       );

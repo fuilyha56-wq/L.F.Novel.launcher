@@ -149,6 +149,7 @@ class StatisticsNotifier extends _$StatisticsNotifier {
       final cacheService = ref.read(statisticsCacheServiceProvider);
 
       if (usePersistentCache && state.statistics == null) {
+        await cacheService.ensureOpen();
         final imageCount = await dataSource.countImages();
         final cachedStatistics = cacheService.getCache();
         if (cachedStatistics != null &&
@@ -247,6 +248,7 @@ class StatisticsNotifier extends _$StatisticsNotifier {
     try {
       final dataSource = await _getDataSource();
       final cacheService = ref.read(statisticsCacheServiceProvider);
+      await cacheService.ensureOpen();
       final imageCount = await dataSource.countImages();
       final cachedStatistics = cacheService.getCache();
       if (cachedStatistics != null &&

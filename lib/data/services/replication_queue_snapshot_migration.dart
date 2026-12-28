@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:hive_ce/hive_ce.dart';
 
 import '../../core/constants/storage_keys.dart';
+import '../../core/storage/queue_index_box.dart';
 import '../../core/storage/replication_queue_blob_store.dart';
 import '../../core/storage/replication_queue_startup_gate.dart';
 import '../../core/storage/storage_file_system.dart';
@@ -13,12 +14,26 @@ import '../../core/utils/hive_startup_box_opener.dart';
 import '../models/queue/replication_task_generation_snapshot.dart';
 import '../models/queue/replication_task_snapshot_blobs.dart';
 
+typedef DeferQueueMaintenance = void Function(Future<void> Function() action);
+
 /// 在主壳与执行器读取队列索引前完成迁移，再打开启动闸门。
 Future<void> prepareReplicationQueue({
   required String hivePath,
   required ReplicationQueueBlobStore blobStore,
+  QueueIndexBoxes? lazyIndexes,
+  DeferQueueMaintenance? deferMaintenance,
 }) async {
   try {
+    if (lazyIndexes != null) {
+      await lazyIndexes.openLazy(hivePath);
+      await ReplicationQueueSnapshotMigration._(
+        lazyIndexes.queue,
+        lazyIndexes.state,
+        blobStore,
+        deferMaintenance: deferMaintenance,
+      ).run();
+      return;
+    }
     // 旧版队列与失败池可能各自带有内联图片，逐个打开以免同时保留两份文件缓冲。
     for (final name in [
       StorageKeys.replicationQueueBox,
@@ -67,15 +82,26 @@ class ReplicationQueueSnapshotMigration {
     required Box<String> queueBox,
     required Box<String> stateBox,
     required ReplicationQueueBlobStore blobStore,
-  }) : _queueBox = queueBox,
-       _stateBox = stateBox,
-       _blobStore = blobStore;
+  }) : this._(
+         QueueIndexBox.opened(queueBox),
+         QueueIndexBox.opened(stateBox),
+         blobStore,
+       );
+
+  ReplicationQueueSnapshotMigration._(
+    this._queueBox,
+    this._stateBox,
+    this._blobStore, {
+    this.deferMaintenance,
+  });
+
+  final DeferQueueMaintenance? deferMaintenance;
 
   static const int _legacySchemaVersion = 1;
   static const String _tag = 'QueueMigration';
 
-  final Box<String> _queueBox;
-  final Box<String> _stateBox;
+  final QueueIndexBox _queueBox;
+  final QueueIndexBox _stateBox;
   final ReplicationQueueBlobStore _blobStore;
 
   /// 迁移失败只记日志，索引保持原样可读，下次启动重试。
@@ -131,15 +157,39 @@ class ReplicationQueueSnapshotMigration {
         digests?.addAll(indexDigests);
       }
     }
-    await _queueBox.compact();
-    await _stateBox.compact();
     final roots = _sweepRoots(digests);
-    final collected = roots == null ? 0 : await _blobStore.collect(() => roots);
+    final defer = deferMaintenance;
+    var collected = 0;
+    if (defer == null) {
+      collected = await _maintain(roots);
+    } else {
+      final queueRevision = _queueBox.revision;
+      final stateRevision = _stateBox.revision;
+      defer(() async {
+        // 首页已能入队，旧的引用集合只在两份索引都未变时有效。
+        // 后续写入有自己的清扫逻辑，这里宁可跳过也不能删除新图片。
+        bool unchanged() =>
+            _queueBox.revision == queueRevision &&
+            _stateBox.revision == stateRevision;
+        if (unchanged()) await _maintain(roots, unchanged: unchanged);
+      });
+    }
     return ReplicationQueueMigrationResult(
       converted: converted,
       kept: kept,
       collected: collected,
     );
+  }
+
+  Future<int> _maintain(
+    Set<String>? roots, {
+    bool Function()? unchanged,
+  }) async {
+    await _queueBox.compact();
+    await _stateBox.compact();
+    if (roots == null) return 0;
+    // collect 会先枚举目录，必须在枚举结束后再确认索引是否仍然有效。
+    return _blobStore.collect(() => (unchanged?.call() ?? true) ? roots : null);
   }
 
   static Set<String>? _sweepRoots(Set<String>? digests) {

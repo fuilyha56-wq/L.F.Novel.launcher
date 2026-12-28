@@ -141,8 +141,9 @@ class HiveStorageHelper {
       // 注意：数据迁移由 DataMigrationService 在预热阶段统一执行
       // 这里只初始化 Hive，不执行迁移
 
-      // 初始化 Hive
-      Hive.init(storagePath);
+      // 保留原来的绝对路径。Flutter 入口还会启用 Hive CE 的原生
+      // zlib CRC32，避免在主 isolate 逐字节校验历史图片与队列。
+      await Hive.initFlutter(storagePath);
 
       _initialized = true;
       AppLogger.i('Hive 初始化完成', 'HiveStorage');

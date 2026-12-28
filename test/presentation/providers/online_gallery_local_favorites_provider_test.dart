@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
+import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/data/models/online_gallery/gallery_item.dart';
 import 'package:lfn_launcher/data/models/online_gallery/gallery_source.dart';
@@ -41,6 +43,40 @@ void main() {
     if (hiveDirectory.existsSync()) {
       await hiveDirectory.delete(recursive: true);
     }
+  });
+
+  test('手机冷启动后立即收藏会先恢复旧收藏，重新创建仓库仍使用同一惰性 box', () async {
+    final prior = PlatformCapabilities.debugOverride;
+    PlatformCapabilities.debugOverride = PlatformCapabilities.forPlatform(
+      TargetPlatform.android,
+    );
+    addTearDown(() => PlatformCapabilities.debugOverride = prior);
+
+    await container
+        .read(onlineGalleryLocalFavoritesProvider.notifier)
+        .upsert(_detail());
+    await box.close();
+    final cold = ProviderContainer();
+    addTearDown(cold.dispose);
+    expect(
+      cold.read(onlineGalleryLocalFavoritesStorageReadyProvider)(),
+      isTrue,
+    );
+    final repo = cold.read(onlineGalleryLocalFavoritesRepositoryProvider);
+    expect(Hive.isBoxOpen(StorageKeys.localFavoritesBox), isFalse);
+    const second = GalleryDetail(
+      item: GalleryItem(id: 2, workId: 'new', sourceId: GallerySourceId.aiTag),
+      media: [],
+    );
+    await Future.wait([repo.ensureInitialized(), repo.upsert(second)]);
+    expect(repo.stableKeys, {'ai_tag:provider-item', 'ai_tag:new'});
+    expect(Hive.lazyBox<dynamic>(StorageKeys.localFavoritesBox).isOpen, isTrue);
+    cold.invalidate(onlineGalleryLocalFavoritesRepositoryProvider);
+    final reopened = cold.read(onlineGalleryLocalFavoritesRepositoryProvider);
+    await reopened.ensureInitialized();
+    expect(reopened.stableKeys, repo.stableKeys);
+    expect(await reopened.toggle(_detail()), isFalse);
+    expect(reopened.stableKeys, {'ai_tag:new'});
   });
 
   test('provider 暴露初始化、O(1) membership、查询与写操作状态', () async {

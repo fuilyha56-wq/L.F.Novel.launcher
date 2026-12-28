@@ -5,6 +5,7 @@ import 'package:hive_ce/hive_ce.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/constants/storage_keys.dart';
+import '../../core/platform/platform_capabilities.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/prompt_tag_utils.dart';
@@ -75,27 +76,30 @@ class OnlineGalleryFavoritePage {
 /// successful to callers.
 class OnlineGalleryLocalFavoritesRepository {
   OnlineGalleryLocalFavoritesRepository({
-    required Box<dynamic> box,
+    Box<dynamic>? box,
     required LocalStorageService legacyStorage,
-  }) : _box = box,
+  }) : _storage = box,
        _legacyStorage = legacyStorage;
 
-  factory OnlineGalleryLocalFavoritesRepository.fromOpenedBox({
-    required LocalStorageService legacyStorage,
-  }) {
-    return OnlineGalleryLocalFavoritesRepository(
-      box: Hive.box<dynamic>(StorageKeys.localFavoritesBox),
-      legacyStorage: legacyStorage,
-    );
-  }
-
-  static bool get isStorageOpen =>
-      Hive.isBoxOpen(StorageKeys.localFavoritesBox);
+  // 启动只要求设置就绪。测试或桌面可能已打开普通 box，手机首次访问
+  // 才建立惰性索引，避免 Hive 和收藏仓库各自常驻一份完整的详情。
+  static bool get canInitialize =>
+      Hive.isBoxOpen(StorageKeys.localFavoritesBox) ||
+      (PlatformCapabilities.current.isMobile &&
+          Hive.isBoxOpen(StorageKeys.settingsBox));
 
   static const String quickTagCloudMigrationMarkerKey =
       '__migration_quick_tag_cloud_favorites_v1__';
 
-  final Box<dynamic> _box;
+  BoxBase<dynamic>? _storage;
+  BoxBase<dynamic> get _box => _storage!;
+
+  Future<Object?> _read(Object key) async {
+    final box = _box;
+    if (box is LazyBox<dynamic>) return box.get(key);
+    return (box as Box<dynamic>).get(key);
+  }
+
   final LocalStorageService _legacyStorage;
   final Map<String, OnlineGalleryFavoriteRecord> _records = {};
   final List<String> _sortedKeys = [];
@@ -114,19 +118,36 @@ class OnlineGalleryLocalFavoritesRepository {
         throw error;
       });
 
+  Future<BoxBase<dynamic>> _openStorage() async {
+    const name = StorageKeys.localFavoritesBox;
+    if (Hive.isBoxOpen(name)) {
+      // Hive 不允许对同一文件切换已打开的 box 类型。兼容旧启动路径
+      // 预开的普通 box 和 Provider 重建后仍然存在的 LazyBox。
+      try {
+        return Hive.box<dynamic>(name);
+      } on HiveError {
+        return Hive.lazyBox<dynamic>(name);
+      }
+    }
+    if (!canInitialize) throw StateError('Local favorites storage is not ready');
+    return PlatformCapabilities.current.isMobile
+        ? await Hive.openLazyBox<dynamic>(name)
+        : await Hive.openBox<dynamic>(name);
+  }
+
   Future<void> _initialize() async {
+    _storage ??= await _openStorage();
     await _migrateQuickTagCloudFavorites();
     final loaded = <String, OnlineGalleryFavoriteRecord>{};
-    for (final entry in _box.toMap().entries) {
-      final key = entry.key.toString();
+    for (final storedKey in _box.keys) {
+      final key = storedKey.toString();
       if (key == quickTagCloudMigrationMarkerKey) continue;
+      final raw = await _read(storedKey as Object);
       try {
-        if (entry.value is! Map) {
+        if (raw is! Map) {
           throw const FormatException('Favorite record is not a map');
         }
-        final record = OnlineGalleryFavoriteRecord.fromMap(
-          entry.value as Map<dynamic, dynamic>,
-        );
+        final record = OnlineGalleryFavoriteRecord.fromMap(raw);
         if (record.stableKey != key) {
           throw const FormatException('Hive key does not match stable key');
         }
@@ -389,7 +410,7 @@ class OnlineGalleryLocalFavoritesRepository {
   }
 
   Future<void> _migrateQuickTagCloudFavorites() async {
-    if (_box.get(quickTagCloudMigrationMarkerKey) == true) {
+    if (await _read(quickTagCloudMigrationMarkerKey) == true) {
       if (_legacyStorage.getSetting<String>(
             StorageKeys.quickTagCloudFavoritesV1,
           ) !=
@@ -462,7 +483,7 @@ class OnlineGalleryLocalFavoritesRepository {
 
     final writes = <String, dynamic>{};
     for (final entry in migrated.entries) {
-      final current = _box.get(entry.key);
+      final current = await _read(entry.key);
       if (current is Map) {
         try {
           OnlineGalleryFavoriteRecord.fromMap(current);
@@ -475,7 +496,7 @@ class OnlineGalleryLocalFavoritesRepository {
     }
     if (writes.isNotEmpty) await _box.putAll(writes);
     for (final key in migrated.keys) {
-      final stored = _box.get(key);
+      final stored = await _read(key);
       if (stored is! Map ||
           OnlineGalleryFavoriteRecord.fromMap(stored).stableKey != key) {
         throw StateError(
