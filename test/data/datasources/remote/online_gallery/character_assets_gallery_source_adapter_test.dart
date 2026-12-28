@@ -331,7 +331,11 @@ void main() {
       }
       final box = _Box();
       final storage = _Storage();
+      when(() => box.keys).thenReturn(records.keys);
       when(() => box.toMap()).thenReturn(records);
+      when(() => box.get(any())).thenAnswer(
+        (invocation) => records[invocation.positionalArguments.first],
+      );
       when(
         () => box.get(
           OnlineGalleryLocalFavoritesRepository.quickTagCloudMigrationMarkerKey,
