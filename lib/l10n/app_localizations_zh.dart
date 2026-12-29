@@ -228,7 +228,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentChat_showThinkingContent => '展示思考内容';
 
   @override
+  String get agentChat_showThinkingContentDesc => '回复进行中默认展开思考过程，关闭后保持折叠';
+
+  @override
   String get agentChat_collapseStatusBar => '折叠状态栏';
+
+  @override
+  String get agentChat_collapseStatusBarDesc => '回复进行中保持工作进度栏折叠，点击可按需展开';
 
   @override
   String onlineGallery_loadedCount(int count) {
@@ -17652,7 +17658,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get agentChat_showThinkingContent => '顯示思考內容';
 
   @override
+  String get agentChat_showThinkingContentDesc => '回覆進行中預設展開思考過程，關閉後保持折疊';
+
+  @override
   String get agentChat_collapseStatusBar => '摺疊狀態列';
+
+  @override
+  String get agentChat_collapseStatusBarDesc => '回覆進行中保持工作進度列摺疊，點擊可按需展開';
 
   @override
   String onlineGallery_loadedCount(int count) {

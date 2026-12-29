@@ -241,7 +241,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentChat_showThinkingContent => 'Show thinking';
 
   @override
+  String get agentChat_showThinkingContentDesc =>
+      'Expand reasoning while responding; keep it folded when off.';
+
+  @override
   String get agentChat_collapseStatusBar => 'Collapse status bar';
+
+  @override
+  String get agentChat_collapseStatusBarDesc =>
+      'Keep the live work status bar collapsed while responding; tap to expand.';
 
   @override
   String onlineGallery_loadedCount(int count) {

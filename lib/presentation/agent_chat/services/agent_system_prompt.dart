@@ -127,9 +127,11 @@ String buildAgentSystemPromptBody({required bool webAccessEnabled}) {
         'strength 0–1 (default 0.10); optional prompt, negative_prompt, model, '
         'steps (1–50, default 28; V5 Medium fixed at 14), cfg (0–10, default '
         '5.0), sampler, seed, and concurrency are supported. The launcher '
-        'computes a real-time quote and asks for one-time user confirmation '
-        'before running; report success only after the tool returns ok=true, '
-        'and never automatically retry.',
+        'computes a real-time quote and enforces the active permission mode '
+        '(confirming before running in Ask and Full Access, or running '
+        'automatically in Autopilot below the high-cost threshold); report '
+        'success only after the tool returns ok=true, and never automatically '
+        'retry.',
     '- To run them directly instead: upscale_image enlarges an image in one '
         'call without changing its content; prepare_generation with '
         'source_ref and enhance re-renders details at a higher resolution and '

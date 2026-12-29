@@ -20,6 +20,20 @@ class AgentChatReasoningTile extends StatefulWidget {
 
 class _AgentChatReasoningTileState extends State<AgentChatReasoningTile> {
   bool? _manualExpansion;
+  bool? _appliedShowThinkingContent;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextShow =
+        AgentChatExpansionPreferences.maybeOf(context)?.showThinkingContent ??
+        true;
+    if (_appliedShowThinkingContent != null &&
+        _appliedShowThinkingContent != nextShow) {
+      _manualExpansion = null;
+    }
+    _appliedShowThinkingContent = nextShow;
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -141,6 +141,10 @@ class AgentToolRegistryBuilder {
       workspaceDir: _workspaceDir,
       allowOutsideWorkspace: fullAccess,
     );
+    tiledUpscaleToolbox?.configureFileAccess(
+      workspaceDir: _workspaceDir,
+      allowOutsideWorkspace: fullAccess,
+    );
     _manualInpaintToolbox.configureObservationLedger(
       _observationLedger,
       activeSessionId: _activeSessionId,
@@ -280,6 +284,7 @@ class AgentToolRegistryBuilder {
         _ref,
         resourceResolver: resourceResolver,
         workspaceDir: _workspaceDir,
+        allowOutsideWorkspace: fullAccess,
         readAttachedImage: (index) async =>
             readAgentAttachedImage(_messages(), index),
         activeSessionId: _activeSessionId,

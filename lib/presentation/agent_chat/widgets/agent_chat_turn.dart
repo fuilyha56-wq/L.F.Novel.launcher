@@ -269,12 +269,14 @@ class AgentChatWorkTrail extends StatefulWidget {
     required this.running,
     required this.activities,
     this.streamingReasoning = '',
+    this.sessionId = '',
   });
 
   final AgentChatTurnModel turn;
   final bool running;
   final List<AgentToolActivity> activities;
   final String streamingReasoning;
+  final String sessionId;
 
   @override
   State<AgentChatWorkTrail> createState() => _AgentChatWorkTrailState();
@@ -286,9 +288,10 @@ class _AgentChatWorkTrailState extends State<AgentChatWorkTrail> {
   late bool _expanded;
   bool _userOverrodeExpansion = false;
   bool _restoredExpansion = false;
+  bool? _appliedCollapseStatusBar;
 
   String get _storageIdentifier =>
-      'agent-work-trail-${widget.turn.timeline?.id ?? widget.turn.ordinal}';
+      'agent-work-trail-${widget.sessionId}-${widget.turn.timeline?.id ?? widget.turn.ordinal}-$_collapseStatusBar';
 
   bool _collapseStatusBar = false;
 
@@ -300,21 +303,7 @@ class _AgentChatWorkTrailState extends State<AgentChatWorkTrail> {
           ) ||
           value.turn.workItems.any((item) => item.pending));
 
-  @override
-  void initState() {
-    super.initState();
-    _expanded = _lifecycleExpanded(widget);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncTimer();
-    _collapseStatusBar =
-        AgentChatExpansionPreferences.maybeOf(context)?.collapseStatusBar ??
-        false;
-    if (!_userOverrodeExpansion) _expanded = _lifecycleExpanded(widget);
-    if (_restoredExpansion) return;
+  void _restoreStoredExpansion() {
     _restoredExpansion = true;
     final stored = PageStorage.maybeOf(
       context,
@@ -326,13 +315,48 @@ class _AgentChatWorkTrailState extends State<AgentChatWorkTrail> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _expanded = _lifecycleExpanded(widget);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTimer();
+    final nextCollapse =
+        AgentChatExpansionPreferences.maybeOf(context)?.collapseStatusBar ??
+        false;
+    final preferenceChanged =
+        _appliedCollapseStatusBar != null &&
+        _appliedCollapseStatusBar != nextCollapse;
+    _appliedCollapseStatusBar = nextCollapse;
+    _collapseStatusBar = nextCollapse;
+    if (preferenceChanged) {
+      _userOverrodeExpansion = false;
+      _expanded = _lifecycleExpanded(widget);
+      PageStorage.maybeOf(
+        context,
+      )?.writeState(context, null, identifier: _storageIdentifier);
+      return;
+    }
+    if (!_userOverrodeExpansion) _expanded = _lifecycleExpanded(widget);
+    if (_restoredExpansion) return;
+    _restoreStoredExpansion();
+  }
+
+  @override
   void didUpdateWidget(covariant AgentChatWorkTrail oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final turnChanged = oldWidget.turn.ordinal != widget.turn.ordinal;
+    final turnChanged =
+        oldWidget.sessionId != widget.sessionId ||
+        oldWidget.turn.ordinal != widget.turn.ordinal ||
+        oldWidget.turn.timeline?.id != widget.turn.timeline?.id;
     if (turnChanged) {
       _userOverrodeExpansion = false;
       _restoredExpansion = false;
       _expanded = _lifecycleExpanded(widget);
+      _restoreStoredExpansion();
     } else if (!_userOverrodeExpansion &&
         _lifecycleExpanded(oldWidget) != _lifecycleExpanded(widget)) {
       _expanded = _lifecycleExpanded(widget);

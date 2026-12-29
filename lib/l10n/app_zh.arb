@@ -72,7 +72,9 @@
   "settings_androidEnhancedKeepAlive": "增强后台保活",
   "settings_androidEnhancedKeepAliveDesc": "批量生成、工具和超分也在后台运行",
   "agentChat_showThinkingContent": "展示思考内容",
+  "agentChat_showThinkingContentDesc": "回复进行中默认展开思考过程，关闭后保持折叠",
   "agentChat_collapseStatusBar": "折叠状态栏",
+  "agentChat_collapseStatusBarDesc": "回复进行中保持工作进度栏折叠，点击可按需展开",
   "onlineGallery_loadedCount": "已加载 {count} 项",
   "@onlineGallery_loadedCount": {
     "placeholders": {

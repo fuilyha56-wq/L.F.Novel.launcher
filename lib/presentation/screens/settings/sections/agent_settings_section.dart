@@ -385,6 +385,7 @@ class _ReadingPreferencesCard extends ConsumerWidget {
             key: const ValueKey('agent-show-thinking-content'),
             contentPadding: EdgeInsets.zero,
             title: Text(context.l10n.agentChat_showThinkingContent),
+            subtitle: Text(context.l10n.agentChat_showThinkingContentDesc),
             value: chat.showThinkingContent,
             onChanged: (value) => _reportAgentSettingFailure(
               context,
@@ -397,6 +398,7 @@ class _ReadingPreferencesCard extends ConsumerWidget {
             key: const ValueKey('agent-collapse-status-bar'),
             contentPadding: EdgeInsets.zero,
             title: Text(context.l10n.agentChat_collapseStatusBar),
+            subtitle: Text(context.l10n.agentChat_collapseStatusBarDesc),
             value: chat.collapseStatusBar,
             onChanged: (value) => _reportAgentSettingFailure(
               context,

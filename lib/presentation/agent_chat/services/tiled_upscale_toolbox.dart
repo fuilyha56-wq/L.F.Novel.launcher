@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken;
@@ -15,6 +16,7 @@ import '../../../data/datasources/remote/nai_image_generation_api_service.dart';
 import '../../../data/repositories/gallery_folder_repository.dart';
 import '../../../data/services/auth_provider.dart';
 import '../../../data/services/lfn/lfn_client.dart';
+import '../../../data/services/lfn/tiled/lfn_tile_quote.dart';
 import '../../../data/services/tiled_upscale/tiled_upscale_backend.dart';
 import '../../../data/services/tiled_upscale/tiled_upscale_exception.dart';
 import '../../../data/services/tiled_upscale/tiled_upscale_plan.dart';
@@ -122,6 +124,27 @@ final class TiledApproval {
   int? get estimatedAnlas =>
       _quote.backend == TiledUpscaleBackendKind.nai ? _quote.anlasCost : null;
 
+  /// Cost value evaluated against the permission gate and high-cost threshold.
+  ///
+  /// Returns `0` when free, a positive known charge for paid NAI or LFN quotes,
+  /// or `null` when LFN settlement pricing is unknown (`automatic` / missing
+  /// NewAPI price) so Autopilot still asks for confirmation.
+  int? get chargeEstimate {
+    if (_quote.isFree) return 0;
+    if (_quote.backend == TiledUpscaleBackendKind.nai) {
+      return _quote.anlasCost;
+    }
+    final settlement = _quote.settlement;
+    if (settlement == null || settlement == LfnSettlement.automatic) {
+      return null;
+    }
+    if (settlement == LfnSettlement.newApi && _quote.newApiUsd == null) {
+      return null;
+    }
+    final affCost = (_quote.totalAff ?? 0).ceil();
+    return math.max(1, math.max(_quote.anlasCost, affCost));
+  }
+
   bool _matches(Map<String, dynamic> args) {
     try {
       return _args == jsonEncode(args);
@@ -138,7 +161,7 @@ final class TiledUpscaleToolbox {
     required this.activeChat,
     required this.messages,
     required this.resolveImage,
-    required this.workspace,
+    required GenerationWorkspacePathResolver workspace,
     required this.indexOriginal,
     required this.galleryRoot,
     required this.resolveBackend,
@@ -147,7 +170,8 @@ final class TiledUpscaleToolbox {
     this.onRunStart,
     this.onRunEnd,
     this.onBillingDirty,
-  }) : _service = service ?? TiledUpscaleService();
+  }) : _workspace = workspace,
+       _service = service ?? TiledUpscaleService();
 
   factory TiledUpscaleToolbox.chat({
     required Ref ref,
@@ -216,7 +240,7 @@ final class TiledUpscaleToolbox {
   final String Function() activeChat;
   final List<Message> Function() messages;
   final Future<Uint8List?> Function(AgentChatResourceReference) resolveImage;
-  final GenerationWorkspacePathResolver workspace;
+  GenerationWorkspacePathResolver _workspace;
   final Future<int?> Function(String) indexOriginal;
   final Future<String?> Function() galleryRoot;
   final TiledUpscaleTileBackend? Function() resolveBackend;
@@ -230,6 +254,18 @@ final class TiledUpscaleToolbox {
   TiledApproval? _pending;
   AbortController? _active;
 
+  GenerationWorkspacePathResolver get workspace => _workspace;
+
+  void configureFileAccess({
+    required String workspaceDir,
+    required bool allowOutsideWorkspace,
+  }) {
+    _workspace = GenerationWorkspacePathResolver(
+      workspaceDir: workspaceDir,
+      allowOutsideWorkspace: allowOutsideWorkspace,
+    );
+  }
+
   AgentTool tool() => DefinedAgentTool(
     name: name,
     label: 'Tiled Upscale',
@@ -242,7 +278,9 @@ final class TiledUpscaleToolbox {
         'cfg (0–10, default 5.0), sampler, seed, and concurrency. Choose one '
         'input: a local gallery or generation history resource_ref, a '
         'workspace image_path, or a 1-based attachment_index. The launcher '
-        'computes a real-time quote and asks once per call before running. '
+        'computes a real-time quote and applies the active permission mode '
+        '(confirming before running in Ask and Full Access, or running '
+        'automatically in Autopilot below the high-cost threshold). '
         'Never automatically resubmit.',
     parameters: {
       'type': 'object',

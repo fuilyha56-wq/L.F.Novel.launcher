@@ -72,7 +72,9 @@
   "settings_androidEnhancedKeepAlive": "增強背景執行",
   "settings_androidEnhancedKeepAliveDesc": "批次生成、工具與超分也在背景執行",
   "agentChat_showThinkingContent": "顯示思考內容",
+  "agentChat_showThinkingContentDesc": "回覆進行中預設展開思考過程，關閉後保持折疊",
   "agentChat_collapseStatusBar": "摺疊狀態列",
+  "agentChat_collapseStatusBarDesc": "回覆進行中保持工作進度列摺疊，點擊可按需展開",
   "onlineGallery_loadedCount": "已載入 {count} 項",
   "@onlineGallery_loadedCount": {
     "placeholders": {

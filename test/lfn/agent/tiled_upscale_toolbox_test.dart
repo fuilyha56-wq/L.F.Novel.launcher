@@ -63,6 +63,8 @@ final class _FakeBackend implements TiledUpscaleTileBackend {
   _FakeBackend({
     this.kind = TiledUpscaleBackendKind.lfn,
     this.anlasCost = 12,
+    this.lfnAff = 3.0,
+    this.lfnSettlement = LfnSettlement.aff,
     this.isFree = false,
     this.insufficientBalance = false,
     this.rejectProtected = false,
@@ -73,6 +75,8 @@ final class _FakeBackend implements TiledUpscaleTileBackend {
   @override
   final TiledUpscaleBackendKind kind;
   final int anlasCost;
+  final double lfnAff;
+  final LfnSettlement lfnSettlement;
   final bool isFree;
   final bool insufficientBalance;
   final bool rejectProtected;
@@ -131,8 +135,9 @@ final class _FakeBackend implements TiledUpscaleTileBackend {
         lfnQuote: LfnTileQuote(
           requests: plan.tileCount,
           packageAff: 0,
-          personalAff: isFree ? 0 : 3.0,
+          personalAff: isFree ? 0 : lfnAff,
           anlas: 0,
+          settlement: lfnSettlement,
         ),
         insufficientBalance: insufficientBalance,
       );
@@ -241,7 +246,7 @@ void main() {
       policy: agentPermissionPolicy(
         safeMode: false,
         fullAccess: true,
-        chargeApproval: AgentChargeApproval.confirmAtThreshold,
+        chargeApproval: AgentChargeApproval.confirmEach,
       ),
     );
     permissions = AgentToolPermissionController(
@@ -605,4 +610,115 @@ void main() {
       if (field == 'gallery') gallery = root.path;
     }
   });
+
+  test(
+    'autopilot auto-approves LFN and NAI tiled upscale below threshold and still asks at threshold or unknown settlement',
+    () async {
+      int? threshold = 50;
+      late final AgentToolPermissionController autoController;
+      autoController = AgentToolPermissionController(
+        auditSink: MemoryAgentAuditSink(),
+        estimateAnlas: (_, _) async => fail('Unexpected billing call'),
+        describeFileTargets: (_, _) => const [],
+        chargeConfirmThreshold: () => threshold,
+        isMounted: () => true,
+        tiledUpscaleToolbox: box,
+        onApprovalChanged: (prompt) {
+          if (prompt == null) return;
+          prompts.add(prompt);
+          autoController.resolveApproval(prompt.toolCallId, allow);
+        },
+      );
+      addTearDown(autoController.dispose);
+      autoController.configure(
+        AgentToolRegistry(
+          tools: [box.tool()],
+          catalog: registry.catalog,
+          policy: agentPermissionPolicy(
+            safeMode: false,
+            fullAccess: true,
+            chargeApproval: AgentChargeApproval.confirmAtThreshold,
+          ),
+        ),
+      );
+
+      // LFN 3 AFF (< 50 threshold): auto-approved without showing approval card.
+      backend = _FakeBackend(kind: TiledUpscaleBackendKind.lfn, lfnAff: 3.0);
+      expect(await autoController.beforeToolCall(_call('auto-lfn'), null), isNull);
+      expect(prompts, isEmpty);
+      expect(
+        autoController.takeDecision('auto-lfn'),
+        AgentPermissionDecision.allow,
+      );
+      final lfnResult = await box.tool().execute('auto-lfn', _args);
+      expect(lfnResult.isError, isFalse);
+
+      // NAI 24 Anlas (< 50 threshold): auto-approved without prompt.
+      backend = _FakeBackend(kind: TiledUpscaleBackendKind.nai, anlasCost: 24);
+      expect(await autoController.beforeToolCall(_call('auto-nai'), null), isNull);
+      expect(prompts, isEmpty);
+      final naiResult = await box.tool().execute('auto-nai', _args);
+      expect(naiResult.isError, isFalse);
+
+      // NAI 50 Anlas (>= 50 threshold): asks user confirmation.
+      backend = _FakeBackend(kind: TiledUpscaleBackendKind.nai, anlasCost: 50);
+      allow = false;
+      expect(
+        (await autoController.beforeToolCall(_call('high-nai'), null))?.block,
+        isTrue,
+      );
+      expect(prompts, hasLength(1));
+      expect(prompts.single.estimatedAnlas, 50);
+
+      // LFN 60 AFF (>= 50 threshold): asks user confirmation.
+      backend = _FakeBackend(kind: TiledUpscaleBackendKind.lfn, lfnAff: 60.0);
+      allow = true;
+      expect(await autoController.beforeToolCall(_call('high-lfn'), null), isNull);
+      expect(prompts, hasLength(2));
+      expect(prompts.last.args['cost'], '60 AFF');
+      expect((await box.tool().execute('high-lfn', _args)).isError, isFalse);
+
+      // Unknown LFN settlement (automatic): asks even when threshold is off.
+      threshold = null;
+      backend = _FakeBackend(
+        kind: TiledUpscaleBackendKind.lfn,
+        lfnSettlement: LfnSettlement.automatic,
+      );
+      allow = false;
+      expect(
+        (await autoController.beforeToolCall(_call('unknown-lfn'), null))?.block,
+        isTrue,
+      );
+      expect(prompts, hasLength(3));
+    },
+  );
+
+  test(
+    'configureFileAccess enables outside-workspace image_path only for full access',
+    () async {
+      final outsideDir = await Directory.systemTemp.createTemp('lfn-outside-');
+      addTearDown(() async {
+        if (await outsideDir.exists()) await outsideDir.delete(recursive: true);
+      });
+      final outsideFile = File('${outsideDir.path}/sample.png');
+      await outsideFile.writeAsBytes(original);
+      final outsideArgs = <String, dynamic>{
+        'factor': 2,
+        'image_path': outsideFile.path,
+      };
+
+      await expectLater(
+        box.prepare('blocked-outside', outsideArgs, null),
+        throwsA(code('tiled_source')),
+      );
+
+      box.configureFileAccess(
+        workspaceDir: root.path,
+        allowOutsideWorkspace: true,
+      );
+      final allowed = await box.prepare('allowed-outside', outsideArgs, null);
+      expect(allowed.summary['factor'], 2);
+      box.revokePending();
+    },
+  );
 }

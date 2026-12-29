@@ -72,7 +72,9 @@
   "settings_androidEnhancedKeepAlive": "バックグラウンド動作を強化",
   "settings_androidEnhancedKeepAliveDesc": "一括生成・ツール・拡大にも適用",
   "agentChat_showThinkingContent": "思考内容を表示",
+  "agentChat_showThinkingContentDesc": "応答中は思考過程を自動で展開します。オフにすると折りたたんだままにします。",
   "agentChat_collapseStatusBar": "ステータスバーを折りたたむ",
+  "agentChat_collapseStatusBarDesc": "応答中も作業ステータスバーを折りたたんだままにし、タップで展開します。",
   "onlineGallery_loadedCount": "{count} 件読み込み済み",
   "@onlineGallery_loadedCount": {
     "placeholders": {

@@ -22,6 +22,7 @@ class GenerationHistoryBoxStorage {
   final bool isolated;
   static const _name = StorageKeys.historyBox;
   static Future<void>? _opening;
+  static String? _isolatedInitPath;
 
   // Opening a LazyBox still verifies every frame in the history file. Use a
   // single owner for the file, including writes made during a cold restore.
@@ -45,7 +46,10 @@ class GenerationHistoryBoxStorage {
 
   Future<void> _open(String path) async {
     if (isolated) {
-      await IsolatedHive.initFlutter(subDirectory: path);
+      if (_isolatedInitPath != path) {
+        await IsolatedHive.initFlutter(subDirectory: path);
+        _isolatedInitPath = path;
+      }
       // Do not treat a worker or transport failure as file corruption. The
       // optional preview can be retried without replacing user history.
       await IsolatedHive.openLazyBox<dynamic>(_name, path: path);

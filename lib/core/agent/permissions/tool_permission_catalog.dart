@@ -26,7 +26,8 @@ class AgentToolPermissionDescriptor {
   ) {
     if (toolName != 'read_image_metadata' &&
         toolName != 'replace_precise_reference_image' &&
-        toolName != 'replace_vibe_library_image') {
+        toolName != 'replace_vibe_library_image' &&
+        toolName != 'tiled_upscale') {
       return true;
     }
     bool readable(AgentPermissionDomain source) =>
@@ -99,10 +100,16 @@ class AgentToolPermissionCatalog {
       descriptor.domain,
       descriptor.operation,
     );
-    // Full access skips ordinary edits, not destructive operations or explicit
-    // per-image approvals for local tiled output.
+    // Full access skips ordinary edits, not destructive operations.
+    // Tiled upscale is a heavy multi-tile redraw saved locally, so it still
+    // confirms under confirmEach (including Full Access), while Autopilot
+    // evaluates it through the charge-threshold policy.
+    final requiresExplicitApproval =
+        descriptor.deletesStoredData ||
+        (toolName == 'tiled_upscale' &&
+            policy.chargeApproval == AgentChargeApproval.confirmEach);
     final ordinaryDecision =
-        (descriptor.deletesStoredData || toolName == 'tiled_upscale') &&
+        requiresExplicitApproval &&
             policyDecision == AgentPermissionDecision.allow
         ? AgentPermissionDecision.ask
         : policyDecision;
@@ -239,6 +246,7 @@ AgentToolPermissionDescriptor describeAgentToolPermission(String toolName) {
     'start_generation_queue',
     'resume_generation_queue',
     'upscale_image',
+    'tiled_upscale',
   };
   const destructive = {
     'delete_fixed_tag',

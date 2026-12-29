@@ -30,11 +30,15 @@ final class LibraryImageToolbox {
     this._ref, {
     required AgentResourceResolver resourceResolver,
     required String workspaceDir,
+    bool allowOutsideWorkspace = false,
     required this.readAttachedImage,
     required this.activeSessionId,
     required this.isMounted,
   }) : _resolver = resourceResolver,
-       _paths = GenerationWorkspacePathResolver(workspaceDir: workspaceDir);
+       _paths = GenerationWorkspacePathResolver(
+         workspaceDir: workspaceDir,
+         allowOutsideWorkspace: allowOutsideWorkspace,
+       );
 
   final Ref _ref;
   final AgentResourceResolver _resolver;

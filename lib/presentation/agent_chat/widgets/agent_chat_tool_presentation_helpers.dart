@@ -76,6 +76,10 @@ String agentToolLabel(BuildContext context, String toolName) {
     'expand_inpaint_canvas' => l10n.agentChat_toolExpandInpaintCanvas,
     'load_inpaint_draft_into_panel' => l10n.agentChat_toolLoadInpaintPanel,
     'cloud_sync_push' => l10n.cloudSync_pushLocal,
+    'memory_save' => '${l10n.agentSettings_memoryTitle} · ${l10n.common_save}',
+    'memory_search' => l10n.agentSettings_memorySearchHint,
+    'memory_delete' =>
+      '${l10n.agentSettings_memoryTitle} · ${l10n.common_delete}',
     String() when toolName.contains('generated_image') =>
       l10n.agentChat_toolRecentImages,
     String() when toolName.contains('queue') =>
@@ -129,6 +133,9 @@ IconData agentToolIcon(String toolName) => switch (toolName) {
   'web_search' => Icons.travel_explore_outlined,
   'web_read' => Icons.language_outlined,
   'cloud_sync_push' => Icons.cloud_upload_outlined,
+  'memory_save' => Icons.bookmark_add_outlined,
+  'memory_search' => Icons.manage_search_outlined,
+  'memory_delete' => Icons.delete_outline_rounded,
   String() when toolName.contains('gallery') => Icons.collections_outlined,
   String() when toolName.contains('queue') => Icons.list_alt_outlined,
   _ => Icons.build_outlined,

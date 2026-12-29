@@ -593,4 +593,221 @@ void main() {
       );
     });
   });
+
+  group('LFN tools across all four permission modes', () {
+    const lfnTools = [
+      'tiled_upscale',
+      'cloud_sync_push',
+      'read_image_metadata',
+      'read_precise_reference_image',
+      'read_vibe_library_image',
+      'replace_precise_reference_image',
+      'replace_vibe_library_image',
+      'browse_character_assets',
+      'memory_search',
+      'memory_save',
+      'memory_delete',
+    ];
+    final catalog = AgentToolPermissionCatalog(
+      toolNames: lfnTools,
+      descriptors: lfnTools.map(describeAgentToolPermission),
+    );
+
+    test('tiled_upscale asks in Ask and Full Access, auto-approves in Autopilot below threshold', () {
+      final descriptor = catalog.descriptorFor('tiled_upscale');
+      expect(descriptor.domain, AgentPermissionDomain.generation);
+      expect(descriptor.operation, AgentPermissionOperation.create);
+      expect(descriptor.mayConsumeAnlas, isTrue);
+      expect(descriptor.deletesStoredData, isFalse);
+
+      final safe = agentPermissionPolicy(safeMode: true, fullAccess: false);
+      final ask = agentPermissionPolicy(safeMode: false, fullAccess: false);
+      final fullAccess = agentPermissionPolicy(
+        safeMode: false,
+        fullAccess: true,
+      );
+      final autopilot = agentPermissionPolicy(
+        safeMode: false,
+        fullAccess: true,
+        chargeApproval: AgentChargeApproval.confirmAtThreshold,
+      );
+
+      // Level 1: safe -> always blocked
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: safe,
+          estimatedAnlas: 0,
+        ),
+        AgentPermissionDecision.block,
+      );
+
+      // Level 2: askBeforeSensitiveActions -> asks for free and paid
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: ask,
+          estimatedAnlas: 0,
+        ),
+        AgentPermissionDecision.ask,
+      );
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: ask,
+          estimatedAnlas: 12,
+        ),
+        AgentPermissionDecision.confirmCharge,
+      );
+
+      // Level 3: fullAccess -> asks for both free and paid tiled upscale
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: fullAccess,
+          estimatedAnlas: 0,
+        ),
+        AgentPermissionDecision.ask,
+      );
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: fullAccess,
+          estimatedAnlas: 12,
+        ),
+        AgentPermissionDecision.confirmCharge,
+      );
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: fullAccess,
+          estimatedAnlas: null,
+        ),
+        AgentPermissionDecision.confirmCharge,
+      );
+
+      // Level 4: autopilot -> allows free and paid below threshold; asks at threshold or unknown
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: autopilot,
+          estimatedAnlas: 0,
+          chargeConfirmThreshold: 50,
+        ),
+        AgentPermissionDecision.allow,
+      );
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: autopilot,
+          estimatedAnlas: 24,
+          chargeConfirmThreshold: 50,
+        ),
+        AgentPermissionDecision.allow,
+      );
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: autopilot,
+          estimatedAnlas: 50,
+          chargeConfirmThreshold: 50,
+        ),
+        AgentPermissionDecision.confirmCharge,
+      );
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: autopilot,
+          estimatedAnlas: 200,
+          chargeConfirmThreshold: null,
+        ),
+        AgentPermissionDecision.allow,
+      );
+      expect(
+        catalog.decide(
+          toolName: 'tiled_upscale',
+          policy: autopilot,
+          estimatedAnlas: null,
+          chargeConfirmThreshold: 50,
+        ),
+        AgentPermissionDecision.confirmCharge,
+      );
+    });
+
+    test('non-billed LFN read, write, and delete tools align with all four modes', () {
+      final policies = [
+        agentPermissionPolicy(
+          safeMode: true,
+          fullAccess: false,
+          memoryEnabled: true,
+        ),
+        agentPermissionPolicy(
+          safeMode: false,
+          fullAccess: false,
+          memoryEnabled: true,
+        ),
+        agentPermissionPolicy(
+          safeMode: false,
+          fullAccess: true,
+          memoryEnabled: true,
+        ),
+        agentPermissionPolicy(
+          safeMode: false,
+          fullAccess: true,
+          memoryEnabled: true,
+          chargeApproval: AgentChargeApproval.confirmAtThreshold,
+        ),
+      ];
+
+      for (final readTool in const [
+        'read_image_metadata',
+        'read_precise_reference_image',
+        'read_vibe_library_image',
+        'browse_character_assets',
+        'memory_search',
+      ]) {
+        expect(
+          [for (final p in policies) catalog.decide(toolName: readTool, policy: p)],
+          const [
+            AgentPermissionDecision.allow,
+            AgentPermissionDecision.allow,
+            AgentPermissionDecision.allow,
+            AgentPermissionDecision.allow,
+          ],
+          reason: readTool,
+        );
+      }
+
+      for (final writeTool in const [
+        'replace_precise_reference_image',
+        'replace_vibe_library_image',
+        'cloud_sync_push',
+        'memory_save',
+      ]) {
+        expect(
+          [for (final p in policies) catalog.decide(toolName: writeTool, policy: p)],
+          const [
+            AgentPermissionDecision.block,
+            AgentPermissionDecision.ask,
+            AgentPermissionDecision.allow,
+            AgentPermissionDecision.allow,
+          ],
+          reason: writeTool,
+        );
+      }
+
+      expect(
+        [
+          for (final p in policies)
+            catalog.decide(toolName: 'memory_delete', policy: p),
+        ],
+        const [
+          AgentPermissionDecision.block,
+          AgentPermissionDecision.ask,
+          AgentPermissionDecision.ask,
+          AgentPermissionDecision.ask,
+        ],
+      );
+    });
+  });
 }

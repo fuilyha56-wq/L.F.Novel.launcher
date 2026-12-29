@@ -230,7 +230,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get agentChat_showThinkingContent => '思考内容を表示';
 
   @override
+  String get agentChat_showThinkingContentDesc =>
+      '応答中は思考過程を自動で展開します。オフにすると折りたたんだままにします。';
+
+  @override
   String get agentChat_collapseStatusBar => 'ステータスバーを折りたたむ';
+
+  @override
+  String get agentChat_collapseStatusBarDesc =>
+      '応答中も作業ステータスバーを折りたたんだままにし、タップで展開します。';
 
   @override
   String onlineGallery_loadedCount(int count) {

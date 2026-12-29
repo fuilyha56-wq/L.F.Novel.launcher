@@ -82,6 +82,9 @@ class _MainShellState extends ConsumerState<MainShell>
         .where(
           (index) =>
               index != widget.navigationShell.currentIndex &&
+              index >= 0 &&
+              index < AppBranch.values.length &&
+              index < widget.navigationShell.route.branches.length &&
               disposable.contains(AppBranch.values[index]) &&
               _branchCanHandlePop[index] != true &&
               widget

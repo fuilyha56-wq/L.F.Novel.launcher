@@ -137,6 +137,7 @@ class AgentChatMessages extends StatelessWidget {
                 ),
               AgentChatWorkTrail(
                 turn: turn,
+                sessionId: state.activeSessionId,
                 running: current && state.status == AgentChatRunStatus.running,
                 activities: current ? state.activities : const [],
                 streamingReasoning: current ? streamingReasoning : '',

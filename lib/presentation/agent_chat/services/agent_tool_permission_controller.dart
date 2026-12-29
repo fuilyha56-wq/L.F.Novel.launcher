@@ -111,6 +111,7 @@ class AgentToolPermissionController {
       return _beforeTiled(
         context.toolCall.id,
         args,
+        catalog,
         permissionPolicy,
         signal,
         context.context.messages,
@@ -208,13 +209,14 @@ class AgentToolPermissionController {
   Future<BeforeToolCallResult?> _beforeTiled(
     String id,
     Map<String, dynamic> args,
+    AgentToolPermissionCatalog catalog,
     AgentPermissionPolicy policy,
     AbortSignal? signal,
     List<Message> turnMessages,
   ) async {
     const blocked = BeforeToolCallResult(
       block: true,
-      reason: 'Each tiled upscale call requires a current user confirmation.',
+      reason: 'Tiled upscale was blocked by permission policy or declined.',
     );
     final tiled = tiledUpscaleToolbox;
     if (tiled == null ||
@@ -281,6 +283,27 @@ class AgentToolPermissionController {
         reason: '$code: No tiled upscale started. $hint',
       );
     }
+
+    final chargeEstimate = item.chargeEstimate;
+    final decision = mergeDecisions(
+      mergeDecisions(
+        catalog.decide(
+          toolName: TiledUpscaleToolbox.name,
+          policy: policy,
+          estimatedAnlas: chargeEstimate,
+          chargeConfirmThreshold: _chargeConfirmThreshold(),
+        ),
+        policy.decide(
+          AgentPermissionDomain.file,
+          AgentPermissionOperation.create,
+        ),
+      ),
+      policy.decide(
+        AgentPermissionDomain.localGallery,
+        AgentPermissionOperation.create,
+      ),
+    );
+
     final completer = Completer<bool>();
     void abort(String? _) {
       if (!completer.isCompleted) completer.complete(false);
@@ -290,8 +313,8 @@ class AgentToolPermissionController {
     try {
       await writeAudit(
         id: '$id.decision',
-        summary: 'tiled_upscale quote confirmation and gallery create',
-        result: AgentPermissionDecision.ask,
+        summary: 'tiled_upscale quote evaluation and gallery create',
+        result: decision,
       );
       if (!_isMounted() ||
           !identical(_policy, policy) ||
@@ -299,6 +322,32 @@ class AgentToolPermissionController {
           signal?.aborted == true ||
           !tiled.isPending(item)) {
         return blocked;
+      }
+      if (decision == AgentPermissionDecision.block) {
+        return BeforeToolCallResult(
+          block: true,
+          reason: chargeEstimate != null && chargeEstimate < 0
+              ? 'The cost of this tiled upscale call cannot be calculated, '
+                    'so it was not sent.'
+              : blocked.reason,
+        );
+      }
+      if (decision == AgentPermissionDecision.allow) {
+        accepted =
+            _isMounted() &&
+            identical(_policy, policy) &&
+            signal?.aborted != true &&
+            tiled.resolve(item, true);
+        if (!accepted ||
+            !_isMounted() ||
+            signal?.aborted == true ||
+            !identical(_policy, policy) ||
+            !tiled.isPending(item)) {
+          accepted = false;
+          return blocked;
+        }
+        _toolDecisions[id] = AgentPermissionDecision.allow;
+        return null;
       }
       _approvalCompleter = completer;
       _activeApprovalToolCallId = id;
@@ -323,7 +372,7 @@ class AgentToolPermissionController {
           tiled.resolve(item, true);
       await writeAudit(
         id: '$id.approval',
-        summary: 'tiled_upscale one-time confirmation',
+        summary: 'tiled_upscale user confirmation',
         result: accepted
             ? AgentPermissionDecision.allow
             : AgentPermissionDecision.block,
@@ -336,7 +385,7 @@ class AgentToolPermissionController {
         accepted = false;
         return blocked;
       }
-      _toolDecisions[id] = AgentPermissionDecision.ask;
+      _toolDecisions[id] = decision;
       return null;
     } finally {
       signal?.removeListener(abort);

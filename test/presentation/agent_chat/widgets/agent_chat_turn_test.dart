@@ -190,6 +190,84 @@ void main() {
     );
   }
 
+  testWidgets(
+    'toggling collapseStatusBar and showThinkingContent overrides stale manual toggles and isolates sessions',
+    (tester) async {
+      final bucket = PageStorageBucket();
+      final turn = AgentChatTurnModel(ordinal: 0, timeline: null);
+      Future<void> pump(
+        String sessionId,
+        AgentChatConfig preferences, {
+        bool running = true,
+      }) => tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: PageStorage(
+              bucket: bucket,
+              child: AgentChatReadingPreferences(
+                desktop: true,
+                config: preferences,
+                child: AgentChatWorkTrail(
+                  turn: turn,
+                  sessionId: sessionId,
+                  running: running,
+                  activities: const [],
+                  streamingReasoning: 'live thought',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final header = find.byKey(const ValueKey('agent-turn-work-header-0'));
+      final toggle = find.byKey(const ValueKey('agent-reasoning-toggle'));
+
+      // Start expanded, manually toggle collapse then expand on session A.
+      await pump('session-a', const AgentChatConfig());
+      expect(find.text('live thought'), findsOneWidget);
+      await tester.tap(header);
+      await tester.pump();
+      expect(toggle, findsNothing);
+      await tester.tap(header);
+      await tester.pump();
+      expect(find.text('live thought'), findsOneWidget);
+
+      // Toggling collapseStatusBar on in Settings collapses immediately even
+      // after a manual tap on this turn.
+      await pump('session-a', const AgentChatConfig(collapseStatusBar: true));
+      expect(toggle, findsNothing);
+
+      // Toggling collapseStatusBar back off expands the live turn again.
+      await pump('session-a', const AgentChatConfig(collapseStatusBar: false));
+      expect(toggle, findsOneWidget);
+      expect(find.text('live thought'), findsOneWidget);
+
+      // Manually collapse thinking, then toggle showThinkingContent off -> on.
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(find.text('live thought'), findsNothing);
+      await pump('session-a', const AgentChatConfig(showThinkingContent: false));
+      expect(find.text('live thought'), findsNothing);
+      await pump('session-a', const AgentChatConfig(showThinkingContent: true));
+      expect(find.text('live thought'), findsOneWidget);
+
+      // A manual expansion in session-a under collapseStatusBar: true must not
+      // leak into turn 0 of session-b.
+      await pump('session-a', const AgentChatConfig(collapseStatusBar: true));
+      await tester.tap(header);
+      await tester.pump();
+      expect(toggle, findsOneWidget);
+      await pump('session-b', const AgentChatConfig(collapseStatusBar: true));
+      expect(toggle, findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('work trail pauses elapsed refresh while the ancestor is muted', (
     tester,
   ) async {

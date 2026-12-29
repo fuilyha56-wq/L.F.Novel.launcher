@@ -105,6 +105,40 @@ void main() {
         ),
         isFalse,
       );
+      final tiled = describeAgentToolPermission('tiled_upscale');
+      expect(
+        tiled.allowsImageSource(
+          AgentPermissionPolicy({
+            AgentPermissionDomain.generation: AgentAccessMode.allowWrite,
+          }),
+          const {'image_path': 'a.png'},
+        ),
+        isFalse,
+      );
+      expect(
+        tiled.allowsImageSource(
+          AgentPermissionPolicy({
+            AgentPermissionDomain.generation: AgentAccessMode.allowWrite,
+            AgentPermissionDomain.localGallery: AgentAccessMode.blocked,
+          }),
+          const {
+            'resource_ref': {'kind': 'localGalleryImage'},
+          },
+        ),
+        isFalse,
+      );
+      expect(
+        tiled.allowsImageSource(
+          AgentPermissionPolicy({
+            AgentPermissionDomain.generation: AgentAccessMode.allowWrite,
+            AgentPermissionDomain.localGallery: AgentAccessMode.readOnly,
+          }),
+          const {
+            'resource_ref': {'kind': 'localGalleryImage'},
+          },
+        ),
+        isTrue,
+      );
     },
   );
 }

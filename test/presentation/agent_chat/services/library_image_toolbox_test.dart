@@ -177,6 +177,25 @@ void main() {
         expect(result.details.toString(), isNot(contains(temp.path)));
         expect(await refs.readImageBytes(ref.id), original);
       }
+
+      // Full access allows outside-workspace image_path replacement.
+      final fullAccessTools = LibraryImageToolbox(
+        container.read(_refProvider),
+        resourceResolver: AgentResourceResolver(container.read(_refProvider)),
+        workspaceDir: workspace.path,
+        allowOutsideWorkspace: true,
+        activeSessionId: () => 'first',
+        isMounted: () => true,
+        readAttachedImage: (_) async => replacement,
+      ).tools();
+      final outsideResult = await fullAccessTools
+          .singleWhere((tool) => tool.name == 'replace_precise_reference_image')
+          .execute('call-outside', {
+            'entry_id': ref.id,
+            'image_path': p.join(temp.path, 'outside.png'),
+          });
+      expect(outsideResult.isError, isFalse);
+      expect(await refs.readImageBytes(ref.id), replacement);
     },
   );
 
