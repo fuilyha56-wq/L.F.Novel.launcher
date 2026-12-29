@@ -422,26 +422,34 @@ final class TiledUpscaleToolbox {
   Future<(Uint8List, String)> _loadPath(Object? raw) async {
     const invalid = TiledUpscaleException(TiledUpscaleException.invalidSource);
     const limit = TiledUpscaleSource.maxBytes;
-    if (raw is! String ||
-        raw.trim().isEmpty ||
-        raw.contains('\x00') ||
-        raw.replaceAll('\\', '/').startsWith('//') ||
-        (Uri.tryParse(raw)?.hasScheme == true && !p.isAbsolute(raw))) {
+    if (raw is! String) throw invalid;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty ||
+        trimmed.contains('\x00') ||
+        trimmed.replaceAll('\\', '/').startsWith('//') ||
+        (Uri.tryParse(trimmed)?.hasScheme == true && !p.isAbsolute(trimmed))) {
       throw invalid;
     }
-    final path = await workspace.readPathForExistingFile(raw);
-    if (path == null) throw invalid;
-    final file = File(await workspace.resolveLocalImagePath(path));
+    final String resolved;
+    try {
+      resolved = await workspace.resolveLocalImagePath(trimmed);
+    } on Object {
+      throw invalid;
+    }
+    final file = File(resolved);
     final stat = await file.stat();
     if (stat.type != FileSystemEntityType.file || stat.size <= 0) throw invalid;
     if (stat.size > limit) {
       throw const TiledUpscaleException(TiledUpscaleException.invalidSize);
     }
+    final label =
+        await workspace.readPathForExistingFile(trimmed) ??
+        p.basename(resolved);
     final handle = await file.open();
     try {
       final bytes = await handle.read(stat.size);
       if (bytes.length != stat.size) throw invalid;
-      return (bytes, path);
+      return (bytes, label);
     } finally {
       await handle.close();
     }

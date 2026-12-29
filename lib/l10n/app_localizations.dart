@@ -63,7 +63,8 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,7 +72,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -83,19 +85,20 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('ja'),
     Locale('zh'),
-    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
   /// No description provided for @lfnPayPartial.
@@ -942,7 +945,16 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Output: {width}×{height}\nTiles: {cols}×{rows} ({tiles} tiles)\nModel: {model}\nDenoise strength: {strength}\nEstimated cost: {cost}'**
-  String lfnTiledConfirmBody(int width, int height, int cols, int rows, int tiles, String model, String strength, String cost);
+  String lfnTiledConfirmBody(
+    int width,
+    int height,
+    int cols,
+    int rows,
+    int tiles,
+    String model,
+    String strength,
+    String cost,
+  );
 
   /// No description provided for @lfnTiledPreparing.
   ///
@@ -5064,7 +5076,11 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Retrying ({attempt}/{maxAttempts}) in {seconds}s'**
-  String agentChat_autoRetryCountdown(int attempt, int maxAttempts, int seconds);
+  String agentChat_autoRetryCountdown(
+    int attempt,
+    int maxAttempts,
+    int seconds,
+  );
 
   /// No description provided for @agentChat_autoRetryStarting.
   ///
@@ -5298,7 +5314,10 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Delete the {count} selected images from history and permanently delete {fileCount} of their files saved in the local gallery? This action cannot be undone.'**
-  String generation_deleteImagesWithFilesConfirm(Object count, Object fileCount);
+  String generation_deleteImagesWithFilesConfirm(
+    Object count,
+    Object fileCount,
+  );
 
   /// No description provided for @generation_deleteConfirmSkipForSession.
   ///
@@ -6450,13 +6469,21 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{tool} completed, but the selected result could not be saved ({failed} of {total} failed)'**
-  String img2img_directorResultSelectedSaveFailed(Object tool, int failed, int total);
+  String img2img_directorResultSelectedSaveFailed(
+    Object tool,
+    int failed,
+    int total,
+  );
 
   /// No description provided for @img2img_directorResultPartiallySaved.
   ///
   /// In en, this message translates to:
   /// **'{tool} completed, but {failed} of {total} results could not be saved'**
-  String img2img_directorResultPartiallySaved(Object tool, int failed, int total);
+  String img2img_directorResultPartiallySaved(
+    Object tool,
+    int failed,
+    int total,
+  );
 
   /// No description provided for @img2img_directorApplied.
   ///
@@ -8100,13 +8127,23 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Work {workWidth}×{workHeight} → output {targetWidth}×{targetHeight}'**
-  String editor_compressionSizeSummary(int workWidth, int workHeight, int targetWidth, int targetHeight);
+  String editor_compressionSizeSummary(
+    int workWidth,
+    int workHeight,
+    int targetWidth,
+    int targetHeight,
+  );
 
   /// No description provided for @editor_compressionNormalSummary.
   ///
   /// In en, this message translates to:
   /// **'Normal (about 1 MP): {normalWidth}×{normalHeight}. Lowest: {minimumWidth}×{minimumHeight}.'**
-  String editor_compressionNormalSummary(int normalWidth, int normalHeight, int minimumWidth, int minimumHeight);
+  String editor_compressionNormalSummary(
+    int normalWidth,
+    int normalHeight,
+    int minimumWidth,
+    int minimumHeight,
+  );
 
   /// No description provided for @editor_compressionUnavailable.
   ///
@@ -8124,13 +8161,24 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{targetWidth}×{targetHeight} exceeds the request area limit, so {clampedWidth}×{clampedHeight} is sent instead.'**
-  String editor_compressionClampedToLimit(int targetWidth, int targetHeight, int clampedWidth, int clampedHeight);
+  String editor_compressionClampedToLimit(
+    int targetWidth,
+    int targetHeight,
+    int clampedWidth,
+    int clampedHeight,
+  );
 
   /// No description provided for @editor_focusRequestSummary.
   ///
   /// In en, this message translates to:
   /// **'Outer crop {outerWidth}×{outerHeight}, request {requestWidth}×{requestHeight}, estimated {cost} Anlas.'**
-  String editor_focusRequestSummary(int outerWidth, int outerHeight, int requestWidth, int requestHeight, int cost);
+  String editor_focusRequestSummary(
+    int outerWidth,
+    int outerHeight,
+    int requestWidth,
+    int requestHeight,
+    int cost,
+  );
 
   /// No description provided for @editor_unsupportedImageFormat.
   ///
@@ -9750,13 +9798,22 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Added {added}, already had {existing}, skipped {skipped} deleted tags; preserved {opaque} advanced cloud rules'**
-  String onlineGallery_blacklistPullSummary(Object added, Object existing, Object skipped, Object opaque);
+  String onlineGallery_blacklistPullSummary(
+    Object added,
+    Object existing,
+    Object skipped,
+    Object opaque,
+  );
 
   /// No description provided for @onlineGallery_blacklistPushDiff.
   ///
   /// In en, this message translates to:
   /// **'Cloud will add {added}, remove {removed}, and delete {opaque} advanced rules.'**
-  String onlineGallery_blacklistPushDiff(Object added, Object removed, Object opaque);
+  String onlineGallery_blacklistPushDiff(
+    Object added,
+    Object removed,
+    Object opaque,
+  );
 
   /// No description provided for @onlineGallery_blacklistCloudEmptyConfirm.
   ///
@@ -9792,7 +9849,11 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Added {added}; {prepareFailed} could not be prepared; {queueSkipped} were skipped because the queue is full'**
-  String onlineGallery_queueBatchCompleted(Object added, Object prepareFailed, Object queueSkipped);
+  String onlineGallery_queueBatchCompleted(
+    Object added,
+    Object prepareFailed,
+    Object queueSkipped,
+  );
 
   /// No description provided for @onlineGallery_unfavorited.
   ///
@@ -9828,7 +9889,11 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Download complete: {success} succeeded, {failed} failed, {skipped} text-only items skipped'**
-  String onlineGallery_downloadSelectedCompletedWithSkipped(Object success, Object failed, Object skipped);
+  String onlineGallery_downloadSelectedCompletedWithSkipped(
+    Object success,
+    Object failed,
+    Object skipped,
+  );
 
   /// No description provided for @onlineGallery_startDate.
   ///
@@ -11256,7 +11321,12 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{width}×{height} cannot be used for generation. Both dimensions must be multiples of 64, neither side can exceed 4096, and the total pixel count cannot exceed 3,145,728. The nearest valid size is {suggestedWidth}×{suggestedHeight}.'**
-  String generation_invalidResolutionHint(int width, int height, int suggestedWidth, int suggestedHeight);
+  String generation_invalidResolutionHint(
+    int width,
+    int height,
+    int suggestedWidth,
+    int suggestedHeight,
+  );
 
   /// No description provided for @generation_invalidInpaintFrameHint.
   ///
@@ -14808,7 +14878,11 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{enabled}/{total} · showing {shown}'**
-  String fixedTags_columnFilteredCount(Object enabled, Object total, Object shown);
+  String fixedTags_columnFilteredCount(
+    Object enabled,
+    Object total,
+    Object shown,
+  );
 
   /// No description provided for @fixedTags_new.
   ///
@@ -17862,7 +17936,11 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Characters added: {added}. Skipped: {skipped}. Limit: {limit}.'**
-  String metadataImport_characterAppendResult(int added, int skipped, int limit);
+  String metadataImport_characterAppendResult(
+    int added,
+    int skipped,
+    int limit,
+  );
 
   /// No description provided for @metadataImport_characterModelConflict.
   ///
@@ -17916,7 +17994,12 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Reference {index}: {type} (strength {strength}%, fidelity {fidelity}%)'**
-  String metadataImport_preciseReferenceDetail(int index, Object type, Object strength, Object fidelity);
+  String metadataImport_preciseReferenceDetail(
+    int index,
+    Object type,
+    Object strength,
+    Object fidelity,
+  );
 
   /// No description provided for @metadataImport_noData.
   ///
@@ -25362,7 +25445,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{name} ({startMonth}/{startDay} - {endMonth}/{endDay})'**
-  String diy_timeRangeSummary(String name, int startMonth, int startDay, int endMonth, int endDay);
+  String diy_timeRangeSummary(
+    String name,
+    int startMonth,
+    int startDay,
+    int endMonth,
+    int endDay,
+  );
 
   /// No description provided for @diy_activeBadge.
   ///
@@ -26304,7 +26393,11 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Downloading {downloaded} / {total} · {speed}. Online results remain available.'**
-  String autocomplete_cooccurrenceDownloading(String downloaded, String total, String speed);
+  String autocomplete_cooccurrenceDownloading(
+    String downloaded,
+    String total,
+    String speed,
+  );
 
   /// No description provided for @autocomplete_cooccurrenceVerifying.
   ///
@@ -31593,7 +31686,8 @@ abstract class AppLocalizations {
   String get imageBatch_noResult;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -31602,35 +31696,40 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'ja', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'ja', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
   // Lookup logic when language+script codes are specified.
   switch (locale.languageCode) {
-    case 'zh': {
-  switch (locale.scriptCode) {
-    case 'Hant': return AppLocalizationsZhHant();
-   }
-  break;
-   }
+    case 'zh':
+      {
+        switch (locale.scriptCode) {
+          case 'Hant':
+            return AppLocalizationsZhHant();
+        }
+        break;
+      }
   }
 
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return AppLocalizationsEn();
-    case 'ja': return AppLocalizationsJa();
-    case 'zh': return AppLocalizationsZh();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'ja':
+      return AppLocalizationsJa();
+    case 'zh':
+      return AppLocalizationsZh();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
+    'that was used.',
   );
 }

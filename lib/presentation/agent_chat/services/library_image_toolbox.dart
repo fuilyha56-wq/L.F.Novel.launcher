@@ -295,7 +295,8 @@ final class LibraryImageToolbox {
       final String path;
       try {
         path = await _paths.resolveLocalImagePath(value.trim());
-        if (await _paths.readPathForExistingFile(path) == null) {
+        final stat = await File(path).stat();
+        if (stat.type != FileSystemEntityType.file || stat.size <= 0) {
           throw _unavailable;
         }
       } catch (_) {
