@@ -498,12 +498,12 @@ void _scheduleDeferredStartup(
         requiresHome: true,
         minimumDelay: const Duration(milliseconds: 300),
         quietPeriod: const Duration(milliseconds: 300),
-        action: () => _runNonFatalStartupStep(
-          'History preview',
-          () => container
+        action: () => _runNonFatalStartupStep('History preview', () {
+          AppLogger.d('History preview admitted', 'Startup');
+          return container
               .read(imageGenerationNotifierProvider.notifier)
-              .restoreFirstHistoryPage(),
-        ),
+              .restoreFirstHistoryPage();
+        }),
       ),
     );
     unawaited(

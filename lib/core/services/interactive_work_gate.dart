@@ -30,6 +30,7 @@ class InteractiveWorkGate {
   final AppBackgroundReturnTracker _backgroundReturn =
       AppBackgroundReturnTracker();
   bool _draining = false;
+  bool _maintenanceRunning = false;
   bool _windowFocused = true;
   Completer<void>? _queueChanged;
   final Set<Object> _homeBlockers = {};
@@ -43,8 +44,14 @@ class InteractiveWorkGate {
     if (changed) markInteraction();
   }
 
-  bool _blocked(_PendingIdleWork work) =>
-      work.requiresHome && _homeBlockers.isNotEmpty;
+  bool _blocked(_PendingIdleWork work) {
+    if (work.requiresHome && _homeBlockers.isNotEmpty) return true;
+    // Downloading a data pack or refreshing a subscription can take minutes.
+    // Only the isolated, user-visible home preview may overlap maintenance.
+    return _maintenanceRunning &&
+        !(work.requiresHome &&
+            work.priority == InteractiveWorkPriority.userVisible);
+  }
 
   void markInteraction() {
     final now = _now();
@@ -73,9 +80,8 @@ class InteractiveWorkGate {
     _queueChanged = null;
   }
 
-  /// Admits one task at a time after its delay and a genuine interaction-free
-  /// period. Tasks are ordered by readiness and priority rather than by caller
-  /// registration order.
+  /// Admits idle work in readiness and priority order. A visible home preview
+  /// can run alongside one previously admitted maintenance task.
   Future<void> runWhenIdle({
     Duration minimumDelay = Duration.zero,
     Duration quietPeriod = const Duration(seconds: 2),
@@ -143,16 +149,30 @@ class InteractiveWorkGate {
         if (ready.isEmpty) continue;
         final work = ready.first;
         _pending.remove(work);
-        try {
-          await work.action();
-          work.completer.complete();
-        } catch (error, stackTrace) {
-          work.completer.completeError(error, stackTrace);
+        if (work.priority == InteractiveWorkPriority.maintenance) {
+          _maintenanceRunning = true;
+          unawaited(_run(work));
+        } else {
+          await _run(work);
         }
       }
     } finally {
       _draining = false;
       if (_pending.isNotEmpty) unawaited(_drain());
+    }
+  }
+
+  Future<void> _run(_PendingIdleWork work) async {
+    try {
+      await work.action();
+      work.completer.complete();
+    } catch (error, stackTrace) {
+      work.completer.completeError(error, stackTrace);
+    } finally {
+      if (work.priority == InteractiveWorkPriority.maintenance) {
+        _maintenanceRunning = false;
+        _signalStateChanged();
+      }
     }
   }
 

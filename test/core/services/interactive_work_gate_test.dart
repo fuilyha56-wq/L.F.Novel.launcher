@@ -6,6 +6,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/services/interactive_work_gate.dart';
 
 void main() {
+  testWidgets('a returned home preview can pass a stalled maintenance job', (
+    tester,
+  ) async {
+    final gate = _gateOnTestClock(tester);
+    final owner = Object();
+    final events = <String>[];
+    final release = Completer<void>();
+    gate.setHomeCovered(owner, true);
+    final preview = gate.runWhenIdle(
+      priority: InteractiveWorkPriority.userVisible,
+      requiresHome: true,
+      quietPeriod: const Duration(milliseconds: 300),
+      action: () async => events.add('preview'),
+    );
+    final first = gate.runWhenIdle(
+      priority: InteractiveWorkPriority.maintenance,
+      quietPeriod: Duration.zero,
+      action: () async {
+        events.add('maintenance');
+        await release.future;
+      },
+    );
+    await tester.pump();
+    final second = gate.runWhenIdle(
+      priority: InteractiveWorkPriority.maintenance,
+      quietPeriod: Duration.zero,
+      action: () async => events.add('second'),
+    );
+    await tester.pump(const Duration(minutes: 2));
+    expect(events, ['maintenance']);
+    gate.setHomeCovered(owner, false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(events, ['maintenance']);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(events, ['maintenance', 'preview']);
+    await preview;
+    release.complete();
+    await first;
+    await second;
+    expect(events, ['maintenance', 'preview', 'second']);
+  });
+
   testWidgets('returning home resumes a preview even with a looping ticker', (
     tester,
   ) async {
