@@ -53,21 +53,21 @@ class JsonlSessionStorage implements SessionStorage {
   }
 
   void _replay() {
-    for (final line in SessionJsonlLineStorage(file).readCompleteLinesSync()) {
+    SessionJsonlLineStorage(file).visitLinesSync((line) {
       final trimmed = line.trim();
       if (trimmed.isEmpty) {
-        continue;
+        return;
       }
       try {
         final json = jsonDecode(trimmed);
         if (json is! Map<String, dynamic>) {
-          continue;
+          return;
         }
         _applyJson(json);
       } catch (_) {
         // 损坏行跳过。
       }
-    }
+    });
   }
 
   void _applyJson(Map<String, dynamic> json) {
@@ -308,12 +308,7 @@ class JsonlSessionStorage implements SessionStorage {
     _state.validateNewLane(lane);
     _state.validateTarget(at);
     final seq = _state.nextSequence;
-    _append({
-      'op': 'lane',
-      'seq': seq,
-      'lane': lane,
-      'leafId': at,
-    });
+    _append({'op': 'lane', 'seq': seq, 'lane': lane, 'leafId': at});
     _state.applyMutation(LaneMutation(seq: seq, lane: lane, leafId: at));
   }
 
@@ -322,12 +317,7 @@ class JsonlSessionStorage implements SessionStorage {
     _state.requireLane(lane);
     _state.validateTarget(to);
     final seq = _state.nextSequence;
-    _append({
-      'op': 'lane',
-      'seq': seq,
-      'lane': lane,
-      'leafId': to,
-    });
+    _append({'op': 'lane', 'seq': seq, 'lane': lane, 'leafId': to});
     _state.applyMutation(LaneMutation(seq: seq, lane: lane, leafId: to));
   }
 

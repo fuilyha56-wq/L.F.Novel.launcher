@@ -7,6 +7,7 @@ import '../constants/storage_keys.dart';
 import '../enums/image_model_mode.dart';
 import '../lfn/lfn_model_migration.dart';
 import '../save_naming/image_save_naming.dart';
+import 'generation_history_box_storage.dart';
 
 part 'local_storage_service.g.dart';
 
@@ -16,9 +17,6 @@ class LocalStorageService {
 
   /// 获取已打开的 settings box (在 main.dart 中预先打开)
   Box get _settingsBox => Hive.box(StorageKeys.settingsBox);
-
-  /// 历史记录在移动端首次访问时打开。
-  LazyBox get _historyBox => Hive.lazyBox(StorageKeys.historyBox);
 
   // ==================== Settings ====================
 
@@ -1106,7 +1104,7 @@ class LocalStorageService {
   /// 关闭存储
   Future<void> close() async {
     await _settingsBox.close();
-    if (Hive.isBoxOpen(StorageKeys.historyBox)) await _historyBox.close();
+    await GenerationHistoryBoxStorage.close();
   }
 
   // ==================== Fixed Tags ====================

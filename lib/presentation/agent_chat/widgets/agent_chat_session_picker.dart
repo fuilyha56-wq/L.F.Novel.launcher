@@ -27,6 +27,7 @@ class AgentChatSessionPicker extends StatefulWidget {
     required this.onNew,
     required this.onRename,
     required this.onDelete,
+    this.onLoad,
     this.touchOptimized = false,
     this.compactTitle = false,
   });
@@ -40,6 +41,7 @@ class AgentChatSessionPicker extends StatefulWidget {
   final Future<void> Function() onNew;
   final Future<void> Function(String id) onRename;
   final Future<void> Function(String id) onDelete;
+  final Future<void> Function()? onLoad;
 
   @override
   State<AgentChatSessionPicker> createState() => _AgentChatSessionPickerState();
@@ -47,6 +49,7 @@ class AgentChatSessionPicker extends StatefulWidget {
 
 class _AgentChatSessionPickerState extends State<AgentChatSessionPicker> {
   final MenuController _menuController = MenuController();
+  bool _loading = false;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +74,7 @@ class _AgentChatSessionPickerState extends State<AgentChatSessionPicker> {
               : theme.colorScheme.surfaceContainer,
           borderRadius: radius,
           child: InkWell(
-            onTap: widget.enabled ? () => _open(context) : null,
+            onTap: widget.enabled && !_loading ? () => _open(context) : null,
             borderRadius: radius,
             child: Padding(
               padding: EdgeInsets.symmetric(
@@ -98,7 +101,12 @@ class _AgentChatSessionPickerState extends State<AgentChatSessionPicker> {
                           ),
                         ),
                       ),
-                      if (showChevron) ...[
+                      if (_loading)
+                        const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else if (showChevron) ...[
                         const SizedBox(width: 4),
                         Icon(
                           Icons.expand_more_rounded,
@@ -152,6 +160,25 @@ class _AgentChatSessionPickerState extends State<AgentChatSessionPicker> {
   }
 
   Future<void> _open(BuildContext context) async {
+    final load = widget.onLoad;
+    if (load != null) {
+      final active = widget.activeSessionId;
+      setState(() => _loading = true);
+      try {
+        await load();
+        // The bottom sheet captures a snapshot of the picker options.
+        await WidgetsBinding.instance.endOfFrame;
+      } finally {
+        if (mounted) setState(() => _loading = false);
+      }
+      if (!context.mounted ||
+          !widget.enabled ||
+          widget.activeSessionId != active ||
+          !TickerMode.valuesOf(context).enabled ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
+    }
     if (widget.touchOptimized) {
       await showModalBottomSheet<void>(
         context: context,

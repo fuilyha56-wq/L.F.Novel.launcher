@@ -1,9 +1,57 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/presentation/agent_chat/widgets/agent_chat_session_picker.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 
 void main() {
+  testWidgets('手机首次展开等待标题，连点只加载一次', (tester) async {
+    final loaded = Completer<void>();
+    var requests = 0;
+    var title = '';
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, update) {
+              return AgentChatSessionPicker(
+                sessions: [
+                  const AgentChatSessionOption(id: 'active', name: '当前会话'),
+                  AgentChatSessionOption(id: 'other', name: title),
+                ],
+                activeSessionId: 'active',
+                enabled: true,
+                touchOptimized: true,
+                onLoad: () async {
+                  requests++;
+                  await loaded.future;
+                  update(() => title = '旧会话');
+                },
+                onSelect: (_) async {},
+                onNew: () async {},
+                onRename: (_) async {},
+                onDelete: (_) async {},
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    expect(requests, 0);
+    await tester.tap(find.text('当前会话'));
+    await tester.pump();
+    await tester.tap(find.text('当前会话'));
+    await tester.pump();
+    expect(requests, 1);
+    loaded.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('旧会话'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('会话选择器在窗口最小化的极窄约束下不会横向溢出', (tester) async {
     Widget picker({required bool compactTitle}) => SizedBox(
       width: 19,

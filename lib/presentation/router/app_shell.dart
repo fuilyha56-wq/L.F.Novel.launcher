@@ -53,7 +53,51 @@ class MainShell extends ConsumerStatefulWidget {
   ConsumerState<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends ConsumerState<MainShell> {
+class _MainShellState extends ConsumerState<MainShell>
+    with WidgetsBindingObserver {
+  bool get _mobile => PlatformCapabilities.current.isMobile;
+
+  void _updateHomeVisibility() {
+    if (!_mobile) return;
+    InteractiveWorkGate.instance.setHomeCovered(
+      this,
+      widget.navigationShell.currentIndex != AppBranch.generation.index ||
+          ref.read(shellPanelProvider) != null,
+    );
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    if (!_mobile || !mounted) return;
+    // Only rebuild inactive library views whose records live in providers.
+    // Keep editors, drafts, active views and nested routes intact.
+    const disposable = {
+      AppBranch.localGallery,
+      AppBranch.onlineGallery,
+      AppBranch.statistics,
+      AppBranch.vibeLibrary,
+      AppBranch.preciseRefLibrary,
+    };
+    final inactive = _visitedBranchIndices
+        .where(
+          (index) =>
+              index != widget.navigationShell.currentIndex &&
+              disposable.contains(AppBranch.values[index]) &&
+              _branchCanHandlePop[index] != true &&
+              widget
+                      .navigationShell
+                      .route
+                      .branches[index]
+                      .navigatorKey
+                      .currentState
+                      ?.canPop() ==
+                  false,
+        )
+        .toList();
+    if (inactive.isEmpty) return;
+    setState(() => _visitedBranchIndices.removeAll(inactive));
+  }
+
   int? _previousIndex;
   final Set<int> _visitedBranchIndices = <int>{};
   bool _authPromptVisible = false;
@@ -78,6 +122,9 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ref.listenManual(shellPanelProvider, (_, _) => _updateHomeVisibility());
+    _updateHomeVisibility();
     _previousIndex = widget.navigationShell.currentIndex;
     _visitedBranchIndices.add(widget.navigationShell.currentIndex);
     FocusManager.instance.addListener(_handlePrimaryFocusChange);
@@ -116,6 +163,8 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    InteractiveWorkGate.instance.setHomeCovered(this, false);
     _navigationTraceTimer?.cancel();
     if (kDebugMode) {
       SchedulerBinding.instance.removeTimingsCallback(_frameTimingsCallback);
@@ -173,6 +222,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     super.didUpdateWidget(oldWidget);
     final currentIndex = widget.navigationShell.currentIndex;
     if (_previousIndex != currentIndex) {
+      _updateHomeVisibility();
       _visitedBranchIndices.add(currentIndex);
       _beginNavigationTrace(currentIndex);
     }
@@ -276,19 +326,19 @@ class _MainShellState extends ConsumerState<MainShell> {
         final index = entry.key;
         final child = entry.value;
         final isActive = index == currentIndex;
+        final visible = isActive && !(_mobile && shellPanelOpen);
         final branchNavigator =
             widget.navigationShell.route.branches[index].navigatorKey;
 
-        // 只在首次访问时挂载分支，避免启动时构建全部页面；挂载后始终
-        // 保留 Element/Navigator/滚动状态，隐藏时暂停动画及后台工作。
+        // 隐藏时保留状态并暂停动画。手机全屏面板遮挡下也不继续加载。
         final branchContent = _visitedBranchIndices.contains(index)
             ? FocusScope(
                 node: _branchFocusScope(index),
                 child: AppBranchVisibility(
-                  isVisible: isActive,
+                  isVisible: visible,
                   child: TickerMode(
-                    enabled: isActive,
-                    child: RetainedViewport(active: isActive, child: child),
+                    enabled: visible,
+                    child: RetainedViewport(active: visible, child: child),
                   ),
                 ),
               )

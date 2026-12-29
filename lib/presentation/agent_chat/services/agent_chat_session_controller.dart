@@ -15,6 +15,7 @@ import '../../../core/agent/harness/session/session_types.dart'
 import '../../../core/agent/resources/agent_chat_resource_reference.dart';
 import '../../../core/agent/resources/agent_chat_resource_reference_codec.dart';
 import '../../../core/constants/storage_keys.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/models/inpaint/inpaint_draft.dart';
@@ -115,42 +116,56 @@ class AgentChatSessionController {
       _openOperation?.intent.kind == session_types.RunIntentKind.run;
 
   Future<void> restoreLastSession() async {
-    final sessions = await listSessions();
+    // One directory snapshot for selection, opening and the picker preview.
+    // A failed enumeration must not create a new empty session.
     final savedId = _localStorage.getSetting<String>(
       StorageKeys.agentChatActiveSession,
     );
-    final target = sessions.any((item) => item.metadata.id == savedId)
+    final listings = await _repository.listWithFileInfo(includeId: savedId);
+    final target = listings.any((item) => item.metadata.id == savedId)
         ? savedId!
-        : sessions.isNotEmpty
-        ? sessions.first.metadata.id
+        : listings.isNotEmpty
+        ? listings.first.metadata.id
         : '';
     if (target.isEmpty) {
       await _createAndActivateSession();
       return;
     }
-    await activateSession(target);
+    await activateSession(target, initialListings: listings);
   }
 
-  Future<List<AgentChatSessionSummary>> listSessions() async {
+  Future<List<AgentChatSessionSummary>> listSessions({
+    String? includeId,
+  }) async {
     try {
-      return (await _summaryCache.list())
-          .take(sessionSummaryLimit)
-          .toList(growable: false);
+      return (await _summaryCache.list(
+        includeId: includeId ?? _readState().activeSessionId,
+      )).take(sessionSummaryLimit).toList(growable: false);
     } catch (error) {
       AppLogger.w('list sessions failed: $error', 'AgentChat');
       return const [];
     }
   }
 
-  Future<void> activateSession(String sessionId) async {
+  Future<void> activateSession(
+    String sessionId, {
+    List<SessionFileInfo>? initialListings,
+  }) async {
     await agent?.waitForIdle();
     // Writes that arrive meanwhile must land on the instance being opened here.
-    await _mutateOperation(() => _bindSession(sessionId));
+    await _mutateOperation(() => _bindSession(sessionId, initialListings));
     await _draftController.refreshPendingResourceAvailability();
   }
 
-  Future<void> _bindSession(String sessionId) async {
-    final metadata = (await _repository.list())
+  Future<void> _bindSession(
+    String sessionId,
+    List<SessionFileInfo>? initialListings,
+  ) async {
+    final files =
+        initialListings ??
+        await _repository.listWithFileInfo(includeId: sessionId);
+    final metadata = files
+        .map((file) => file.metadata)
         .where((item) => item.id == sessionId)
         .firstOrNull;
     final nextSession = metadata == null
@@ -249,6 +264,11 @@ class AgentChatSessionController {
       sessionId,
     );
     final draft = await _draftController.loadSession(sessionId);
+    final summaries =
+        initialListings != null && PlatformCapabilities.current.isMobile
+        ? await _summaryCache.preview(initialListings, nextSession)
+        : await listSessions(includeId: sessionId);
+    if (!_isMounted()) return;
     _writeState(
       _readState().copyWith(
         activeSessionId: sessionId,
@@ -263,7 +283,7 @@ class AgentChatSessionController {
         error: '',
         queuedMessages: const [],
         workPhase: AgentChatWorkPhase.idle,
-        sessions: await listSessions(),
+        sessions: summaries,
         totalUsage: usage,
         lastRequestUsage: latestRequestUsage,
         clearLastRequestUsage: latestRequestUsage == null,
@@ -411,10 +431,7 @@ class AgentChatSessionController {
     }
   }
 
-  void prepareRunPrompt(
-    AgentMessage prompt, {
-    AgentMessage? memoryBaseline,
-  }) {
+  void prepareRunPrompt(AgentMessage prompt, {AgentMessage? memoryBaseline}) {
     final openOperation = _openOperation;
     if (openOperation != null) {
       throw session_types.SessionError(
@@ -764,10 +781,9 @@ class AgentChatSessionController {
     if (live != null && (await live.getMetadata()).id == sessionId) {
       return write(live);
     }
-    final metadata = (await _repository.list()).firstWhere(
-      (item) => item.id == sessionId,
-    );
-    return write(await _repository.open(metadata));
+    final files = await _repository.listWithFileInfo(includeId: sessionId);
+    final file = files.firstWhere((item) => item.metadata.id == sessionId);
+    return write(await _repository.open(file.metadata));
   });
 
   Future<void> _runTransition(

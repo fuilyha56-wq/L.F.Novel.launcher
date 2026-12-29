@@ -23,6 +23,23 @@ void main() {
   }
 
   group('SessionJsonlLineStorage bounded read', () {
+    test('consumes complete records incrementally and closes after errors', () {
+      final file = write(
+        'visitor.jsonl',
+        '{"one":1}\r\n{"two":2}\n{"three":3}',
+      );
+      final storage = SessionJsonlLineStorage(file, chunkSize: 3);
+      final rows = <String>[];
+      storage.visitLinesSync(rows.add);
+      expect(rows, ['{"one":1}', '{"two":2}', '{"three":3}']);
+      expect(
+        () => storage.visitLinesSync((_) => throw StateError('stop')),
+        throwsStateError,
+      );
+      file.deleteSync();
+      expect(file.existsSync(), isFalse);
+    });
+
     test('stops at the bound and ignores the rest of a large file', () {
       const header = '{"op":"header","id":"s1","createdAt":1}';
       final noise = List.generate(

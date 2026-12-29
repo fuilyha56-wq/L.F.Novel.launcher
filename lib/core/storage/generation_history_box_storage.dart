@@ -1,5 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
 import '../constants/storage_keys.dart';
 import '../utils/hive_startup_box_opener.dart';
@@ -7,31 +9,66 @@ import '../utils/hive_storage_helper.dart';
 
 final generationHistoryBoxStorageProvider =
     Provider<GenerationHistoryBoxStorage>(
-      (ref) => const GenerationHistoryBoxStorage(),
+      (ref) => GenerationHistoryBoxStorage(
+        isolated: Platform.isAndroid || Platform.isIOS,
+      ),
     );
 
 /// Hive box access adapter for [StorageKeys.historyBox] used by generation
 /// session history persistence.
 class GenerationHistoryBoxStorage {
-  const GenerationHistoryBoxStorage();
+  const GenerationHistoryBoxStorage({this.isolated = false});
+
+  final bool isolated;
+  static const _name = StorageKeys.historyBox;
+  static Future<void>? _opening;
+
+  // Opening a LazyBox still verifies every frame in the history file. Use a
+  // single owner for the file, including writes made during a cold restore.
+  IsolatedLazyBox<dynamic>? get _worker => IsolatedHive.isBoxOpen(_name)
+      ? IsolatedHive.lazyBox<dynamic>(_name)
+      : null;
 
   LazyBox<dynamic> get _box => Hive.lazyBox<dynamic>(StorageKeys.historyBox);
 
-  bool get isOpen => Hive.isBoxOpen(StorageKeys.historyBox);
+  bool get isOpen => Hive.isBoxOpen(_name) || IsolatedHive.isBoxOpen(_name);
 
   Future<void> ensureOpen() async {
     if (isOpen) return;
-    await HiveStartupBoxOpener.openLazyBox<dynamic>(
-      StorageKeys.historyBox,
-      hivePath: await HiveStorageHelper.instance.getPath(),
-    );
+    return openAt(await HiveStorageHelper.instance.getPath());
   }
 
-  Future<Object?> read(String key) => _box.get(key);
+  Future<void> openAt(String path) {
+    if (isOpen) return Future.value();
+    return _opening ??= _open(path).whenComplete(() => _opening = null);
+  }
 
-  List<String> keysWithPrefix(String prefix) {
+  Future<void> _open(String path) async {
+    if (isolated) {
+      await IsolatedHive.initFlutter(subDirectory: path);
+      // Do not treat a worker or transport failure as file corruption. The
+      // optional preview can be retried without replacing user history.
+      await IsolatedHive.openLazyBox<dynamic>(_name, path: path);
+      return;
+    }
+    await HiveStartupBoxOpener.openLazyBox<dynamic>(_name, hivePath: path);
+  }
+
+  static Future<void> close() async {
+    await _opening;
+    if (IsolatedHive.isBoxOpen(_name)) {
+      await IsolatedHive.lazyBox<dynamic>(_name).close();
+    }
+    if (Hive.isBoxOpen(_name)) await Hive.lazyBox<dynamic>(_name).close();
+  }
+
+  Future<Object?> read(String key) => _worker?.get(key) ?? _box.get(key);
+
+  Future<List<String>> keysWithPrefix(String prefix) async {
     if (!isOpen) return const [];
-    return _box.keys
+    final worker = _worker;
+    final keys = worker == null ? _box.keys : await worker.keys;
+    return keys
         .whereType<String>()
         .where((key) => key.startsWith(prefix))
         .toList();
@@ -39,16 +76,16 @@ class GenerationHistoryBoxStorage {
 
   Future<void> put(String key, Object? value) async {
     if (!isOpen) return;
-    await _box.put(key, value);
+    await (_worker?.put(key, value) ?? _box.put(key, value));
   }
 
   Future<void> putAll(Map<String, Object?> entries) async {
     if (!isOpen || entries.isEmpty) return;
-    await _box.putAll(entries);
+    await (_worker?.putAll(entries) ?? _box.putAll(entries));
   }
 
   Future<void> deleteAll(Iterable<String> keys) async {
     if (!isOpen) return;
-    await _box.deleteAll(keys);
+    await (_worker?.deleteAll(keys.toList()) ?? _box.deleteAll(keys));
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:lfn_launcher/presentation/router/app_routes.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/utils/localization_extension.dart';
 import 'agent_chat_session_picker.dart';
 import '../../../l10n/app_localizations.dart';
@@ -249,6 +250,9 @@ class AgentChatHeader extends StatelessWidget {
       touchOptimized: context.interactionPolicy.shouldExposeTouchAlternatives,
       compactTitle: true,
       onSelect: commands.selectSession,
+      onLoad: PlatformCapabilities.current.isMobile
+          ? commands.loadSessionTitles
+          : null,
       onNew: commands.newSession,
       onRename: commands.renameSession,
       onDelete: commands.deleteSession,

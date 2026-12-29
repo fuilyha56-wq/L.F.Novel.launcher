@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' as io;
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
@@ -29,16 +30,27 @@ class JsonlSessionRepo implements SessionRepo {
       io.File(p.join(baseDir.path, 'agent_chat', 'sessions', '$id.jsonl'));
 
   Future<List<SessionFileInfo>> _listAll() async {
+    // Directory enumeration and sorting involve a stat per conversation.
+    // Only send the bounded result back to the UI isolate.
+    if (io.Platform.isAndroid || io.Platform.isIOS) {
+      return _scanInBackground(baseDir.path);
+    }
+    return _scan();
+  }
+
+  static Future<List<SessionFileInfo>> _scanInBackground(String path) =>
+      Isolate.run(() => JsonlSessionRepo(io.Directory(path))._scan());
+
+  List<SessionFileInfo> _scan() {
     final dir = io.Directory(p.join(baseDir.path, 'agent_chat', 'sessions'));
     if (!dir.existsSync()) {
       return const [];
     }
-    final candidates =
-        <(io.File, io.FileStat)>[
-          for (final entity in dir.listSync())
-            if (entity is io.File && entity.path.endsWith('.jsonl'))
-              (entity, entity.statSync()),
-        ]..sort((a, b) => b.$2.modified.compareTo(a.$2.modified));
+    final candidates = <(io.File, io.FileStat)>[
+      for (final entity in dir.listSync(followLinks: false))
+        if (entity is io.File && entity.path.endsWith('.jsonl'))
+          (entity, entity.statSync()),
+    ]..sort((a, b) => b.$2.modified.compareTo(a.$2.modified));
     final result = <SessionFileInfo>[];
     for (final (file, stat) in candidates) {
       final metadata = _readHeader(file);
@@ -62,6 +74,7 @@ class JsonlSessionRepo implements SessionRepo {
     try {
       final first = SessionJsonlLineStorage(
         file,
+        chunkSize: 1024,
       ).readCompleteLinesSync(maxLines: 1);
       if (first.isEmpty || first.first.isEmpty) {
         return null;
@@ -101,8 +114,16 @@ class JsonlSessionRepo implements SessionRepo {
         'Session not found: ${metadata.id}',
       );
     }
+    if (io.Platform.isAndroid || io.Platform.isIOS) {
+      return Session(await _replayInBackground(file.path, metadata));
+    }
     return Session(JsonlSessionStorage(file, metadata));
   }
+
+  static Future<JsonlSessionStorage> _replayInBackground(
+    String path,
+    SessionMetadata metadata,
+  ) => Isolate.run(() => JsonlSessionStorage(io.File(path), metadata));
 
   @override
   Future<List<SessionMetadata>> list() async {
@@ -111,7 +132,35 @@ class JsonlSessionRepo implements SessionRepo {
   }
 
   /// 只读头行的列表：不打开会话正文，调用方据文件信息决定是否回放。
-  Future<List<SessionFileInfo>> listWithFileInfo() => _listAll();
+  Future<List<SessionFileInfo>> listWithFileInfo({String? includeId}) async {
+    final files = await _listAll();
+    if (includeId == null ||
+        includeId.isEmpty ||
+        includeId.contains('/') ||
+        includeId.contains('\\') ||
+        files.any((item) => item.metadata.id == includeId)) {
+      return files;
+    }
+    // A restored session may be older than the picker window. Never treat
+    // the window limit as evidence that the file no longer exists.
+    final file = _fileFor(includeId);
+    if (await io.FileSystemEntity.type(file.path, followLinks: false) !=
+        io.FileSystemEntityType.file) {
+      return files;
+    }
+    final metadata = _readHeader(file);
+    if (metadata == null || metadata.id != includeId) return files;
+    final stat = await file.stat();
+    return [
+      ...files.take(_listLimit - 1),
+      (
+        metadata: metadata,
+        path: file.path,
+        modifiedAt: stat.modified,
+        size: stat.size,
+      ),
+    ];
+  }
 
   @override
   Future<void> delete(SessionMetadata metadata) async {

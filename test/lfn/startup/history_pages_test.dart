@@ -44,7 +44,7 @@ class _CountingBox extends GenerationHistoryBoxStorage {
   }
 
   @override
-  List<String> keysWithPrefix(String prefix) =>
+  Future<List<String>> keysWithPrefix(String prefix) async =>
       values.keys.where((key) => key.startsWith(prefix)).toList();
 
   @override

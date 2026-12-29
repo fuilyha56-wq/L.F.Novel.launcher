@@ -136,10 +136,9 @@ class GenerationHistoryStorageService {
 
     if (skipped.isEmpty) {
       final indexedKeys = order.map((id) => '$_recordPrefix$id').toSet();
-      final staleKeys = _boxStorage
-          .keysWithPrefix(_recordPrefix)
-          .where((key) => !indexedKeys.contains(key))
-          .toList();
+      final staleKeys = (await _boxStorage.keysWithPrefix(
+        _recordPrefix,
+      )).where((key) => !indexedKeys.contains(key)).toList();
       if (staleKeys.isNotEmpty) {
         await _boxStorage.deleteAll(staleKeys);
       }
@@ -161,10 +160,10 @@ class GenerationHistoryStorageService {
     try {
       raw = await _boxStorage.read(_orderKey);
     } catch (_) {
-      return _rebuildOrder(_boxStorage.keysWithPrefix(_recordPrefix));
+      return _rebuildOrder(await _boxStorage.keysWithPrefix(_recordPrefix));
     }
     if (raw is List) return raw.whereType<String>().toList(growable: false);
-    final recordKeys = _boxStorage.keysWithPrefix(_recordPrefix);
+    final recordKeys = await _boxStorage.keysWithPrefix(_recordPrefix);
     if (raw == null && recordKeys.isEmpty) return const [];
     return _rebuildOrder(recordKeys);
   }
@@ -249,7 +248,7 @@ class GenerationHistoryStorageService {
     if (!await _ensureAvailable()) return;
     await _boxStorage.put(_orderKey, const <String>[]);
     _knownIds.clear();
-    final recordKeys = _boxStorage.keysWithPrefix(_recordPrefix);
+    final recordKeys = await _boxStorage.keysWithPrefix(_recordPrefix);
     if (recordKeys.isNotEmpty) await _boxStorage.deleteAll(recordKeys);
   });
 

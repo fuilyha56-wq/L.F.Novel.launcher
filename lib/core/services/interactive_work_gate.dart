@@ -32,6 +32,19 @@ class InteractiveWorkGate {
   bool _draining = false;
   bool _windowFocused = true;
   Completer<void>? _queueChanged;
+  final Set<Object> _homeBlockers = {};
+
+  /// A covered generation screen must not start reading old image frames.
+  /// A new shell can mount before the previous one's dispose callback.
+  void setHomeCovered(Object owner, bool covered) {
+    final changed = covered
+        ? _homeBlockers.add(owner)
+        : _homeBlockers.remove(owner);
+    if (changed) markInteraction();
+  }
+
+  bool _blocked(_PendingIdleWork work) =>
+      work.requiresHome && _homeBlockers.isNotEmpty;
 
   void markInteraction() {
     final now = _now();
@@ -68,6 +81,7 @@ class InteractiveWorkGate {
     Duration quietPeriod = const Duration(seconds: 2),
     Duration pollInterval = const Duration(milliseconds: 200),
     InteractiveWorkPriority priority = InteractiveWorkPriority.normal,
+    bool requiresHome = false,
     required Future<void> Function() action,
   }) {
     final work = _PendingIdleWork(
@@ -75,6 +89,7 @@ class InteractiveWorkGate {
       quietPeriod: quietPeriod,
       pollInterval: pollInterval,
       priority: priority,
+      requiresHome: requiresHome,
       action: action,
     );
     _pending.add(work);
@@ -90,7 +105,15 @@ class InteractiveWorkGate {
       while (_pending.isNotEmpty) {
         final now = _now();
         _pending.sort((a, b) => _eligibleAt(a).compareTo(_eligibleAt(b)));
-        final remaining = _eligibleAt(_pending.first).difference(now);
+        final next = _pending.where((work) => !_blocked(work)).firstOrNull;
+        if (next == null) {
+          // Sleep without periodic timers while all work is covered.
+          final changed = Completer<void>();
+          _queueChanged = changed;
+          await changed.future;
+          continue;
+        }
+        final remaining = _eligibleAt(next).difference(now);
         if (remaining > Duration.zero) {
           final changed = Completer<void>();
           _queueChanged = changed;
@@ -139,7 +162,9 @@ class InteractiveWorkGate {
     while (true) {
       final now = _now();
       if (_pending.any((work) => _isAdmissible(work, now))) return true;
-      if (_pending.every((work) => _eligibleAt(work).isAfter(now))) {
+      if (_pending.every(
+        (work) => _blocked(work) || _eligibleAt(work).isAfter(now),
+      )) {
         return false;
       }
       await Future<void>.delayed(pollInterval);
@@ -147,7 +172,7 @@ class InteractiveWorkGate {
   }
 
   bool _isAdmissible(_PendingIdleWork work, DateTime now) =>
-      !_eligibleAt(work).isAfter(now) && _isIdle;
+      !_blocked(work) && !_eligibleAt(work).isAfter(now) && _isIdle;
 
   DateTime _eligibleAt(_PendingIdleWork work) {
     final lastInteraction = _isFocused
@@ -177,6 +202,7 @@ class _PendingIdleWork {
     required this.quietPeriod,
     required this.pollInterval,
     required this.priority,
+    required this.requiresHome,
     required this.action,
   });
 
@@ -184,6 +210,7 @@ class _PendingIdleWork {
   final Duration quietPeriod;
   final Duration pollInterval;
   final InteractiveWorkPriority priority;
+  final bool requiresHome;
   final Future<void> Function() action;
   final Completer<void> completer = Completer<void>();
 }

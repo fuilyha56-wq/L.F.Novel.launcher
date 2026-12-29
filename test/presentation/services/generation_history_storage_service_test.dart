@@ -86,6 +86,42 @@ void main() {
   }
 
   test(
+    'mobile worker shares one open and preserves the legacy lazy box format',
+    () async {
+      await historyBox.putAll({
+        orderKey: ['old'],
+        recordKey('old'): rawRecord(3),
+      });
+      await historyBox.close();
+      const storage = GenerationHistoryBoxStorage(isolated: true);
+      addTearDown(GenerationHistoryBoxStorage.close);
+      await Future.wait([
+        storage.openAt(hiveDirectory.path),
+        storage.openAt(hiveDirectory.path),
+      ]);
+      expect(Hive.isBoxOpen(StorageKeys.historyBox), isFalse);
+      expect(IsolatedHive.isBoxOpen(StorageKeys.historyBox), isTrue);
+      final service = GenerationHistoryStorageService(boxStorage: storage);
+      expect((await service.load()).single.bytes, [3, 4, 5]);
+      final next = image('new', byte: 9);
+      await service.persistImages(changedImages: [next], order: ['new', 'old']);
+      await service.flush();
+      await GenerationHistoryBoxStorage.close();
+      await reopenLazily();
+      expect(await storedOrder(), ['new', 'old']);
+      expect((await historyBox.get(recordKey('new')))['bytes'], next.bytes);
+      await historyBox.close();
+      await storage.openAt(hiveDirectory.path);
+      await service.clear();
+      await service.flush();
+      await GenerationHistoryBoxStorage.close();
+      await reopenLazily();
+      expect(await storedOrder(), isEmpty);
+      expect(historyBox.keys, [orderKey]);
+    },
+  );
+
+  test(
     'persists records independently and restores their requested order',
     () async {
       final service = GenerationHistoryStorageService();

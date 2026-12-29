@@ -156,6 +156,21 @@ void main() {
         reason: branch.name,
       );
     }
+
+    // Only under memory pressure may a mobile shell release hidden library
+    // views. The current branch and editors must survive and can be revisited.
+    tester.binding.handleMemoryPressure();
+    await tester.pumpAndSettle();
+    expect(lifecycle[AppBranch.generation]!.disposed, 0);
+    expect(lifecycle[AppBranch.settings]!.disposed, 0);
+    expect(lifecycle[AppBranch.localGallery]!.disposed, 1);
+    router.go('/branch/${AppBranch.localGallery.index}');
+    await tester.pumpAndSettle();
+    expect(lifecycle[AppBranch.localGallery]!.created, 2);
+    tester.binding.handleMemoryPressure();
+    await tester.pumpAndSettle();
+    expect(lifecycle[AppBranch.localGallery]!.disposed, 1);
+    expect(tester.takeException(), isNull);
   });
 }
 

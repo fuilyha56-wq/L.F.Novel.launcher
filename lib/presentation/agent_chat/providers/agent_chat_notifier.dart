@@ -1217,6 +1217,19 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     return _draftController.resolveResourcePreview(reference);
   }
 
+  Future<void> loadSessionTitles() async {
+    await ensureInitialized();
+    if (!ref.mounted) return;
+    final before = state.sessions;
+    final sessions = await _sessionController.listSessions();
+    if (!ref.mounted ||
+        !identical(before, state.sessions) ||
+        sessions.isEmpty) {
+      return;
+    }
+    state = state.copyWith(sessions: sessions);
+  }
+
   Future<void> newSession() async {
     await ensureInitialized();
     await _pendingThinking[_sessionController.session];
@@ -1672,10 +1685,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         memoryBaseline: firstTurnMemoryBaseline,
       );
       await _sessionController.startTurn();
-      return () => agent.prompt([
-        ?firstTurnMemoryBaseline,
-        promptMessage,
-      ]);
+      return () => agent.prompt([?firstTurnMemoryBaseline, promptMessage]);
     }
     final recovery = await _sessionController.restoreSuspendedRun();
     agent.state.messages.addAll(

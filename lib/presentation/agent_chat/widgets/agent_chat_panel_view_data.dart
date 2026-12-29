@@ -121,9 +121,11 @@ class AgentChatPanelCommands {
     required this.addPendingResource,
     required this.removePendingResource,
     this.loadEarlierHistory,
+    this.loadSessionTitles,
   });
 
   final VoidCallback collapse;
+  final Future<void> Function()? loadSessionTitles;
   final Future<void> Function() newSession;
   final Future<void> Function(String sessionId) selectSession;
   final Future<void> Function(String sessionId) renameSession;

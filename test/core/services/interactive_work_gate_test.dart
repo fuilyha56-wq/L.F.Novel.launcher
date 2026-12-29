@@ -6,6 +6,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/services/interactive_work_gate.dart';
 
 void main() {
+  testWidgets('covered home waits without blocking other work', (tester) async {
+    final gate = _gateOnTestClock(tester);
+    final events = <String>[];
+    final first = Object();
+    final second = Object();
+    final history = gate.runWhenIdle(
+      requiresHome: true,
+      minimumDelay: const Duration(milliseconds: 100),
+      quietPeriod: const Duration(milliseconds: 50),
+      action: () async => events.add('history'),
+    );
+    gate.setHomeCovered(first, true);
+    gate.setHomeCovered(second, true);
+    await tester.pump(const Duration(seconds: 1));
+    final other = gate.runWhenIdle(
+      quietPeriod: Duration.zero,
+      action: () async => events.add('other'),
+    );
+    await tester.pump();
+    await other;
+    gate.setHomeCovered(first, false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(events, ['other']);
+    gate.setHomeCovered(second, false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 49));
+    expect(events, ['other']);
+    await tester.pump(const Duration(milliseconds: 1));
+    await history;
+    expect(events, ['other', 'history']);
+  });
+
   testWidgets('idle work is serialized in registration order', (tester) async {
     final gate = _gateOnTestClock(tester);
     final firstRelease = Completer<void>();

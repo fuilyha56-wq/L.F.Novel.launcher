@@ -66,6 +66,7 @@ class AgentChatPanelCoordinator {
       loadEarlierHistory: () =>
           _ref.read(agentChatNotifierProvider.notifier).loadEarlierHistory(),
       newSession: () => _notifier.newSession(),
+      loadSessionTitles: () => _notifier.loadSessionTitles(),
       selectSession: (sessionId) => _notifier.switchSession(sessionId),
       renameSession: (sessionId) => _renameSession(context, sessionId),
       deleteSession: (sessionId) => _deleteSession(context, sessionId),

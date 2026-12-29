@@ -16,9 +16,17 @@ class SessionJsonlLineStorage {
   /// Reads at most [maxLines] lines; a null bound reads to the end of file.
   /// A non-positive bound yields nothing and touches no chunk.
   Iterable<String> readCompleteLinesSync({int? maxLines}) {
-    if (maxLines != null && maxLines <= 0) return const [];
-    if (!file.existsSync()) return const [];
     final lines = <String>[];
+    visitLinesSync(lines.add, maxLines: maxLines);
+    return lines;
+  }
+
+  /// Process a record before reading the next one. A sync* generator could
+  /// leave the file open when a caller stops iteration early.
+  void visitLinesSync(void Function(String) visit, {int? maxLines}) {
+    if (maxLines != null && maxLines <= 0) return;
+    if (!file.existsSync()) return;
+    var count = 0;
     final handle = file.openSync();
     final pending = BytesBuilder(copy: false);
     try {
@@ -33,22 +41,24 @@ class SessionJsonlLineStorage {
           final length = bytes.isNotEmpty && bytes.last == 0x0d
               ? bytes.length - 1
               : bytes.length;
-          lines.add(
-            utf8.decode(bytes.sublist(0, length), allowMalformed: true),
+          visit(
+            utf8.decode(
+              Uint8List.sublistView(bytes, 0, length),
+              allowMalformed: true,
+            ),
           );
           start = index + 1;
-          if (maxLines != null && lines.length >= maxLines) return lines;
+          if (maxLines != null && ++count >= maxLines) return;
         }
         if (start < chunk.length) pending.add(chunk.sublist(start));
       }
       final tail = pending.takeBytes();
       if (_isCompleteJsonLine(tail)) {
-        lines.add(utf8.decode(tail));
+        visit(utf8.decode(tail));
       }
     } finally {
       handle.closeSync();
     }
-    return lines;
   }
 
   void appendJsonSync(Map<String, dynamic> value) {

@@ -495,6 +495,7 @@ void _scheduleDeferredStartup(
     unawaited(
       InteractiveWorkGate.instance.runWhenIdle(
         priority: InteractiveWorkPriority.userVisible,
+        requiresHome: true,
         minimumDelay: const Duration(milliseconds: 300),
         quietPeriod: const Duration(milliseconds: 300),
         action: () => _runNonFatalStartupStep(
@@ -507,6 +508,7 @@ void _scheduleDeferredStartup(
     );
     unawaited(
       InteractiveWorkGate.instance.runWhenIdle(
+        requiresHome: true,
         minimumDelay: const Duration(milliseconds: 500),
         action: () => _runNonFatalStartupStep(
           'Tag catalog preparation',

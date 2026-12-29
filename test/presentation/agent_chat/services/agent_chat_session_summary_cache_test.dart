@@ -46,6 +46,40 @@ void main() {
   }
 
   group('AgentChatSessionSummaryCache', () {
+    test('title projection follows main rewinds and cleared names', () async {
+      final session = await repo.create();
+      await session.appendMessage(UserMessage.text('old branch'));
+      await session.moveLane('main', null);
+      await session.appendMessage(UserMessage.text('new branch'));
+      await session.setName('explicit');
+      final titles = AgentChatSessionSummaryCache(repository: repo);
+      expect((await titles.list()).single.name, 'explicit');
+      await session.setName(null);
+      expect((await titles.list()).single.name, 'new branch');
+    });
+
+    test(
+      'active preview opens no other conversations, even beyond the window',
+      () async {
+        final id = await createSession('saved conversation');
+        final active = await repo.open((await repo.list()).single);
+        await active.setName('my title');
+        await fileFor(id).setLastModified(DateTime(2001));
+        for (var i = 0; i < 33; i++) {
+          await repo.create(SessionCreateOptions(id: 'other$i'));
+        }
+        final files = await repo.listWithFileInfo(includeId: id);
+        expect(files, hasLength(30));
+        final preview = await cache.preview(files, active);
+        expect(preview.singleWhere((item) => item.id == id).name, 'my title');
+        expect(opened, isEmpty);
+        final summaries = await AgentChatSessionSummaryCache(
+          repository: repo,
+        ).list(includeId: id);
+        expect(summaries.singleWhere((item) => item.id == id).name, 'my title');
+      },
+    );
+
     test('replays each session once, then reuses unchanged names', () async {
       final first = await createSession('hello there');
       final second = await createSession('another thread');
