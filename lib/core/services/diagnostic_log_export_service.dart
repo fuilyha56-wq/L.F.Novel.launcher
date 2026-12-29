@@ -12,6 +12,7 @@ import '../constants/app_version.dart';
 import '../utils/app_logger.dart';
 import '../utils/log_redaction.dart';
 import '../utils/log_url_redaction.dart';
+import 'android_exit_history.dart';
 import 'diagnostic_agent_audit.dart';
 import 'file_export_service.dart';
 import 'update_installer_service.dart';
@@ -92,7 +93,8 @@ class DiagnosticLogExportService {
       if (!auditPaths.add(auditFile.path)) continue;
       files.insert(0, auditFile);
     }
-    if (files.isEmpty) {
+    final exits = await AndroidExitHistory.read();
+    if (files.isEmpty && exits.isEmpty) {
       return const DiagnosticLogExportResult(DiagnosticLogExportStatus.noLogs);
     }
 
@@ -116,6 +118,7 @@ class DiagnosticLogExportService {
               auditPaths: auditPaths,
               createdAt: timestamp,
               diagnosticsMetadata: diagnosticsMetadata,
+              exits: exits,
               fileLoggingEnabled: fileLoggingEnabled,
               maxPerFileBytes: _maxPerFileBytes,
               maxTotalSourceBytes: _maxTotalSourceBytes,
@@ -165,6 +168,7 @@ class DiagnosticLogExportService {
     required Set<String> auditPaths,
     required DateTime createdAt,
     required String diagnosticsMetadata,
+    required List<Map<String, int>> exits,
     required bool fileLoggingEnabled,
     required int maxPerFileBytes,
     required int maxTotalSourceBytes,
@@ -231,6 +235,7 @@ class DiagnosticLogExportService {
         'createdAt': createdAt.toUtc().toIso8601String(),
         'environment': _sanitize(diagnosticsMetadata, multiline: true),
         'fileLoggingEnabled': fileLoggingEnabled,
+        if (exits.isNotEmpty) 'androidProcessExits': exits,
         'logs': includedNames,
         'truncatedLogs': truncatedNames,
         'omittedLogCount': omittedLogCount,

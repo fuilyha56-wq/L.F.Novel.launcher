@@ -171,8 +171,21 @@ class InteractiveWorkGate {
     }
   }
 
-  bool _isAdmissible(_PendingIdleWork work, DateTime now) =>
-      !_blocked(work) && !_eligibleAt(work).isAfter(now) && _isIdle;
+  bool _isAdmissible(_PendingIdleWork work, DateTime now) {
+    if (_blocked(work)) return false;
+    final due = _eligibleAt(work);
+    if (due.isAfter(now)) return false;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (!AppLifecycleVisibility.isVisible(lifecycle)) return false;
+    if (!_isFocused || SchedulerBinding.instance.transientCallbackCount == 0) {
+      return true;
+    }
+    // A looping progress indicator may never leave a frame without a ticker.
+    // After returning home, allow the background reader to supply its data.
+    // Input still resets the quiet period and covered pages remain blocked.
+    return work.requiresHome &&
+        now.difference(due) >= const Duration(seconds: 2);
+  }
 
   DateTime _eligibleAt(_PendingIdleWork work) {
     final lastInteraction = _isFocused
@@ -186,13 +199,6 @@ class InteractiveWorkGate {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     return (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
         _windowFocused;
-  }
-
-  // Animations count only while focused, or a looping one stalls work forever.
-  bool get _isIdle {
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    if (!AppLifecycleVisibility.isVisible(lifecycle)) return false;
-    return !_isFocused || SchedulerBinding.instance.transientCallbackCount == 0;
   }
 }
 

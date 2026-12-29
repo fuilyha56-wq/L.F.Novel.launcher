@@ -654,18 +654,26 @@ Future<void> _bootstrapApplication(VoidCallback? beforeBinding) async {
   );
   AppLogger.i('Application starting', 'Main');
 
-  await _runNonFatalStartupStep('Fatal diagnostics initialization', () async {
-    await FatalDiagnostics.initialize();
-  });
+  final isMobile = Platform.isAndroid || Platform.isIOS;
+  final diagnosticsReady = _runNonFatalStartupStep(
+    'Fatal diagnostics initialization',
+    () async {
+      await FatalDiagnostics.initialize();
+    },
+  );
+  if (!isMobile) await diagnosticsReady;
 
-  // 初始化版本信息（从 pubspec.yaml 读取）
-  await _runNonFatalStartupStep('App version initialization', () async {
-    await AppVersion.initialize();
-    AppLogger.i('App version: ${AppVersion.fullVersion}', 'Main');
-  });
+  // 手机上并行准备诊断目录、系统包信息和设置。Splash 读取版本前仍需就绪。
+  final versionReady = _runNonFatalStartupStep(
+    'App version initialization',
+    () async {
+      await AppVersion.initialize();
+      AppLogger.i('App version: ${AppVersion.fullVersion}', 'Main');
+    },
+  );
+  if (!isMobile) await versionReady;
 
   // 移动端必须给解码图、WebView、视频与 ONNX 留出足够内存余量。
-  final isMobile = Platform.isAndroid || Platform.isIOS;
   PaintingBinding.instance.imageCache.maximumSize = isMobile ? 120 : 500;
   PaintingBinding.instance.imageCache.maximumSizeBytes =
       (isMobile ? 64 : 200) << 20;
@@ -690,6 +698,7 @@ Future<void> _bootstrapApplication(VoidCallback? beforeBinding) async {
   await HiveStorageHelper.instance.migrateSettingsFromOldLocation(hivePath);
 
   await _openHiveBoxIfNeeded(StorageKeys.settingsBox, hivePath: hivePath);
+  if (isMobile) await Future.wait([diagnosticsReady, versionReady]);
   final desktopWindowFuture = _prepareDesktopWindow();
 
   // Timeago 本地化配置

@@ -128,8 +128,8 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
           if (result.isSuccess) {
             completedMigration = result;
             if (ref.mounted && PlatformCapabilities.current.isMobile) {
-              // 代理、旧账号迁移已完成。网络验证可与运行库初始化重叠，
-              // 进入首页前仍由 auth 任务等待同一次验证。
+              // 代理、旧账号迁移已完成。恢复中的账号保持 loading，
+              // 本地页面不依赖凭据读取或远端验证的耗时。
               ref.read(authNotifierProvider);
             }
           }
@@ -220,7 +220,8 @@ final startupInitializationTasksProvider = Provider<StartupInitializationTasks>(
           'auth': () async {
             await ref.read(accountManagerNotifierProvider.notifier).whenLoaded;
             if (!ref.mounted) return;
-            await ref.read(authNotifierProvider.notifier).whenInitialized;
+            final auth = ref.read(authNotifierProvider.notifier);
+            if (!mobile) await auth.whenInitialized;
           },
           // 手机的全屏助手由 AgentChatPanel 首次挂载时恢复。
           // 旧的右栏/浮窗偏好不能触发隐藏会话回放。

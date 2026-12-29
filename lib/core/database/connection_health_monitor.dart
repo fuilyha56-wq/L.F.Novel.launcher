@@ -322,12 +322,13 @@ class ConnectionHealthMonitor {
     int activeConnections = 0;
     int availableConnections = 0;
     Database? testConnection;
+    final pool = ConnectionPoolHolder.instance;
 
     try {
       final acquireStopwatch = Stopwatch()..start();
-      testConnection = await ConnectionPoolHolder.instance.acquire().timeout(
-            _config.connectionAcquireTimeoutThreshold * 2,
-          );
+      testConnection = await pool.acquire(
+        timeout: _config.connectionAcquireTimeoutThreshold * 2,
+      );
       acquireLatency = acquireStopwatch.elapsed;
 
       // 记录连接获取时间
@@ -350,14 +351,11 @@ class ConnectionHealthMonitor {
         AppLogger.w(validationError, 'ConnectionHealthMonitor');
       }
 
-      // 获取连接池统计
-      final pool = ConnectionPoolHolder.instance;
+      // 先归还探测连接。移动端初始只有一个连接，探测本身不算业务负载。
+      await pool.release(testConnection);
+      testConnection = null;
       activeConnections = pool.inUseCount;
       availableConnections = pool.availableCount;
-
-      // 释放测试连接
-      await ConnectionPoolHolder.instance.release(testConnection);
-      testConnection = null;
     } on TimeoutException {
       acquireLatency = stopwatch.elapsed;
       validationError = 'Connection acquisition timeout';
@@ -380,7 +378,7 @@ class ConnectionHealthMonitor {
       // 确保释放连接
       if (testConnection != null) {
         try {
-          await ConnectionPoolHolder.instance.release(testConnection);
+          await pool.release(testConnection);
         } catch (e) {
           AppLogger.d('Failed to release test connection', 'HealthMonitor');
         }

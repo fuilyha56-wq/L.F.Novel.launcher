@@ -8,6 +8,7 @@ import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/platform/platform_capabilities.dart';
 import 'package:lfn_launcher/core/storage/replication_queue_startup_gate.dart';
 import 'package:lfn_launcher/core/utils/hive_storage_helper.dart';
+import 'package:lfn_launcher/data/services/auth_provider.dart';
 import 'package:lfn_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
 import 'package:lfn_launcher/data/services/metadata/cache_manager.dart';
 import 'package:lfn_launcher/data/services/statistics_cache_service.dart';
@@ -35,6 +36,15 @@ class _Paths extends PathProviderPlatform {
   Future<String> getApplicationCachePath() async => p.join(root, 'cache');
 }
 
+class _RestoringAuth extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.loading);
+
+  @override
+  Future<void> get whenInitialized =>
+      throw StateError('Local home must not wait for sign-in');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -42,7 +52,10 @@ void main() {
     final root = await Directory.systemTemp.createTemp('lfn_mobile_boot_');
     final platform = PlatformCapabilities.debugOverride;
     final paths = PathProviderPlatform.instance;
-    final container = ProviderContainer(retry: (_, _) => null);
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [authNotifierProvider.overrideWith(_RestoringAuth.new)],
+    );
     addTearDown(() async {
       container.dispose();
       await Hive.close();
@@ -85,6 +98,8 @@ void main() {
     await tasks.initializeCriticalServices();
     await tasks.initializeMainShellData();
 
+    expect(container.read(authNotifierProvider).status, AuthStatus.loading);
+    expect(container.read(authNotifierProvider).isAuthenticated, isFalse);
     expect(ReplicationQueueStartupGate.isOpen, isTrue);
     expect(Hive.isBoxOpen(StorageKeys.replicationQueueBox), isTrue);
     expect(Hive.isBoxOpen(StorageKeys.queueExecutionStateBox), isTrue);

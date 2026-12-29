@@ -1,11 +1,13 @@
 package com.lfn.launcher
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
 
 class MainActivity : FlutterActivity() {
     private var questionNotifications: AgentQuestionNotifications? = null
@@ -13,11 +15,48 @@ class MainActivity : FlutterActivity() {
     private var assetCopyChannel: AndroidAssetCopyChannel? = null
     private var fileExportChannel: AndroidFileExportChannel? = null
     private var generationServiceChannel: MethodChannel? = null
+    private var diagnosticChannel: MethodChannel? = null
     private val generationOwner = Any()
     private var imageShareChannel: AndroidImageShareChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        diagnosticChannel = MethodChannel(
+            messenger,
+            "com.lfn.launcher/diagnostics",
+            StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue(),
+        ).apply {
+            setMethodCallHandler { call, result ->
+                if (call.method != "recentExits") {
+                    result.notImplemented()
+                } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                    result.success(emptyList<Any>())
+                } else {
+                    // Query only on explicit diagnostics export. Never collect trace
+                    // streams, process descriptions or application state payloads.
+                    try {
+                        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+                        val exits = manager.getHistoricalProcessExitReasons(packageName, 0, 12)
+                            .filter { it.processName == packageName }
+                            .map {
+                                mapOf(
+                                    "timestampMs" to it.timestamp,
+                                    "reason" to it.reason,
+                                    "status" to it.status,
+                                    "pssKb" to it.pss,
+                                    "rssKb" to it.rss,
+                                    "importance" to it.importance,
+                                )
+                            }
+                        result.success(exits)
+                    } catch (_: RuntimeException) {
+                        result.error("unavailable", null, null)
+                    }
+                }
+            }
+        }
         imageShareChannel = AndroidImageShareChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         questionNotifications = AgentQuestionNotifications(this, flutterEngine.dartExecutor.binaryMessenger)
         fileExportChannel = AndroidFileExportChannel(
@@ -127,6 +166,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        diagnosticChannel?.setMethodCallHandler(null)
+        diagnosticChannel = null
         imageShareChannel?.dispose()
         imageShareChannel = null
         questionNotifications?.dispose()

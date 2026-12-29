@@ -26,8 +26,8 @@ class ConnectionPool {
       {}; // 记录连接被标记为 evicting 的时间
   final _lock = Mutex();
 
-  // 条件变量通知机制 - 当连接被释放时通知等待者
-  final List<Completer<void>> _waiters = [];
+  final _waiters = Queue<Completer<Database>>();
+  Future<void>? _opening;
 
   // dispose 超时配置
   static const Duration _evictionTimeout = Duration(seconds: 30);
@@ -98,93 +98,89 @@ class ConnectionPool {
     );
   }
 
-  /// 获取数据库连接
-  ///
-  /// 从池中获取连接，如果连接已失效则自动创建新连接替代
-  Future<Database> acquire() async {
-    if (_disposed) {
-      throw StateError('ConnectionPool has been disposed');
-    }
-    if (!_initialized) {
-      throw StateError('ConnectionPool not initialized');
-    }
+  /// 等待者按顺序复用归还的连接。超时直接离队，避免将迟到的连接
+  /// 交给已经结束的健康检查或预热任务。
+  Future<Database> acquire({Duration? timeout}) async {
+    if (_disposed) throw StateError('ConnectionPool has been disposed');
+    if (!_initialized) throw StateError('ConnectionPool not initialized');
 
     final stopwatch = Stopwatch()..start();
-    final availableBefore = _availableConnections.length;
-    final inUseBefore = _inUseConnections.length;
-
-    await _lock.acquire();
-    try {
-      // 使用条件变量通知机制替代忙等待
-      while (_availableConnections.isEmpty &&
-          _inUseConnections.length >= maxConnections) {
-        // 创建一个 completer 来等待连接可用通知
-        final completer = Completer<void>();
-        _waiters.add(completer);
-        _lock.release();
-
-        try {
-          await completer.future;
-        } finally {
-          _waiters.remove(completer);
-          await _lock.acquire();
-        }
-      }
-
-      if (_availableConnections.isNotEmpty) {
-        var db = _availableConnections.removeFirst();
-
-        // 验证连接是否仍然有效
-        if (!db.isOpen) {
-          AppLogger.d(
-            'Connection from pool is closed, creating new one',
-            'ConnectionPool',
+    final waiter = Completer<Database>();
+    _waiters.addLast(waiter);
+    _dispatch();
+    Timer? deadline;
+    if (!waiter.isCompleted && timeout != null) {
+      deadline = Timer(timeout, () {
+        if (_waiters.remove(waiter)) {
+          waiter.completeError(
+            TimeoutException('Connection acquisition', timeout),
           );
-          try {
-            await db.close();
-          } catch (_) {
-            // 忽略关闭错误
-          }
-          db = await _createConnection();
         }
-
-        _inUseConnections.add(db);
-
-        // Log metrics after acquiring connection
-        stopwatch.stop();
-        _logMetrics(
-          availableBefore: availableBefore,
-          inUseBefore: inUseBefore,
-          acquisitionTimeMs: stopwatch.elapsedMilliseconds,
-        );
-
-        return db;
-      }
-
-      // 懒扩容：连接池尚未达到上限时按需创建连接并纳入池管理
-      final db = await _createConnection();
-      _inUseConnections.add(db);
-
-      stopwatch.stop();
-      _logMetrics(
-        availableBefore: availableBefore,
-        inUseBefore: inUseBefore,
-        acquisitionTimeMs: stopwatch.elapsedMilliseconds,
-      );
-
+      });
+    }
+    try {
+      final db = await waiter.future;
+      _logMetrics(stopwatch.elapsedMilliseconds);
       return db;
     } finally {
-      _lock.release();
+      deadline?.cancel();
     }
   }
 
-  /// 记录连接池指标日志
-  void _logMetrics({
-    required int availableBefore,
-    required int inUseBefore,
-    required int acquisitionTimeMs,
-    bool isTemporary = false,
-  }) {
+  // All queue mutations are synchronous on this isolate. Never hold the
+  // release lock across SQLite open: even the first waiter can reuse a
+  // returned connection while the new connection is still being opened.
+  void _dispatch() {
+    if (_disposed) return;
+    while (_waiters.isNotEmpty && _availableConnections.isNotEmpty) {
+      final db = _availableConnections.removeFirst();
+      if (!db.isOpen) continue;
+      _inUseConnections.add(db);
+      _waiters.removeFirst().complete(db);
+    }
+    if (_opening != null || !_needsConnection) return;
+    _opening = Future<void>.microtask(_expand);
+  }
+
+  bool get _needsConnection {
+    final size = _availableConnections.length + _inUseConnections.length;
+    return !_disposed &&
+        (size < initialConnections ||
+            (_waiters.isNotEmpty && size < maxConnections));
+  }
+
+  Future<void> _expand() async {
+    var failed = false;
+    try {
+      // Give short concurrent reads a chance to share the initial connection.
+      if (_inUseConnections.isNotEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 8));
+      }
+      if (!_needsConnection) return;
+      final db = await _createConnection();
+      if (_disposed) {
+        if (db.isOpen) await db.close();
+        return;
+      }
+      _availableConnections.addLast(db);
+    } catch (error, stack) {
+      failed = true;
+      if (_waiters.isNotEmpty && !_disposed) {
+        _waiters.removeFirst().completeError(error, stack);
+      } else {
+        AppLogger.w(
+          'Failed to replenish pooled connection: $error',
+          'ConnectionPool',
+        );
+      }
+    } finally {
+      _opening = null;
+      // Do not retry a failed background replenishment indefinitely.
+      if (!failed || _waiters.isNotEmpty) _dispatch();
+    }
+  }
+
+  void _logMetrics(int acquisitionTimeMs) {
     final availableNow = _availableConnections.length;
     final inUseNow = _inUseConnections.length;
 
@@ -207,14 +203,6 @@ class ConnectionPool {
         'ConnectionPool',
       );
     }
-
-    // Log info for temporary connections
-    if (isTemporary) {
-      AppLogger.i(
-        'Created temporary connection (pool exhausted: $inUseBefore/$maxConnections, acquisition: ${acquisitionTimeMs}ms)',
-        'ConnectionPool',
-      );
-    }
   }
 
   /// 释放连接
@@ -222,8 +210,6 @@ class ConnectionPool {
   /// 关键改进：检查连接是否是"即将失效"的连接（来自旧连接池）。
   /// 如果是，则关闭它而不是放回池中。
   Future<void> release(Database db) async {
-    var shouldReplenishClosedConnection = false;
-
     await _lock.acquire();
     try {
       // 检查是否是即将失效的连接（来自正在关闭的连接池）
@@ -261,8 +247,6 @@ class ConnectionPool {
           } else {
             _availableConnections.add(db);
           }
-        } else {
-          shouldReplenishClosedConnection = _needsAvailableConnectionLocked();
         }
       } else {
         // 临时连接直接关闭
@@ -271,85 +255,10 @@ class ConnectionPool {
         }
       }
 
-      // 通知等待的获取者连接已可用
-      _notifyWaiters();
+      _dispatch();
     } finally {
       _lock.release();
     }
-
-    if (shouldReplenishClosedConnection) {
-      scheduleMicrotask(() {
-        unawaited(_replenishAvailableConnectionIfNeeded());
-      });
-    }
-  }
-
-  Future<void> _replenishAvailableConnectionIfNeeded() async {
-    await _lock.acquire();
-    try {
-      if (!_needsAvailableConnectionLocked()) return;
-    } finally {
-      _lock.release();
-    }
-
-    Database replacement;
-    try {
-      replacement = await _createConnection();
-    } catch (e) {
-      AppLogger.w(
-        'Failed to replenish closed pooled connection: $e',
-        'ConnectionPool',
-      );
-      return;
-    }
-
-    var closeReplacement = false;
-    await _lock.acquire();
-    try {
-      if (_needsAvailableConnectionLocked()) {
-        _availableConnections.add(replacement);
-        AppLogger.d(
-          'Replenished closed pooled connection (available: ${_availableConnections.length}, in-use: ${_inUseConnections.length})',
-          'ConnectionPool',
-        );
-        _notifyWaiters();
-      } else {
-        closeReplacement = true;
-      }
-    } finally {
-      _lock.release();
-    }
-
-    if (closeReplacement && replacement.isOpen) {
-      try {
-        await replacement.close();
-      } catch (e) {
-        AppLogger.w(
-          'Failed to close unneeded replenished connection: $e',
-          'ConnectionPool',
-        );
-      }
-    }
-  }
-
-  bool _needsAvailableConnectionLocked() {
-    if (_disposed) return false;
-
-    final currentPoolSize =
-        _availableConnections.length + _inUseConnections.length;
-    return currentPoolSize < initialConnections ||
-        (_waiters.isNotEmpty && currentPoolSize < maxConnections);
-  }
-
-  /// 通知等待的获取者有连接可用
-  void _notifyWaiters() {
-    // 唤醒所有等待者，让它们重新检查条件
-    for (final completer in _waiters.toList()) {
-      if (!completer.isCompleted) {
-        completer.complete();
-      }
-    }
-    _waiters.clear();
   }
 
   /// 优雅关闭连接池
@@ -361,6 +270,9 @@ class ConnectionPool {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _notifyWaitersWithError(StateError('ConnectionPool has been disposed'));
+    // An open already in flight closes its own handle before a pool reset.
+    await _opening;
 
     await _lock.acquire();
     try {

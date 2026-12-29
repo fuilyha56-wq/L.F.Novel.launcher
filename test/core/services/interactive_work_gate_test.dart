@@ -6,6 +6,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/services/interactive_work_gate.dart';
 
 void main() {
+  testWidgets('returning home resumes a preview even with a looping ticker', (
+    tester,
+  ) async {
+    final gate = _gateOnTestClock(tester);
+    final owner = Object();
+    final ticker = Ticker((_) {})..start();
+    gate.setHomeCovered(owner, true);
+    var runs = 0;
+    final preview = gate.runWhenIdle(
+      requiresHome: true,
+      quietPeriod: const Duration(milliseconds: 100),
+      pollInterval: const Duration(milliseconds: 50),
+      action: () async {
+        runs++;
+      },
+    );
+    await tester.pump(const Duration(seconds: 5));
+    expect(runs, 0);
+    gate.setHomeCovered(owner, false);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    gate.markInteraction();
+    await tester.pump(const Duration(seconds: 2));
+    expect(runs, 0);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(runs, 1);
+    await preview;
+    ticker.dispose();
+  });
+
   testWidgets('covered home waits without blocking other work', (tester) async {
     final gate = _gateOnTestClock(tester);
     final events = <String>[];

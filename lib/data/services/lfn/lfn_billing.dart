@@ -42,20 +42,26 @@ final class LfnBilling {
     LfnSession session, {
     required CancelToken cancelToken,
   }) async* {
+    if (cancelToken.isCancelled) return;
     session.checkCurrent();
     // Register the error handler immediately: the public endpoint can fail
     // before the wallet returns, or even after its consumer has been disposed.
     final pricing = _displayPricing(session, cancelToken);
-    final wallet = await session.client.get(
-      '/api/wallet',
-      cancelToken: cancelToken,
-    );
-    session.checkCurrent();
+    final LfnJson wallet;
+    try {
+      wallet = await session.client.get('/api/wallet', cancelToken: cancelToken);
+    } on LfnException catch (error) {
+      // Disposing the display subscription aborts both in-flight requests.
+      // A cancellation without our token is still a real request error.
+      if (cancelToken.isCancelled && error.code == 'cancelled') return;
+      rethrow;
+    }
     if (cancelToken.isCancelled) return;
+    session.checkCurrent();
     yield LfnBilling(const {}, wallet, isPricingPending: true);
     final (rates, failure) = await pricing;
-    session.checkCurrent();
     if (cancelToken.isCancelled) return;
+    session.checkCurrent();
     if (failure != null) {
       final (error, stack) = failure;
       if (error is! LfnException ||
