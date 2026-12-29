@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// 应用版本号配置
@@ -7,15 +9,24 @@ import 'package:package_info_plus/package_info_plus.dart';
 class AppVersion {
   AppVersion._();
 
-  static PackageInfo? _packageInfo;
+  static ({String version, String buildNumber})? _packageInfo;
 
   /// 初始化版本信息
   static Future<void> initialize() async {
-    _packageInfo = await PackageInfo.fromPlatform();
+    // Android uses the same Flutter build values in app/build.gradle. Asking
+    // PackageManager for the complete APK info can block the first frame.
+    const name = String.fromEnvironment('FLUTTER_BUILD_NAME');
+    const number = String.fromEnvironment('FLUTTER_BUILD_NUMBER');
+    if (Platform.isAndroid && name.isNotEmpty && number.isNotEmpty) {
+      _packageInfo = (version: name, buildNumber: number);
+      return;
+    }
+    final info = await PackageInfo.fromPlatform();
+    _packageInfo = (version: info.version, buildNumber: info.buildNumber);
   }
 
   /// 确保已初始化
-  static PackageInfo get _info {
+  static ({String version, String buildNumber}) get _info {
     if (_packageInfo == null) {
       throw StateError(
         'AppVersion not initialized. Call AppVersion.initialize() first.',
