@@ -340,7 +340,8 @@ class GeminiGenerateContentAdapter extends PromptAssistantProviderAdapter {
       }
     }
 
-    for (final message in request.messages) {
+    for (var i = 0; i < request.messages.length; i++) {
+      final message = request.messages[i];
       if (message is UserMessage) {
         appendTurn(_GeminiTurnKind.userInput, {
           'text': _sanitizeSurrogates(message.text),
@@ -394,39 +395,55 @@ class GeminiGenerateContentAdapter extends PromptAssistantProviderAdapter {
           }
         }
       } else if (message is ToolResultMessage) {
-        final imageParts = <Map<String, dynamic>>[
-          for (final image in toolResultImagesOf(message))
-            if (image.source.base64Data case final data?)
-              {
-                'inlineData': {'mimeType': image.source.mimeType, 'data': data},
-              },
-        ];
-        final hasText = message.text.trim().isNotEmpty;
-        final responseText = hasText
-            ? message.text
-            : (imageParts.isNotEmpty ? '(see attached image)' : '');
-        appendTurn(_GeminiTurnKind.toolResults, {
-          'functionResponse': {
-            'name': message.toolName,
-            'response': message.isError
-                ? {'error': _sanitizeSurrogates(responseText)}
-                : {'output': _sanitizeSurrogates(responseText)},
-            if (requiresToolCallId)
-              'id': _normalizeToolCallId(message.toolCallId),
-            if (supportsMultimodalFunctionResponse && imageParts.isNotEmpty)
-              'parts': imageParts,
-          },
-        });
-        if (!supportsMultimodalFunctionResponse && imageParts.isNotEmpty) {
+        // Group consecutive tool results so deferred user-turn images for
+        // older models never split a parallel functionResponse batch.
+        final deferredImageParts = <Map<String, dynamic>>[];
+        var j = i;
+        while (j < request.messages.length &&
+            request.messages[j] is ToolResultMessage) {
+          final toolMessage = request.messages[j] as ToolResultMessage;
+          final imageParts = <Map<String, dynamic>>[
+            for (final image in toolResultImagesOf(toolMessage))
+              if (image.source.base64Data case final data?)
+                {
+                  'inlineData': {
+                    'mimeType': image.source.mimeType,
+                    'data': data,
+                  },
+                },
+          ];
+          final hasText = toolMessage.text.trim().isNotEmpty;
+          final responseText = hasText
+              ? toolMessage.text
+              : (imageParts.isNotEmpty ? '(see attached image)' : '');
+          appendTurn(_GeminiTurnKind.toolResults, {
+            'functionResponse': {
+              'name': toolMessage.toolName,
+              'response': toolMessage.isError
+                  ? {'error': _sanitizeSurrogates(responseText)}
+                  : {'output': _sanitizeSurrogates(responseText)},
+              if (requiresToolCallId)
+                'id': _normalizeToolCallId(toolMessage.toolCallId),
+              if (supportsMultimodalFunctionResponse && imageParts.isNotEmpty)
+                'parts': imageParts,
+            },
+          });
+          if (!supportsMultimodalFunctionResponse && imageParts.isNotEmpty) {
+            deferredImageParts.addAll(imageParts);
+          }
+          j++;
+        }
+        if (deferredImageParts.isNotEmpty) {
           turns.add({
             'role': 'user',
             'parts': [
               {'text': 'Tool result image:'},
-              ...imageParts,
+              ...deferredImageParts,
             ],
           });
           mergeableKind = null;
         }
+        i = j - 1;
       }
     }
 

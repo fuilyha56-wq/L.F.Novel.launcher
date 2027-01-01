@@ -319,16 +319,7 @@ class AssistantModelCatalog {
     }
 
     if (rule == null && providerKey == 'deepseek') {
-      rule = switch (model) {
-        'deepseek-chat' => _legacyDeepSeekChat,
-        'deepseek-reasoner' => _legacyDeepSeekReasoner,
-        // 官方已下线这两个名字但仍接受请求，实际由 deepseek-flash 提供服务。
-        'deepseek-v4-flash' || 'deepseek-v4-flash-vision-exp' => _lookupRule(
-          'deepseek',
-          'deepseek-flash',
-        ),
-        _ => null,
-      };
+      rule = _legacyDeepSeekRule(model);
     }
 
     if (rule != null) rule = _ruleForProtocol(provider.protocol, rule);
@@ -432,6 +423,19 @@ class AssistantModelCatalog {
     );
   }
 
+  static AgentReasoningModelRule? _legacyDeepSeekRule(String model) {
+    return switch (model.trim().toLowerCase()) {
+      'deepseek-chat' => _legacyDeepSeekChat,
+      'deepseek-reasoner' => _legacyDeepSeekReasoner,
+      // 官方已下线这两个名字但仍接受请求，实际由 deepseek-flash 提供服务。
+      'deepseek-v4-flash' || 'deepseek-v4-flash-vision-exp' => _lookupRule(
+        'deepseek',
+        'deepseek-flash',
+      ),
+      _ => null,
+    };
+  }
+
   /// 中转站与自建网关的 baseUrl 不在 host 白名单里，认不出服务商，但模型名
   /// 通常原样透传，按名跨服务商回退能救回窗口。
   ///
@@ -440,9 +444,15 @@ class AssistantModelCatalog {
     ProviderProtocol protocol,
     String model,
   ) {
-    final candidates = _rulesByModelName[model.trim().toLowerCase()];
+    final normalized = model.trim().toLowerCase();
+    final candidates =
+        _rulesByModelName[normalized] ??
+        switch (_legacyDeepSeekRule(normalized)) {
+          final legacy? => [legacy],
+          null => null,
+        };
     if (candidates == null) {
-      return _profilesByModelName.containsKey(model.trim().toLowerCase())
+      return _profilesByModelName.containsKey(normalized)
           ? _nonReasoning
           : AssistantModelMetadata.unknown;
     }

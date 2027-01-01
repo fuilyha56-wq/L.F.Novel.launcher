@@ -635,6 +635,21 @@ void main() {
       expect(capability.model.contextWindow, 262144);
     });
 
+    test('preserves DeepSeek reasoning replay aliases on custom relays', () {
+      for (final model in const [
+        'deepseek-chat',
+        'deepseek-reasoner',
+        'deepseek-v4-flash',
+      ]) {
+        final capability = AgentChatModelCapability.resolve(relay, model);
+        expect(
+          capability.resolveReasoningRequest('high')?.preserveReasoningContent,
+          isTrue,
+          reason: model,
+        );
+      }
+    });
+
     test('matches case-insensitively like the exact tier does', () {
       expect(
         AgentChatModelCapability.resolve(

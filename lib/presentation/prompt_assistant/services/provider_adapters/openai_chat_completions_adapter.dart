@@ -296,7 +296,10 @@ class OpenAiChatCompletionsAdapter extends PromptAssistantProviderAdapter {
         arguments: parseToolArguments(buffer.args.toString()),
       );
     }
-    final stopReason = stopReasonFromName(finishReason);
+    final rawStopReason = stopReasonFromName(finishReason);
+    final stopReason = rawStopReason == StopReason.stop && hasToolCall
+        ? StopReason.toolUse
+        : rawStopReason;
     final failure = _finishFailure(
       finishReason: finishReason,
       stopReason: stopReason,
@@ -368,6 +371,7 @@ class OpenAiChatCompletionsAdapter extends PromptAssistantProviderAdapter {
           if (first is Map<String, dynamic>) {
             final message = first['message'];
             var text = '';
+            var hasToolCall = false;
             if (message is Map<String, dynamic>) {
               text = contentToText(message['content']);
               final calls = message['tool_calls'];
@@ -383,6 +387,7 @@ class OpenAiChatCompletionsAdapter extends PromptAssistantProviderAdapter {
                         : null;
                     final id = call['id'] as String? ?? '';
                     if (id.isEmpty || emittedToolCallIds.add(id)) {
+                      hasToolCall = true;
                       yield AgentWireToolCallDone(
                         id: id,
                         name: name,
@@ -401,8 +406,14 @@ class OpenAiChatCompletionsAdapter extends PromptAssistantProviderAdapter {
             if (usageRaw is Map<String, dynamic>) {
               usage = _parseOpenAiUsage(usageRaw);
             }
+            final rawStopReason = stopReasonFromName(
+              first['finish_reason'] as String?,
+            );
+            final stopReason = rawStopReason == StopReason.stop && hasToolCall
+                ? StopReason.toolUse
+                : rawStopReason;
             yield AgentWireFinish(
-              stopReason: stopReasonFromName(first['finish_reason'] as String?),
+              stopReason: stopReason,
               usage: usage,
             );
             return;
@@ -467,27 +478,87 @@ class OpenAiChatCompletionsAdapter extends PromptAssistantProviderAdapter {
   List<Map<String, dynamic>> _buildAgentMessages(AgentChatRequest request) {
     final requiresReasoningContent =
         request.reasoningRequest?.preserveReasoningContent == true;
-    return [
+    final preserveReasoning =
+        requiresReasoningContent ||
+        (request.reasoningRequest == null &&
+            request.provider.preset == ProviderPreset.deepseek &&
+            request.reasoning != null);
+    final useMistralContent =
+        request.reasoningRequest?.api == AgentReasoningApi.mistralPromptMode ||
+        request.reasoningRequest?.api == AgentReasoningApi.mistralEffort;
+    final allowImageInput = request.provider.allowImageInput;
+    final result = <Map<String, dynamic>>[
       if (request.systemPrompt.trim().isNotEmpty)
         {'role': 'system', 'content': request.systemPrompt.trim()},
-      for (final message in request.messages)
-        ..._mapAgentMessage(
+    ];
+    for (var i = 0; i < request.messages.length; i++) {
+      final message = request.messages[i];
+      if (message is ToolResultMessage) {
+        // OpenAI Chat Completions / DeepSeek require every role="tool" reply
+        // for a parallel tool_calls batch to be contiguous. Emit all tool
+        // messages first, then append one deferred user message for any images
+        // (aligned with Pi openai-completions.ts).
+        final toolNames = <String>[];
+        final imageParts = <Map<String, dynamic>>[];
+        var j = i;
+        while (j < request.messages.length &&
+            request.messages[j] is ToolResultMessage) {
+          final toolMessage = request.messages[j] as ToolResultMessage;
+          final urls = <String>[
+            if (allowImageInput)
+              for (final image in toolResultImagesOf(toolMessage))
+                if (_openAiImageUrl(image) case final url?) url,
+          ];
+          final hasText = toolMessage.text.trim().isNotEmpty;
+          final toolResultText = hasText
+              ? toolMessage.text
+              : (urls.isNotEmpty ? '(see attached image)' : '(no tool output)');
+          result.add({
+            'role': 'tool',
+            'tool_call_id': toolMessage.toolCallId,
+            'content': toolResultText,
+          });
+          if (urls.isNotEmpty) {
+            if (!toolNames.contains(toolMessage.toolName)) {
+              toolNames.add(toolMessage.toolName);
+            }
+            for (final url in urls) {
+              imageParts.add({
+                'type': 'image_url',
+                'image_url': {'url': url},
+              });
+            }
+          }
+          j++;
+        }
+        if (imageParts.isNotEmpty) {
+          final label = toolNames.length == 1
+              ? 'Visual output returned by ${toolNames.single}.'
+              : 'Visual output returned by ${toolNames.join(', ')}.';
+          result.add({
+            'role': 'user',
+            'content': [
+              {'type': 'text', 'text': label},
+              ...imageParts,
+            ],
+          });
+        }
+        i = j - 1;
+        continue;
+      }
+      result.addAll(
+        _mapAgentMessage(
           message,
           requestProviderId: request.provider.id,
           requestModel: request.model,
-          allowImageInput: request.provider.allowImageInput,
-          preserveReasoning:
-              requiresReasoningContent ||
-              (request.reasoningRequest == null &&
-                  request.provider.preset == ProviderPreset.deepseek &&
-                  request.reasoning != null),
+          allowImageInput: allowImageInput,
+          preserveReasoning: preserveReasoning,
           requiresReasoningContent: requiresReasoningContent,
-          useMistralContent:
-              request.reasoningRequest?.api ==
-                  AgentReasoningApi.mistralPromptMode ||
-              request.reasoningRequest?.api == AgentReasoningApi.mistralEffort,
+          useMistralContent: useMistralContent,
         ),
-    ];
+      );
+    }
+    return result;
   }
 
   List<Map<String, dynamic>> _mapAgentMessage(
@@ -577,36 +648,6 @@ class OpenAiChatCompletionsAdapter extends PromptAssistantProviderAdapter {
                 },
             ],
         },
-      ];
-    }
-    if (message is ToolResultMessage) {
-      final images = allowImageInput ? toolResultImagesOf(message) : const [];
-      final hasText = message.text.trim().isNotEmpty;
-      final toolResultText = hasText
-          ? message.text
-          : (images.isNotEmpty ? '(see attached image)' : '(no tool output)');
-      return [
-        {
-          'role': 'tool',
-          'tool_call_id': message.toolCallId,
-          'content': toolResultText,
-        },
-        if (images.isNotEmpty)
-          {
-            'role': 'user',
-            'content': [
-              {
-                'type': 'text',
-                'text': 'Visual output returned by ${message.toolName}.',
-              },
-              for (final image in images)
-                if (_openAiImageUrl(image) case final url?)
-                  {
-                    'type': 'image_url',
-                    'image_url': {'url': url},
-                  },
-            ],
-          },
       ];
     }
     return const [];

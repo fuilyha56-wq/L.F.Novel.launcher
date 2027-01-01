@@ -366,6 +366,215 @@ void main() {
     });
   });
 
+  test(
+    'OpenAI chat / DeepSeek keeps parallel tool results contiguous before deferred image user message',
+    () async {
+      final capture = _CaptureAdapter();
+      final dio = Dio()..httpClientAdapter = capture;
+      addTearDown(dio.close);
+
+      await const OpenAiChatCompletionsAdapter()
+          .completeAgent(
+            dio: dio,
+            request: AgentChatRequest(
+              sessionId: 'session',
+              provider: ProviderPreset.deepseek
+                  .createConfig(id: 'deepseek')
+                  .copyWith(allowImageInput: true),
+              model: 'deepseek-flash',
+              systemPrompt: 'system',
+              messages: [
+                UserMessage.text('inspect both drafts'),
+                AssistantMessage(
+                  content: const [
+                    AssistantThinkingContent('Need both inpaint drafts.'),
+                    ToolCallContent(
+                      id: 'draft-1',
+                      name: 'get_manual_inpaint_draft',
+                      arguments: {'draft_id': 'a'},
+                    ),
+                    ToolCallContent(
+                      id: 'draft-2',
+                      name: 'get_manual_inpaint_draft',
+                      arguments: {'draft_id': 'b'},
+                    ),
+                  ],
+                  stopReason: StopReason.toolUse,
+                  provider: 'deepseek',
+                  model: 'deepseek-flash',
+                ),
+                ToolResultMessage(
+                  toolCallId: 'draft-1',
+                  toolName: 'get_manual_inpaint_draft',
+                  content: const [
+                    ToolResultTextContent('{"draftId":"a"}'),
+                    ToolResultImageContent(
+                      ImageContent(
+                        source: ImageSource.base64(
+                          mimeType: 'image/png',
+                          base64Data: 'AA==',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                ToolResultMessage(
+                  toolCallId: 'draft-2',
+                  toolName: 'get_manual_inpaint_draft',
+                  content: const [
+                    ToolResultTextContent('{"draftId":"b"}'),
+                    ToolResultImageContent(
+                      ImageContent(
+                        source: ImageSource.base64(
+                          mimeType: 'image/png',
+                          base64Data: 'AQ==',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              tools: const [],
+              apiKey: null,
+              reasoningRequest: const AgentReasoningRequest(
+                api: AgentReasoningApi.deepSeek,
+                enabled: true,
+                effort: 'high',
+                preserveReasoningContent: true,
+              ),
+            ),
+            cancelToken: CancelToken(),
+          )
+          .toList();
+
+      final payload = capture.options!.data as Map<String, dynamic>;
+      final messages = (payload['messages'] as List).cast<Map>();
+      expect(
+        messages.map((m) => m['role']).toList(),
+        ['system', 'user', 'assistant', 'tool', 'tool', 'user'],
+      );
+      expect(messages[2]['reasoning_content'], 'Need both inpaint drafts.');
+      expect(messages[3]['tool_call_id'], 'draft-1');
+      expect(messages[4]['tool_call_id'], 'draft-2');
+      final deferredParts = (messages[5]['content'] as List).cast<Map>();
+      expect(
+        deferredParts.where((part) => part['type'] == 'image_url'),
+        hasLength(2),
+      );
+    },
+  );
+
+  test(
+    'OpenAI chat promotes stop finish_reason to toolUse when tool calls were streamed',
+    () async {
+      final dio = Dio()
+        ..httpClientAdapter = _SseAdapter(
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-1","type":"function","function":{"name":"read","arguments":"{\\"path\\":\\"a.txt\\"}"}}]},"finish_reason":"stop"}]}\n\n'
+          'data: [DONE]\n\n',
+        );
+      addTearDown(dio.close);
+
+      final events = await const OpenAiChatCompletionsAdapter()
+          .completeAgent(
+            dio: dio,
+            request: _request(ProviderProtocol.openaiChatCompletions),
+            cancelToken: CancelToken(),
+          )
+          .toList();
+
+      expect(events.whereType<AgentWireToolCallDone>(), hasLength(1));
+      expect(
+        events.whereType<AgentWireFinish>().single.stopReason,
+        StopReason.toolUse,
+      );
+    },
+  );
+
+  test(
+    'Gemini older models keep parallel functionResponses contiguous before deferred image turn',
+    () async {
+      final capture = _CaptureAdapter();
+      final dio = Dio()..httpClientAdapter = capture;
+      addTearDown(dio.close);
+      final base = _request(
+        ProviderProtocol.geminiGenerateContent,
+        model: 'gemini-2.5-pro',
+      );
+
+      await const GeminiGenerateContentAdapter()
+          .completeAgent(
+            dio: dio,
+            request: AgentChatRequest(
+              sessionId: base.sessionId,
+              provider: base.provider,
+              model: base.model,
+              systemPrompt: base.systemPrompt,
+              messages: [
+                UserMessage.text('inspect both'),
+                AssistantMessage(
+                  content: const [
+                    ToolCallContent(id: 'c1', name: 'read', arguments: {}),
+                    ToolCallContent(id: 'c2', name: 'read', arguments: {}),
+                  ],
+                  stopReason: StopReason.toolUse,
+                ),
+                ToolResultMessage(
+                  toolCallId: 'c1',
+                  toolName: 'read',
+                  content: const [
+                    ToolResultTextContent('first'),
+                    ToolResultImageContent(
+                      ImageContent(
+                        source: ImageSource.base64(
+                          mimeType: 'image/png',
+                          base64Data: 'AA==',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                ToolResultMessage(
+                  toolCallId: 'c2',
+                  toolName: 'read',
+                  content: const [
+                    ToolResultTextContent('second'),
+                    ToolResultImageContent(
+                      ImageContent(
+                        source: ImageSource.base64(
+                          mimeType: 'image/png',
+                          base64Data: 'AQ==',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              tools: const [],
+              apiKey: null,
+            ),
+            cancelToken: CancelToken(),
+          )
+          .toList();
+
+      final contents =
+          ((capture.options!.data as Map<String, dynamic>)['contents'] as List)
+              .cast<Map>();
+      // user prompt, model calls, single contiguous user turn with both
+      // functionResponses, then one deferred user turn with both images.
+      expect(contents, hasLength(4));
+      final toolParts = (contents[2]['parts'] as List).cast<Map>();
+      expect(
+        toolParts.where((p) => p.containsKey('functionResponse')),
+        hasLength(2),
+      );
+      final imageParts = (contents[3]['parts'] as List).cast<Map>();
+      expect(
+        imageParts.where((p) => p.containsKey('inlineData')),
+        hasLength(2),
+      );
+    },
+  );
+
   test('Gemini emits each SSE delta before the response completes', () async {
     final adapter = _ControlledSseAdapter(
       first:
