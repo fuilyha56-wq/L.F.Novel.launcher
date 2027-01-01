@@ -6,12 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/agent/harness/harness_types.dart';
 import 'package:lfn_launcher/core/agent/memory/agent_memory.dart';
 import 'package:lfn_launcher/core/agent/memory/agent_memory_store.dart';
-import 'package:lfn_launcher/data/cloud_sync/app_cloud_sync_adapters.dart';
 import 'package:lfn_launcher/core/agent/skill_archive_service.dart';
 import 'package:lfn_launcher/core/agent/skill_catalog.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/data/cloud_sync/agent_cloud_sync_adapters.dart';
+import 'package:lfn_launcher/data/cloud_sync/app_cloud_sync_adapters.dart';
 import 'package:lfn_launcher/data/cloud_sync/cloud_sync_data_adapter.dart';
 import 'package:lfn_launcher/data/cloud_sync/portable_sync_record.dart';
 import 'package:lfn_launcher/data/models/agent/agent_settings.dart';
@@ -691,103 +691,6 @@ void main() {
       );
     });
   });
-}
-
-Future<SkillCatalogEntry> _createSkill(
-  Directory root,
-  String name, {
-  required String body,
-  String? resource,
-  SkillSource source = SkillSource.workspace,
-}) async {
-  final directory = Directory('${root.path}/$name')
-    ..createSync(recursive: true);
-  final manifest = File('${directory.path}/SKILL.md');
-  await manifest.writeAsString(
-    '---\nname: $name\ndescription: Test $name\n---\n$body\n',
-  );
-  if (resource != null) {
-    final file = File('${directory.path}/scripts/helper.txt');
-    await file.parent.create(recursive: true);
-    await file.writeAsString(resource);
-  }
-  return _skillEntry(name, manifest, source: source);
-}
-
-SkillCatalogEntry _skillEntry(
-  String name,
-  File manifest, {
-  SkillSource source = SkillSource.workspace,
-}) => SkillCatalogEntry(
-  id: name,
-  skill: HarnessSkill(
-    name: name,
-    description: 'Test $name',
-    content: '',
-    filePath: manifest.path,
-  ),
-  source: source,
-  safePath: '${source.name}:/$name/SKILL.md',
-  enabled: true,
-);
-
-/// The same files as another version of the zip library would encode them.
-Future<PortableSyncRecord> _reencoded(PortableSyncRecord skill) async {
-  final resource = skill.resource!;
-  final bytes = Uint8List.fromList(
-    await resource.openRead().expand((chunk) => chunk).toList(),
-  );
-  // Modification time in the header of the first file.
-  bytes[10] ^= 1;
-  return PortableSyncRecord(
-    adapterId: skill.adapterId,
-    id: skill.id,
-    kind: skill.kind,
-    data: skill.data,
-    resource: PortableSyncResource(
-      relativePath: resource.relativePath,
-      mediaType: resource.mediaType,
-      length: bytes.length,
-      openRead: () => Stream.value(bytes),
-    ),
-  );
-}
-
-/// Cannot delete the folder of anything that it is done with.
-class _ArchiveServiceInUse extends SkillArchiveService {
-  const _ArchiveServiceInUse();
-
-  void _leaveFolder(Directory targetDirectory) => Directory(
-    p.join(targetDirectory.path, '.skill-import-1', 'backups'),
-  ).createSync(recursive: true);
-
-  @override
-  Future<void> recoverInterruptedInstalls(Directory targetDirectory) async {}
-
-  @override
-  Future<void> install({
-    required Uint8List bytes,
-    required Directory targetDirectory,
-    Set<String> replaceSkillNames = const {},
-    DateTime? installedAt,
-  }) async {
-    await super.install(
-      bytes: bytes,
-      targetDirectory: targetDirectory,
-      replaceSkillNames: replaceSkillNames,
-      installedAt: installedAt,
-    );
-    _leaveFolder(targetDirectory);
-  }
-
-  @override
-  Future<void> uninstall({
-    required Directory targetDirectory,
-    required String name,
-  }) async {
-    await super.uninstall(targetDirectory: targetDirectory, name: name);
-    _leaveFolder(targetDirectory);
-  }
 
   group('Agent memory backup', () {
     late Directory temp;
@@ -843,7 +746,10 @@ class _ArchiveServiceInUse extends SkillArchiveService {
           memoryStore: sourceStore,
         );
         final records = await sourceAdapter.exportRecords().toList();
-        expect(records.map((r) => r.id), ['settings', 'memory:mem-1', 'memory:mem-2']);
+        expect(
+          records.map((r) => r.id),
+          ['settings', 'memory:mem-1', 'memory:mem-2'],
+        );
 
         final targetStorage = _MemoryStorage();
         await targetStorage.setSetting(
@@ -996,6 +902,7 @@ Future<SkillCatalogEntry> _createSkill(
   String name, {
   required String body,
   String? resource,
+  SkillSource source = SkillSource.workspace,
 }) async {
   final directory = Directory('${root.path}/$name')
     ..createSync(recursive: true);
@@ -1008,19 +915,83 @@ Future<SkillCatalogEntry> _createSkill(
     await file.parent.create(recursive: true);
     await file.writeAsString(resource);
   }
-  return SkillCatalogEntry(
-    id: name,
-    skill: HarnessSkill(
-      name: name,
-      description: 'Test $name',
-      content: body,
-      filePath: manifest.path,
+  return _skillEntry(name, manifest, source: source);
+}
+
+SkillCatalogEntry _skillEntry(
+  String name,
+  File manifest, {
+  SkillSource source = SkillSource.workspace,
+}) => SkillCatalogEntry(
+  id: name,
+  skill: HarnessSkill(
+    name: name,
+    description: 'Test $name',
+    content: '',
+    filePath: manifest.path,
+  ),
+  source: source,
+  safePath: '${source.name}:/$name/SKILL.md',
+  enabled: true,
+);
+
+/// The same files as another version of the zip library would encode them.
+Future<PortableSyncRecord> _reencoded(PortableSyncRecord skill) async {
+  final resource = skill.resource!;
+  final bytes = Uint8List.fromList(
+    await resource.openRead().expand((chunk) => chunk).toList(),
+  );
+  // Modification time in the header of the first file.
+  bytes[10] ^= 1;
+  return PortableSyncRecord(
+    adapterId: skill.adapterId,
+    id: skill.id,
+    kind: skill.kind,
+    data: skill.data,
+    resource: PortableSyncResource(
+      relativePath: resource.relativePath,
+      mediaType: resource.mediaType,
+      length: bytes.length,
+      openRead: () => Stream.value(bytes),
     ),
-    source: SkillSource.workspace,
-    safePath: 'workspace:/$name/SKILL.md',
-    enabled: true,
   );
 }
+
+/// Cannot delete the folder of anything that it is done with.
+class _ArchiveServiceInUse extends SkillArchiveService {
+  const _ArchiveServiceInUse();
+
+  void _leaveFolder(Directory targetDirectory) => Directory(
+    p.join(targetDirectory.path, '.skill-import-1', 'backups'),
+  ).createSync(recursive: true);
+
+  @override
+  Future<void> recoverInterruptedInstalls(Directory targetDirectory) async {}
+
+  @override
+  Future<void> install({
+    required Uint8List bytes,
+    required Directory targetDirectory,
+    Set<String> replaceSkillNames = const {},
+    DateTime? installedAt,
+  }) async {
+    await super.install(
+      bytes: bytes,
+      targetDirectory: targetDirectory,
+      replaceSkillNames: replaceSkillNames,
+      installedAt: installedAt,
+    );
+    _leaveFolder(targetDirectory);
+  }
+
+  @override
+  Future<void> uninstall({
+    required Directory targetDirectory,
+    required String name,
+  }) async {
+    await super.uninstall(targetDirectory: targetDirectory, name: name);
+    _leaveFolder(targetDirectory);
+  }
 }
 
 class _MemoryStorage extends LocalStorageService {
