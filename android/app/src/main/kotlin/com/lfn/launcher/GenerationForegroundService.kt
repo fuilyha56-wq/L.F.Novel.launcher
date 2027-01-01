@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -12,24 +13,72 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 
+/** Lets generation, Agent runs, image processing and cloud backups go on in the background. */
 class GenerationForegroundService : Service() {
     companion object {
-        private const val tag = "GenerationFgService"
+        private const val logTag = "ForegroundTask"
         private const val channelId = "image_generation"
         private const val notificationId = 4101
         private const val wakeLockTimeoutMs = 6L * 60L * 60L * 1000L
+        private const val imageProcessingTask = "imageProcessing"
+        private const val cloudBackupTask = "cloudBackup"
 
-        const val ACTION_START = "com.lfn.launcher.action.GENERATION_FG_START"
+        /** What the notification names. Empty once every task has ended. */
+        private var tasks = emptySet<String>()
 
-        const val EXTRA_ENHANCED = "enhanced"
-        const val EXTRA_TITLE = "title"
-        const val EXTRA_TEXT = "text"
-        const val EXTRA_PROGRESS = "progress"
-        const val EXTRA_MAX = "max"
-        const val EXTRA_INDETERMINATE = "indeterminate"
+        /** Enhanced mode enables WifiLock and throttled progress notification updates. */
+        private var enhanced = false
+        private var currentTitle: String? = null
+        private var currentText: String? = null
+        private var currentProgress: Int? = null
+        private var currentMax: Int? = null
+        private var currentIndeterminate: Boolean = false
 
-        @Volatile
-        private var activeInstance: GenerationForegroundService? = null
+        /** The service while it is in the foreground. */
+        private var active: GenerationForegroundService? = null
+
+        /** Called when Android ends the service before its tasks have ended. */
+        var onInterrupted: (() -> Unit)? = null
+
+        fun start(
+            context: Context,
+            tasks: Set<String>,
+            enhanced: Boolean = false,
+            title: String? = null,
+            text: String? = null,
+            progress: Int? = null,
+            max: Int? = null,
+            indeterminate: Boolean? = null,
+        ) {
+            val intent = Intent(context, GenerationForegroundService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+            this.tasks = tasks
+            this.enhanced = enhanced
+            resetNotificationState()
+            if (enhanced) {
+                applyNotificationValues(
+                    title = title,
+                    hasTitle = title != null,
+                    text = text,
+                    hasText = text != null,
+                    progress = progress,
+                    hasProgress = progress != null,
+                    max = max,
+                    hasMax = max != null,
+                    indeterminate = indeterminate,
+                    hasIndeterminate = indeterminate != null,
+                )
+            }
+        }
+
+        fun update(tasks: Set<String>) {
+            this.tasks = tasks
+            active?.showTasks()
+        }
 
         fun updateActiveNotification(
             title: String?,
@@ -38,8 +87,9 @@ class GenerationForegroundService : Service() {
             max: Int?,
             indeterminate: Boolean?,
         ): Boolean {
-            val instance = activeInstance ?: return false
-            instance.applyNotificationValues(
+            if (!enhanced) return false
+            val instance = active ?: return false
+            applyNotificationValues(
                 title = title,
                 hasTitle = title != null,
                 text = text,
@@ -51,188 +101,128 @@ class GenerationForegroundService : Service() {
                 indeterminate = indeterminate,
                 hasIndeterminate = indeterminate != null,
             )
-            if (instance.isForegroundStarted) {
-                instance.notifyCurrentNotification()
-            }
+            instance.showTasks()
             return true
+        }
+
+        fun stop() {
+            tasks = emptySet()
+            enhanced = false
+            resetNotificationState()
+            // Android kills an app that stops a service on its way to the foreground.
+            // Such a service finds no tasks when it arrives and stops itself.
+            active?.finish()
+        }
+
+        private fun resetNotificationState() {
+            currentTitle = null
+            currentText = null
+            currentProgress = null
+            currentMax = null
+            currentIndeterminate = false
+        }
+
+        private fun applyNotificationValues(
+            title: String?,
+            hasTitle: Boolean,
+            text: String?,
+            hasText: Boolean,
+            progress: Int?,
+            hasProgress: Boolean,
+            max: Int?,
+            hasMax: Boolean,
+            indeterminate: Boolean?,
+            hasIndeterminate: Boolean,
+        ) {
+            if (hasTitle) {
+                currentTitle = title
+            }
+            if (hasText) {
+                currentText = text
+            }
+            if (hasProgress) {
+                currentProgress = if (progress != null && progress >= 0) progress else null
+            }
+            if (hasMax) {
+                currentMax = if (max != null && max > 0) max else null
+            }
+            if (hasIndeterminate) {
+                currentIndeterminate = indeterminate == true
+            }
+            if ((hasProgress || hasMax) && !hasIndeterminate && currentProgress != null && currentMax != null) {
+                currentIndeterminate = false
+            }
         }
     }
 
-    private var enhanced = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
-    @Volatile
-    private var isForegroundStarted = false
-
-    private var currentTitle: String? = null
-    private var currentText: String? = null
-    private var currentProgress: Int? = null
-    private var currentMax: Int? = null
-    private var currentIndeterminate: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        if (!ensureForegroundStarted()) stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!isForegroundStarted || intent?.action != ACTION_START) {
-            stopSelf(startId)
+        try {
+            startForeground(notificationId, buildNotification())
+        } catch (error: IllegalStateException) {
+            // Android 12 refuses this in the background, Android 15 also after the
+            // daily limit.
+            Log.w(logTag, "The service may not enter the foreground", error)
+            interrupt()
             return START_NOT_STICKY
         }
-        val nextEnhanced = intent.getBooleanExtra(EXTRA_ENHANCED, false)
-        val modeChanged = enhanced != nextEnhanced
-        if (modeChanged) releaseLocks()
-        enhanced = nextEnhanced
-        // The default notification created by onCreate is static. Only an
-        // explicitly enhanced session can receive subsequent progress updates.
-        activeInstance = if (enhanced) this else null
-        resetNotificationState()
-        if (enhanced && hasNotificationExtras(intent)) applyNotificationExtras(intent)
-        if (enhanced || modeChanged) notifyCurrentNotification()
-        acquireWakeLock()
-        if (enhanced) acquireWifiLock()
+        active = this
+        if (tasks.isEmpty()) {
+            finish()
+        } else {
+            acquireWakeLock()
+            if (enhanced) acquireWifiLock() else releaseWifiLock()
+        }
         return START_NOT_STICKY
     }
 
+    /** Android 15 kills the app unless the service stops at its daily limit. */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        Log.w(tag, "Foreground service timeout reached (startId=$startId, fgsType=$fgsType); releasing locks and stopping")
-        releaseForeground()
+        Log.w(logTag, "The service has reached its daily limit")
+        interrupt()
+    }
+
+    private fun interrupt() {
+        finish()
+        onInterrupted?.invoke()
+    }
+
+    private fun finish() {
+        active = null
         stopSelf()
     }
 
     override fun onDestroy() {
-        releaseForeground()
+        if (active === this) active = null
+        releaseLocks()
         super.onDestroy()
     }
 
-    private fun releaseForeground() {
-        if (activeInstance === this) activeInstance = null
-        releaseLocks()
-        stopForegroundCompat()
-        resetNotificationState()
-    }
-
     override fun onBind(intent: Intent?): IBinder? = null
-
-    private fun ensureForegroundStarted(): Boolean {
-        if (isForegroundStarted) return true
-        return try {
-            startForeground(notificationId, buildNotification())
-            isForegroundStarted = true
-            true
-        } catch (error: Exception) {
-            Log.e(tag, "Failed to enter foreground state", error)
-            false
-        }
-    }
-
-    private fun stopForegroundCompat() {
-        if (!isForegroundStarted) return
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-            } else {
-                @Suppress("DEPRECATION")
-                stopForeground(true)
-            }
-        } catch (error: Exception) {
-            Log.w(tag, "Failed to stop foreground cleanly", error)
-        } finally {
-            isForegroundStarted = false
-        }
-    }
-
-    private fun resetNotificationState() {
-        currentTitle = null
-        currentText = null
-        currentProgress = null
-        currentMax = null
-        currentIndeterminate = false
-    }
-
-    private fun hasNotificationExtras(intent: Intent): Boolean {
-        return intent.hasExtra(EXTRA_TITLE) ||
-            intent.hasExtra(EXTRA_TEXT) ||
-            intent.hasExtra(EXTRA_PROGRESS) ||
-            intent.hasExtra(EXTRA_MAX) ||
-            intent.hasExtra(EXTRA_INDETERMINATE)
-    }
-
-    private fun applyNotificationExtras(intent: Intent) {
-        val hasTitle = intent.hasExtra(EXTRA_TITLE)
-        val hasText = intent.hasExtra(EXTRA_TEXT)
-        val hasProgress = intent.hasExtra(EXTRA_PROGRESS)
-        val hasMax = intent.hasExtra(EXTRA_MAX)
-        val hasIndeterminate = intent.hasExtra(EXTRA_INDETERMINATE)
-        applyNotificationValues(
-            title = if (hasTitle) intent.getStringExtra(EXTRA_TITLE) else null,
-            hasTitle = hasTitle,
-            text = if (hasText) intent.getStringExtra(EXTRA_TEXT) else null,
-            hasText = hasText,
-            progress = if (hasProgress) intent.getIntExtra(EXTRA_PROGRESS, -1) else null,
-            hasProgress = hasProgress,
-            max = if (hasMax) intent.getIntExtra(EXTRA_MAX, -1) else null,
-            hasMax = hasMax,
-            indeterminate = if (hasIndeterminate) intent.getBooleanExtra(EXTRA_INDETERMINATE, false) else null,
-            hasIndeterminate = hasIndeterminate,
-        )
-    }
-
-    private fun applyNotificationValues(
-        title: String?,
-        hasTitle: Boolean,
-        text: String?,
-        hasText: Boolean,
-        progress: Int?,
-        hasProgress: Boolean,
-        max: Int?,
-        hasMax: Boolean,
-        indeterminate: Boolean?,
-        hasIndeterminate: Boolean,
-    ) {
-        if (hasTitle) {
-            currentTitle = title
-        }
-        if (hasText) {
-            currentText = text
-        }
-        if (hasProgress) {
-            currentProgress = if (progress != null && progress >= 0) progress else null
-        }
-        if (hasMax) {
-            currentMax = if (max != null && max > 0) max else null
-        }
-        if (hasIndeterminate) {
-            currentIndeterminate = indeterminate == true
-        }
-        if ((hasProgress || hasMax) && !hasIndeterminate && currentProgress != null && currentMax != null) {
-            currentIndeterminate = false
-        }
-    }
-
-    private fun notifyCurrentNotification() {
-        try {
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.notify(notificationId, buildNotification())
-        } catch (error: Exception) {
-            Log.w(tag, "Failed to update generation notification", error)
-        }
-    }
 
     private fun releaseLocks() {
         try {
             wakeLock?.takeIf { it.isHeld }?.release()
         } catch (error: Exception) {
-            Log.w(tag, "Failed to release WakeLock", error)
+            Log.w(logTag, "Failed to release WakeLock", error)
         } finally {
             wakeLock = null
         }
+        releaseWifiLock()
+    }
+
+    private fun releaseWifiLock() {
         try {
             wifiLock?.takeIf { it.isHeld }?.release()
         } catch (error: Exception) {
-            Log.w(tag, "Failed to release WifiLock", error)
+            Log.w(logTag, "Failed to release WifiLock", error)
         } finally {
             wifiLock = null
         }
@@ -250,7 +240,7 @@ class GenerationForegroundService : Service() {
                 if (enhanced) acquire(wakeLockTimeoutMs) else acquire()
             }
         } catch (error: Exception) {
-            Log.w(tag, "Failed to acquire WakeLock", error)
+            Log.w(logTag, "Failed to acquire WakeLock", error)
         }
     }
 
@@ -270,7 +260,7 @@ class GenerationForegroundService : Service() {
                 acquire()
             }
         } catch (error: Exception) {
-            Log.w(tag, "Failed to acquire WifiLock", error)
+            Log.w(logTag, "Failed to acquire WifiLock", error)
         }
     }
 
@@ -286,6 +276,15 @@ class GenerationForegroundService : Service() {
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
+    }
+
+    private fun showTasks() {
+        try {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager?.notify(notificationId, buildNotification())
+        } catch (error: Exception) {
+            Log.w(logTag, "Failed to update foreground notification", error)
+        }
     }
 
     private fun buildNotification(): Notification {
@@ -304,10 +303,30 @@ class GenerationForegroundService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        val title = currentTitle?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.generation_notification_title)
-        val text = currentText?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.generation_notification_text)
+        val (defaultTitle, defaultText) = when {
+            tasks.size > 1 ->
+                R.string.combined_notification_title to
+                    R.string.combined_notification_text
+            cloudBackupTask in tasks ->
+                R.string.cloud_backup_notification_title to
+                    R.string.cloud_backup_notification_text
+            imageProcessingTask in tasks ->
+                R.string.image_processing_notification_title to
+                    R.string.image_processing_notification_text
+            else ->
+                R.string.generation_notification_title to
+                    R.string.generation_notification_text
+        }
+        val title = if (enhanced) {
+            currentTitle?.takeIf { it.isNotBlank() } ?: getString(defaultTitle)
+        } else {
+            getString(defaultTitle)
+        }
+        val text = if (enhanced) {
+            currentText?.takeIf { it.isNotBlank() } ?: getString(defaultText)
+        } else {
+            getString(defaultText)
+        }
         builder
             .setSmallIcon(R.drawable.ic_generation_notification)
             .setContentTitle(title)
@@ -318,12 +337,14 @@ class GenerationForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
 
-        val progress = currentProgress
-        val max = currentMax
-        if (currentIndeterminate) {
-            builder.setProgress(0, 0, true)
-        } else if (progress != null && max != null && max > 0) {
-            builder.setProgress(max, progress.coerceIn(0, max), false)
+        if (enhanced) {
+            val progress = currentProgress
+            val max = currentMax
+            if (currentIndeterminate) {
+                builder.setProgress(0, 0, true)
+            } else if (progress != null && max != null && max > 0) {
+                builder.setProgress(max, progress.coerceIn(0, max), false)
+            }
         }
 
         return builder.build()

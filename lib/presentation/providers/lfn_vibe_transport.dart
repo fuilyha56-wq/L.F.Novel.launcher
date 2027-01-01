@@ -83,6 +83,12 @@ class LfnVibeTransport extends NAIImageEnhancementApiService {
 
   final ProviderContainer _container;
 
+  /// Non-null when an LFN session handles encoding instead of official NovelAI.
+  String? get activeEncodingScope {
+    final session = _container.read(lfnSessionProvider);
+    return session == null ? null : '${identityHashCode(session)}';
+  }
+
   @override
   Future<String> encodeVibe(
     Uint8List image, {
@@ -249,7 +255,7 @@ class LfnVibeTransport extends NAIImageEnhancementApiService {
     } on LfnException catch (e) {
       throw _normalizeApiError(e, cancelToken);
     } finally {
-      activity.release();
+      activity.release(mayHaveBilled: false);
       if (session.isCurrent) _container.invalidate(lfnBillingProvider(session));
     }
   }
@@ -354,7 +360,7 @@ class LfnVibeTransport extends NAIImageEnhancementApiService {
     } on LfnException catch (e) {
       throw _normalizeApiError(e, null);
     } finally {
-      activity.release();
+      activity.release(mayHaveBilled: false);
       if (session.isCurrent) _container.invalidate(lfnBillingProvider(session));
     }
   }

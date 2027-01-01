@@ -175,34 +175,37 @@ class NovelAiUpscaleTaskNotifier extends Notifier<NovelAiUpscaleTaskState> {
       _tag,
     );
     try {
-      await ref.read(androidForegroundTaskServiceProvider).run(() async {
-        if (!sameSession() || token.isCancelled) return;
-        final apiService = ref.read(naiImageEnhancementApiServiceProvider);
-        final result = await apiService.upscaleImage(
-          sourceImage,
-          scale: scale,
-          cancelToken: token,
-          onPass: (pass, total) {
-            if (!sameSession() || token.isCancelled) return;
-            state = NovelAiUpscaleTaskState(
-              status: NovelAiUpscaleTaskStatus.running,
-              pass: pass,
-              passes: total,
-              announces: announces,
-            );
-            onPass?.call(pass, total);
-          },
-        );
-        if (!sameSession() || token.isCancelled) return;
-        state = NovelAiUpscaleTaskState(
-          status: NovelAiUpscaleTaskStatus.running,
-          pass: passes,
-          passes: passes,
-          registering: true,
-          announces: announces,
-        );
-        if (sameSession() && !token.isCancelled) await adopt(result);
-      }, context: 'NovelAIUpscale');
+      await ref.read(androidForegroundTaskServiceProvider).run(
+        AndroidForegroundTask.imageProcessing,
+        () async {
+          if (!sameSession() || token.isCancelled) return;
+          final apiService = ref.read(naiImageEnhancementApiServiceProvider);
+          final result = await apiService.upscaleImage(
+            sourceImage,
+            scale: scale,
+            cancelToken: token,
+            onPass: (pass, total) {
+              if (!sameSession() || token.isCancelled) return;
+              state = NovelAiUpscaleTaskState(
+                status: NovelAiUpscaleTaskStatus.running,
+                pass: pass,
+                passes: total,
+                announces: announces,
+              );
+              onPass?.call(pass, total);
+            },
+          );
+          if (!sameSession() || token.isCancelled) return;
+          state = NovelAiUpscaleTaskState(
+            status: NovelAiUpscaleTaskStatus.running,
+            pass: passes,
+            passes: passes,
+            registering: true,
+            announces: announces,
+          );
+          if (sameSession() && !token.isCancelled) await adopt(result);
+        },
+      );
       if (!sameSession() || token.isCancelled) return _cancelled(token);
       state = NovelAiUpscaleTaskState(
         status: NovelAiUpscaleTaskStatus.completed,

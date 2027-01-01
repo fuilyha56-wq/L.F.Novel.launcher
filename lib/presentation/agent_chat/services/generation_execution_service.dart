@@ -50,11 +50,11 @@ class GenerationExecutionService {
     }
 
     // 生成页忙时按顺序排队等待（默认行为）；空闲则立即通过。
+    // 此时跑的是别人的生成，中止等待不能把它取消。
     onUpdate?.call(agentToolTextResult('Checking generation page...'));
     final pageReady = await _waitIfBusy(
       timeout: const Duration(seconds: 300),
       signal: signal,
-      onAborted: cancelRunningGeneration,
     );
     if (!pageReady) {
       return agentToolError(
@@ -318,16 +318,11 @@ class GenerationExecutionService {
   Future<bool> _waitIfBusy({
     required Duration timeout,
     AbortSignal? signal,
-    void Function()? onAborted,
   }) async {
     final deadline = DateTime.now().add(timeout);
     while (DateTime.now().isBefore(deadline)) {
-      if (signal?.aborted == true) {
-        onAborted?.call();
-        throwIfAborted(signal);
-      }
-      final status = _ref.read(imageGenerationNotifierProvider).status;
-      if (status != GenerationStatus.generating) {
+      throwIfAborted(signal);
+      if (!_ref.read(imageGenerationNotifierProvider).isBusy) {
         return true;
       }
       await Future<void>.delayed(const Duration(milliseconds: 500));

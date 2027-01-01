@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 
@@ -16,8 +15,15 @@ class MainActivity : FlutterActivity() {
     private var fileExportChannel: AndroidFileExportChannel? = null
     private var generationServiceChannel: MethodChannel? = null
     private var diagnosticChannel: MethodChannel? = null
-    private val generationOwner = Any()
     private var imageShareChannel: AndroidImageShareChannel? = null
+
+    private val onServiceInterrupted: () -> Unit = {
+        generationServiceChannel?.invokeMethod("interrupted", null)
+    }
+
+    /** False once another activity has started, which Android may do before it destroys this one. */
+    private val ownsGenerationService: Boolean
+        get() = GenerationForegroundService.onInterrupted === onServiceInterrupted
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -76,37 +82,47 @@ class MainActivity : FlutterActivity() {
             GENERATION_SERVICE_CHANNEL,
         ).apply {
             setMethodCallHandler { call, result ->
+                if (!ownsGenerationService) {
+                    result.success(null)
+                    return@setMethodCallHandler
+                }
                 try {
-                    val serviceIntent = Intent(
-                        this@MainActivity,
-                        GenerationForegroundService::class.java,
-                    )
                     when (call.method) {
                         "start" -> {
-                            serviceIntent.action = GenerationForegroundService.ACTION_START
-                            val enhanced = call.argument<Boolean>(GenerationForegroundService.EXTRA_ENHANCED) == true
-                            if (enhanced) {
-                                serviceIntent.putExtra(GenerationForegroundService.EXTRA_ENHANCED, true)
-                                populateForegroundExtras(serviceIntent, call)
-                            }
-                            dispatchForegroundService(serviceIntent)
-                            enhancedGenerationOwner = if (enhanced) generationOwner else null
-                            result.success(null)
-                        }
-                        "update" -> {
-                            GenerationForegroundService.updateActiveNotification(
-                                title = call.argument<String>("title"),
-                                text = call.argument<String>("text"),
-                                progress = call.argument<Number>("progress")?.toInt(),
-                                max = call.argument<Number>("max")?.toInt(),
-                                indeterminate = call.argument<Boolean>("indeterminate"),
+                            val tasks = call.argument<List<String>>("tasks")
+                                .orEmpty()
+                                .toSet()
+                                .ifEmpty { setOf("ai") }
+                            val enhanced = call.argument<Boolean>("enhanced") == true
+                            GenerationForegroundService.start(
+                                context = this@MainActivity,
+                                tasks = tasks,
+                                enhanced = enhanced,
+                                title = if (enhanced) call.argument<String>("title") else null,
+                                text = if (enhanced) call.argument<String>("text") else null,
+                                progress = if (enhanced) call.argument<Number>("progress")?.toInt() else null,
+                                max = if (enhanced) call.argument<Number>("max")?.toInt() else null,
+                                indeterminate = if (enhanced) call.argument<Boolean>("indeterminate") else null,
                             )
                             result.success(null)
                         }
+                        "update" -> {
+                            if (call.hasArgument("tasks")) {
+                                val tasks = call.argument<List<String>>("tasks").orEmpty().toSet()
+                                GenerationForegroundService.update(tasks)
+                            } else {
+                                GenerationForegroundService.updateActiveNotification(
+                                    title = call.argument<String>("title"),
+                                    text = call.argument<String>("text"),
+                                    progress = call.argument<Number>("progress")?.toInt(),
+                                    max = call.argument<Number>("max")?.toInt(),
+                                    indeterminate = call.argument<Boolean>("indeterminate"),
+                                )
+                            }
+                            result.success(null)
+                        }
                         "stop" -> {
-                            // stopService goes straight to onDestroy, not onStartCommand.
-                            stopService(serviceIntent)
-                            enhancedGenerationOwner = null
+                            GenerationForegroundService.stop()
                             result.success(null)
                         }
                         else -> result.notImplemented()
@@ -120,6 +136,9 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        // The activity before this one takes its tasks with it and no longer stops the service.
+        GenerationForegroundService.stop()
+        GenerationForegroundService.onInterrupted = onServiceInterrupted
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             MEDIA_CHANNEL,
@@ -178,48 +197,17 @@ class MainActivity : FlutterActivity() {
         assetCopyChannel = null
         fileExportChannel?.dispose()
         fileExportChannel = null
-        generationServiceChannel?.setMethodCallHandler(null)
-        if (enhancedGenerationOwner === generationOwner && shouldDestroyEngineWithHost()) {
-            // The original mode is stopped by its owners, not by this Activity.
-            enhancedGenerationOwner = null
-            runCatching {
-                stopService(Intent(this, GenerationForegroundService::class.java))
-            }.onFailure { android.util.Log.w("GenerationFgService", "Failed to stop service", it) }
+        // The engine ends together with the activity and takes all tasks with it.
+        if (ownsGenerationService) {
+            GenerationForegroundService.stop()
+            GenerationForegroundService.onInterrupted = null
         }
+        generationServiceChannel?.setMethodCallHandler(null)
         generationServiceChannel = null
         super.onDestroy()
     }
 
-    private fun dispatchForegroundService(serviceIntent: Intent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent)
-        } else {
-            startService(serviceIntent)
-        }
-    }
-
-    private fun populateForegroundExtras(serviceIntent: Intent, call: MethodCall) {
-        call.argument<String>("title")?.let {
-            serviceIntent.putExtra(GenerationForegroundService.EXTRA_TITLE, it)
-        }
-        call.argument<String>("text")?.let {
-            serviceIntent.putExtra(GenerationForegroundService.EXTRA_TEXT, it)
-        }
-        call.argument<Number>("progress")?.toInt()?.let {
-            serviceIntent.putExtra(GenerationForegroundService.EXTRA_PROGRESS, it)
-        }
-        call.argument<Number>("max")?.toInt()?.let {
-            serviceIntent.putExtra(GenerationForegroundService.EXTRA_MAX, it)
-        }
-        call.argument<Boolean>("indeterminate")?.let {
-            serviceIntent.putExtra(GenerationForegroundService.EXTRA_INDETERMINATE, it)
-        }
-    }
-
     private companion object {
-        // Only keep an identity token, never an Activity reference. A later
-        // start supersedes any previous host's right to stop on destruction.
-        var enhancedGenerationOwner: Any? = null
         const val MEDIA_CHANNEL = "com.lfn.launcher/media_store"
         const val GENERATION_SERVICE_CHANNEL =
             "com.lfn.launcher/generation_service"

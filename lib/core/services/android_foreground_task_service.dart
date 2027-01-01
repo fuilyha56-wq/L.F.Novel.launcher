@@ -43,7 +43,11 @@ final androidForegroundTaskServiceProvider = Provider((ref) {
   return service;
 });
 
-/// Shares Android's foreground execution between generation and Agent runs.
+/// What the notification of the service names.
+enum AndroidForegroundTask { ai, imageProcessing, cloudBackup }
+
+/// Shares Android's foreground execution between generation, Agent runs, image
+/// processing and cloud backups.
 class AndroidForegroundTaskService {
   AndroidForegroundTaskService({
     bool? supported,
@@ -64,11 +68,13 @@ class AndroidForegroundTaskService {
        _permissionTimeout = permissionTimeout,
        _channelTimeout = channelTimeout,
        _updateThrottle = updateThrottle,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now {
+    if (_supported) _channel.setMethodCallHandler(_onPlatformCall);
+  }
 
   static const Duration defaultPermissionTimeout = Duration(seconds: 5);
   static const Duration defaultUpdateThrottle = Duration(milliseconds: 500);
-  static const String _tag = 'AndroidForeground';
+  static const String _tag = 'ForegroundTask';
 
   final bool _supported;
   final bool Function() _enhanced;
@@ -80,7 +86,12 @@ class AndroidForegroundTaskService {
   final DateTime Function() _now;
   Future<void> _pending = Future<void>.value();
   Future<void>? _closing;
-  int _owners = 0;
+
+  /// The task of each owner.
+  final List<AndroidForegroundTask> _tasks = [];
+
+  /// The tasks that the notification names, none while the service is down.
+  Set<AndroidForegroundTask> _shownTasks = const {};
   int _session = 0;
   bool _activeEnhanced = false;
   DateTime? _lastUpdateAt;
@@ -90,21 +101,11 @@ class AndroidForegroundTaskService {
     await (_activeEnhanced ? call.timeout(_channelTimeout) : call);
   }
 
-  /// Additional workloads only request foreground execution in enhanced mode.
-  Future<T> run<T>(Future<T> Function() work, {required String context}) async {
-    if (!_supported || _closing != null || !_enhanced()) return work();
-    final release = await tryAcquire(context: context);
-    try {
-      return await work();
-    } finally {
-      await release();
-    }
-  }
-
   /// Close once when the provider is disposed. Late releases are harmless.
   Future<void> close() => _closing ??= _serialize(() async {
-    if (_owners == 0) return;
-    _owners = 0;
+    if (_tasks.isEmpty) return;
+    _tasks.clear();
+    _shownTasks = const {};
     _lastUpdateAt = null;
     try {
       await _invoke('stop');
@@ -113,16 +114,21 @@ class AndroidForegroundTaskService {
     }
   });
 
-  /// Only standard image generation and Agent runs use this unconditional API.
-  Future<Future<void> Function()> acquire() => _acquire(extended: false);
+  /// The returned release is idempotent and belongs to this invocation only.
+  Future<Future<void> Function()> acquire([
+    AndroidForegroundTask task = AndroidForegroundTask.ai,
+  ]) => _acquire(task, extended: false);
 
-  Future<Future<void> Function()> _acquire({required bool extended}) async {
+  Future<Future<void> Function()> _acquire(
+    AndroidForegroundTask task, {
+    required bool extended,
+  }) async {
     if (!_supported || _closing != null) return () async {};
     final enhanced = _enhanced();
     if (extended && !enhanced) return () async {};
     await _serialize(() async {
       if (_closing != null) return;
-      if (_owners == 0) {
+      if (_tasks.isEmpty) {
         // Pin the mode until the last lease ends, even across settings sync.
         _activeEnhanced = enhanced;
         if (enhanced) {
@@ -131,38 +137,43 @@ class AndroidForegroundTaskService {
           await _requestNotificationPermission();
         }
         if (_closing != null) return;
-        try {
-          await _invoke('start', enhanced ? const {'enhanced': true} : null);
-        } on TimeoutException {
-          // The native start may already have run. Stop it before the next
-          // queued owner starts, never from a late completion callback.
-          try {
-            await _invoke('stop');
-          } catch (error) {
-            AppLogger.w('Foreground start cleanup failed: $error', _tag);
-          }
-          rethrow;
-        }
-        _session++;
-        _lastUpdateAt = null;
       }
-      _owners++;
+      final tasks = {..._tasks, task};
+      await (_shownTasks.isEmpty ? _start(tasks) : _update(tasks));
+      _tasks.add(task);
     });
     Future<void>? released;
     return () => released ??= _serialize(() async {
-      if (_owners <= 0) return;
-      _owners--;
-      if (_owners == 0) {
+      if (!_tasks.remove(task)) return;
+      if (_tasks.isEmpty) {
+        _shownTasks = const {};
         _lastUpdateAt = null;
         await _invoke('stop');
+      } else if (_shownTasks.isNotEmpty) {
+        await _update(_tasks.toSet());
       }
     });
   }
 
-  /// Acquires the foreground service and degrades to a no-op release on error.
+  /// Runs [action] as a foreground task. It also runs without the service, only
+  /// not for long once the user has left the app.
+  Future<T> run<T>(
+    AndroidForegroundTask task,
+    Future<T> Function() action,
+  ) async {
+    final release = await _logFailure('start', () => acquire(task));
+    try {
+      return await action();
+    } finally {
+      if (release != null) await _logFailure('stop', release);
+    }
+  }
+
+  /// Acquires the foreground service in enhanced mode and degrades to a no-op
+  /// release on error.
   Future<Future<void> Function()> tryAcquire({String? context}) async {
     try {
-      final release = await _acquire(extended: true);
+      final release = await _acquire(AndroidForegroundTask.ai, extended: true);
       return () async {
         try {
           await release();
@@ -199,7 +210,11 @@ class AndroidForegroundTaskService {
     bool? indeterminate,
     bool force = false,
   }) async {
-    if (!_supported || !_activeEnhanced || _owners <= 0 || _closing != null) {
+    if (!_supported ||
+        !_activeEnhanced ||
+        _tasks.isEmpty ||
+        _shownTasks.isEmpty ||
+        _closing != null) {
       return;
     }
     final session = _session;
@@ -222,7 +237,12 @@ class AndroidForegroundTaskService {
 
     try {
       await _serialize(() async {
-        if (_owners <= 0 || _closing != null || session != _session) return;
+        if (_tasks.isEmpty ||
+            _shownTasks.isEmpty ||
+            _closing != null ||
+            session != _session) {
+          return;
+        }
         await _invoke('update', payload);
       });
     } catch (error, stackTrace) {
@@ -231,6 +251,72 @@ class AndroidForegroundTaskService {
         _tag,
       );
       AppLogger.d(stackTrace.toString(), _tag);
+    }
+  }
+
+  Future<void> _start(Set<AndroidForegroundTask> tasks) async {
+    // Android may end the service again before this call returns.
+    _shownTasks = tasks;
+    try {
+      await _invoke(
+        'start',
+        _arguments(tasks, includeEnhanced: _activeEnhanced),
+      );
+      _session++;
+      _lastUpdateAt = null;
+    } on TimeoutException {
+      _shownTasks = const {};
+      // The native start may already have run. Stop it before the next
+      // queued owner starts, never from a late completion callback.
+      try {
+        await _invoke('stop');
+      } catch (error) {
+        AppLogger.w('Foreground start cleanup failed: $error', _tag);
+      }
+      rethrow;
+    } catch (_) {
+      _shownTasks = const {};
+      rethrow;
+    }
+  }
+
+  Future<void> _update(Set<AndroidForegroundTask> tasks) async {
+    if (setEquals(tasks, _shownTasks)) return;
+    _shownTasks = tasks;
+    await _logFailure(
+      'update',
+      () => _invoke('update', _arguments(tasks)),
+    );
+  }
+
+  static Map<String, Object> _arguments(
+    Set<AndroidForegroundTask> tasks, {
+    bool includeEnhanced = false,
+  }) => {
+    'tasks': [for (final task in tasks) task.name],
+    if (includeEnhanced) 'enhanced': true,
+  };
+
+  Future<void> _onPlatformCall(MethodCall call) async {
+    if (call.method != 'interrupted') throw MissingPluginException();
+    AppLogger.w('Android interrupted the foreground service', _tag);
+    _shownTasks = const {};
+  }
+
+  static Future<T?> _logFailure<T>(
+    String step,
+    Future<T> Function() action,
+  ) async {
+    try {
+      return await action();
+    } catch (error, stackTrace) {
+      AppLogger.e(
+        'Android foreground service failed to $step',
+        error,
+        stackTrace,
+        _tag,
+      );
+      return null;
     }
   }
 

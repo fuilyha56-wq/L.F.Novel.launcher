@@ -8,6 +8,7 @@ import 'package:dio/dio.dart' show CancelToken, Dio;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/network/dio_client.dart';
+import 'package:lfn_launcher/core/network/nai_api_endpoint_service.dart';
 import 'package:lfn_launcher/core/services/android_foreground_task_service.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
@@ -985,6 +986,8 @@ void main() {
       final service = VibeReferenceService(
         libraryStorage: _Library(),
         enhancementApi: container.read(naiImageEnhancementApiServiceProvider),
+        endpoints: NaiApiEndpointService(),
+        foreground: AndroidForegroundTaskService(supported: false),
         requestEncodingAuthentication: () => true,
         preparePostBillingRefresh: () {},
         schedulePostBillingRefresh: () {},
