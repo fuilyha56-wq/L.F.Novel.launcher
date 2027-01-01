@@ -587,12 +587,16 @@ void main() {
   });
 
   group('NaiTiledUpscaleBackend guards & sequential execution', () {
-    test('rejects LFN-protected source images with tiled_protected_source before any API call', () async {
+    test('rejects suspect LFN source images with tiled_protected_source before any API call', () async {
       final apiService = _FakeNaiApiService();
       final backend = NaiTiledUpscaleBackend(apiService, isOpus: true);
-      final source = await TiledUpscaleSource.fromBytes(
-        _makeWatermarkedPng(200, 200, 'protected-lfn-carrier'),
-      );
+      final singleCarrier = _makeWatermarkedPng(200, 200, 'dup-carrier');
+      // Append raw marker bytes after IEND so container inspection marks suspect.
+      final suspectBytes = Uint8List.fromList([
+        ...singleCarrier,
+        ...utf8.encode('LFN-Watermark\x00extra'),
+      ]);
+      final source = await TiledUpscaleSource.fromBytes(suspectBytes);
       final outDir = Directory.systemTemp.createTempSync('nai_tiled_guard_');
       addTearDown(() => outDir.deleteSync(recursive: true));
 
@@ -620,6 +624,53 @@ void main() {
         ),
       );
       expect(apiService.receivedParams, isEmpty);
+    });
+
+    test('strips valid LFN carrier before tile upload and writes opaque carrier back onto stitched PNG', () async {
+      final apiService = _FakeNaiApiService();
+      final backend = NaiTiledUpscaleBackend(apiService, isOpus: true);
+      final source = await TiledUpscaleSource.fromBytes(
+        _makeWatermarkedPng(200, 200, 'official-tiled-carrier'),
+      );
+      final outDir = Directory.systemTemp.createTempSync('nai_tiled_carrier_');
+      addTearDown(() => outDir.deleteSync(recursive: true));
+
+      final service = TiledUpscaleService(
+        resolveGalleryRoot: () async => outDir.path,
+        indexSavedImage: (_, _, _) async {},
+        tempBaseDirectory: outDir,
+      );
+
+      final result = await service.run(
+        source: source,
+        request: const TiledUpscaleRequest(
+          scale: 2,
+          model: ImageModels.animeDiffusionV45Full,
+        ),
+        backend: backend,
+      );
+
+      expect(apiService.receivedParams, isNotEmpty);
+      for (final params in apiService.receivedParams) {
+        expect(
+          LfnImageContainer.inspect(params.sourceImage!),
+          LfnImageContainer.ordinary,
+        );
+      }
+      expect(result.watermarkSigned, isFalse);
+      final savedBytes = await File(result.savedPath).readAsBytes();
+      Uint8List? carrier;
+      expect(
+        LfnImageContainer.inspect(
+          savedBytes,
+          onCarrier: (start, end) => carrier = savedBytes.sublist(start, end),
+        ),
+        LfnImageContainer.carrier,
+      );
+      expect(
+        carrier,
+        orderedEquals(utf8.encode('LFN-Watermark\x00official-tiled-carrier')),
+      );
     });
 
     test('executes ordinary images sequentially with concurrency strictly locked to 1', () async {

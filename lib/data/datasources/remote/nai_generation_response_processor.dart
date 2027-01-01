@@ -17,17 +17,20 @@ import '../../../core/utils/nai_api_utils.dart';
 import '../../../core/utils/zip_utils.dart';
 import '../../models/image/image_params.dart';
 import '../../models/image/image_stream_chunk.dart';
+import '../../services/lfn/generation/lfn_generation_input.dart';
 
 class NaiGenerationResponseContext {
   const NaiGenerationResponseContext({
     required this.originalParams,
     required this.focusedRequest,
     required this.requestBuildResult,
+    this.lfnCarrierPayload,
   });
 
   final ImageParams originalParams;
   final FocusedInpaintRequest? focusedRequest;
   final NAIImageRequestBuildResult requestBuildResult;
+  final Uint8List? lfnCarrierPayload;
 }
 
 class NaiGenerationResponseProcessor {
@@ -261,8 +264,9 @@ class NaiGenerationResponseProcessor {
     Uint8List imageBytes,
     NaiGenerationResponseContext context,
   ) async {
+    ImageGenerationArtifact artifact;
     try {
-      return await _pasteBack(imageBytes, context);
+      artifact = await _pasteBack(imageBytes, context);
     } catch (error, stackTrace) {
       // 其他异常的文本可能带出图片元数据里的提示词，只记类型
       final reason = error is InpaintPasteBackException
@@ -274,8 +278,34 @@ class NaiGenerationResponseProcessor {
         stackTrace,
         'ImgGen',
       );
-      return ImageGenerationArtifact(displayImageBytes: imageBytes);
+      artifact = ImageGenerationArtifact(displayImageBytes: imageBytes);
     }
+    return _preserveLfnCarrier(artifact, context.lfnCarrierPayload);
+  }
+
+  ImageGenerationArtifact _preserveLfnCarrier(
+    ImageGenerationArtifact artifact,
+    Uint8List? carrierPayload,
+  ) {
+    if (carrierPayload == null) return artifact;
+    final display = LfnGenerationInput.preserveCarrier(
+      carrierPayload,
+      artifact.displayImageBytes,
+    );
+    final patch = artifact.transparentPatchBytes == null
+        ? null
+        : LfnGenerationInput.preserveCarrier(
+            carrierPayload,
+            artifact.transparentPatchBytes!,
+          );
+    if (identical(display, artifact.displayImageBytes) &&
+        identical(patch, artifact.transparentPatchBytes)) {
+      return artifact;
+    }
+    return ImageGenerationArtifact(
+      displayImageBytes: display,
+      transparentPatchBytes: patch,
+    );
   }
 
   Future<ImageGenerationArtifact> _pasteBack(

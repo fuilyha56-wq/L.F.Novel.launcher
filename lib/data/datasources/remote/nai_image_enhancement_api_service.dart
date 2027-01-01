@@ -79,9 +79,9 @@ class NAIImageEnhancementApiService {
     }
 
     checkActive();
-    var upload = await ExifOrientation.bakeToPngAsync(
-      LfnGenerationInput.snapshot(image),
-    );
+    final prepared = LfnGenerationInput.snapshot(image);
+    final carrierPayload = LfnGenerationInput.carrierPayloadOf(prepared);
+    var upload = await ExifOrientation.bakeToPngAsync(prepared);
     final (width, height) = await _readImageSize(upload);
     final limit = AnlasCalculator.novelAiUpscaleInputLimit(scale);
     if (width > limit ~/ height) {
@@ -115,7 +115,7 @@ class NAIImageEnhancementApiService {
         if (pass == passes) {
           await _readImageSize(result);
           checkActive();
-          return result;
+          return LfnGenerationInput.preserveCarrier(carrierPayload, result);
         }
         // 不信任 ZIP 文件名或图片头；损坏、未放大或超过原报价的结果不再扣费。
         upload = LfnGenerationInput.snapshot(result);
@@ -273,9 +273,9 @@ class NAIImageEnhancementApiService {
     required String model,
     double informationExtracted = 1.0,
   }) async {
-    final upload = await ExifOrientation.bakeToPngAsync(
-      LfnGenerationInput.snapshot(image),
-    );
+    final prepared = LfnGenerationInput.snapshot(image);
+    final carrierPayload = LfnGenerationInput.carrierPayloadOf(prepared);
+    final upload = await ExifOrientation.bakeToPngAsync(prepared);
     final activity = _networkActivity.acquire(
       CriticalNetworkActivityType.vibeEncoding,
     );
@@ -327,9 +327,9 @@ class NAIImageEnhancementApiService {
     String? prompt,
     int defry = 0,
   }) async {
-    final upload = await ExifOrientation.bakeToPngAsync(
-      LfnGenerationInput.snapshot(image),
-    );
+    final prepared = LfnGenerationInput.snapshot(image);
+    final carrierPayload = LfnGenerationInput.carrierPayloadOf(prepared);
+    final upload = await ExifOrientation.bakeToPngAsync(prepared);
     final activity = _networkActivity.acquire(
       CriticalNetworkActivityType.directorTool,
     );
@@ -376,8 +376,12 @@ class NAIImageEnhancementApiService {
           'NAIEnhancement',
         );
       }
-      if (variants == null) return DirectorToolOutput.single(images.first);
-      return DirectorToolOutput.labelled(images, variants: variants);
+      final preserved = [
+        for (final item in images)
+          LfnGenerationInput.preserveCarrier(carrierPayload, item),
+      ];
+      if (variants == null) return DirectorToolOutput.single(preserved.first);
+      return DirectorToolOutput.labelled(preserved, variants: variants);
     } on DioException catch (e) {
       if (isDefinitelyUnbilledDioError(e)) {
         mayHaveBilled = false;
@@ -429,23 +433,25 @@ class NAIImageEnhancementApiService {
     required String annotateType,
   }) async {
     // WD tags are text only. Edge, pose and depth endpoints return images.
-    final input = annotateType == _annotateTypeWd
-        ? image
-        : LfnGenerationInput.snapshot(image);
+    final isWd = annotateType == _annotateTypeWd;
+    final input = isWd ? image : LfnGenerationInput.snapshot(image);
+    final carrierPayload = isWd
+        ? null
+        : LfnGenerationInput.carrierPayloadOf(input);
     try {
       final response = await _dio.post(
         _endpointService.imageUrl(ApiConstants.annotateImageEndpoint),
         data: {'image': base64Encode(input), 'req_type': annotateType},
         options: Options(
-          responseType: annotateType == _annotateTypeWd
-              ? ResponseType.json
-              : ResponseType.bytes,
+          responseType: isWd ? ResponseType.json : ResponseType.bytes,
         ),
       );
 
-      return annotateType == _annotateTypeWd
-          ? response.data
-          : response.data as Uint8List;
+      if (isWd) return response.data;
+      return LfnGenerationInput.preserveCarrier(
+        carrierPayload,
+        response.data as Uint8List,
+      );
     } on DioException catch (e) {
       AppLogger.w('Annotate image failed: ${e.message}', 'NAIEnhancement');
       throw Exception('图像标注失败: ${_mapDioError(e)}');

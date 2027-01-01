@@ -358,6 +358,7 @@ class NAIImageGenerationApiService {
   }) async {
     // Direct callers (Krita and batch tools) bypass the generation provider.
     final params = LfnGenerationInput.prepareLegacy(input);
+    final carrierPayload = LfnGenerationInput.carrierPayloadForParams(params);
     final focusedRequest = await _responseProcessor.prepareFocusedInpaint(
       params,
       enabled: focusedInpaintEnabled,
@@ -393,6 +394,7 @@ class NAIImageGenerationApiService {
         originalParams: params,
         focusedRequest: focusedRequest,
         requestBuildResult: buildResult,
+        lfnCarrierPayload: carrierPayload,
       ),
     );
   }

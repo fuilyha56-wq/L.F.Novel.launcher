@@ -41,6 +41,65 @@ enum LfnImageContainer {
     void Function(int start, int end)? onCarrier,
   }) => _inspect(bytes, onCarrier: onCarrier);
 
+  /// Losslessly removes a single valid `LFN-Watermark` carrier chunk from a
+  /// PNG, JPEG, or WebP container so third-party APIs never receive LFN's
+  /// encrypted provenance token. Suspect (corrupted/duplicate/ambiguous)
+  /// containers are always rejected with [LfnProtectedImageException].
+  static ({Uint8List bytes, Uint8List? carrierPayload}) stripCarrier(
+    Uint8List bytes,
+  ) {
+    int? payloadStart;
+    int? payloadEnd;
+    int? chunkStart;
+    int? chunkEnd;
+    final status = _inspect(
+      bytes,
+      onCarrier: (start, end) {
+        payloadStart = start;
+        payloadEnd = end;
+      },
+      onCarrierChunk: (start, end) {
+        chunkStart = start;
+        chunkEnd = end;
+      },
+    );
+    if (status == suspect) {
+      throw const LfnProtectedImageException();
+    }
+    if (status != carrier ||
+        payloadStart == null ||
+        payloadEnd == null ||
+        chunkStart == null ||
+        chunkEnd == null) {
+      return (
+        bytes: Uint8List.fromList(bytes).asUnmodifiableView(),
+        carrierPayload: null,
+      );
+    }
+    final payload = Uint8List.fromList(
+      Uint8List.sublistView(bytes, payloadStart!, payloadEnd!),
+    ).asUnmodifiableView();
+    final removedLen = chunkEnd! - chunkStart!;
+    final stripped = Uint8List(bytes.length - removedLen);
+    stripped.setRange(0, chunkStart!, bytes, 0);
+    stripped.setRange(chunkStart!, stripped.length, bytes, chunkEnd!);
+    if (detectImageExtensionFromHeader(bytes) == '.webp') {
+      final view = ByteData.sublistView(stripped);
+      final riffSize = view.getUint32(4, Endian.little);
+      if (riffSize < removedLen) {
+        throw const LfnProtectedImageException();
+      }
+      view.setUint32(4, riffSize - removedLen, Endian.little);
+    }
+    if (_inspect(stripped) != ordinary) {
+      throw const LfnProtectedImageException();
+    }
+    return (
+      bytes: stripped.asUnmodifiableView(),
+      carrierPayload: payload,
+    );
+  }
+
   /// Only for explicit online stripping: the server can replace an ambiguous
   /// carrier, but must never receive a partial image or an appended payload.
   static bool canStripMetadata(Uint8List bytes) =>
@@ -54,6 +113,7 @@ enum LfnImageContainer {
   static LfnImageContainer _inspect(
     Uint8List bytes, {
     void Function(int start, int end)? onCarrier,
+    void Function(int start, int end)? onCarrierChunk,
     bool exactImage = false,
   }) {
     final header = detectImageExtensionFromHeader(bytes);
@@ -64,6 +124,8 @@ enum LfnImageContainer {
     var count = 0;
     var carrierStart = 0;
     var carrierEnd = 0;
+    var carrierChunkStart = 0;
+    var carrierChunkEnd = 0;
     var suspicious = false;
     var image = false;
 
@@ -89,15 +151,24 @@ enum LfnImageContainer {
       }
       if (count == 0) return ordinary;
       onCarrier?.call(carrierStart, carrierEnd);
+      onCarrierChunk?.call(carrierChunkStart, carrierChunkEnd);
       return carrier;
     }
 
-    void payload(int start, int end, {bool reserved = false}) {
+    void payload(
+      int start,
+      int end, {
+      bool reserved = false,
+      int removeStart = 0,
+      int removeEnd = 0,
+    }) {
       if (end > start + _keyword.length + 1 &&
           _matches(bytes, start, '$_keyword\x00')) {
         count++;
         carrierStart = start;
         carrierEnd = end;
+        carrierChunkStart = removeStart;
+        carrierChunkEnd = removeEnd;
       } else if (reserved ||
           _contains(bytes, start, end, _keyword) ||
           (end - start >= 4 && _matches(bytes, start, 'LFN-'))) {
@@ -126,7 +197,7 @@ enum LfnImageContainer {
             case 0x49444154: // IDAT
               if (!exactImage || size > 0) image = true;
             case 0x74455874: // tEXt
-              payload(data, end);
+              payload(data, end, removeStart: offset, removeEnd: end + 4);
             case 0x49454e44: // IEND
               return size == 0 ? finish(end + 4) : invalid();
             default:
@@ -145,7 +216,13 @@ enum LfnImageContainer {
           if (end > limit) return invalid();
           if (type == 0x4c464e57) {
             // LFNW
-            payload(offset + 8, end, reserved: true);
+            payload(
+              offset + 8,
+              end,
+              reserved: true,
+              removeStart: offset,
+              removeEnd: end + (size & 1),
+            );
           } else if (type == 0x56503820 ||
               type == 0x5650384c ||
               type == 0x414e4d46) {
@@ -180,6 +257,7 @@ enum LfnImageContainer {
             if (exactImage && offset > start) image = true;
           }
           if (offset < 0 || bytes[offset] != 0xff) return invalid();
+          final markerStart = offset;
           while (offset < bytes.length && bytes[offset] == 0xff) {
             offset++;
           }
@@ -213,7 +291,12 @@ enum LfnImageContainer {
             }
           }
           if (marker == 0xef) {
-            payload(offset + 2, end);
+            payload(
+              offset + 2,
+              end,
+              removeStart: markerStart,
+              removeEnd: end,
+            );
           } else if (_contains(bytes, offset + 2, end, _keyword)) {
             suspicious = true;
           }

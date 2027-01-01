@@ -55,13 +55,13 @@ class _Uploads extends Fake implements ComfyUIApiService {
 }
 
 void main() {
-  test('NovelAI and ambiguous inputs still fail before adoption', () async {
+  test('ambiguous suspect inputs fail before adoption on NovelAI and ComfyUI', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final coordinator = container.read(imageUpscaleCoordinatorProvider);
     for (final (source, settings) in [
       (
-        signedPng(),
+        jpeg(markers: 2),
         const UpscaleWorkflowSettings(backend: UpscaleBackend.novelai),
       ),
       for (final module in ComfyUpscaleModule.values)

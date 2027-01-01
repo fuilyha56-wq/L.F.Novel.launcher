@@ -591,7 +591,9 @@ final class LfnTiledUpscaleBackend implements TiledUpscaleTileBackend {
 
 /// Official NovelAI account tiled upscale backend.
 ///
-/// - Guards LFN-protected source images via [LfnGenerationInput.snapshot].
+/// - Validates source images via [LfnGenerationInput.snapshot] (rejects suspect
+///   containers; strips valid LFN carriers before upload and writes the opaque
+///   carrier back onto the stitched PNG without forging a server signature).
 /// - Executes per-tile `img2img` via [NAIImageGenerationApiService].
 /// - Strictly locks concurrency to `1` to respect official NAI concurrency rules.
 final class NaiTiledUpscaleBackend implements TiledUpscaleTileBackend {
@@ -604,17 +606,20 @@ final class NaiTiledUpscaleBackend implements TiledUpscaleTileBackend {
   final NAIImageGenerationApiService apiService;
   final bool isOpus;
   final bool opusQuotaExhausted;
+  Uint8List? _sourceCarrierPayload;
 
   @override
   TiledUpscaleBackendKind get kind => TiledUpscaleBackendKind.nai;
 
   @override
   void guardSource(Uint8List sourceBytes) {
+    _sourceCarrierPayload = null;
     if (sourceBytes.isEmpty) {
       throw const TiledUpscaleException(TiledUpscaleException.invalidSource);
     }
     try {
-      LfnGenerationInput.snapshot(sourceBytes);
+      final prepared = LfnGenerationInput.snapshot(sourceBytes);
+      _sourceCarrierPayload = LfnGenerationInput.carrierPayloadOf(prepared);
     } on LfnProtectedImageException {
       throw const TiledUpscaleException(TiledUpscaleException.protectedSource);
     }
@@ -711,7 +716,16 @@ final class NaiTiledUpscaleBackend implements TiledUpscaleTileBackend {
   Future<({Uint8List? bytes, bool signed})> watermarkStitchedPng(
     File stitchedPngFile, {
     CancelToken? cancelToken,
-  }) async => (bytes: null, signed: false);
+  }) async {
+    final carrierPayload = _sourceCarrierPayload;
+    if (carrierPayload == null) return (bytes: null, signed: false);
+    final stitchedBytes = await stitchedPngFile.readAsBytes();
+    final preserved = LfnGenerationInput.preserveCarrier(
+      carrierPayload,
+      stitchedBytes,
+    );
+    return (bytes: preserved, signed: false);
+  }
 
   static TiledUpscaleException _mapDioException(
     DioException error,

@@ -147,15 +147,11 @@ base class ImageUpscaleCoordinator {
     ImageUpscaleRequest request, {
     required ImageUpscaleAdopter adopt,
   }) async {
-    // Keep legacy NovelAI input checks ahead of authentication and billing.
-    // An active LFN session routes through /ai/upscale which issues a new
-    // signed original, whereas legacy NovelAI cannot verify/re-sign carriers.
-    final lfnSession = _activeLfnSession();
+    // Keep suspect container checks ahead of authentication and billing.
+    // Valid LFN carriers are stripped before third-party upload and written
+    // back onto PNG outputs without forging a fresh server signature.
     final container = LfnImageContainer.inspect(request.source);
-    if (container == LfnImageContainer.suspect ||
-        (request.settings.backend == UpscaleBackend.novelai &&
-            lfnSession == null &&
-            container == LfnImageContainer.carrier)) {
+    if (container == LfnImageContainer.suspect) {
       return const ImageUpscaleRejected(
         ImageUpscaleFailure.requestFailed,
         detail: LfnGenerationInput.protectedError,

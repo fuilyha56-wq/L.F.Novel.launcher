@@ -567,7 +567,7 @@ final class TiledUpscaleService {
         cancelToken: cancelToken,
       );
       checkCancelled();
-      if (watermarked.bytes != null && watermarked.signed) {
+      if (watermarked.bytes != null) {
         wmPartFile = File(p.join(saveDir.path, '.$id.wm.part'));
         await wmPartFile.create(exclusive: true);
         ownsWmPart = true;
@@ -577,7 +577,7 @@ final class TiledUpscaleService {
         }
         await wmPartFile.rename(partFile.path);
         ownsWmPart = false;
-        watermarkSigned = true;
+        watermarkSigned = watermarked.signed;
       }
 
       // Stage: Atomic local save & gallery index
