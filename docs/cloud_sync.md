@@ -13,7 +13,7 @@
 | 有界调度、分批与进度 | [bounded_transfer_scheduler.dart](../lib/core/cloud_sync/bounded_transfer_scheduler.dart)、[item_batches.dart](../lib/core/cloud_sync/item_batches.dart)、[step_progress.dart](../lib/core/cloud_sync/step_progress.dart) |
 | 后端契约与四种实现 | [backend/](../lib/core/cloud_sync/backend/) |
 | 请求重试与断网等待 | [backend_http.dart](../lib/core/cloud_sync/backend/backend_http.dart)、[connection_failure.dart](../lib/core/cloud_sync/backend/connection_failure.dart)、[outage_wait.dart](../lib/core/cloud_sync/outage_wait.dart) |
-| 安卓后台继续传输 | [android_foreground_task_service.dart](../lib/core/services/android_foreground_task_service.dart)、[GenerationForegroundService.kt](../android/app/src/main/kotlin/com/aaalice/nai_launcher/GenerationForegroundService.kt) |
+| 安卓后台继续传输 | [android_foreground_task_service.dart](../lib/core/services/android_foreground_task_service.dart)、[GenerationForegroundService.kt](../android/app/src/main/kotlin/com/lfn/launcher/GenerationForegroundService.kt) |
 | 本地准备与持久化 | [app_cloud_sync_data_source.dart](../lib/data/cloud_sync/app_cloud_sync_data_source.dart)、[verified_blob_store.dart](../lib/data/cloud_sync/verified_blob_store.dart)、[blob_file_worker.dart](../lib/data/cloud_sync/blob_file_worker.dart)、[tag_preview_exporter.dart](../lib/data/cloud_sync/tag_preview_exporter.dart) |
 | 拉取与恢复的逐条确认 | [change_review.dart](../lib/core/cloud_sync/change_review.dart)、[data/cloud_sync/review/](../lib/data/cloud_sync/review/)、[screens/cloud_sync/review/](../lib/presentation/screens/cloud_sync/review/) |
 | 内容类型与适配器 | [content_selection.dart](../lib/core/cloud_sync/content_selection.dart)、[app_cloud_sync_adapters.dart](../lib/data/cloud_sync/app_cloud_sync_adapters.dart) |
