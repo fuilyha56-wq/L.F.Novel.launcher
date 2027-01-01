@@ -26,6 +26,7 @@ import '../preview_transparency_provider.dart';
 import '../prompt_inline_translation_settings.dart';
 import '../prompt_regex_rules_provider.dart';
 import '../quality_preset_provider.dart';
+import '../queue_retry_settings_provider.dart';
 import '../quick_tag_cloud_gallery_provider.dart';
 import '../random_preset_provider.dart';
 import '../share_image_settings_provider.dart';
@@ -83,6 +84,7 @@ Future<void> refreshCloudSyncRuntime(Ref ref, Set<String> adapterIds) async {
     ref.invalidate(randomPromptToolsVisibilityProvider);
     ref.invalidate(generationStreamPreviewSettingsProvider);
     ref.invalidate(imagesPerRequestProvider);
+    ref.invalidate(queueRetrySettingsProvider);
     ref.invalidate(qualityPresetNotifierProvider);
     ref.invalidate(ucPresetNotifierProvider);
     ref.invalidate(quickTagCloudUserServiceProvider);

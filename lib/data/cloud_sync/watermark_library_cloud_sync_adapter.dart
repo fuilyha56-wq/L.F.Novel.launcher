@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../core/cloud_sync/change_review.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../core/watermark/watermark_logo_service.dart';
 import '../models/watermark/watermark_library.dart';
@@ -8,11 +9,16 @@ import '../models/watermark/watermark_preset.dart';
 import '../services/watermark/watermark_assets.dart';
 import 'cloud_sync_data_adapter.dart';
 import 'portable_sync_record.dart';
+import 'review/record_review_section.dart';
+import 'review/record_shape.dart';
+import 'review/review_section.dart';
+import 'review/silent_review_section.dart';
 
 /// Syncs Watermark Library V2 presets, their content-addressed deduplicated
 /// logo assets, and the generated-copy watermark preference while leaving V1
 /// portable settings backward compatible.
-class WatermarkLibraryCloudSyncAdapter extends ValidatingCloudSyncDataAdapter {
+class WatermarkLibraryCloudSyncAdapter extends ValidatingCloudSyncDataAdapter
+    implements CloudSyncReviewableAdapter {
   WatermarkLibraryCloudSyncAdapter(this._storage, this._assets);
 
   static const _libraryRecordId = 'library';
@@ -29,6 +35,39 @@ class WatermarkLibraryCloudSyncAdapter extends ValidatingCloudSyncDataAdapter {
 
   @override
   Set<String> get allowedKinds => const {'library', 'asset', 'preference'};
+
+  @override
+  List<ReviewSection> get reviewSections => [
+    SilentReviewSection(
+      CloudSyncItemCategory.settings,
+      belongs: (record) => record.kind == 'asset',
+      returnsOnceRemoved: (_) => true,
+    ),
+    RecordReviewSection(
+      CloudSyncItemCategory.settings,
+      id,
+      (record) => record.kind == 'preference'
+          ? RecordShape(
+              CloudSyncItemType.watermark,
+              title: (_) => null,
+              fields: const {
+                'saveGeneratedCopy': RecordField(CloudSyncDetailField.enabled),
+              },
+              ignoredKeys: const {'version'},
+            )
+          : RecordShape(
+              CloudSyncItemType.watermark,
+              title: (_) => null,
+              fields: const {
+                'library': RecordField(
+                  CloudSyncDetailField.other,
+                  show: unreadable,
+                ),
+              },
+              ignoredKeys: const {'version'},
+            ),
+    ),
+  ];
 
   @override
   Stream<PortableSyncRecord> exportRecords() async* {

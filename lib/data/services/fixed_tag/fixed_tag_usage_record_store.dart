@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -21,6 +22,9 @@ class FixedTagUsageRecordStore {
   factory FixedTagUsageRecordStore() => _instance;
 
   static final RegExp _hex64 = RegExp(r'^[0-9a-f]{64}$');
+
+  /// 逐条写入每条都要等一次磁盘；上万条一次写完又会多占几十 MB 内存。
+  static const _entriesPerWrite = 256;
 
   LazyBox<String>? _usageBox;
   LazyBox<String>? _snapshotBox;
@@ -181,31 +185,59 @@ class FixedTagUsageRecordStore {
     Iterable<FixedTagUsageRecord> usage = const [],
   }) async {
     await initialize();
-    for (final entry in snapshots.entries) {
-      _requireHash(entry.key, 'fingerprint');
-      await _writeSnapshot(entry.key, entry.value);
+    for (final fingerprint in snapshots.keys) {
+      _requireHash(fingerprint, 'fingerprint');
     }
     for (final record in usage) {
       _requireHash(record.contentHash, 'contentHash');
       _requireHash(record.fingerprint, 'fingerprint');
-      if (!_snapshotBox!.containsKey(record.fingerprint)) {
+      if (!snapshots.containsKey(record.fingerprint) &&
+          !_snapshotBox!.containsKey(record.fingerprint)) {
         throw ArgumentError.value(
           record.fingerprint,
           'fingerprint',
           'Fixed-tag snapshot is missing for this usage record',
         );
       }
-      await _access.synchronized(() => _writeUsage(record));
     }
+    await _access.synchronized(() async {
+      await _putAll(_snapshotBox!, {
+        for (final MapEntry(key: fingerprint, value: snapshot)
+            in snapshots.entries)
+          if (!_snapshotBox!.containsKey(fingerprint)) fingerprint: snapshot,
+      }, jsonEncode);
+      await _putAll(_usageBox!, {
+        for (final record in usage) record.contentHash: record,
+      }, _encodeUsage);
+      for (final record in usage) {
+        _recent.remove(record.contentHash);
+      }
+    });
   }
 
-  Future<void> removeUsage(String contentHash) async {
-    _requireHash(contentHash, 'contentHash');
+  Future<void> removeUsage(Iterable<String> contentHashes) async {
+    for (final contentHash in contentHashes) {
+      _requireHash(contentHash, 'contentHash');
+    }
     await initialize();
     await _access.synchronized(() async {
-      await _usageBox!.delete(contentHash);
-      _recent.remove(contentHash);
+      await _usageBox!.deleteAll(contentHashes);
+      for (final contentHash in contentHashes) {
+        _recent.remove(contentHash);
+      }
     });
+  }
+
+  Future<void> _putAll<T>(
+    LazyBox<String> box,
+    Map<String, T> values,
+    String Function(T value) encode,
+  ) async {
+    for (final batch in values.entries.slices(_entriesPerWrite)) {
+      await box.putAll({
+        for (final MapEntry(:key, :value) in batch) key: encode(value),
+      });
+    }
   }
 
   Future<void> _writeSnapshot(
@@ -231,15 +263,14 @@ class FixedTagUsageRecordStore {
       });
 
   Future<void> _writeUsage(FixedTagUsageRecord record) async {
-    await _usageBox!.put(
-      record.contentHash,
-      jsonEncode({
-        'fingerprint': record.fingerprint,
-        'recordedAt': record.recordedAt.toUtc().millisecondsSinceEpoch,
-      }),
-    );
+    await _usageBox!.put(record.contentHash, _encodeUsage(record));
     await _remember(record);
   }
+
+  String _encodeUsage(FixedTagUsageRecord record) => jsonEncode({
+    'fingerprint': record.fingerprint,
+    'recordedAt': record.recordedAt.toUtc().millisecondsSinceEpoch,
+  });
 
   FixedTagUsageRecord? _decodeUsage(String contentHash, String? raw) {
     if (raw == null || raw.isEmpty) return null;
