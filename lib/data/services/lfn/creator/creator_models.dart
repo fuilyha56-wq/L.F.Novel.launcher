@@ -171,10 +171,7 @@ class CreatorCampaign {
   final String id, name, endsAt, phase;
   final List<String> requiredTags, anyTags, excludedTags, ratings, sources;
   final bool proof;
-  static String _tag(String raw) {
-    final tag = raw.trim().toLowerCase();
-    return tag == '万圣节' ? 'halloween' : tag;
-  }
+  static String _tag(String raw) => raw.trim().toLowerCase();
 
   bool matches(String source, String rating, List<String> tags) {
     final present = tags.map(_tag).toSet();

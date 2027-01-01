@@ -14,9 +14,10 @@ import '../artifacts/lfn_artifacts.dart';
 /// while preserving all PNG `tEXt`, `iTXt`, `zTXt`, and `eXIf` metadata chunks
 /// (including NovelAI `Comment`, `Description`, `Software`, and `Source`).
 abstract final class LfnCompositedPngUtils {
-  /// Reserve headroom so appending the Ed25519 `LFN-Watermark` tEXt chunk on
+  /// Reserve headroom so appending the encrypted V2 Ed25519 `LFN-Watermark`
+  /// tEXt chunk (up to ~22 KiB when `imageData.commentGzip` is embedded) on
   /// `/api/images/editor-export` stays within [LfnArtifacts.maxOriginalBytes].
-  static const int watermarkChunkReserveBytes = 4096;
+  static const int watermarkChunkReserveBytes = 32768;
 
   static const int defaultMaxUnsignedBytes =
       LfnArtifacts.maxOriginalBytes - watermarkChunkReserveBytes;

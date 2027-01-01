@@ -165,9 +165,12 @@ class NaiImageMetadataRawDecoder {
             capabilities: ModelCapabilityRegistry.of(resolvedModel),
           ).prompt;
     final importedUcPreset =
-        _toInt(commentData['uc_preset']) ?? _ucPresetFromTagHint(commentData);
+        _toInt(commentData['uc_preset']) ??
+        _toInt(commentData['ucPreset']) ??
+        _ucPresetFromTagHint(commentData);
     final importedQualityToggle =
         _safeGetBool(commentData, 'quality_toggle') ??
+        _safeGetBool(commentData, 'qualityToggle') ??
         _qualityToggleFromTagHint(commentData);
     final importedQualityTier = _qualityTierFromComment(commentData);
 
@@ -928,7 +931,9 @@ class NaiImageMetadataRawDecoder {
 
   static bool? _extractVarietyPlus(Map<String, dynamic> data) {
     final explicit =
-        _safeGetBool(data, 'variety_plus') ?? _safeGetBool(data, 'varietyPlus');
+        _safeGetBool(data, 'variety_plus') ??
+        _safeGetBool(data, 'varietyPlus') ??
+        _safeGetBool(data, 'variety_boost');
     if (explicit != null) return explicit;
 
     const skipCfgKeys = ['skip_cfg_above_sigma', 'skipCfgAboveSigma'];

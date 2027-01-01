@@ -366,4 +366,41 @@ void main() {
       expect(form.files.map((entry) => entry.key), ['file', 'originalFile']);
     },
   );
+
+  test(
+    'campaign tags do not apply legacy halloween alias and deep capture reads stealth',
+    () async {
+      final halloween = CreatorCampaign.fromJson({
+        'id': 'h',
+        'requiredTags': ['halloween'],
+      });
+      expect(halloween.matches('local', 'general', ['万圣节']), isFalse);
+      expect(halloween.matches('local', 'general', ['Halloween']), isTrue);
+
+      final jpegBytes = Uint8List.fromList(
+        img.encodeJpg(img.Image(width: 4, height: 4)),
+      );
+      final comPayload = utf8.encode(
+        jsonEncode({
+          'Software': 'LFN Gallery (NovelAI compatible)',
+          'prompt': '夜空, 1girl',
+          'uc': 'lowres',
+        }),
+      );
+      final jpegWithCom = Uint8List.fromList([
+        ...jpegBytes.take(2),
+        0xff,
+        0xfe,
+        (comPayload.length + 2) >> 8,
+        (comPayload.length + 2) & 0xff,
+        ...comPayload,
+        ...jpegBytes.skip(2),
+      ]);
+      final capturedJpeg = await CreatorImage.capture(
+        jpegWithCom,
+        (_) async => false,
+      );
+      expect(capturedJpeg.prompts?.main.prompt, '夜空, 1girl');
+    },
+  );
 }

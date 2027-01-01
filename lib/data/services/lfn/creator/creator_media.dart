@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:lfn_launcher/core/utils/decoded_image_size.dart';
 
+import '../../../models/gallery/nai_image_metadata.dart';
+import '../../metadata/image_metadata_container_codec.dart';
 import 'creator_models.dart';
 
 enum CreatorIssue {
@@ -107,11 +110,45 @@ class CreatorPrompts {
     return CreatorPrompts.withSlots(main, List.unmodifiable(roles));
   }
 
-  /// Match the reference server's readable carriers only: PNG tEXt or
-  /// uncompressed iTXt, JPEG COM. The general importer also accepts EXIF,
-  /// zTXt and stealth, which do NOT establish a no-reencode submission path.
-  static CreatorPrompts? embedded(Uint8List bytes, bool png) {
-    final fields = png ? _pngFields(bytes) : _jpegFields(bytes);
+  /// Extracts generation prompts from embedded image carriers.
+  ///
+  /// When [deep] is false (used for `originalFile` activity proofs), matches
+  /// the server's strict container-only `parseNaiImageMetadata` path (PNG tEXt
+  /// or uncompressed iTXt, JPEG COM). When [deep] is true (used for main
+  /// gallery uploads), also reads PNG zTXt, compressed iTXt, and PNG stealth
+  /// LSB payloads (including LFN alpha stealth envelopes), matching the
+  /// server's `submissionMetadata` path.
+  static CreatorPrompts? embedded(
+    Uint8List bytes,
+    bool png, {
+    bool deep = false,
+  }) {
+    final fields = png ? _pngFields(bytes, deep: deep) : _jpegFields(bytes);
+    final extracted = _promptsFromFields(fields);
+    if (extracted != null || !deep || !png) return extracted;
+    final stealth = ImageMetadataContainerCodec.extractStealthMetadataText(
+      bytes,
+    );
+    if (stealth == null || stealth.trim().isEmpty) return null;
+    final unwrapped = NaiImageMetadata.unwrapEnvelopeComment(stealth);
+    final envelopeFields = <String, String>{'Comment': unwrapped};
+    try {
+      final decoded = jsonDecode(stealth);
+      if (decoded is Map) {
+        if (decoded['Software'] is String) {
+          envelopeFields['Software'] = decoded['Software'] as String;
+        }
+        if (decoded['Source'] is String) {
+          envelopeFields['Source'] = decoded['Source'] as String;
+        }
+      }
+    } on FormatException {
+      // Unwrapped comment itself may still carry NAI fields.
+    }
+    return _promptsFromFields(envelopeFields);
+  }
+
+  static CreatorPrompts? _promptsFromFields(Map<String, String> fields) {
     final signature = RegExp(
       'novelai|stable diffusion|v4_prompt',
       caseSensitive: false,
@@ -164,7 +201,15 @@ class CreatorPrompts {
     return null;
   }
 
-  static Map<String, String> _pngFields(Uint8List bytes) {
+  static String _decodeUtf8OrLatin1(List<int> raw) {
+    try {
+      return utf8.decode(raw);
+    } on FormatException {
+      return latin1.decode(raw);
+    }
+  }
+
+  static Map<String, String> _pngFields(Uint8List bytes, {bool deep = false}) {
     final view = ByteData.sublistView(bytes);
     final result = <String, String>{};
     var offset = 8;
@@ -176,7 +221,11 @@ class CreatorPrompts {
       if (end + 4 > bytes.length || type == 0x49454e44) break;
       if (type == 0x6163544c) throw CreatorIssue.media; // APNG is not a still.
       offset = end + 4;
-      if (type != 0x74455874 && type != 0x69545874) continue;
+      if (type != 0x74455874 &&
+          type != 0x69545874 &&
+          (!deep || type != 0x7a545874)) {
+        continue;
+      }
       if (size > 1024 * 1024) return const {};
       final data = Uint8List.sublistView(bytes, start, end);
       final zero = data.indexOf(0);
@@ -193,20 +242,39 @@ class CreatorPrompts {
         continue;
       }
       if (type == 0x74455874) {
-        final raw = data.sublist(zero + 1);
+        result[key] = _decodeUtf8OrLatin1(data.sublist(zero + 1));
+      } else if (type == 0x7a545874) {
+        if (size <= zero + 2 || data[zero + 1] != 0) continue;
         try {
-          result[key] = utf8.decode(raw);
-        } on FormatException {
-          result[key] = latin1.decode(raw);
+          final inflated = ZLibCodec().decode(data.sublist(zero + 2));
+          if (inflated.length <= 4 * 1024 * 1024) {
+            result[key] = _decodeUtf8OrLatin1(inflated);
+          }
+        } catch (_) {
+          continue;
         }
-      } else if (size > zero + 3 && data[zero + 1] == 0) {
+      } else if (size > zero + 3) {
+        final compressionFlag = data[zero + 1];
+        final compressionMethod = data[zero + 2];
+        if (compressionFlag != 0 && (!deep || compressionFlag != 1 || compressionMethod != 0)) {
+          continue;
+        }
         final language = data.indexOf(0, zero + 3);
         final translated = language == -1 ? -1 : data.indexOf(0, language + 1);
         if (translated >= 0) {
-          result[key] = utf8.decode(
-            data.sublist(translated + 1),
-            allowMalformed: true,
-          );
+          final rawText = data.sublist(translated + 1);
+          if (compressionFlag == 0) {
+            result[key] = utf8.decode(rawText, allowMalformed: true);
+          } else {
+            try {
+              final inflated = ZLibCodec().decode(rawText);
+              if (inflated.length <= 4 * 1024 * 1024) {
+                result[key] = utf8.decode(inflated, allowMalformed: true);
+              }
+            } catch (_) {
+              continue;
+            }
+          }
         }
       }
     }
@@ -227,7 +295,7 @@ class CreatorPrompts {
       final size = view.getUint16(offset + 2);
       if (size < 2 || offset + 2 + size > bytes.length) break;
       if (marker == 0xfe) {
-        result['COM'] = latin1.decode(
+        result['COM'] = _decodeUtf8OrLatin1(
           bytes.sublist(offset + 4, offset + 2 + size),
         );
       }
@@ -254,8 +322,9 @@ class CreatorImage {
 
   static Future<CreatorImage> capture(
     Uint8List input,
-    Future<bool> Function(Uint8List) isProtected,
-  ) async {
+    Future<bool> Function(Uint8List) isProtected, {
+    bool deep = true,
+  }) async {
     if (input.length < 8 || input.length > maxBytes) throw CreatorIssue.media;
     final bytes = Uint8List.fromList(input).asUnmodifiableView();
     final png = bytes.first == 0x89;
@@ -269,7 +338,7 @@ class CreatorImage {
         size.$1 > 80000000 ~/ size.$2) {
       throw CreatorIssue.media;
     }
-    final prompts = CreatorPrompts.embedded(bytes, png);
+    final prompts = CreatorPrompts.embedded(bytes, png, deep: deep);
     return CreatorImage._(
       bytes,
       png,

@@ -189,10 +189,7 @@ class _PublishFormState extends ConsumerState<_PublishForm> {
     });
   }
 
-  static String _canonicalTag(String raw) {
-    final tag = raw.trim().toLowerCase();
-    return tag == '万圣节' ? 'halloween' : tag;
-  }
+  static String _canonicalTag(String raw) => raw.trim().toLowerCase();
 
   void _addCampaignTags(CreatorCampaign event) {
     final current = CreatorSubmission.splitTags(_tags.text);
@@ -215,7 +212,7 @@ class _PublishFormState extends ConsumerState<_PublishForm> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final media = await pickCreatorImage(widget.service);
+      final media = await pickCreatorImage(widget.service, deep: false);
       if (!_current || media == null) return;
       if (media.prompts == null) throw CreatorIssue.proof;
       _setProof(media);

@@ -391,4 +391,55 @@ void main() {
     );
     expect(await directory.list().toList(), isEmpty);
   });
+
+  test(
+    'inspectWatermark parses V2 provenance and alpha FEC fallback without granting an original lease',
+    () async {
+      session.client.verdict = {
+        'valid': true,
+        'shaMatch': true,
+        'encrypted': true,
+        'kind': 'gallery',
+        'alphaEmbedded': true,
+        'recordFound': true,
+        'payload': {
+          'schema': '2',
+          'model': 'nai-diffusion-4-5-full',
+          'metadataStripped': false,
+        },
+      };
+      final validVerdict = await LfnArtifacts.inspectWatermark(
+        session.client,
+        signedPng('v2-gallery'),
+      );
+      expect(validVerdict.isVerifiedOriginal, isTrue);
+      expect(validVerdict.encrypted, isTrue);
+      expect(validVerdict.kind, LfnImageProvenance.gallery);
+      expect(validVerdict.alphaEmbedded, isTrue);
+      expect(validVerdict.recordFound, isTrue);
+      expect(validVerdict.payload?.model, 'nai-diffusion-4-5-full');
+
+      // Plain image without container chunk still posts to inspect alpha FEC.
+      session.client.verdict = {
+        'valid': false,
+        'shaMatch': false,
+        'error': 'missing watermark',
+        'alpha': {
+          'kind': 'generated',
+          'pixelsMatch': true,
+          'recoveredPixels': 3,
+        },
+      };
+      final plain = ordinaryPng();
+      final alphaVerdict = await LfnArtifacts.inspectWatermark(
+        session.client,
+        plain,
+      );
+      expect(alphaVerdict.isVerifiedOriginal, isFalse);
+      expect(alphaVerdict.alpha?.kind, LfnImageProvenance.generated);
+      expect(alphaVerdict.alpha?.pixelsMatch, isTrue);
+      expect(alphaVerdict.alpha?.recoveredPixels, 3);
+      await expectLater(LfnOriginalLease.require(plain), rejected);
+    },
+  );
 }

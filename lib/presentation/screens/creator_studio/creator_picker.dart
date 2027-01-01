@@ -13,7 +13,10 @@ import 'creator_state.dart';
 
 /// Read the picked file once into a bounded snapshot. The form never reopens
 /// the path, so replacing the file cannot swap the confirmed upload bytes.
-Future<CreatorImage?> pickCreatorImage(LfnCreatorService service) async {
+Future<CreatorImage?> pickCreatorImage(
+  LfnCreatorService service, {
+  bool deep = true,
+}) async {
   final result = await FilePicker.platform.pickFiles(
     type: FileType.custom,
     allowedExtensions: const ['png', 'jpg', 'jpeg'],
@@ -27,7 +30,7 @@ Future<CreatorImage?> pickCreatorImage(LfnCreatorService service) async {
       (file.path == null ? null : File(file.path!).openRead());
   if (stream == null) {
     if (file.bytes == null) throw CreatorIssue.media;
-    return service.capture(file.bytes!);
+    return service.capture(file.bytes!, deep: deep);
   }
   final builder = BytesBuilder(copy: false);
   await for (final chunk in stream) {
@@ -36,7 +39,7 @@ Future<CreatorImage?> pickCreatorImage(LfnCreatorService service) async {
     }
     builder.add(chunk);
   }
-  return service.capture(builder.takeBytes());
+  return service.capture(builder.takeBytes(), deep: deep);
 }
 
 Future<CreatorHistory?> pickCreatorHistory(

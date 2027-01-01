@@ -211,6 +211,9 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
     final version = lfnPublicationVersion(row);
     final thumbnail =
         '$base?variant=thumbnail${version.isEmpty ? '' : '&v=${Uri.encodeComponent(version)}'}';
+    final parametersLocked = row['parametersLocked'] == true;
+    final download =
+        '$base?variant=download${version.isEmpty ? '' : '&v=${Uri.encodeComponent(version)}'}${parametersLocked ? '&locked=1' : ''}';
     final (width, height) = _publicDimensions(row);
     final owner = _label(row['ownerName']);
     final rating = row['rating'] as String;
@@ -224,6 +227,10 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
       'publicationVersion': version,
       'approvedDetail': approvedDetail,
       'hasOriginal': exportable,
+      if (row['parametersLocked'] is bool)
+        'parametersLocked': row['parametersLocked'],
+      if (row['requireLikeForParameters'] is bool)
+        'requireLikeForParameters': row['requireLikeForParameters'],
       'ownerName': ?owner,
       for (final key in ['status', 'source', 'promptMode', 'downloads', 'uses'])
         if (row[key] is String || row[key] is num) key: row[key],
@@ -260,8 +267,8 @@ class LfnGallerySourceAdapter extends GallerySourceAdapter {
         width: width,
         height: height,
         previewUrl: thumbnail,
-        displayUrl: base,
-        downloadUrl: exportable ? base : '',
+        displayUrl: download,
+        downloadUrl: exportable ? download : '',
         mediaType: 'image',
         metadata: metadata,
       ),

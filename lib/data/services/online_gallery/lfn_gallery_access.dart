@@ -216,7 +216,8 @@ class LfnGalleryAccess {
     if (!_canPreview(item, large)) {
       throw const LfnException('unavailable');
     }
-    final key = '${item.detailStableKey}:$large';
+    final locked = item.rawSourceMetadata['parametersLocked'] == true;
+    final key = '${item.detailStableKey}:$large:$locked';
     final transfer = _inUse.putIfAbsent(key, () {
       final request = _Transfer(item, large);
       if (large) {
@@ -280,24 +281,30 @@ class LfnGalleryAccess {
         (outputCurrent == null || large && canExport(item) && outputCurrent());
     if (!current()) throw const LfnException('unavailable');
     final version = item.rawSourceMetadata['publicationVersion'];
+    final expectedLocked = item.rawSourceMetadata['parametersLocked'];
     _imageTokens.add(token);
     try {
       // The image endpoint treats v as a cache buster, not a version check.
       // Recheck the public revision on explicit originals, never per card.
+      var locked = expectedLocked == true;
       if (large) {
         final row = await readPublished(item, token);
+        final rowLocked = row['parametersLocked'] == true;
         if (!current() ||
             row['rating'] != item.rating ||
             row['hasOriginal'] == false ||
-            lfnPublicationVersion(row) != version) {
+            lfnPublicationVersion(row) != version ||
+            (expectedLocked is bool && rowLocked != expectedLocked)) {
           throw const LfnException('unavailable');
         }
+        locked = rowLocked;
       }
       final data = await client.bytes(
         '${path(item.sourceWorkId)}/image',
         query: {
-          if (!large) 'variant': 'thumbnail',
+          'variant': large ? 'download' : 'thumbnail',
           if (version != null && version != '') 'v': version,
+          if (large && locked) 'locked': '1',
         },
         cancelToken: token,
       );

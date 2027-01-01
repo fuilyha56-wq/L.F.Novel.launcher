@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -24,6 +25,7 @@ class ImageMetadataParserService {
   static const String _pngExifParser = 'PNG EXIF';
   static const String _webpExifParser = 'WebP EXIF';
   static const String _jpegExifParser = 'JPEG EXIF';
+  static const String _jpegComParser = 'JPEG COM';
   static const String _stealthParser = 'NovelAI stealth_pngcomp';
 
   final MetadataTextDecoder _textDecoder;
@@ -301,20 +303,62 @@ class ImageMetadataParserService {
       bytes,
       stopwatch,
       filePathForLog: filePathForLog,
-      triedParsers: const [_jpegExifParser],
+      triedParsers: const [_jpegExifParser, _jpegComParser],
       // Without an alpha channel the web reader's stealth step always fails,
-      // so the EXIF answer is final and needs no pixel decode.
-      parse: () => _parseExif(
-        ExifMetadataExtractor.fromJpeg(bytes),
-        bytes,
-        stopwatch,
-        parser: _jpegExifParser,
-        container: 'JPEG',
-        incompleteVerdict: MetadataPrefixVerdict.needsMoreBytes,
-      ),
+      // so the EXIF + JPEG COM answer is final and needs no pixel decode.
+      parse: () {
+        final exifResult = _parseExif(
+          ExifMetadataExtractor.fromJpeg(bytes),
+          bytes,
+          stopwatch,
+          parser: _jpegExifParser,
+          container: 'JPEG',
+          incompleteVerdict: MetadataPrefixVerdict.needsMoreBytes,
+        );
+        if (exifResult.success) return exifResult;
+        final comResult = _parseJpegComment(bytes, stopwatch);
+        if (comResult != null) return comResult;
+        return exifResult;
+      },
     )!;
     _updateStatistics(result, stopwatch.elapsed);
     return result;
+  }
+
+  /// Parses JPEG `COM` (`0xFFFE`) segments (used by LFN Gallery JPEG exports)
+  /// with UTF-8 decoding and Latin-1 fallback.
+  MetadataParseResult? _parseJpegComment(
+    Uint8List bytes,
+    Stopwatch stopwatch,
+  ) {
+    try {
+      for (final (:marker, :payload) in ExifContainer.jpegHeaderSegments(bytes)) {
+        if (payload == null) break;
+        if (marker != 0xFE || payload.isEmpty) continue;
+        String text;
+        try {
+          text = utf8.decode(payload);
+        } on FormatException {
+          text = latin1.decode(payload);
+        }
+        final trimmed = text.trim();
+        if (trimmed.isEmpty) continue;
+        final parsed = _parseTextData({'Comment': trimmed});
+        if (parsed.success && parsed.metadata != null) {
+          return MetadataParseResult.success(
+            parsed.metadata!,
+            '${parsed.sourceFormat} $_jpegComParser',
+            trimmed,
+            [_jpegExifParser, _jpegComParser, ...parsed.triedParsers],
+            parseTime: stopwatch.elapsed,
+            bytesRead: bytes.length,
+          );
+        }
+      }
+    } on FormatException {
+      // Truncated or malformed JPEG headers fall back to EXIF verdict.
+    }
+    return null;
   }
 
   /// [incompleteVerdict] is how a gradual reader should go on when the bytes

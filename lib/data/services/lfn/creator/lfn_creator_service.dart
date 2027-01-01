@@ -253,8 +253,8 @@ class LfnCreatorService {
         );
       });
 
-  Future<CreatorImage> capture(Uint8List bytes) =>
-      _call(() => CreatorImage.capture(bytes, LfnArtifacts.isProtected));
+  Future<CreatorImage> capture(Uint8List bytes, {bool deep = true}) =>
+      _call(() => CreatorImage.capture(bytes, LfnArtifacts.isProtected, deep: deep));
 
   /// Called only after the user confirms the preview, target account, any
   /// verification upload, original proof and public disclosure together.
@@ -281,13 +281,17 @@ class LfnCreatorService {
             throw CreatorIssue.stale;
           }
         }
-        for (final media in [submission.image, submission.proof]) {
-          if (media == null || !media.protected) continue;
+        // Server moderated gallery uploads (`stripGalleryMetadata` with
+        // `discardInvalidWatermark: true`) intentionally accept edited or
+        // watermark-modified main artworks (especially for proof boards). Only
+        // enforce strict original verification on the unmodified activity proof.
+        final proof = submission.proof;
+        if (proof != null && proof.protected) {
           try {
             final checked = await _call(
-              () => LfnArtifacts.verifyOriginal(session, media.bytes),
+              () => LfnArtifacts.verifyOriginal(session, proof.bytes),
             );
-            if (!listEquals(checked, media.bytes)) throw CreatorIssue.verify;
+            if (!listEquals(checked, proof.bytes)) throw CreatorIssue.verify;
           } on LfnException {
             rethrow;
           } catch (_) {

@@ -249,6 +249,13 @@ class LfnClient {
     }
     final type = values.single.split(';').first.trim().toLowerCase();
     if (!types.contains(type)) throw const LfnException('invalid_response');
+    final watermarkHeader = response.headers
+        .value('x-lfn-watermark')
+        ?.trim()
+        .toLowerCase();
+    if (watermarkHeader == 'failed') {
+      throw const LfnException('lfn_image_watermark_failed');
+    }
     return (bytes: response.bytes, mimeType: type);
   }
 

@@ -465,9 +465,10 @@ final class LfnTiledUpscaleBackend implements TiledUpscaleTileBackend {
       );
       session.checkCurrent();
       if (response.bytes.isEmpty ||
-          detectImageExtensionFromHeader(response.bytes) != '.png') {
+          detectImageExtensionFromHeader(response.bytes) != '.png' ||
+          !LfnImageContainer.hasStripResponseCarrier(response.bytes)) {
         AppLogger.w(
-          'editor-export returned non-PNG response; keeping local stitched PNG',
+          'editor-export returned invalid or unsigned PNG response; keeping local stitched PNG',
           'TiledUpscale',
         );
         return (bytes: null, signed: false);

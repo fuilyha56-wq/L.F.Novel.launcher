@@ -13,6 +13,10 @@ import '../../../core/platform/image_file_picker.dart';
 import '../../../core/services/file_export_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
+import '../../../data/services/auth_provider.dart';
+import '../../../data/services/lfn/artifacts/lfn_artifacts.dart';
+import '../../../data/services/lfn/artifacts/lfn_clean_copy.dart';
+import '../../../data/services/lfn/lfn_client.dart';
 import '../../../data/services/metadata/image_metadata_editor_service.dart';
 import '../../adaptive/window_size_class.dart';
 import '../../providers/local_gallery_provider.dart';
@@ -74,7 +78,10 @@ class _MetadataInspectorScreenState
   bool _syncStealth = false;
   bool _isBusy = false;
   bool _isDragging = false;
+  bool _isVerifyingWatermark = false;
   String? _busyMessage;
+  LfnWatermarkVerification? _watermarkVerification;
+  String? _watermarkVerificationError;
 
   // 表单模式控制器
   final _promptController = TextEditingController();
@@ -116,6 +123,8 @@ class _MetadataInspectorScreenState
   void _syncEditorsFromCurrent() {
     final item = _current;
     _disposeRawRows();
+    _watermarkVerification = null;
+    _watermarkVerificationError = null;
     if (item == null) {
       _promptController.clear();
       _negativeController.clear();
@@ -333,6 +342,7 @@ class _MetadataInspectorScreenState
   }
 
   Future<Uint8List> _buildEditedBytes(InspectedImageMetadata item) {
+    final effectiveSyncStealth = _syncStealth && !item.hasLfnAlphaWatermark;
     if (_editMode == _EditMode.form) {
       return _editorService.applyFormEdit(
         item,
@@ -346,7 +356,7 @@ class _MetadataInspectorScreenState
           scale: _scaleController.text,
           sampler: _samplerController.text,
         ),
-        syncStealth: _syncStealth,
+        syncStealth: effectiveSyncStealth,
       );
     }
 
@@ -371,8 +381,36 @@ class _MetadataInspectorScreenState
     return _editorService.applyRawChunkEdits(
       item.bytes,
       replacements,
-      syncStealth: _syncStealth,
+      syncStealth: effectiveSyncStealth,
     );
+  }
+
+  Future<void> _verifyCurrentWatermark() async {
+    final item = _current;
+    if (item == null || _isVerifyingWatermark) return;
+    setState(() {
+      _isVerifyingWatermark = true;
+      _watermarkVerification = null;
+      _watermarkVerificationError = null;
+    });
+    final session = ref.read(authNotifierProvider).lfnSession;
+    final guestClient = session == null
+        ? LfnClient(LfnClient.defaultOrigin)
+        : null;
+    try {
+      final result = await LfnArtifacts.inspectWatermark(
+        session?.client ?? guestClient!,
+        item.bytes,
+      );
+      if (!mounted || !identical(_current, item)) return;
+      setState(() => _watermarkVerification = result);
+    } catch (error) {
+      if (!mounted || !identical(_current, item)) return;
+      setState(() => _watermarkVerificationError = '$error');
+    } finally {
+      guestClient?.close();
+      if (mounted) setState(() => _isVerifyingWatermark = false);
+    }
   }
 
   Future<void> _saveEdited({required bool overwrite}) async {
@@ -382,7 +420,12 @@ class _MetadataInspectorScreenState
 
     setState(() => _isBusy = true);
     try {
-      final bytes = await _buildEditedBytes(item);
+      var bytes = await _buildEditedBytes(item);
+      final session = ref.read(authNotifierProvider).lfnSession;
+      if (session != null &&
+          (item.hasProtectedLfnCarrier || item.hasLfnAlphaWatermark)) {
+        bytes = await LfnCleanCopy.signLossless(bytes, session: session);
+      }
       await _persistBytes(
         item: item,
         bytes: bytes,
@@ -415,15 +458,22 @@ class _MetadataInspectorScreenState
 
     setState(() => _isBusy = true);
     try {
+      final session = ref.read(authNotifierProvider).lfnSession;
       final sanitized = await _editorService.stripAllMetadata(
         item.bytes,
         fileName: item.fileName,
+        stripImage: session == null
+            ? null
+            : (bytes) => LfnCleanCopy.create(bytes, session: session),
       );
+      final outExt = p.extension(sanitized.fileName).toLowerCase();
       await _persistBytes(
         item: item,
         bytes: sanitized.bytes,
         defaultSuffix: '_cleaned',
         overwrite: overwrite,
+        outputExtension: outExt.isEmpty ? '.png' : outExt,
+        outputMimeType: sanitized.mimeType,
       );
     } on LfnProtectedImageException {
       if (mounted) {
@@ -460,13 +510,21 @@ class _MetadataInspectorScreenState
       for (var i = 0; i < _items.length; i++) {
         final item = _items[i];
         try {
+          final session = ref.read(authNotifierProvider).lfnSession;
           final sanitized = await _editorService.stripAllMetadata(
             item.bytes,
             fileName: item.fileName,
+            stripImage: session == null
+                ? null
+                : (bytes) => LfnCleanCopy.create(bytes, session: session),
           );
           final baseName = p.basenameWithoutExtension(item.fileName);
+          final outExt = p.extension(sanitized.fileName).toLowerCase();
           final target = await FileExportService.resolveNonOverwritingPath(
-            p.join(dirPath, '${baseName}_cleaned.png'),
+            p.join(
+              dirPath,
+              '${baseName}_cleaned${outExt.isEmpty ? '.png' : outExt}',
+            ),
           );
           await File(target).writeAsBytes(sanitized.bytes, flush: true);
           success++;
@@ -518,6 +576,8 @@ class _MetadataInspectorScreenState
     required Uint8List bytes,
     required String defaultSuffix,
     required bool overwrite,
+    String outputExtension = '.png',
+    String outputMimeType = 'image/png',
   }) async {
     if (overwrite) {
       final path = item.filePath;
@@ -550,12 +610,15 @@ class _MetadataInspectorScreenState
 
     final shareSettings = ref.read(shareImageSettingsProvider);
     final baseName = p.basenameWithoutExtension(item.fileName);
+    final extWithoutDot = outputExtension.startsWith('.')
+        ? outputExtension.substring(1)
+        : outputExtension;
     final savedPath = await FileExportService.saveBytes(
       bytes: bytes,
-      fileName: '$baseName$defaultSuffix.png',
+      fileName: '$baseName$defaultSuffix.$extWithoutDot',
       dialogTitle: context.l10n.metadataInspector_saveAsNew,
-      mimeType: 'image/png',
-      allowedExtensions: const ['png'],
+      mimeType: outputMimeType,
+      allowedExtensions: [extWithoutDot],
       preventOverwrite: shareSettings.effectivePreventOverwrite,
     );
     if (savedPath != null && mounted) {
@@ -954,13 +1017,43 @@ class _MetadataInspectorScreenState
                       label: l10n.metadataInspector_carrierLfnProtected,
                       color: Colors.teal,
                     ),
-                  if (!item.hasAnyMetadata && !item.hasProtectedLfnCarrier)
+                  if (item.hasLfnAlphaWatermark)
+                    _CarrierChip(
+                      label: item.lfnAlphaKind != null
+                          ? 'LFN Alpha (${_provenanceLabel(LfnImageProvenance.tryParse(item.lfnAlphaKind)) ?? item.lfnAlphaKind})'
+                          : 'LFN Alpha',
+                      color: Colors.indigo,
+                    ),
+                  if (!item.hasAnyMetadata &&
+                      !item.hasProtectedLfnCarrier &&
+                      !item.hasLfnAlphaWatermark)
                     _CarrierChip(
                       label: l10n.metadataInspector_noMetadata,
                       color: colorScheme.outline,
                     ),
                 ],
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _isBusy || _isVerifyingWatermark
+                    ? null
+                    : _verifyCurrentWatermark,
+                icon: _isVerifyingWatermark
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.verified_user_outlined, size: 16),
+                label: Text(
+                  _isVerifyingWatermark ? '正在校验 LFN 水印…' : '校验 LFN 水印与溯源',
+                ),
+              ),
+              if (_watermarkVerification != null ||
+                  _watermarkVerificationError != null) ...[
+                const SizedBox(height: 8),
+                _buildWatermarkVerificationCard(theme, colorScheme),
+              ],
             ],
           ),
         ),
@@ -1555,6 +1648,108 @@ class _MetadataInspectorScreenState
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  static String? _provenanceLabel(LfnImageProvenance? kind) => switch (kind) {
+    LfnImageProvenance.generated => 'LFN 原始生成',
+    LfnImageProvenance.processed => 'LFN 图片处理',
+    LfnImageProvenance.gallery => 'LFN 画廊作品',
+    LfnImageProvenance.shared => 'LFN 分享副本',
+    LfnImageProvenance.imported => '外部导入作品',
+    null => null,
+  };
+
+  Widget _buildWatermarkVerificationCard(
+    ThemeData theme,
+    ColorScheme colorScheme,
+  ) {
+    final error = _watermarkVerificationError;
+    if (error != null) {
+      return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: colorScheme.errorContainer.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          error,
+          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.error),
+        ),
+      );
+    }
+
+    final result = _watermarkVerification!;
+    final String title;
+    final Color accent;
+    final details = <String>[];
+
+    if (result.isVerifiedOriginal) {
+      title = 'LFN 水印完整有效';
+      accent = Colors.teal;
+      final kindLabel = _provenanceLabel(result.kind);
+      if (kindLabel != null) details.add('来源：$kindLabel');
+      if (result.encrypted) {
+        details.add('载体：V2 加密签名');
+      } else if (result.legacy) {
+        details.add('载体：旧版签名');
+      }
+      if (result.alphaEmbedded) details.add('已嵌入 Alpha 隐写溯源与纠错');
+      if (result.payload case final payload?) {
+        if (payload.model != null) details.add('模型：${payload.model}');
+        if (payload.timestamp != null) details.add('签发时间：${payload.timestamp}');
+        if (payload.metadataStripped == true) details.add('已抹除生成参数');
+        if (result.recordFound == true) details.add('命中服务端签发记录');
+      }
+    } else if (result.alpha case final alpha?) {
+      final kindLabel = _provenanceLabel(alpha.kind);
+      if (alpha.recoveredPixels != null && alpha.recoveredPixels! > 0) {
+        title = '纠错后与 LFN 签发画面匹配（已修复 ${alpha.recoveredPixels} 像素）';
+        accent = Colors.orange;
+      } else if (alpha.pixelsMatch) {
+        title = 'LFN 来源标记与画面匹配';
+        accent = Colors.orange;
+      } else {
+        title = '仅检测到 LFN 来源标记（像素已变动）';
+        accent = colorScheme.error;
+      }
+      if (kindLabel != null) details.add('来源：$kindLabel');
+      details.add('原文件完整性校验未通过（不作为未改动原图证明）');
+    } else {
+      title = '未通过 LFN 水印校验';
+      accent = colorScheme.error;
+      if (result.error != null && result.error!.isNotEmpty) {
+        details.add(result.error!);
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: accent,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          for (final line in details) ...[
+            const SizedBox(height: 3),
+            Text(
+              line,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -1012,7 +1012,7 @@ void main() {
       expect(await preview.bytes, original);
       preview.release();
       expect(client.requests.last.$1, '$_detailPath/image');
-      expect(client.requests.last.$2, {'v': '3'});
+      expect(client.requests.last.$2, {'variant': 'download', 'v': '3'});
       expect(client.verified.single, original);
       client.shaMatches = false;
       await expectLater(

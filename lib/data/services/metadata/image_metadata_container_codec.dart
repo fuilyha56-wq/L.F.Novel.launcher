@@ -495,12 +495,20 @@ class ImageMetadataContainerCodec {
         _ => null,
       };
 
+  static String _decodeTextValue(List<int> bytes) {
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      return latin1.decode(bytes);
+    }
+  }
+
   static (String, String)? _decodeTextChunk(Uint8List data) {
     final separator = data.indexOf(0);
     if (separator <= 0) return null;
     return (
       latin1.decode(data.sublist(0, separator)),
-      latin1.decode(data.sublist(separator + 1)),
+      _decodeTextValue(data.sublist(separator + 1)),
     );
   }
 
@@ -535,7 +543,10 @@ class ImageMetadataContainerCodec {
     final compressionMethod = data[keywordEnd + 1];
     if (compressionMethod != 0) return null;
     final decoded = ZLibCodec().decode(data.sublist(keywordEnd + 2));
-    return (latin1.decode(data.sublist(0, keywordEnd)), latin1.decode(decoded));
+    return (
+      latin1.decode(data.sublist(0, keywordEnd)),
+      _decodeTextValue(decoded),
+    );
   }
 
   static String? _textChunkKeyword(_PngChunk chunk) {
@@ -940,7 +951,26 @@ class ImageMetadataContainerCodec {
     return decoder;
   }
 
-  /// 从 NovelAI stealth_pngcomp alpha LSB 数据中读取元数据。
+  static const int _maxStealthCompressedBytes = 2 * 1024 * 1024;
+  static const int _maxStealthDecodedBytes = 16 * 1024 * 1024;
+
+  static Uint8List? _boundedGzipDecode(List<int> compressed) {
+    final builder = BytesBuilder(copy: false);
+    final collector = _BoundedByteSink(
+      builder: builder,
+      maxBytes: _maxStealthDecodedBytes,
+    );
+    final decoder = gzip.decoder.startChunkedConversion(collector);
+    try {
+      decoder.add(compressed);
+      decoder.close();
+    } on _StealthOutputLimitExceeded {
+      return null;
+    }
+    return builder.takeBytes();
+  }
+
+  /// 从 NovelAI / LFN `stealth_pngcomp` alpha LSB 数据中读取元数据。
   static String? extractStealthMetadataText(Uint8List imageBytes) {
     try {
       final image = stealthDecoderFor(imageBytes)?.decodeFrame(0);
@@ -961,10 +991,11 @@ class ImageMetadataContainerCodec {
       final lengthData = ByteData.sublistView(
         Uint8List.fromList(headerBytes.sublist(magicBytes.length)),
       );
-      final bitLength = lengthData.getInt32(0);
+      final bitLength = lengthData.getUint32(0);
       if (bitLength <= 0) return null;
 
       final byteLength = (bitLength + 7) ~/ 8;
+      if (byteLength > _maxStealthCompressedBytes) return null;
       final payload = _readAlphaLsbBytes(
         image,
         byteLength,
@@ -972,7 +1003,8 @@ class ImageMetadataContainerCodec {
       );
       if (payload == null) return null;
 
-      final decoded = GZipCodec().decode(payload);
+      final decoded = _boundedGzipDecode(payload);
+      if (decoded == null) return null;
       return utf8.decode(decoded);
     } catch (e) {
       PortableLogger.d('Failed to extract stealth_pngcomp metadata: $e', _tag);
@@ -1010,4 +1042,26 @@ class _PngChunk {
 
   final String type;
   final Uint8List data;
+}
+
+class _StealthOutputLimitExceeded implements Exception {
+  const _StealthOutputLimitExceeded();
+}
+
+class _BoundedByteSink implements Sink<List<int>> {
+  _BoundedByteSink({required this.builder, required this.maxBytes});
+
+  final BytesBuilder builder;
+  final int maxBytes;
+
+  @override
+  void add(List<int> data) {
+    if (builder.length + data.length > maxBytes) {
+      throw const _StealthOutputLimitExceeded();
+    }
+    builder.add(data);
+  }
+
+  @override
+  void close() {}
 }

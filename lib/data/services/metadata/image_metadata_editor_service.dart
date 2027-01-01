@@ -23,6 +23,8 @@ class InspectedImageMetadata {
     required this.hasStealthMetadata,
     required this.hasExifMetadata,
     required this.hasProtectedLfnCarrier,
+    this.hasLfnAlphaWatermark = false,
+    this.lfnAlphaKind,
     this.filePath,
     this.width,
     this.height,
@@ -44,6 +46,8 @@ class InspectedImageMetadata {
   final bool hasStealthMetadata;
   final bool hasExifMetadata;
   final bool hasProtectedLfnCarrier;
+  final bool hasLfnAlphaWatermark;
+  final String? lfnAlphaKind;
 
   bool get hasAnyMetadata =>
       hasTextMetadata ||
@@ -112,12 +116,14 @@ class ImageMetadataEditorService {
                     ? ExifContainer.webpExifChunks(bytes).isNotEmpty
                     : false));
 
-    final stealthText = isPng
+    final supportsAlphaStealth = isPng || ExifContainer.isWebp(bytes);
+    final stealthText = supportsAlphaStealth
         ? await compute(
             ImageMetadataContainerCodec.extractStealthMetadataText,
             bytes,
           )
         : null;
+    final stealthInfo = _classifyStealthPayload(stealthText);
 
     final container = LfnImageContainer.inspect(bytes);
     final hasProtectedCarrier =
@@ -138,11 +144,13 @@ class ImageMetadataEditorService {
       height: size?.$2,
       parsed: parsed,
       rawTextChunks: Map.unmodifiable(visibleChunks),
-      stealthRawText: stealthText,
+      stealthRawText: stealthInfo.generationPayload,
       hasTextMetadata: editableTextCount > 0,
-      hasStealthMetadata: stealthText != null && stealthText.isNotEmpty,
+      hasStealthMetadata: stealthInfo.hasGenerationMetadata,
       hasExifMetadata: hasExif,
       hasProtectedLfnCarrier: hasProtectedCarrier,
+      hasLfnAlphaWatermark: stealthInfo.hasLfnAlphaWatermark,
+      lfnAlphaKind: stealthInfo.lfnAlphaKind,
     );
   }
 
@@ -156,8 +164,10 @@ class ImageMetadataEditorService {
       throw const FormatException('Metadata editing only supports PNG files');
     }
 
-    final existingComment =
-        source.rawTextChunks['Comment'] ?? source.stealthRawText;
+    final rawComment = source.rawTextChunks['Comment'] ?? source.stealthRawText;
+    final existingComment = rawComment == null
+        ? null
+        : NaiImageMetadata.unwrapEnvelopeComment(rawComment);
     final commentMap = _decodeJsonMap(existingComment);
 
     final prompt = edit.prompt.trim();
@@ -253,12 +263,75 @@ class ImageMetadataEditorService {
   }
 
   /// 彻底抹除图片全部明文元数据、EXIF 与 Alpha Stealth 隐写，
-  /// 自动保留受保护的 LFN 溯源载体。
+  /// 在登录 LFN 会话并传入 [stripImage] 时通过服务端去参重签，否则保留受保护的 LFN 溯源载体。
   Future<SanitizedShareImage> stripAllMetadata(
     Uint8List bytes, {
     required String fileName,
+    Future<Uint8List> Function(Uint8List)? stripImage,
   }) {
-    return ImageShareSanitizer.sanitizeForShare(bytes, fileName: fileName);
+    return ImageShareSanitizer.sanitizeForShare(
+      bytes,
+      fileName: fileName,
+      stripImage: stripImage,
+    );
+  }
+
+  ({
+    bool hasLfnAlphaWatermark,
+    String? lfnAlphaKind,
+    bool hasGenerationMetadata,
+    String? generationPayload,
+  })
+  _classifyStealthPayload(String? raw) {
+    if (raw == null || raw.trim().isEmpty) {
+      return (
+        hasLfnAlphaWatermark: false,
+        lfnAlphaKind: null,
+        hasGenerationMetadata: false,
+        generationPayload: null,
+      );
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        final lfnRaw = decoded['LFN'];
+        final signature = decoded['LFNSignature'];
+        if (lfnRaw is String && signature is String && signature.isNotEmpty) {
+          String? kind;
+          var validHeader = false;
+          try {
+            final header = jsonDecode(lfnRaw);
+            if (header is Map && header['v'] == 1) {
+              validHeader = true;
+              if (header['kind'] is String &&
+                  (header['kind'] as String).isNotEmpty) {
+                kind = header['kind'] as String;
+              }
+            }
+          } catch (_) {
+            // Malformed LFN alpha header is ignored as a provenance claim.
+          }
+          if (validHeader) {
+            final comment = decoded['Comment'];
+            final hasComment = comment is String && comment.trim().isNotEmpty;
+            return (
+              hasLfnAlphaWatermark: true,
+              lfnAlphaKind: kind,
+              hasGenerationMetadata: hasComment,
+              generationPayload: hasComment ? comment : null,
+            );
+          }
+        }
+      }
+    } catch (_) {
+      // Non-JSON or direct stealth text still counts as stealth metadata.
+    }
+    return (
+      hasLfnAlphaWatermark: false,
+      lfnAlphaKind: null,
+      hasGenerationMetadata: true,
+      generationPayload: raw,
+    );
   }
 
   Map<String, dynamic> _decodeJsonMap(String? raw) {
