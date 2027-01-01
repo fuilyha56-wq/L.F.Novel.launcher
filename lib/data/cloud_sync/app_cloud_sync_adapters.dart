@@ -487,7 +487,10 @@ class SettingsCloudSyncAdapter extends ValidatingCloudSyncDataAdapter
 
   AgentSettings? _localAgentSettings() {
     final raw = _storage.getSetting<String>(StorageKeys.agentSettingsJson);
-    return raw == null ? null : AgentSettings.decode(raw);
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map || decoded['schemaVersion'] == null) return null;
+    return AgentSettings.decode(raw);
   }
 
   @override

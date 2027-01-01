@@ -43,16 +43,18 @@ void main() {
     await VibeLibraryPathHelper.instance.setPath('${root.path}/vibes');
     backend = CoordinatorTestBackend();
     library = _Library();
-    final adapter = VibeLibraryCloudSyncAdapter(library);
+    final sampleAdapter = VibeLibraryCloudSyncAdapter(library);
     here = () => SyncCoordinator(
       backend: backend,
       dataSource: AppCloudSyncDataSource(
-        registry: CloudSyncDataAdapterRegistry([adapter]),
+        registry: CloudSyncDataAdapterRegistry([
+          VibeLibraryCloudSyncAdapter(library),
+        ]),
         root: Directory('${root.path}/here'),
       ),
       journalStore: JournalStore(File('${root.path}/here/journal.json')),
     );
-    there = StoredRecords(adapter.id, adapter.reviewSections);
+    there = StoredRecords(sampleAdapter.id, sampleAdapter.reviewSections);
     other = StoredRecordsDevice(backend, Directory('${root.path}/there'), [
       there,
     ]);
@@ -134,12 +136,29 @@ void main() {
     'vibes': {'moved': 'new', 'kept': 'styles'},
   };
 
+  /// Runs [operation] and simulates killing the process at the first matching
+  /// step, replacing [library] so the next restart begins with a fresh
+  /// in-memory write queue.
+  Future<String?> killWhen(
+    bool Function(String step) isReached,
+    Future<Object?> Function() operation,
+  ) async {
+    final step = await library.killWhen(isReached, operation);
+    if (step != null) library = _Library();
+    return step;
+  }
+
+  Future<String?> killAfter(int steps, Future<Object?> Function() operation) {
+    var left = steps;
+    return killWhen((_) => left-- == 0, operation);
+  }
+
   test('a killed pull leaves no vibe or category where it was not', () async {
     final before = await library.content;
     final killedAt = <String>[];
     while (true) {
       backend.head = pulledBackup;
-      final step = await library.killAfter(
+      final step = await killAfter(
         killedAt.length,
         () => here().pullEverything(),
       );
@@ -160,13 +179,13 @@ void main() {
     final killedAt = <String>[];
     while (true) {
       backend.head = pulledBackup;
-      await library.killWhen(
+      await killWhen(
         (step) => step == 'delete',
         () => here().pullEverything(),
       );
       expect((await library.content)['vibes'], pulled['vibes']);
       backend.head = laterBackup;
-      final step = await library.killAfter(
+      final step = await killAfter(
         killedAt.length,
         () => here().recoverPending(),
       );
@@ -181,7 +200,7 @@ void main() {
 
   test('a vibe that was partly changed back since stays as it is', () async {
     final before = await library.content;
-    await library.killWhen(
+    await killWhen(
       (step) => step == 'delete',
       () => here().pullEverything(),
     );
@@ -204,7 +223,7 @@ void main() {
     pulledBackup = backend.head!;
     for (final step in ['before the file', 'after the file']) {
       backend.head = pulledBackup;
-      await library.killWhen((it) => it == step, () => here().pullEverything());
+      await killWhen((it) => it == step, () => here().pullEverything());
       await library.updateEntryTags(ids['moved']!, ['mine', step]);
       backend.head = laterBackup;
 

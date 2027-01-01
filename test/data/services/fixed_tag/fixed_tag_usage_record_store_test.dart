@@ -212,7 +212,10 @@ void main() {
       expect(store.lookup(_hashA), isNull);
 
       await store.applySync(snapshots: snapshots, usage: usage);
-      expect(store.lookup(_hashA)?.entries.single.fixedTagId, 'fixed-a');
+      expect(
+        (await store.lookupAsync(_hashA))?.entries.single.fixedTagId,
+        'fixed-a',
+      );
     },
   );
 
@@ -255,11 +258,11 @@ void main() {
     await Hive.close();
     await store.initialize();
 
-    expect(store.exportUsage(), hasLength(count - 2));
-    expect(store.lookup(hashOf(1)), isNull);
+    expect(await store.exportUsage(), hasLength(count - 2));
+    expect(await store.lookupAsync(hashOf(1)), isNull);
     for (final index in [0, 255, 256, count - 2]) {
       expect(
-        store.lookup(hashOf(index))?.entries.single.fixedTagId,
+        (await store.lookupAsync(hashOf(index)))?.entries.single.fixedTagId,
         'fixed-$index',
       );
     }
@@ -284,7 +287,7 @@ void main() {
       ],
     );
 
-    final restored = store.lookup(_hashA);
+    final restored = await store.lookupAsync(_hashA);
     expect(restored, isNotNull);
     expect(restored!.entries, isEmpty);
   });

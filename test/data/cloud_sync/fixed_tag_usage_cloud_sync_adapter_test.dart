@@ -148,40 +148,49 @@ void main() {
     const other = FixedTagUsageSnapshot();
 
     await adapter.apply([_snapshotRecord(), _usageRecord(recordedAt: 2000)]);
-    expect(store.lookup(_hashA)?.entries.single.fixedTagId, 'fixed-a');
+    expect(
+      (await store.lookupAsync(_hashA))?.entries.single.fixedTagId,
+      'fixed-a',
+    );
 
     await adapter.apply([
       _snapshotRecord(fingerprint: other.fingerprint, snapshot: other.toJson()),
       _usageRecord(fingerprint: other.fingerprint, recordedAt: 1000),
     ]);
-    final restored = store.lookup(_hashA);
+    final restored = await store.lookupAsync(_hashA);
     expect(restored, isNotNull);
     expect(restored!.entries, isEmpty);
 
     await adapter.apply([_snapshotRecord(), _usageRecord(recordedAt: 3000)]);
-    expect(store.lookup(_hashA)?.entries.single.fixedTagId, 'fixed-a');
+    expect(
+      (await store.lookupAsync(_hashA))?.entries.single.fixedTagId,
+      'fixed-a',
+    );
   });
 
   test('rollback reapplies the earlier target', () async {
     const other = FixedTagUsageSnapshot();
 
     await adapter.apply([_snapshotRecord(), _usageRecord(recordedAt: 3000)]);
-    expect(store.lookup(_hashA)?.entries.single.fixedTagId, 'fixed-a');
+    expect(
+      (await store.lookupAsync(_hashA))?.entries.single.fixedTagId,
+      'fixed-a',
+    );
 
     await adapter.apply([
       _snapshotRecord(fingerprint: other.fingerprint, snapshot: other.toJson()),
       _usageRecord(fingerprint: other.fingerprint, recordedAt: 2000),
     ]);
-    final rolledBack = store.lookup(_hashA);
+    final rolledBack = await store.lookupAsync(_hashA);
     expect(rolledBack, isNotNull);
     expect(rolledBack!.entries, isEmpty);
   });
 
   test('apply honours usage tombstones', () async {
     await adapter.apply([_snapshotRecord(), _usageRecord(recordedAt: 2000)]);
-    expect(store.lookup(_hashA), isNotNull);
+    expect(await store.lookupAsync(_hashA), isNotNull);
 
     await adapter.apply([_usageRecord(deleted: true)]);
-    expect(store.lookup(_hashA), isNull);
+    expect(await store.lookupAsync(_hashA), isNull);
   });
 }

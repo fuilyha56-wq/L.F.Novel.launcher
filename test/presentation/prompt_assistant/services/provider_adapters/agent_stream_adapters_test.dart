@@ -887,6 +887,7 @@ void main() {
         'parts': [
           response('read', 'read'),
           response('preview', '(see attached image)'),
+          response('size', 'size'),
         ],
       },
       {
@@ -897,10 +898,6 @@ void main() {
             'inlineData': {'mimeType': 'image/png', 'data': 'AA=='},
           },
         ],
-      },
-      {
-        'role': 'user',
-        'parts': [response('size', 'size')],
       },
     ]);
   });
