@@ -83,7 +83,7 @@ void main() {
     await desktop.push();
     await phone.coordinator.pullEverything();
     expect(phone.models(libraryEntries), hasLength(20));
-    expect(phone.usageRecords!.exportUsage(), hasLength(200));
+    expect(await phone.usageRecords!.exportUsage(), hasLength(200));
 
     expect(await upload(phone.push), isEmpty);
 

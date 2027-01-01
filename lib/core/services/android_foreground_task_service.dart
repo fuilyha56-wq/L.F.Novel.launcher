@@ -160,6 +160,14 @@ class AndroidForegroundTaskService {
   Future<T> run<T>(
     AndroidForegroundTask task,
     Future<T> Function() action,
+  ) {
+    if (!_supported || _closing != null) return action();
+    return _runWithService(task, action);
+  }
+
+  Future<T> _runWithService<T>(
+    AndroidForegroundTask task,
+    Future<T> Function() action,
   ) async {
     final release = await _logFailure('start', () => acquire(task));
     try {

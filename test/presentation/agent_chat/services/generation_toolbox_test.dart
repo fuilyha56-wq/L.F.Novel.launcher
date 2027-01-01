@@ -2376,6 +2376,9 @@ void main() {
           characterPromptNotifierProvider.overrideWith(
             _TestCharacterPromptNotifier.new,
           ),
+          subscriptionNotifierProvider.overrideWith(
+            _TestSubscriptionNotifier.new,
+          ),
         ],
       );
       addTearDown(container.dispose);
