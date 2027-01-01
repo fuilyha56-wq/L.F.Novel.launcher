@@ -36,7 +36,7 @@ bool shouldRunRefreshIndexScan({
 class GalleryScanCoordinator {
   GalleryScanCoordinator({
     required GalleryDataSource dataSource,
-    required Future<List<File>> Function([String? rootPath]) loadFiles,
+    required Future<GalleryFileSnapshot> Function([String? rootPath]) loadFiles,
     this.takeFileStats,
   }) : _dataSource = dataSource,
        _loadFiles = loadFiles;
@@ -46,7 +46,7 @@ class GalleryScanCoordinator {
   bool Function(String root, Map<String, FileStat> stats)? isCompleteListing;
   Future<bool> Function(String root, Map<String, FileStat> stats)?
   needsMetadataScan;
-  final Future<List<File>> Function([String? rootPath]) _loadFiles;
+  final Future<GalleryFileSnapshot> Function([String? rootPath]) _loadFiles;
   Future<List<File>>? _initializing;
   bool _isRefreshing = false;
   _QueuedRefresh? _queuedRefresh;
@@ -72,19 +72,22 @@ class GalleryScanCoordinator {
 
   Future<List<File>> _initialize() async {
     final rootPath = await GalleryFolderRepository.instance.getRootPath();
-    final files = await _loadFiles(rootPath);
+    final snapshot = await _loadFiles(rootPath);
     AppLogger.i(
-      'Found ${files.length} image files in file system',
+      'Found ${snapshot.files.length} image files in file system',
       'LocalGalleryService',
     );
     unawaited(
       _initializeIndexInBackground(
         rootPath!,
-        List<File>.unmodifiable(files),
+        (
+          files: List<File>.unmodifiable(snapshot.files),
+          unreadDirectories: snapshot.unreadDirectories,
+        ),
         takeFileStats?.call() ?? const {},
       ),
     );
-    return files;
+    return snapshot.files;
   }
 
   Future<void> refresh({
@@ -120,7 +123,8 @@ class GalleryScanCoordinator {
 
   Future<void> _refresh(_RefreshRequest request) async {
     final _RefreshRequest(:scan, :previousCount) = request;
-    final files = await _loadFiles();
+    final snapshot = await _loadFiles();
+    final files = snapshot.files;
     final stats = takeFileStats?.call() ?? const <String, FileStat>{};
     await request.onFilesLoaded(files);
     if (shouldRunRefreshIndexScan(
@@ -134,9 +138,9 @@ class GalleryScanCoordinator {
               '($previousCount -> ${files.length}), performing full scan',
           'LocalGalleryService',
         );
-        await _performScan(files, full: true, fileStats: stats);
+        await _performScan(snapshot, full: true, fileStats: stats);
       } else {
-        await _performScan(files, full: false, fileStats: stats);
+        await _performScan(snapshot, full: false, fileStats: stats);
       }
     } else {
       AppLogger.d(
@@ -188,7 +192,7 @@ class GalleryScanCoordinator {
 
   Future<void> _initializeIndexInBackground(
     String rootPath,
-    List<File> files,
+    GalleryFileSnapshot snapshot,
     Map<String, FileStat> fileStats,
   ) async {
     if (_isBackgroundScanning) {
@@ -204,7 +208,8 @@ class GalleryScanCoordinator {
       'LocalGalleryService',
     );
     try {
-      final action = await startupIndexAction(rootPath, files.length);
+      final fileCount = snapshot.files.length;
+      final action = await startupIndexAction(rootPath, fileCount);
       final changed =
           action == GalleryStartupIndexAction.none &&
           (await needsMetadataScan?.call(rootPath, fileStats) ?? false);
@@ -215,11 +220,11 @@ class GalleryScanCoordinator {
         );
       } else {
         AppLogger.i(
-          'Performing startup file index scan (${files.length} files)',
+          'Performing startup file index scan ($fileCount files)',
           'LocalGalleryService',
         );
         await _performScan(
-          files,
+          snapshot,
           full: true,
           rootPath: rootPath,
           fileStats: fileStats,
@@ -286,7 +291,7 @@ class GalleryScanCoordinator {
   }
 
   Future<void> _performScan(
-    List<File> files, {
+    GalleryFileSnapshot snapshot, {
     required bool full,
     String? rootPath,
     Map<String, FileStat> fileStats = const {},
@@ -314,11 +319,14 @@ class GalleryScanCoordinator {
     await GalleryStreamScanner.instance(dataSource: _dataSource).startScanning(
       Directory(rootPath),
       retryMissingMetadata: true,
-      fileSnapshot: files,
+      fileSnapshot: snapshot.files,
+      unreadDirectories: snapshot.unreadDirectories,
       fileStats: fileStats,
-      isCompleteSnapshot: () =>
-          fileStats.length == files.length &&
-          (isCompleteListing?.call(activeRoot, fileStats) ?? false),
+      isCompleteSnapshot: isCompleteListing == null
+          ? null
+          : () =>
+                fileStats.length == snapshot.files.length &&
+                isCompleteListing!(activeRoot, fileStats),
     );
     AppLogger.i('[UGS] ${full ? '全量' : ''}流式扫描完成', 'LocalGalleryService');
   }

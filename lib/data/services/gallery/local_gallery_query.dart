@@ -6,6 +6,7 @@ import '../../../core/exceptions/gallery_exceptions.dart';
 import '../../models/gallery/local_image_record.dart';
 import 'gallery_filter_service.dart';
 import 'gallery_folder_counts.dart';
+import 'gallery_image_files.dart';
 import 'gallery_path_utils.dart';
 import 'local_gallery_repository.dart';
 import 'local_gallery_service.dart';
@@ -32,14 +33,10 @@ class LocalGalleryQuery {
   final GalleryFilterService _filterService;
 
   List<File> _allFiles = [];
+  // 枚举时读到的文件属性；索引可能还没跟上文件的改动，之后才加入的文件不在其中
+  Map<String, GalleryFileEntry> _listed = {};
+  Map<String, File>? _filesByKey;
   final folderCounts = GalleryFolderCounts();
-  Map<String, String>? _tracked;
-
-  // Avoid O(request count × gallery size) when recovering multiple paths.
-  Map<String, String> get _byPath => _tracked ??= {
-    for (final file in _allFiles.reversed)
-      galleryFilePathKey(file.path): file.path,
-  };
   List<File> _filteredFiles = [];
   final _listingExclusions = <Set<String>>{};
   FilterCriteria _currentFilter = const FilterCriteria();
@@ -60,20 +57,23 @@ class LocalGalleryQuery {
   /// Bumped whenever the membership or ordering of [allFiles] changes.
   int get fileListGeneration => _fileListGeneration;
 
-  Future<List<File>> reloadFiles([String? rootPath]) async {
+  Future<GalleryFileSnapshot> reloadFiles([String? rootPath]) async {
     final excluded = <String>{};
     _listingExclusions.add(excluded);
     try {
-      final files = await _repository.findGalleryFiles(rootPath);
-      replaceAll(
-        excluded.isEmpty
-            ? files
-            : [
-                for (final file in files)
-                  if (!excluded.contains(galleryFilePathKey(file.path))) file,
-              ],
+      final (:entries, :unreadDirectories) = await _repository.findGalleryFiles(
+        rootPath,
       );
-      return _allFiles;
+      final kept = excluded.isEmpty
+          ? entries
+          : [
+              for (final entry in entries)
+                if (!excluded.contains(galleryFilePathKey(entry.file.path)))
+                  entry,
+            ];
+      replaceAll([for (final entry in kept) entry.file]);
+      _listed = {for (final entry in kept) entry.file.path: entry};
+      return (files: _allFiles, unreadDirectories: unreadDirectories);
     } finally {
       _listingExclusions.remove(excluded);
     }
@@ -81,26 +81,37 @@ class LocalGalleryQuery {
 
   void replaceAll(List<File> files) {
     _allFiles = files;
-    _tracked = null;
+    _listed = {};
+    _filesByKey = null;
     folderCounts.replaceFiles(files);
     _fileListGeneration++;
     if (!_currentFilter.hasFilters) _filteredFiles = files;
   }
 
+  /// 首次按路径查找时才建立，之后随增删维护；几万张的图库不能每次查找都遍历列表。
+  Map<String, File> get _trackedFiles {
+    final existing = _filesByKey;
+    if (existing != null) return existing;
+    final files = <String, File>{};
+    for (final file in _allFiles) {
+      files.putIfAbsent(galleryFilePathKey(file.path), () => file);
+    }
+    return _filesByKey = files;
+  }
+
   String resolveTrackedPath(String filePath) {
     final normalized = normalizeGalleryFilePath(filePath);
-    final key = galleryFilePathKey(normalized);
-    return _byPath[key] ?? normalized;
+    return _trackedFiles[galleryFilePathKey(normalized)]?.path ?? normalized;
   }
 
   bool containsPath(String filePath) =>
-      _byPath.containsKey(galleryFilePathKey(filePath));
+      _trackedFiles.containsKey(galleryFilePathKey(filePath));
 
   void addFirst(File file) {
     if (containsPath(file.path)) return;
     // 异步查询仍持有旧版本的列表。
     _allFiles = [file, ..._allFiles];
-    _tracked?[galleryFilePathKey(file.path)] = file.path;
+    _trackedFiles[galleryFilePathKey(file.path)] = file;
     folderCounts.addToFolder(p.dirname(file.path), 1);
     _fileListGeneration++;
   }
@@ -126,6 +137,7 @@ class LocalGalleryQuery {
     for (final file in _allFiles) {
       if (keys.contains(galleryFilePathKey(file.path))) {
         removed.add(file.path);
+        _listed.remove(file.path);
         folderCounts.addToFolder(p.dirname(file.path), -1);
       } else {
         remaining.add(file);
@@ -134,7 +146,8 @@ class LocalGalleryQuery {
     if (removed.isEmpty) return removed;
 
     _allFiles = remaining;
-    _tracked?.removeWhere((key, _) => keys.contains(key));
+    final tracked = _filesByKey;
+    if (tracked != null) keys.forEach(tracked.remove);
     _fileListGeneration++;
     // Removing members keeps every surviving file's filter verdict valid.
     _filteredFiles = _currentFilter.hasFilters
@@ -181,8 +194,7 @@ class LocalGalleryQuery {
       }
       _filteredFiles = [
         for (final record in records)
-          if (_byPath[galleryFilePathKey(record.filePath)] case final path?)
-            File(path),
+          ?_trackedFiles[galleryFilePathKey(record.filePath)],
       ];
       return;
     }
@@ -285,15 +297,17 @@ class LocalGalleryQuery {
     );
   }
 
-  Future<List<LocalImageRecord>> getRecordsByPaths(List<String> paths) async {
-    if (paths.isEmpty) return [];
-    final existing = <File>[];
-    for (final path in paths) {
-      final file = File(resolveTrackedPath(path));
-      if (await file.exists()) existing.add(file);
-    }
-    return _repository.loadRecords(existing, includeErrorPlaceholders: false);
-  }
+  Future<List<LocalImageRecord>> getRecordsByPaths(
+    List<String> paths, {
+    bool failOnError = false,
+  }) => _repository.loadRecords(
+    [for (final path in paths) File(resolveTrackedPath(path))],
+    includeMissing: false,
+    failOnError: failOnError,
+  );
+
+  Future<List<LocalImageRecord>> getFilteredSummaries() =>
+      _repository.loadSummaries(effectiveFiles, listed: _listed);
 
   List<String> getFilteredImagePaths() =>
       effectiveFiles.map((file) => file.path).toList(growable: false);
@@ -306,7 +320,8 @@ class LocalGalleryQuery {
     if (operationId != null) _filterService.cancelFilter(operationId);
     _activeFilterOperationId = null;
     _allFiles = [];
-    _tracked = null;
+    _listed = {};
+    _filesByKey = null;
     folderCounts.replaceFiles(const []);
     _filteredFiles = [];
     _fileListGeneration++;

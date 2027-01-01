@@ -141,16 +141,17 @@ class GalleryDataSource extends EnhancedBaseDataSource {
 
   Future<int?> getImageIdByPath(String filePath) =>
       _images.getImageIdByPath(filePath);
-  Future<void> updateFilePath(
-    int imageId,
-    String newPath, {
-    String? newFileName,
-  }) => _images.updateFilePath(imageId, newPath, newFileName: newFileName);
-  Future<Map<String, int?>> getImageIdsByPaths(List<String> filePaths) =>
-      _images.getImageIdsByPaths(filePaths);
+  Future<void> relocateImages(List<GalleryImageRelocation> relocations) =>
+      _images.relocateImages(relocations);
+  Future<Map<String, int?>> getImageIdsByPaths(
+    List<String> filePaths, {
+    bool failOnError = false,
+  }) => _images.getImageIdsByPaths(filePaths, failOnError: failOnError);
   Future<GalleryImageRecord?> getImageById(int id) => _images.getImageById(id);
   Future<List<GalleryImageRecord>> getImagesByIds(List<int> ids) =>
       _images.getImagesByIds(ids);
+  Future<List<GalleryImageSummary>> getImageSummaries() =>
+      _images.getImageSummaries();
   Future<List<GalleryImageRecord>> queryImages({
     int limit = 50,
     int offset = 0,
@@ -173,6 +174,8 @@ class GalleryDataSource extends EnhancedBaseDataSource {
     orderBy: orderBy,
     descending: descending,
   );
+  Future<List<String>> getFilePathsByIds(Iterable<int> ids) =>
+      _images.getFilePathsByIds(ids);
   Future<void> markAsDeleted(String filePath) =>
       _images.markAsDeleted(filePath);
   Future<List<int>> batchUpsertImages(
@@ -198,8 +201,9 @@ class GalleryDataSource extends EnhancedBaseDataSource {
   Future<GalleryMetadataRecord?> getMetadataByImageId(int imageId) =>
       _metadata.getMetadataByImageId(imageId);
   Future<Map<int, GalleryMetadataRecord?>> getMetadataByImageIds(
-    List<int> imageIds,
-  ) => _metadata.getMetadataByImageIds(imageIds);
+    List<int> imageIds, {
+    bool failOnError = false,
+  }) => _metadata.getMetadataByImageIds(imageIds, failOnError: failOnError);
 
   /// Writes the image row together with its parse result. The row is only
   /// marked [MetadataStatus.success] after the metadata is stored, so an
@@ -261,16 +265,21 @@ class GalleryDataSource extends EnhancedBaseDataSource {
   Future<int> getFavoriteCount() => _favoriteTags.getFavoriteCount();
   Future<List<int>> getFavoriteImageIds() =>
       _favoriteTags.getFavoriteImageIds();
-  Future<Map<int, bool>> getFavoritesByImageIds(List<int> imageIds) =>
-      _favoriteTags.getFavoritesByImageIds(imageIds);
+  Future<Map<int, bool>> getFavoritesByImageIds(
+    List<int> imageIds, {
+    bool failOnError = false,
+  }) =>
+      _favoriteTags.getFavoritesByImageIds(imageIds, failOnError: failOnError);
   Future<void> addTag(int imageId, String tagName) =>
       _favoriteTags.addTag(imageId, tagName);
   Future<void> removeTag(int imageId, String tagName) =>
       _favoriteTags.removeTag(imageId, tagName);
   Future<List<String>> getImageTags(int imageId) =>
       _favoriteTags.getImageTags(imageId);
-  Future<Map<int, List<String>>> getTagsByImageIds(List<int> imageIds) =>
-      _favoriteTags.getTagsByImageIds(imageIds);
+  Future<Map<int, List<String>>> getTagsByImageIds(
+    List<int> imageIds, {
+    bool failOnError = false,
+  }) => _favoriteTags.getTagsByImageIds(imageIds, failOnError: failOnError);
   Future<void> setImageTags(int imageId, List<String> tags) =>
       _favoriteTags.setImageTags(imageId, tags);
 
@@ -286,10 +295,12 @@ class GalleryDataSource extends EnhancedBaseDataSource {
     List<String> segments, {
     int limit = 100,
     List<String>? candidatePaths,
+    bool Function()? isCancelled,
   }) => _query.searchByDelimitedTextSegments(
     segments,
     limit: limit,
     candidatePaths: candidatePaths,
+    isCancelled: isCancelled,
   );
   Future<List<int>> advancedSearch({
     String? textQuery,
@@ -311,6 +322,7 @@ class GalleryDataSource extends EnhancedBaseDataSource {
     double? maxCfgScale,
     String? resolution,
     int limit = 100,
+    bool Function()? isCancelled,
   }) => _query.advancedSearch(
     textQuery: textQuery,
     dateStart: dateStart,
@@ -331,6 +343,7 @@ class GalleryDataSource extends EnhancedBaseDataSource {
     maxCfgScale: maxCfgScale,
     resolution: resolution,
     limit: limit,
+    isCancelled: isCancelled,
   );
 
   Future<List<String>> getImagePathsByIds(List<int> ids) =>

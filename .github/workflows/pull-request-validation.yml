@@ -148,7 +148,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
 
     steps:
       - name: Checkout without LFS payloads
@@ -193,7 +193,7 @@ jobs:
         timeout-minutes: 10
         run: >-
           ./scripts/run_flutter_tests.ps1
-          -TotalShards 6 -ShardIndex ${{ matrix.shard }}
+          -TotalShards 8 -ShardIndex ${{ matrix.shard }}
           -TimeoutSeconds 570 -NoPub
 
   cloud-sync-benchmark:

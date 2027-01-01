@@ -1,10 +1,10 @@
-import 'dart:io';
-
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../data/models/gallery/local_image_record.dart'
     show MetadataStatus;
 import '../../utils/app_logger.dart';
+import '../bound_value_list.dart';
 import '../single_message_transaction.dart';
 import 'gallery_database_gateway.dart';
 import 'gallery_records.dart';
@@ -27,15 +27,19 @@ abstract interface class GalleryImageRepository {
     DateTime? lastScannedAt,
   });
   Future<int?> getImageIdByPath(String filePath);
-  Future<void> updateFilePath(
-    int imageId,
-    String newPath, {
-    String? newFileName,
-  });
+
+  /// 图在磁盘上换了位置后，让原来的记录按顺序指向新路径，编号不变。
+  ///
+  /// 占着新路径的其他记录会连同收藏、标签和相簿成员一起删除。
+  Future<void> relocateImages(List<GalleryImageRelocation> relocations);
   Future<void> updateMetadataStatus(int imageId, MetadataStatus status);
-  Future<Map<String, int?>> getImageIdsByPaths(List<String> filePaths);
+  Future<Map<String, int?>> getImageIdsByPaths(
+    List<String> filePaths, {
+    bool failOnError = false,
+  });
   Future<GalleryImageRecord?> getImageById(int id);
   Future<List<GalleryImageRecord>> getImagesByIds(List<int> ids);
+  Future<List<GalleryImageSummary>> getImageSummaries();
   Future<List<GalleryImageRecord>> queryImages({
     int limit = 50,
     int offset = 0,
@@ -48,6 +52,7 @@ abstract interface class GalleryImageRepository {
     String orderBy = 'modified_at',
     bool descending = true,
   });
+  Future<List<String>> getFilePathsByIds(Iterable<int> ids);
   Future<void> markAsDeleted(String filePath);
   Future<List<int>> batchUpsertImages(
     List<GalleryImageRecord> records, {
@@ -174,50 +179,69 @@ class SqliteGalleryImageRepository implements GalleryImageRepository {
   }
 
   @override
-  Future<void> updateFilePath(
-    int imageId,
-    String newPath, {
-    String? newFileName,
-  }) async {
+  Future<void> relocateImages(List<GalleryImageRelocation> relocations) async {
+    if (relocations.isEmpty) return;
+
     try {
       await gateway.execute(
-        'updateFilePath',
+        'relocateImages',
         (db) async {
-          final fileName =
-              newFileName ?? newPath.split(Platform.pathSeparator).last;
+          final indexedAt = DateTime.now().millisecondsSinceEpoch;
+          final results = await db.applyAtomically((batch) {
+            for (final (:imageId, :filePath) in relocations) {
+              // 图已经在这个路径上，其他指向它的记录都已过时，留着会撞唯一约束
+              const occupied = 'file_path = ? AND id != ?';
+              final occupant = [filePath, imageId];
+              batch
+                ..query(
+                  GalleryTables.images,
+                  columns: ['id'],
+                  where: occupied,
+                  whereArgs: occupant,
+                )
+                ..delete(
+                  GalleryTables.images,
+                  where: occupied,
+                  whereArgs: occupant,
+                )
+                ..update(
+                  GalleryTables.images,
+                  {
+                    'file_path': filePath,
+                    'file_name': p.basename(filePath),
+                    'indexed_at': indexedAt,
+                    'is_deleted': 0,
+                  },
+                  where: 'id = ?',
+                  whereArgs: [imageId],
+                );
+            }
+          });
 
-          await db.update(
-            GalleryTables.images,
-            {
-              'file_path': newPath,
-              'file_name': fileName,
-              'indexed_at': DateTime.now().millisecondsSinceEpoch,
-            },
-            where: 'id = ?',
-            whereArgs: [imageId],
-          );
-
-          context.removeImage(imageId);
+          for (final (index, relocation) in relocations.indexed) {
+            context.removeImage(relocation.imageId);
+            for (final row in batchQueryRows(results[index * 3])) {
+              final removedId = (row['id'] as num).toInt();
+              context.removeImage(removedId);
+              context.favoriteCache.remove(removedId);
+            }
+          }
         },
-        timeout: const Duration(seconds: 10),
+        timeout: const Duration(seconds: 30),
         maxRetries: 3,
-      );
-
-      context.markDataChanged();
-
-      AppLogger.d(
-        'Updated file path for image $imageId: $newPath',
-        'GalleryDS',
       );
     } catch (e, stack) {
       AppLogger.e(
-        'Failed to update file path for image $imageId: $newPath',
+        'Failed to relocate ${relocations.length} images',
         e,
         stack,
         'GalleryDS',
       );
       rethrow;
     }
+
+    context.markDataChanged();
+    AppLogger.d('Relocated ${relocations.length} images', 'GalleryDS');
   }
 
   @override
@@ -241,7 +265,10 @@ class SqliteGalleryImageRepository implements GalleryImageRepository {
   }
 
   @override
-  Future<Map<String, int?>> getImageIdsByPaths(List<String> filePaths) async {
+  Future<Map<String, int?>> getImageIdsByPaths(
+    List<String> filePaths, {
+    bool failOnError = false,
+  }) async {
     if (filePaths.isEmpty) return {};
 
     return context.trackQuery('getImageIdsByPaths', () async {
@@ -285,6 +312,7 @@ class SqliteGalleryImageRepository implements GalleryImageRepository {
           stack,
           'GalleryDS',
         );
+        if (failOnError) rethrow;
         return {for (final path in filePaths) path: null};
       }
     }, details: '${filePaths.length} paths');
@@ -459,6 +487,21 @@ class SqliteGalleryImageRepository implements GalleryImageRepository {
   }
 
   @override
+  Future<List<GalleryImageSummary>> getImageSummaries() => context.trackQuery(
+    'getImageSummaries',
+    () => gateway.execute('getImageSummaries', (db) async {
+      final rows = await db.rawQuery('''
+        SELECT i.file_path, i.width, i.height,
+               f.image_id IS NOT NULL AS is_favorite
+        FROM ${GalleryTables.images} i
+        LEFT JOIN ${GalleryTables.favorites} f ON f.image_id = i.id
+        WHERE i.is_deleted = 0
+      ''');
+      return rows.map(GalleryImageSummary.fromMap).toList(growable: false);
+    }),
+  );
+
+  @override
   Future<List<GalleryImageRecord>> queryFavoriteImages({
     int limit = 50,
     int offset = 0,
@@ -518,6 +561,23 @@ class SqliteGalleryImageRepository implements GalleryImageRepository {
         }
       });
     }, details: 'limit=$limit, offset=$offset');
+  }
+
+  @override
+  Future<List<String>> getFilePathsByIds(Iterable<int> ids) async {
+    if (ids.isEmpty) return const [];
+
+    return context.trackQuery(
+      'getFilePathsByIds',
+      () => gateway.execute('getFilePathsByIds', (db) async {
+        final rows = await db.rawQuery(
+          'SELECT file_path FROM ${GalleryTables.images} '
+          'WHERE is_deleted = 0 AND id $inBoundValueList',
+          [boundValueList(ids)],
+        );
+        return [for (final row in rows) row['file_path']! as String];
+      }),
+    );
   }
 
   @override

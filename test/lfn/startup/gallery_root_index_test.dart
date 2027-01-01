@@ -330,7 +330,11 @@ void main() {
           modifiedAt: DateTime(2026),
         );
       }
-      await scanner.startScanning(root, fileSnapshot: const []);
+      await scanner.startScanning(
+        root,
+        fileSnapshot: const [],
+        unreadDirectories: [root],
+      );
       expect(await source.countImages(), 3);
       await scanner.startScanning(
         root,
