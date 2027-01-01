@@ -273,9 +273,9 @@ class NAIImageEnhancementApiService {
     required String model,
     double informationExtracted = 1.0,
   }) async {
-    final prepared = LfnGenerationInput.snapshot(image);
-    final carrierPayload = LfnGenerationInput.carrierPayloadOf(prepared);
-    final upload = await ExifOrientation.bakeToPngAsync(prepared);
+    final upload = await ExifOrientation.bakeToPngAsync(
+      LfnGenerationInput.snapshot(image),
+    );
     final activity = _networkActivity.acquire(
       CriticalNetworkActivityType.vibeEncoding,
     );

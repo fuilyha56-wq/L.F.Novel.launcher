@@ -259,16 +259,19 @@ class ComfyUITask extends _$ComfyUITask {
       _previewPublication.clear();
       state = const ComfyUITaskState(status: ComfyUITaskStatus.uploading);
       final foreground = ref.read(androidForegroundTaskServiceProvider);
-      return await foreground.run<List<Uint8List>?>(() async {
-        if (run.isCancelled) return null;
-        final result = await _runWorkflow(
-          run: run,
-          templateId: templateId,
-          inputImages: inputImages,
-          paramValues: paramValues,
-        );
-        return run.isCancelled ? null : result;
-      }, context: 'ComfyUI');
+      return await foreground.run<List<Uint8List>?>(
+        AndroidForegroundTask.imageProcessing,
+        () async {
+          if (run.isCancelled) return null;
+          final result = await _runWorkflow(
+            run: run,
+            templateId: templateId,
+            inputImages: inputImages,
+            paramValues: paramValues,
+          );
+          return run.isCancelled ? null : result;
+        },
+      );
     } on _ComfyRunCancelled {
       return null;
     } catch (error, stackTrace) {

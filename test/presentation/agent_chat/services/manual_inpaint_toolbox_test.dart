@@ -1816,7 +1816,9 @@ class _UnusedApiService extends Fake implements NAIImageGenerationApiService {}
 
 class _NoopForegroundService extends AndroidForegroundTaskService {
   @override
-  Future<Future<void> Function()> acquire() async => () async {};
+  Future<Future<void> Function()> acquire([
+    AndroidForegroundTask task = AndroidForegroundTask.ai,
+  ]) async => () async {};
 }
 
 class _NoopLocalGalleryNotifier extends LocalGalleryNotifier {

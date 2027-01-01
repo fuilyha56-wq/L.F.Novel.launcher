@@ -112,13 +112,16 @@ class _UsageRecords extends Fake implements FixedTagUsageRecordStore {
   Future<void> initialize() async {}
 
   @override
-  List<FixedTagUsageRecord> exportUsage() => _records.values.toList();
+  Future<List<FixedTagUsageRecord>> exportUsage() async =>
+      _records.values.toList();
 
   @override
-  Map<String, Map<String, dynamic>> exportSnapshots() => {..._snapshots};
+  Future<Map<String, Map<String, dynamic>>> exportSnapshots() async => {
+    ..._snapshots,
+  };
 
   @override
-  FixedTagUsageSnapshot? snapshotOf(String fingerprint) =>
+  Future<FixedTagUsageSnapshot?> snapshotOf(String fingerprint) async =>
       switch (_snapshots[fingerprint]) {
         final json? => FixedTagUsageSnapshot.fromJson(json),
         null => null,

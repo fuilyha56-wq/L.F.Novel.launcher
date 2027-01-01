@@ -390,7 +390,7 @@ void main() {
       _expectCarrier(upscaled, 'upscale-proof');
 
       final sketched = await tools.toSketch(jpeg());
-      _expectCarrier(sketched.primaryImage, 'jpeg-proof');
+      _expectCarrier(sketched.images.single.bytes, 'jpeg-proof');
 
       final posed = await tools.extractPose(signedPng('pose-proof'));
       _expectCarrier(posed, 'pose-proof');
@@ -400,10 +400,10 @@ void main() {
       // No outbound request payload leaked the LFN-Watermark or LFNW carrier.
       for (final req in requests) {
         final raw = switch (req.data) {
-          Uint8List b => latin1.decode(b),
-          List<int> b => latin1.decode(b),
-          Map m => jsonEncode(m),
-          Object? o => '$o',
+          final Uint8List b => latin1.decode(b),
+          final List<int> b => latin1.decode(b),
+          final Map m => jsonEncode(m),
+          final Object? o => '$o',
         };
         expect(raw, isNot(contains('LFN-Watermark')));
         expect(raw, isNot(contains('LFNW')));

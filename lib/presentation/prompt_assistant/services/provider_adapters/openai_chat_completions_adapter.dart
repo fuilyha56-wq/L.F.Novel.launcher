@@ -507,7 +507,7 @@ class OpenAiChatCompletionsAdapter extends PromptAssistantProviderAdapter {
           final urls = <String>[
             if (allowImageInput)
               for (final image in toolResultImagesOf(toolMessage))
-                if (_openAiImageUrl(image) case final url?) url,
+                ?_openAiImageUrl(image),
           ];
           final hasText = toolMessage.text.trim().isNotEmpty;
           final toolResultText = hasText
