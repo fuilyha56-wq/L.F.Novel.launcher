@@ -55,7 +55,7 @@ void main() {
     );
     expect(
       headers['sec-ch-ua'],
-      '"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"',
+      '"Chromium";v="160", "Google Chrome";v="160", "Not)A;Brand";v="99"',
     );
     expect(headers['sec-ch-ua-mobile'], '?0');
     expect(headers['sec-ch-ua-platform'], '"Windows"');
