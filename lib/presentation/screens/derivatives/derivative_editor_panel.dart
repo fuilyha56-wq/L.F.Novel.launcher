@@ -46,29 +46,46 @@ class DerivativeEditorPanel extends StatelessWidget {
         l10n.watermark_dragHint,
       DerivativeEditorTool.watermark => null,
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // 正在输入时把高度让给输入框
-        if (MediaQuery.viewInsetsOf(context).bottom == 0)
-          _ToolSelector(session: session),
-        Expanded(
-          child: ListView(
-            // 两个工具各自记住滚动位置
-            key: PageStorageKey(session.tool),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            children: [
-              ...switch (session.tool) {
-                DerivativeEditorTool.mosaic => _buildMosaicCards(),
-                DerivativeEditorTool.watermark => _buildWatermarkCards(),
-              },
-              _OutputCard(session: session),
-              if (canvasHint != null)
-                Text(canvasHint, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ],
+    final showToolSelector = MediaQuery.viewInsetsOf(context).bottom == 0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 极矮视口（例如 Scaffold 已消费软键盘高度的短横屏）下让工具切换栏随列表滚动，避免顶部挤爆
+        final pinToolSelector =
+            showToolSelector && constraints.maxHeight >= 160;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (pinToolSelector) _ToolSelector(session: session),
+            Expanded(
+              child: ListView(
+                // 两个工具各自记住滚动位置
+                key: PageStorageKey(session.tool),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                children: [
+                  if (showToolSelector && !pinToolSelector)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _ToolSelector(
+                        session: session,
+                        padding: const EdgeInsets.only(top: 4),
+                      ),
+                    ),
+                  ...switch (session.tool) {
+                    DerivativeEditorTool.mosaic => _buildMosaicCards(),
+                    DerivativeEditorTool.watermark => _buildWatermarkCards(),
+                  },
+                  _OutputCard(session: session),
+                  if (canvasHint != null)
+                    Text(
+                      canvasHint,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -109,15 +126,19 @@ class DerivativeEditorPanel extends StatelessWidget {
 }
 
 class _ToolSelector extends StatelessWidget {
-  const _ToolSelector({required this.session});
+  const _ToolSelector({
+    required this.session,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 8),
+  });
 
   final DerivativeEditorSession session;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: padding,
       child: HorizontalSegmentedControl(
         child: SegmentedButton<DerivativeEditorTool>(
           showSelectedIcon: false,
