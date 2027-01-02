@@ -38,7 +38,8 @@ Finder _preset(String name) => find.byKey(ValueKey('watermark-preset-$name'));
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
-  await tapVisiblePart(tester, target);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -442,13 +443,8 @@ void main() {
         'Watermark text',
         'Auto placement',
       ]) {
-        await tester.scrollUntilVisible(
-          find.text(label),
-          150,
-          scrollable: panelScroll(),
-          maxScrolls: 60,
-        );
-        await tester.pumpAndSettle();
+        await scrollUntilBuilt(tester, find.text(label), panelScroll());
+        await revealOnScreen(tester, find.text(label));
         expect(find.text(label), findsOneWidget);
         expect(tester.takeException(), isNull, reason: label);
       }
