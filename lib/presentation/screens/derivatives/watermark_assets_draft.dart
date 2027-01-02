@@ -131,24 +131,31 @@ class WatermarkAssetsDraft extends ChangeNotifier {
   Future<String?> pickAndImport(String dialogTitle) async {
     final path = await _assets.logos.pickSource(dialogTitle: dialogTitle);
     if (path == null || _disposed) return null;
-    final id = await _assets.importLogo(path, _lease);
-    if (_disposed) return null;
-    final bytes = await _assets.read(id);
-    if (_disposed) return null;
-    final image = await _decode(bytes, requireStatic: true);
-    if (_disposed) {
-      image.dispose();
-      return null;
+    // 导入期间可能关闭编辑器，使用独立临时租约避免写入阶段撞上已释放的会话租约。
+    final importLease = _assets.retain(const []);
+    try {
+      final id = await _assets.importLogo(path, importLease);
+      if (_disposed) return null;
+      final bytes = await _assets.read(id);
+      if (_disposed) return null;
+      final image = await _decode(bytes, requireStatic: true);
+      if (_disposed) {
+        image.dispose();
+        return null;
+      }
+      _lease.retain([id]);
+      _images.remove(id)?.dispose();
+      _bytes[id] = bytes;
+      _images[id] = image;
+      _luminance.remove(id);
+      _requested = {..._requested, id};
+      _unsavedImports.add(id);
+      _bumpAndNotify();
+      unawaited(_measureLuminance(id, bytes));
+      return id;
+    } finally {
+      await importLease.close();
     }
-    _images.remove(id)?.dispose();
-    _bytes[id] = bytes;
-    _images[id] = image;
-    _luminance.remove(id);
-    _requested = {..._requested, id};
-    _unsavedImports.add(id);
-    _bumpAndNotify();
-    unawaited(_measureLuminance(id, bytes));
-    return id;
   }
 
   /// 为当前预设构造不可变字节快照，提交保存或批量队列后即使编辑器关闭也可安全渲染。

@@ -44,7 +44,6 @@
   "lfnModelsSelect": "Choose an available model for this account.",
   "lfnSendToAgent": "Send to agent",
   "lfnPresetsManageMenu": "Manage presets",
-  "lfnPresetsResetDraft": "Replace your edits with the default preset? You can undo this.",
   "lfnPayBalance": "Balance",
   "lfnPayEstimate": "Estimated cost",
   "lfnPayPackageDebit": "Package",
@@ -377,9 +376,7 @@
   "lfnCreatorPartialAddCharacter": "Add character prompt",
   "lfnCreatorPartialSourceRole": "Source character",
   "lfnPresetsTitle": "Watermark presets",
-  "lfnPresetsManage": "Manage presets and layers",
   "lfnPresetsActive": "Active preset",
-  "lfnPresetsLocal": "Presets and logos stay on this device. Cloud sync keeps the legacy settings only.",
   "lfnPresetsNew": "New from default",
   "lfnPresetsName": "Preset name",
   "lfnPresetsInvalidName": "Enter a unique, non-empty name.",
@@ -401,7 +398,6 @@
   "lfnPresetsGroupAnchor": "The selected layer anchors the group. Drag any member to move the group.",
   "lfnPresetsGap": "Group spacing",
   "lfnPresetsUngroup": "Ungroup",
-  "lfnPresetsRedo": "Redo",
   "lfnPresetsGenerated": "Save a watermarked copy after generation",
   "lfnPresetsGeneratedHint": "On this device only. Keep the original and save a separate copy with the active preset. Excludes LFN and protected images.",
   "sidebarSort_title": "Sort by",
@@ -3819,13 +3815,17 @@
   "localGallery_undoneWithMissing": "Undone, except for {count} images that were moved or deleted",
   "@localGallery_undoneWithMissing": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "localGallery_redoneWithMissing": "Redone, except for {count} images that were moved or deleted",
   "@localGallery_redoneWithMissing": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "localGallery_confirmBulkDelete": "Confirm Bulk Delete",
@@ -4009,7 +4009,9 @@
   "bulkProgress_replayIncomplete": "{count} images were not updated. You can try again.",
   "@bulkProgress_replayIncomplete": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "collectionSelect_filterHint": "Search collections...",
@@ -8493,26 +8495,65 @@
   "cloudSync_reviewSearch": "Search names or content",
   "cloudSync_reviewAllKinds": "All",
   "cloudSync_reviewSelectedCount": "{selected} of {total} selected",
-  "@cloudSync_reviewSelectedCount": {"placeholders":{"selected":{"type":"int"},"total":{"type":"int"}}},
+  "@cloudSync_reviewSelectedCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_reviewRestoreDefaults": "Reset selection",
   "cloudSync_reviewNoMatches": "No matching items",
   "cloudSync_reviewCompare": "Compare both versions",
   "cloudSync_reviewKeepAll": "Keep this device as it is",
   "cloudSync_reviewPullCount": "Update selected ({count})",
-  "@cloudSync_reviewPullCount": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_reviewPullCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_reviewRestoreCount": "Restore selected ({count})",
-  "@cloudSync_reviewRestoreCount": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_reviewRestoreCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_reviewLocal": "This device",
   "cloudSync_reviewBackup": "Backup",
   "cloudSync_pullUpToDate": "This device already matches the cloud",
   "cloudSync_pullApplied": "Updated from the cloud: {count}",
-  "@cloudSync_pullApplied": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_pullApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_restoreUpToDate": "This device already matches this backup",
   "cloudSync_restoreApplied": "Restored: {count}",
-  "@cloudSync_restoreApplied": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_restoreApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_reviewKeptAll": "Kept everything on this device as it was",
   "cloudSync_reviewKeptEdited": "Changed on this device while you were choosing, so kept: {count}",
-  "@cloudSync_reviewKeptEdited": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_reviewKeptEdited": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_changeOverwrite": "Overwrite",
   "cloudSync_changeDelete": "Delete",
   "cloudSync_changeAdd": "Add",
@@ -8541,9 +8582,21 @@
   "cloudSync_categoryAssistants": "Assistant and agent",
   "cloudSync_itemUntitled": "Untitled",
   "cloudSync_itemCategory": "Category: {name}",
-  "@cloudSync_itemCategory": {"placeholders":{"name":{"type":"String"}}},
+  "@cloudSync_itemCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "cloudSync_itemFixedTagLink": "Link: {names}",
-  "@cloudSync_itemFixedTagLink": {"placeholders":{"names":{"type":"String"}}},
+  "@cloudSync_itemFixedTagLink": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "cloudSync_itemSelectedPreset": "Preset in use",
   "cloudSync_itemAssistantRules": "Prompt Assistant rules",
   "cloudSync_itemCodexAccess": "Codex rating settings",
@@ -8806,7 +8859,6 @@
   "agentSettings_profileImported": "Agent profile imported",
   "settings_watermarkLayoutByOrientation": "Remember layouts by image orientation",
   "settings_watermarkLayoutByOrientationHint": "Share text and style, but keep separate portrait, square, and landscape placement.",
-  "watermark_editorTitle": "Watermark editor",
   "watermark_textLayer": "Text",
   "watermark_logoLayer": "Logo",
   "watermark_enableLayer": "Show layer",
@@ -8852,32 +8904,9 @@
   "watermark_layoutPortrait": "Portrait layout",
   "watermark_layoutSquare": "Square layout",
   "watermark_layoutLandscape": "Landscape layout",
-  "watermark_metadataRemoved": "Metadata will be removed according to Safety & Sharing settings.",
-  "watermark_metadataPreserved": "Supported source metadata will be written into the new copy.",
   "watermark_setDefault": "Set as default",
-  "watermark_saveCopy": "Save copy",
-  "watermark_saving": "Rendering full-resolution image…",
-  "watermark_saved": "Watermarked copy saved",
-  "watermark_share": "Share",
-  "watermark_open": "Open",
-  "watermark_undo": "Undo",
-  "watermark_reset": "Reset",
   "watermark_noLayer": "Enable text or logo before saving.",
-  "watermark_failed": "Could not create watermark copy: {error}",
-  "@watermark_failed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "watermark_failedGeneric": "Could not create the watermarked copy. Check the image and try again.",
-  "watermark_sourceMissing": "The original image is missing. Choose it again to recreate the watermark.",
-  "watermark_chooseOriginal": "Choose original image",
   "watermark_dragHint": "Drag the selected layer. Arrow keys move precisely; hold Shift for larger steps.",
-  "watermark_moveLeft": "Move layer left",
-  "watermark_moveRight": "Move layer right",
-  "watermark_moveUp": "Move layer up",
-  "watermark_moveDown": "Move layer down",
-  "watermark_sourceLoadFailed": "This image could not be opened. Check that it is a valid, static PNG, JPEG, WebP, or BMP image, then try again.",
   "watermark_autoPlacement": "Auto placement",
   "watermark_autoPlacementHint": "The anchor you set is preferred; when another corner is clearly cleaner, the whole watermark is mirrored there.",
   "watermark_autoPlacementKept": "Auto placement: kept at the preferred position",

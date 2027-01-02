@@ -44,7 +44,6 @@
   "lfnModelsSelect": "請選擇目前帳號可用的模型。",
   "lfnSendToAgent": "傳送到智慧體",
   "lfnPresetsManageMenu": "管理預設",
-  "lfnPresetsResetDraft": "用預設範本取代目前編輯的內容嗎？可以復原。",
   "lfnPayBalance": "餘額",
   "lfnPayEstimate": "預估消耗",
   "lfnPayPackageDebit": "圖包",
@@ -377,9 +376,7 @@
   "lfnCreatorPartialAddCharacter": "新增公開角色提示詞",
   "lfnCreatorPartialSourceRole": "來源角色",
   "lfnPresetsTitle": "浮水印預設",
-  "lfnPresetsManage": "管理預設和圖層",
   "lfnPresetsActive": "目前預設",
-  "lfnPresetsLocal": "預設和標誌僅儲存在本機。雲端同步仍只備份舊版設定。",
   "lfnPresetsNew": "從預設範本新增",
   "lfnPresetsName": "預設名稱",
   "lfnPresetsInvalidName": "請輸入不重複的非空名稱。",
@@ -401,7 +398,6 @@
   "lfnPresetsGroupAnchor": "選取的圖層作為群組錨點。拖曳任一成員可移動整組。",
   "lfnPresetsGap": "群組間距",
   "lfnPresetsUngroup": "取消組合",
-  "lfnPresetsRedo": "重做",
   "lfnPresetsGenerated": "生成後另存浮水印副本",
   "lfnPresetsGeneratedHint": "僅在此裝置生效。保留原圖，並用目前預設另存一份副本。LFN 和受保護影像除外。",
   "sidebarSort_title": "排序方式",
@@ -3876,13 +3872,17 @@
   "localGallery_undoneWithMissing": "已撤銷，但有 {count} 張圖片已移動或刪除，沒有還原",
   "@localGallery_undoneWithMissing": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "localGallery_redoneWithMissing": "已重做，但有 {count} 張圖片已移動或刪除，沒有變更",
   "@localGallery_redoneWithMissing": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "localGallery_confirmBulkDelete": "確認批次刪除",
@@ -4066,7 +4066,9 @@
   "bulkProgress_replayIncomplete": "{count} 張圖片沒有處理成功，可以再試一次",
   "@bulkProgress_replayIncomplete": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "collectionSelect_filterHint": "搜尋集合...",
@@ -8493,26 +8495,65 @@
   "cloudSync_reviewSearch": "搜尋名稱或內容",
   "cloudSync_reviewAllKinds": "全部",
   "cloudSync_reviewSelectedCount": "已勾選 {selected} / {total}",
-  "@cloudSync_reviewSelectedCount": {"placeholders":{"selected":{"type":"int"},"total":{"type":"int"}}},
+  "@cloudSync_reviewSelectedCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_reviewRestoreDefaults": "恢復預設勾選",
   "cloudSync_reviewNoMatches": "沒有符合條件的項目",
   "cloudSync_reviewCompare": "對比兩邊內容",
   "cloudSync_reviewKeepAll": "全部保留本機版本",
   "cloudSync_reviewPullCount": "更新 {count} 項",
-  "@cloudSync_reviewPullCount": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_reviewPullCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_reviewRestoreCount": "恢復 {count} 項",
-  "@cloudSync_reviewRestoreCount": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_reviewRestoreCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_reviewLocal": "本機",
   "cloudSync_reviewBackup": "備份",
   "cloudSync_pullUpToDate": "本機內容已經和雲端一致",
   "cloudSync_pullApplied": "已從雲端更新 {count} 項",
-  "@cloudSync_pullApplied": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_pullApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_restoreUpToDate": "本機內容已經和這份備份一致",
   "cloudSync_restoreApplied": "已恢復 {count} 項",
-  "@cloudSync_restoreApplied": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_restoreApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_reviewKeptAll": "已保留本機內容，沒有更動",
   "cloudSync_reviewKeptEdited": "有 {count} 項在選擇期間又被改過，已保留本機版本",
-  "@cloudSync_reviewKeptEdited": {"placeholders":{"count":{"type":"int"}}},
+  "@cloudSync_reviewKeptEdited": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSync_changeOverwrite": "覆蓋",
   "cloudSync_changeDelete": "刪除",
   "cloudSync_changeAdd": "新增",
@@ -8541,9 +8582,21 @@
   "cloudSync_categoryAssistants": "助手與智慧體",
   "cloudSync_itemUntitled": "未命名",
   "cloudSync_itemCategory": "分類：{name}",
-  "@cloudSync_itemCategory": {"placeholders":{"name":{"type":"String"}}},
+  "@cloudSync_itemCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "cloudSync_itemFixedTagLink": "聯動：{names}",
-  "@cloudSync_itemFixedTagLink": {"placeholders":{"names":{"type":"String"}}},
+  "@cloudSync_itemFixedTagLink": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "cloudSync_itemSelectedPreset": "目前使用的預設",
   "cloudSync_itemAssistantRules": "提示詞助手規則",
   "cloudSync_itemCodexAccess": "法典分級設定",
@@ -8806,7 +8859,6 @@
   "agentSettings_profileImported": "智慧體設定已匯入",
   "settings_watermarkLayoutByOrientation": "依圖片方向分別記憶版面",
   "settings_watermarkLayoutByOrientationHint": "文字和樣式共用，直向、方形與橫向圖片分別儲存位置。",
-  "watermark_editorTitle": "浮水印編輯器",
   "watermark_textLayer": "文字",
   "watermark_logoLayer": "Logo",
   "watermark_enableLayer": "顯示圖層",
@@ -8852,32 +8904,9 @@
   "watermark_layoutPortrait": "直向版面",
   "watermark_layoutSquare": "方形版面",
   "watermark_layoutLandscape": "橫向版面",
-  "watermark_metadataRemoved": "將依「安全性與分享」設定清除副本中繼資料。",
-  "watermark_metadataPreserved": "會把原圖中支援的中繼資料寫入新副本。",
   "watermark_setDefault": "設為預設",
-  "watermark_saveCopy": "儲存副本",
-  "watermark_saving": "正在渲染原始解析度圖片…",
-  "watermark_saved": "浮水印副本已儲存",
-  "watermark_share": "分享",
-  "watermark_open": "開啟",
-  "watermark_undo": "復原",
-  "watermark_reset": "重設",
   "watermark_noLayer": "儲存前請啟用文字或 Logo。",
-  "watermark_failed": "無法建立浮水印副本：{error}",
-  "@watermark_failed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "watermark_failedGeneric": "無法建立浮水印副本，請檢查圖片後再試一次。",
-  "watermark_sourceMissing": "找不到原圖，請重新選擇原圖後再產生浮水印。",
-  "watermark_chooseOriginal": "選擇原圖",
   "watermark_dragHint": "拖曳所選圖層；方向鍵可精細移動，按住 Shift 可加大步長。",
-  "watermark_moveLeft": "向左移動圖層",
-  "watermark_moveRight": "向右移動圖層",
-  "watermark_moveUp": "向上移動圖層",
-  "watermark_moveDown": "向下移動圖層",
-  "watermark_sourceLoadFailed": "無法開啟此圖片。請確認檔案是有效的靜態 PNG、JPEG、WebP 或 BMP 圖片後再試一次。",
   "watermark_autoPlacement": "自動選位",
   "watermark_autoPlacementHint": "以設定的錨點為首選位置；其他角落明顯更乾淨時，整套浮水印會鏡像過去。",
   "watermark_autoPlacementKept": "自動選位：保持首選位置",

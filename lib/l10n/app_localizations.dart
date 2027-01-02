@@ -371,12 +371,6 @@ abstract class AppLocalizations {
   /// **'Manage presets'**
   String get lfnPresetsManageMenu;
 
-  /// No description provided for @lfnPresetsResetDraft.
-  ///
-  /// In en, this message translates to:
-  /// **'Replace your edits with the default preset? You can undo this.'**
-  String get lfnPresetsResetDraft;
-
   /// No description provided for @lfnPayBalance.
   ///
   /// In en, this message translates to:
@@ -1820,23 +1814,11 @@ abstract class AppLocalizations {
   /// **'Watermark presets'**
   String get lfnPresetsTitle;
 
-  /// No description provided for @lfnPresetsManage.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage presets and layers'**
-  String get lfnPresetsManage;
-
   /// No description provided for @lfnPresetsActive.
   ///
   /// In en, this message translates to:
   /// **'Active preset'**
   String get lfnPresetsActive;
-
-  /// No description provided for @lfnPresetsLocal.
-  ///
-  /// In en, this message translates to:
-  /// **'Presets and logos stay on this device. Cloud sync keeps the legacy settings only.'**
-  String get lfnPresetsLocal;
 
   /// No description provided for @lfnPresetsNew.
   ///
@@ -1963,12 +1945,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ungroup'**
   String get lfnPresetsUngroup;
-
-  /// No description provided for @lfnPresetsRedo.
-  ///
-  /// In en, this message translates to:
-  /// **'Redo'**
-  String get lfnPresetsRedo;
 
   /// No description provided for @lfnPresetsGenerated.
   ///
@@ -29597,12 +29573,6 @@ abstract class AppLocalizations {
   /// **'Share text and style, but keep separate portrait, square, and landscape placement.'**
   String get settings_watermarkLayoutByOrientationHint;
 
-  /// No description provided for @watermark_editorTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Watermark editor'**
-  String get watermark_editorTitle;
-
   /// No description provided for @watermark_textLayer.
   ///
   /// In en, this message translates to:
@@ -29873,65 +29843,11 @@ abstract class AppLocalizations {
   /// **'Landscape layout'**
   String get watermark_layoutLandscape;
 
-  /// No description provided for @watermark_metadataRemoved.
-  ///
-  /// In en, this message translates to:
-  /// **'Metadata will be removed according to Safety & Sharing settings.'**
-  String get watermark_metadataRemoved;
-
-  /// No description provided for @watermark_metadataPreserved.
-  ///
-  /// In en, this message translates to:
-  /// **'Supported source metadata will be written into the new copy.'**
-  String get watermark_metadataPreserved;
-
   /// No description provided for @watermark_setDefault.
   ///
   /// In en, this message translates to:
   /// **'Set as default'**
   String get watermark_setDefault;
-
-  /// No description provided for @watermark_saveCopy.
-  ///
-  /// In en, this message translates to:
-  /// **'Save copy'**
-  String get watermark_saveCopy;
-
-  /// No description provided for @watermark_saving.
-  ///
-  /// In en, this message translates to:
-  /// **'Rendering full-resolution image…'**
-  String get watermark_saving;
-
-  /// No description provided for @watermark_saved.
-  ///
-  /// In en, this message translates to:
-  /// **'Watermarked copy saved'**
-  String get watermark_saved;
-
-  /// No description provided for @watermark_share.
-  ///
-  /// In en, this message translates to:
-  /// **'Share'**
-  String get watermark_share;
-
-  /// No description provided for @watermark_open.
-  ///
-  /// In en, this message translates to:
-  /// **'Open'**
-  String get watermark_open;
-
-  /// No description provided for @watermark_undo.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get watermark_undo;
-
-  /// No description provided for @watermark_reset.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset'**
-  String get watermark_reset;
 
   /// No description provided for @watermark_noLayer.
   ///
@@ -29939,65 +29855,11 @@ abstract class AppLocalizations {
   /// **'Enable text or logo before saving.'**
   String get watermark_noLayer;
 
-  /// No description provided for @watermark_failed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not create watermark copy: {error}'**
-  String watermark_failed(Object error);
-
-  /// No description provided for @watermark_failedGeneric.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not create the watermarked copy. Check the image and try again.'**
-  String get watermark_failedGeneric;
-
-  /// No description provided for @watermark_sourceMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'The original image is missing. Choose it again to recreate the watermark.'**
-  String get watermark_sourceMissing;
-
-  /// No description provided for @watermark_chooseOriginal.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose original image'**
-  String get watermark_chooseOriginal;
-
   /// No description provided for @watermark_dragHint.
   ///
   /// In en, this message translates to:
   /// **'Drag the selected layer. Arrow keys move precisely; hold Shift for larger steps.'**
   String get watermark_dragHint;
-
-  /// No description provided for @watermark_moveLeft.
-  ///
-  /// In en, this message translates to:
-  /// **'Move layer left'**
-  String get watermark_moveLeft;
-
-  /// No description provided for @watermark_moveRight.
-  ///
-  /// In en, this message translates to:
-  /// **'Move layer right'**
-  String get watermark_moveRight;
-
-  /// No description provided for @watermark_moveUp.
-  ///
-  /// In en, this message translates to:
-  /// **'Move layer up'**
-  String get watermark_moveUp;
-
-  /// No description provided for @watermark_moveDown.
-  ///
-  /// In en, this message translates to:
-  /// **'Move layer down'**
-  String get watermark_moveDown;
-
-  /// No description provided for @watermark_sourceLoadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'This image could not be opened. Check that it is a valid, static PNG, JPEG, WebP, or BMP image, then try again.'**
-  String get watermark_sourceLoadFailed;
 
   /// No description provided for @watermark_autoPlacement.
   ///

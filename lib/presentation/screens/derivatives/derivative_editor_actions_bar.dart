@@ -75,11 +75,17 @@ class DerivativeEditorActionsBar extends StatelessWidget {
     final label = context.l10n.derivative_saveDefaults;
     const icon = Icon(Icons.bookmark_add_outlined);
     if (defaultsOnly) {
-      return FilledButton.icon(
-        onPressed: onSaveDefaults,
-        icon: icon,
-        label: Text(label),
-      );
+      return compact
+          ? IconButton.filled(
+              tooltip: label,
+              onPressed: onSaveDefaults,
+              icon: icon,
+            )
+          : FilledButton.icon(
+              onPressed: onSaveDefaults,
+              icon: icon,
+              label: Text(label),
+            );
     }
     return compact
         ? IconButton(tooltip: label, onPressed: onSaveDefaults, icon: icon)

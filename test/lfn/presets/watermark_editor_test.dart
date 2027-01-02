@@ -31,13 +31,14 @@ import 'package:lfn_launcher/presentation/screens/derivatives/watermark_preset_c
 import 'package:lfn_launcher/presentation/screens/settings/widgets/watermark/watermark_preset_selector.dart';
 import 'package:lfn_launcher/presentation/widgets/common/lfn_select.dart';
 
+import '../../helpers/reachability_expectations.dart';
+
 Finder _preset(String name) => find.byKey(ValueKey('watermark-preset-$name'));
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
-  await tester.tap(target);
-  await tester.pumpAndSettle();
+  await tapVisiblePart(tester, target);
 }
 
 void main() {

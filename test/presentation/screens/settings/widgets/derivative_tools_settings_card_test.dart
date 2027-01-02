@@ -155,7 +155,7 @@ void main() {
       findsOneWidget,
     );
     final defaults = find.text(l10n.settings_derivativeEditDefaults);
-    expect(find.text(l10n.lfnPresetsManage), findsNothing);
+    expect(find.byIcon(Icons.layers_outlined), findsNothing);
     await tester.ensureVisible(defaults);
     await tester.tap(defaults);
     await pumpUntilDerivativeEditorReady(tester);

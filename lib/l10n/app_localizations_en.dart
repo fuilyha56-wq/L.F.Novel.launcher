@@ -155,10 +155,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnPresetsManageMenu => 'Manage presets';
 
   @override
-  String get lfnPresetsResetDraft =>
-      'Replace your edits with the default preset? You can undo this.';
-
-  @override
   String get lfnPayBalance => 'Balance';
 
   @override
@@ -962,14 +958,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lfnPresetsTitle => 'Watermark presets';
 
   @override
-  String get lfnPresetsManage => 'Manage presets and layers';
-
-  @override
   String get lfnPresetsActive => 'Active preset';
-
-  @override
-  String get lfnPresetsLocal =>
-      'Presets and logos stay on this device. Cloud sync keeps the legacy settings only.';
 
   @override
   String get lfnPresetsNew => 'New from default';
@@ -1036,9 +1025,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lfnPresetsUngroup => 'Ungroup';
-
-  @override
-  String get lfnPresetsRedo => 'Redo';
 
   @override
   String get lfnPresetsGenerated => 'Save a watermarked copy after generation';
@@ -17084,9 +17070,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Share text and style, but keep separate portrait, square, and landscape placement.';
 
   @override
-  String get watermark_editorTitle => 'Watermark editor';
-
-  @override
   String get watermark_textLayer => 'Text';
 
   @override
@@ -17225,75 +17208,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watermark_layoutLandscape => 'Landscape layout';
 
   @override
-  String get watermark_metadataRemoved =>
-      'Metadata will be removed according to Safety & Sharing settings.';
-
-  @override
-  String get watermark_metadataPreserved =>
-      'Supported source metadata will be written into the new copy.';
-
-  @override
   String get watermark_setDefault => 'Set as default';
-
-  @override
-  String get watermark_saveCopy => 'Save copy';
-
-  @override
-  String get watermark_saving => 'Rendering full-resolution image…';
-
-  @override
-  String get watermark_saved => 'Watermarked copy saved';
-
-  @override
-  String get watermark_share => 'Share';
-
-  @override
-  String get watermark_open => 'Open';
-
-  @override
-  String get watermark_undo => 'Undo';
-
-  @override
-  String get watermark_reset => 'Reset';
 
   @override
   String get watermark_noLayer => 'Enable text or logo before saving.';
 
   @override
-  String watermark_failed(Object error) {
-    return 'Could not create watermark copy: $error';
-  }
-
-  @override
-  String get watermark_failedGeneric =>
-      'Could not create the watermarked copy. Check the image and try again.';
-
-  @override
-  String get watermark_sourceMissing =>
-      'The original image is missing. Choose it again to recreate the watermark.';
-
-  @override
-  String get watermark_chooseOriginal => 'Choose original image';
-
-  @override
   String get watermark_dragHint =>
       'Drag the selected layer. Arrow keys move precisely; hold Shift for larger steps.';
-
-  @override
-  String get watermark_moveLeft => 'Move layer left';
-
-  @override
-  String get watermark_moveRight => 'Move layer right';
-
-  @override
-  String get watermark_moveUp => 'Move layer up';
-
-  @override
-  String get watermark_moveDown => 'Move layer down';
-
-  @override
-  String get watermark_sourceLoadFailed =>
-      'This image could not be opened. Check that it is a valid, static PNG, JPEG, WebP, or BMP image, then try again.';
 
   @override
   String get watermark_autoPlacement => 'Auto placement';

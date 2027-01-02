@@ -144,9 +144,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnPresetsManageMenu => '管理预设';
 
   @override
-  String get lfnPresetsResetDraft => '用默认预设替换当前编辑内容吗？可撤销。';
-
-  @override
   String get lfnPayBalance => '余额';
 
   @override
@@ -896,13 +893,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lfnPresetsTitle => '水印预设';
 
   @override
-  String get lfnPresetsManage => '管理预设和图层';
-
-  @override
   String get lfnPresetsActive => '当前预设';
-
-  @override
-  String get lfnPresetsLocal => '预设和标志仅存于本机。云同步仍只备份旧版设置。';
 
   @override
   String get lfnPresetsNew => '从默认预设新建';
@@ -966,9 +957,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lfnPresetsUngroup => '取消组合';
-
-  @override
-  String get lfnPresetsRedo => '重做';
 
   @override
   String get lfnPresetsGenerated => '生成后另存水印副本';
@@ -16312,9 +16300,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '文字和样式共用，竖图、方图与横图分别保存位置。';
 
   @override
-  String get watermark_editorTitle => '水印编辑器';
-
-  @override
   String get watermark_textLayer => '文字';
 
   @override
@@ -16451,70 +16436,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get watermark_layoutLandscape => '横图布局';
 
   @override
-  String get watermark_metadataRemoved => '将按“安全与分享”设置清除副本元数据。';
-
-  @override
-  String get watermark_metadataPreserved => '会把原图中受支持的元数据写入新副本。';
-
-  @override
   String get watermark_setDefault => '设为默认';
-
-  @override
-  String get watermark_saveCopy => '保存副本';
-
-  @override
-  String get watermark_saving => '正在渲染原始分辨率图片…';
-
-  @override
-  String get watermark_saved => '水印副本已保存';
-
-  @override
-  String get watermark_share => '分享';
-
-  @override
-  String get watermark_open => '打开';
-
-  @override
-  String get watermark_undo => '撤销';
-
-  @override
-  String get watermark_reset => '重置';
 
   @override
   String get watermark_noLayer => '保存前请启用文字或 Logo。';
 
   @override
-  String watermark_failed(Object error) {
-    return '无法创建水印副本：$error';
-  }
-
-  @override
-  String get watermark_failedGeneric => '无法创建水印副本，请检查图片后重试。';
-
-  @override
-  String get watermark_sourceMissing => '找不到原图，请重新选择原图后再生成水印。';
-
-  @override
-  String get watermark_chooseOriginal => '选择原图';
-
-  @override
   String get watermark_dragHint => '拖动所选图层；方向键可精细移动，按住 Shift 可加大步长。';
-
-  @override
-  String get watermark_moveLeft => '向左移动图层';
-
-  @override
-  String get watermark_moveRight => '向右移动图层';
-
-  @override
-  String get watermark_moveUp => '向上移动图层';
-
-  @override
-  String get watermark_moveDown => '向下移动图层';
-
-  @override
-  String get watermark_sourceLoadFailed =>
-      '无法打开此图片。请确认文件是有效的静态 PNG、JPEG、WebP 或 BMP 图片后重试。';
 
   @override
   String get watermark_autoPlacement => '自动选位';
@@ -17876,9 +17804,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnPresetsManageMenu => '管理預設';
 
   @override
-  String get lfnPresetsResetDraft => '用預設範本取代目前編輯的內容嗎？可以復原。';
-
-  @override
   String get lfnPayBalance => '餘額';
 
   @override
@@ -18629,13 +18554,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get lfnPresetsTitle => '浮水印預設';
 
   @override
-  String get lfnPresetsManage => '管理預設和圖層';
-
-  @override
   String get lfnPresetsActive => '目前預設';
-
-  @override
-  String get lfnPresetsLocal => '預設和標誌僅儲存在本機。雲端同步仍只備份舊版設定。';
 
   @override
   String get lfnPresetsNew => '從預設範本新增';
@@ -18699,9 +18618,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lfnPresetsUngroup => '取消組合';
-
-  @override
-  String get lfnPresetsRedo => '重做';
 
   @override
   String get lfnPresetsGenerated => '生成後另存浮水印副本';
@@ -34048,9 +33964,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '文字和樣式共用，直向、方形與橫向圖片分別儲存位置。';
 
   @override
-  String get watermark_editorTitle => '浮水印編輯器';
-
-  @override
   String get watermark_textLayer => '文字';
 
   @override
@@ -34187,70 +34100,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get watermark_layoutLandscape => '橫向版面';
 
   @override
-  String get watermark_metadataRemoved => '將依「安全性與分享」設定清除副本中繼資料。';
-
-  @override
-  String get watermark_metadataPreserved => '會把原圖中支援的中繼資料寫入新副本。';
-
-  @override
   String get watermark_setDefault => '設為預設';
-
-  @override
-  String get watermark_saveCopy => '儲存副本';
-
-  @override
-  String get watermark_saving => '正在渲染原始解析度圖片…';
-
-  @override
-  String get watermark_saved => '浮水印副本已儲存';
-
-  @override
-  String get watermark_share => '分享';
-
-  @override
-  String get watermark_open => '開啟';
-
-  @override
-  String get watermark_undo => '復原';
-
-  @override
-  String get watermark_reset => '重設';
 
   @override
   String get watermark_noLayer => '儲存前請啟用文字或 Logo。';
 
   @override
-  String watermark_failed(Object error) {
-    return '無法建立浮水印副本：$error';
-  }
-
-  @override
-  String get watermark_failedGeneric => '無法建立浮水印副本，請檢查圖片後再試一次。';
-
-  @override
-  String get watermark_sourceMissing => '找不到原圖，請重新選擇原圖後再產生浮水印。';
-
-  @override
-  String get watermark_chooseOriginal => '選擇原圖';
-
-  @override
   String get watermark_dragHint => '拖曳所選圖層；方向鍵可精細移動，按住 Shift 可加大步長。';
-
-  @override
-  String get watermark_moveLeft => '向左移動圖層';
-
-  @override
-  String get watermark_moveRight => '向右移動圖層';
-
-  @override
-  String get watermark_moveUp => '向上移動圖層';
-
-  @override
-  String get watermark_moveDown => '向下移動圖層';
-
-  @override
-  String get watermark_sourceLoadFailed =>
-      '無法開啟此圖片。請確認檔案是有效的靜態 PNG、JPEG、WebP 或 BMP 圖片後再試一次。';
 
   @override
   String get watermark_autoPlacement => '自動選位';

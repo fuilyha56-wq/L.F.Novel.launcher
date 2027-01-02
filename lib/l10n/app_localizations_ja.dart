@@ -146,9 +146,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnPresetsManageMenu => 'プリセットを管理';
 
   @override
-  String get lfnPresetsResetDraft => '編集中の内容を既定のプリセットで置き換えますか？元に戻せます。';
-
-  @override
   String get lfnPayBalance => '残高';
 
   @override
@@ -909,13 +906,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lfnPresetsTitle => '透かしプリセット';
 
   @override
-  String get lfnPresetsManage => 'プリセットとレイヤーを管理';
-
-  @override
   String get lfnPresetsActive => '適用中のプリセット';
-
-  @override
-  String get lfnPresetsLocal => 'プリセットとロゴはこの端末にのみ保存されます。クラウド同期の対象は従来の設定のみです。';
 
   @override
   String get lfnPresetsNew => '既定から新規作成';
@@ -980,9 +971,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lfnPresetsUngroup => 'グループ解除';
-
-  @override
-  String get lfnPresetsRedo => 'やり直す';
 
   @override
   String get lfnPresetsGenerated => '生成後に透かし付きコピーを保存';
@@ -16612,9 +16600,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '文字とスタイルを共有し、縦・正方形・横の配置を個別に保存します。';
 
   @override
-  String get watermark_editorTitle => 'ウォーターマークエディター';
-
-  @override
   String get watermark_textLayer => 'テキスト';
 
   @override
@@ -16751,71 +16736,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get watermark_layoutLandscape => '横画像レイアウト';
 
   @override
-  String get watermark_metadataRemoved => '「安全性と共有」の設定に従ってメタデータを削除します。';
-
-  @override
-  String get watermark_metadataPreserved => '対応する元メタデータを新しいコピーに書き込みます。';
-
-  @override
   String get watermark_setDefault => '既定に設定';
-
-  @override
-  String get watermark_saveCopy => 'コピーを保存';
-
-  @override
-  String get watermark_saving => '元の解像度でレンダリング中…';
-
-  @override
-  String get watermark_saved => '透かし入りコピーを保存しました';
-
-  @override
-  String get watermark_share => '共有';
-
-  @override
-  String get watermark_open => '開く';
-
-  @override
-  String get watermark_undo => '元に戻す';
-
-  @override
-  String get watermark_reset => 'リセット';
 
   @override
   String get watermark_noLayer => '保存前にテキストまたはロゴを有効にしてください。';
 
   @override
-  String watermark_failed(Object error) {
-    return '透かし入りコピーを作成できませんでした：$error';
-  }
-
-  @override
-  String get watermark_failedGeneric => '透かし入りコピーを作成できませんでした。画像を確認して再試行してください。';
-
-  @override
-  String get watermark_sourceMissing => '元画像が見つかりません。再作成するには元画像を選び直してください。';
-
-  @override
-  String get watermark_chooseOriginal => '元画像を選択';
-
-  @override
   String get watermark_dragHint =>
       '選択したレイヤーをドラッグします。矢印キーで微調整し、Shift キーで大きく移動します。';
-
-  @override
-  String get watermark_moveLeft => 'レイヤーを左へ移動';
-
-  @override
-  String get watermark_moveRight => 'レイヤーを右へ移動';
-
-  @override
-  String get watermark_moveUp => 'レイヤーを上へ移動';
-
-  @override
-  String get watermark_moveDown => 'レイヤーを下へ移動';
-
-  @override
-  String get watermark_sourceLoadFailed =>
-      'この画像を開けませんでした。有効な静止 PNG、JPEG、WebP、または BMP 画像であることを確認して、もう一度お試しください。';
 
   @override
   String get watermark_autoPlacement => '自動配置';
