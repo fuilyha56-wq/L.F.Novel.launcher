@@ -18140,6 +18140,50 @@ class AppLocalizationsEn extends AppLocalizations {
       'This image contains protected LFN provenance data that cannot be altered';
 
   @override
+  String get metadataInspector_tagPlainPrompt => 'Text Pos';
+
+  @override
+  String get metadataInspector_tagPlainNegative => 'Text Neg';
+
+  @override
+  String get metadataInspector_tagPlainParams => 'Text Params';
+
+  @override
+  String get metadataInspector_watermarkPrompt => 'Watermark Positive Prompt';
+
+  @override
+  String get metadataInspector_watermarkNegative => 'Watermark Negative Prompt';
+
+  @override
+  String get metadataInspector_tagWatermarkPrompt => 'LFN Pos';
+
+  @override
+  String get metadataInspector_tagWatermarkNegative => 'LFN Neg';
+
+  @override
+  String get metadataInspector_tagWatermarkParams => 'LFN Params';
+
+  @override
+  String get metadataInspector_watermarkDiffers => 'Differs from text';
+
+  @override
+  String get metadataInspector_watermarkPromptEmpty =>
+      'No positive prompt embedded in watermark';
+
+  @override
+  String get metadataInspector_watermarkNegativeEmpty =>
+      'No negative prompt embedded in watermark';
+
+  @override
+  String get metadataInspector_verifyWatermark => 'Verify LFN Watermark';
+
+  @override
+  String get metadataInspector_reverifyWatermark => 'Re-verify LFN Watermark';
+
+  @override
+  String get metadataInspector_verifyingWatermark => 'Verifying LFN watermark…';
+
+  @override
   String get comfyTask_errorConnectionLost =>
       'The connection to ComfyUI was lost';
 

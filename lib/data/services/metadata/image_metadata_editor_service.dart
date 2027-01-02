@@ -10,6 +10,8 @@ import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../data/models/gallery/nai_image_metadata.dart';
 import '../image_metadata_service.dart';
 import 'image_metadata_container_codec.dart';
+import 'image_metadata_parser_service.dart';
+import 'metadata_text_decoder.dart';
 
 /// 图片元数据解析快照，包含解析后的结构化信息与底层容器载体状态。
 class InspectedImageMetadata {
@@ -25,10 +27,14 @@ class InspectedImageMetadata {
     required this.hasProtectedLfnCarrier,
     this.hasLfnAlphaWatermark = false,
     this.lfnAlphaKind,
+    this.lfnAlphaId,
+    this.lfnAlphaHasFec = false,
     this.filePath,
     this.width,
     this.height,
     this.parsed,
+    this.outerParsed,
+    this.lfnWatermarkMetadata,
     this.stealthRawText,
   });
 
@@ -40,6 +46,13 @@ class InspectedImageMetadata {
   final int? width;
   final int? height;
   final NaiImageMetadata? parsed;
+
+  /// 外层容器或普通非 LFN 隐写解析出的元数据（不含 LFN Alpha 水印内嵌载荷）。
+  final NaiImageMetadata? outerParsed;
+
+  /// 仅从 LFN Alpha 水印内嵌 `Comment` 解析出的提示词与生成参数。
+  final NaiImageMetadata? lfnWatermarkMetadata;
+
   final Map<String, String> rawTextChunks;
   final String? stealthRawText;
   final bool hasTextMetadata;
@@ -48,12 +61,18 @@ class InspectedImageMetadata {
   final bool hasProtectedLfnCarrier;
   final bool hasLfnAlphaWatermark;
   final String? lfnAlphaKind;
+  final String? lfnAlphaId;
+  final bool lfnAlphaHasFec;
+
+  bool get hasLfnWatermark => hasProtectedLfnCarrier || hasLfnAlphaWatermark;
 
   bool get hasAnyMetadata =>
       hasTextMetadata ||
       hasStealthMetadata ||
       hasExifMetadata ||
-      (parsed?.hasData ?? false);
+      (parsed?.hasData ?? false) ||
+      (outerParsed?.hasData ?? false) ||
+      lfnWatermarkMetadata != null;
 
   bool get canEditInPlace => isPng;
 }
@@ -86,12 +105,19 @@ class MetadataFormEdit {
 /// 复用现有 [ImageMetadataService]、[ImageMetadataContainerCodec] 与
 /// [ImageShareSanitizer]，并自动遵循 [LfnImageContainer] 的溯源载体保护规则。
 class ImageMetadataEditorService {
-  ImageMetadataEditorService({ImageMetadataService? metadataService})
-    : _metadataService = metadataService ?? ImageMetadataService();
+  ImageMetadataEditorService({
+    ImageMetadataService? metadataService,
+    ImageMetadataParserService? parserService,
+    MetadataTextDecoder? textDecoder,
+  }) : _metadataService = metadataService ?? ImageMetadataService(),
+       _parserService = parserService ?? ImageMetadataParserService(),
+       _textDecoder = textDecoder ?? MetadataTextDecoder();
 
   static const String protectedCarrierKeyword = 'LFN-Watermark';
 
   final ImageMetadataService _metadataService;
+  final ImageMetadataParserService _parserService;
+  final MetadataTextDecoder _textDecoder;
 
   Future<InspectedImageMetadata> inspectBytes(
     Uint8List bytes, {
@@ -124,6 +150,32 @@ class ImageMetadataEditorService {
           )
         : null;
     final stealthInfo = _classifyStealthPayload(stealthText);
+    final lfnWatermarkMetadata =
+        stealthInfo.hasLfnAlphaWatermark &&
+            stealthInfo.generationPayload != null
+        ? _parseLfnWatermarkMetadata(
+            stealthInfo.generationPayload!,
+            software: stealthInfo.lfnAlphaSoftware,
+          )
+        : null;
+
+    NaiImageMetadata? outerParsed;
+    if (!stealthInfo.hasLfnAlphaWatermark) {
+      outerParsed = parsed;
+    } else {
+      final outerResult = _parserService.parseFromImageWithoutPixelDecode(
+        bytes,
+      );
+      if (outerResult != null &&
+          outerResult.success &&
+          outerResult.metadata != null) {
+        outerParsed = parsed ?? outerResult.metadata;
+      } else {
+        outerParsed = null;
+      }
+    }
+
+    final effectiveParsed = parsed ?? outerParsed ?? lfnWatermarkMetadata;
 
     final container = LfnImageContainer.inspect(bytes);
     final hasProtectedCarrier =
@@ -142,7 +194,9 @@ class ImageMetadataEditorService {
       isPng: isPng,
       width: size?.$1,
       height: size?.$2,
-      parsed: parsed,
+      parsed: effectiveParsed,
+      outerParsed: outerParsed,
+      lfnWatermarkMetadata: lfnWatermarkMetadata,
       rawTextChunks: Map.unmodifiable(visibleChunks),
       stealthRawText: stealthInfo.generationPayload,
       hasTextMetadata: editableTextCount > 0,
@@ -151,6 +205,8 @@ class ImageMetadataEditorService {
       hasProtectedLfnCarrier: hasProtectedCarrier,
       hasLfnAlphaWatermark: stealthInfo.hasLfnAlphaWatermark,
       lfnAlphaKind: stealthInfo.lfnAlphaKind,
+      lfnAlphaId: stealthInfo.lfnAlphaId,
+      lfnAlphaHasFec: stealthInfo.lfnAlphaHasFec,
     );
   }
 
@@ -279,6 +335,9 @@ class ImageMetadataEditorService {
   ({
     bool hasLfnAlphaWatermark,
     String? lfnAlphaKind,
+    String? lfnAlphaId,
+    bool lfnAlphaHasFec,
+    String? lfnAlphaSoftware,
     bool hasGenerationMetadata,
     String? generationPayload,
   })
@@ -287,6 +346,9 @@ class ImageMetadataEditorService {
       return (
         hasLfnAlphaWatermark: false,
         lfnAlphaKind: null,
+        lfnAlphaId: null,
+        lfnAlphaHasFec: false,
+        lfnAlphaSoftware: null,
         hasGenerationMetadata: false,
         generationPayload: null,
       );
@@ -298,6 +360,8 @@ class ImageMetadataEditorService {
         final signature = decoded['LFNSignature'];
         if (lfnRaw is String && signature is String && signature.isNotEmpty) {
           String? kind;
+          String? id;
+          var hasFec = false;
           var validHeader = false;
           try {
             final header = jsonDecode(lfnRaw);
@@ -307,6 +371,14 @@ class ImageMetadataEditorService {
                   (header['kind'] as String).isNotEmpty) {
                 kind = header['kind'] as String;
               }
+              if (header['id'] is String &&
+                  (header['id'] as String).isNotEmpty) {
+                id = header['id'] as String;
+              }
+              if (header['fec'] is String &&
+                  (header['fec'] as String).isNotEmpty) {
+                hasFec = true;
+              }
             }
           } catch (_) {
             // Malformed LFN alpha header is ignored as a provenance claim.
@@ -314,9 +386,17 @@ class ImageMetadataEditorService {
           if (validHeader) {
             final comment = decoded['Comment'];
             final hasComment = comment is String && comment.trim().isNotEmpty;
+            final softwareRaw = decoded['Software'];
+            final software =
+                softwareRaw is String && softwareRaw.trim().isNotEmpty
+                ? softwareRaw.trim()
+                : null;
             return (
               hasLfnAlphaWatermark: true,
               lfnAlphaKind: kind,
+              lfnAlphaId: id,
+              lfnAlphaHasFec: hasFec,
+              lfnAlphaSoftware: software,
               hasGenerationMetadata: hasComment,
               generationPayload: hasComment ? comment : null,
             );
@@ -329,9 +409,41 @@ class ImageMetadataEditorService {
     return (
       hasLfnAlphaWatermark: false,
       lfnAlphaKind: null,
+      lfnAlphaId: null,
+      lfnAlphaHasFec: false,
+      lfnAlphaSoftware: null,
       hasGenerationMetadata: true,
       generationPayload: raw,
     );
+  }
+
+  NaiImageMetadata? _parseLfnWatermarkMetadata(
+    String comment, {
+    String? software,
+  }) {
+    final textData = <String, String>{
+      'Comment': comment,
+      if (software != null && software.isNotEmpty) 'Software': software,
+    };
+    final decoded = _textDecoder.decode(textData);
+    if (decoded.success && decoded.metadata != null) {
+      return decoded.metadata;
+    }
+    final map = _decodeJsonMap(comment);
+    if (map.isEmpty) return null;
+    final fallback = NaiImageMetadata.fromNaiComment({
+      'Comment': comment,
+      if (software != null && software.isNotEmpty) 'Software': software,
+    }, rawJson: comment);
+    final hasAnyField =
+        fallback.hasData ||
+        fallback.effectiveModel != null ||
+        fallback.steps != null ||
+        fallback.scale != null ||
+        (fallback.sampler ?? '').isNotEmpty ||
+        (fallback.width != null && fallback.height != null) ||
+        (fallback.software ?? '').isNotEmpty;
+    return hasAnyField ? fallback : null;
   }
 
   Map<String, dynamic> _decodeJsonMap(String? raw) {

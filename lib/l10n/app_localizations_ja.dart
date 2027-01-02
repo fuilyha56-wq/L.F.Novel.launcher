@@ -17634,6 +17634,50 @@ class AppLocalizationsJa extends AppLocalizations {
       '保護された LFN 来歴データを含むため保護項目は変更できません';
 
   @override
+  String get metadataInspector_tagPlainPrompt => '明文正';
+
+  @override
+  String get metadataInspector_tagPlainNegative => '明文負';
+
+  @override
+  String get metadataInspector_tagPlainParams => '明文引数';
+
+  @override
+  String get metadataInspector_watermarkPrompt => '透かしポジティブプロンプト';
+
+  @override
+  String get metadataInspector_watermarkNegative => '透かしネガティブプロンプト';
+
+  @override
+  String get metadataInspector_tagWatermarkPrompt => 'LFN 正';
+
+  @override
+  String get metadataInspector_tagWatermarkNegative => 'LFN 負';
+
+  @override
+  String get metadataInspector_tagWatermarkParams => 'LFN 引数';
+
+  @override
+  String get metadataInspector_watermarkDiffers => '明文と不一致';
+
+  @override
+  String get metadataInspector_watermarkPromptEmpty =>
+      '透かしにポジティブプロンプトは埋め込まれていません';
+
+  @override
+  String get metadataInspector_watermarkNegativeEmpty =>
+      '透かしにネガティブプロンプトは埋め込まれていません';
+
+  @override
+  String get metadataInspector_verifyWatermark => 'LFN 透かしと来歴を検証';
+
+  @override
+  String get metadataInspector_reverifyWatermark => 'LFN 透かしを再検証';
+
+  @override
+  String get metadataInspector_verifyingWatermark => 'LFN 透かしを検証中…';
+
+  @override
   String get comfyTask_errorConnectionLost => 'ComfyUI との接続が切れました';
 
   @override

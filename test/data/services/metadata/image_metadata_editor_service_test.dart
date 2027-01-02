@@ -48,6 +48,9 @@ void main() {
     );
     expect(inspected.isPng, isTrue);
     expect(inspected.hasTextMetadata, isTrue);
+    expect(inspected.hasLfnWatermark, isFalse);
+    expect(inspected.outerParsed?.prompt, '1girl, blue hair');
+    expect(inspected.lfnWatermarkMetadata, isNull);
     expect(inspected.parsed?.prompt, '1girl, blue hair');
 
     final editedBytes = await service.applyFormEdit(
@@ -188,6 +191,11 @@ void main() {
       );
       expect(inspectedEnvelope.hasLfnAlphaWatermark, isTrue);
       expect(inspectedEnvelope.hasStealthMetadata, isTrue);
+      expect(inspectedEnvelope.outerParsed, isNull);
+      expect(inspectedEnvelope.lfnWatermarkMetadata?.prompt, 'starry sky');
+      expect(inspectedEnvelope.lfnWatermarkMetadata?.negativePrompt, 'fog');
+      expect(inspectedEnvelope.lfnWatermarkMetadata?.seed, 7);
+      expect(inspectedEnvelope.parsed?.prompt, 'starry sky');
 
       final edited = await service.applyFormEdit(
         inspectedEnvelope,
@@ -209,6 +217,99 @@ void main() {
       expect(editedComment['prompt'], 'moonlight');
       expect(editedComment.containsKey('LFN'), isFalse);
       expect(editedComment.containsKey('LFNSignature'), isFalse);
+    },
+  );
+
+  test(
+    'separates plaintext PNG metadata from embedded LFN alpha watermark metadata when both exist',
+    () async {
+      final canvas = img.Image(width: 64, height: 64, numChannels: 4);
+      for (final pixel in canvas) {
+        pixel
+          ..r = 90
+          ..g = 130
+          ..b = 170
+          ..a = 255;
+      }
+      final basePng = Uint8List.fromList(img.encodePng(canvas));
+      final withAlpha = await ImageMetadataContainerCodec.embedMetadata(
+        basePng,
+        jsonEncode({
+          'LFN': jsonEncode({
+            'v': 1,
+            'id': 'work-dual',
+            'kind': 'generated',
+            'pixels': 'digest-1',
+            'fec': 'rgb1:tag',
+          }),
+          'LFNSignature': 'sig-dual',
+          'Software': 'LFN (NovelAI compatible)',
+          'Comment': jsonEncode({
+            'Software': 'LFN (NovelAI compatible)',
+            'prompt': 'original watermark prompt',
+            'uc': 'original watermark uc',
+            'model': 'nai-diffusion-4-full',
+            'seed': 4234708664,
+            'steps': 14,
+            'scale': 5.0,
+            'sampler': 'k_euler_ancestral',
+            'width': 1024,
+            'height': 1024,
+          }),
+        }),
+        useStealth: true,
+      );
+
+      final dualLayerPng = ImageMetadataContainerCodec.embedTextChunks(
+        withAlpha,
+        {
+          'Software': 'NovelAI',
+          'Source': 'NovelAI Diffusion V4.5 C02D4F98',
+          'Description': 'edited plaintext prompt',
+          'Comment': jsonEncode({
+            'prompt': 'edited plaintext prompt',
+            'uc': 'edited plaintext uc',
+            'seed': 999,
+            'steps': 28,
+            'scale': 6.0,
+            'sampler': 'k_dpmpp_2m',
+          }),
+        },
+      );
+
+      final service = ImageMetadataEditorService();
+      final inspected = await service.inspectBytes(
+        dualLayerPng,
+        fileName: 'dual_layer.png',
+      );
+
+      expect(inspected.hasLfnWatermark, isTrue);
+      expect(inspected.hasLfnAlphaWatermark, isTrue);
+      expect(inspected.lfnAlphaKind, 'generated');
+      expect(inspected.lfnAlphaId, 'work-dual');
+      expect(inspected.lfnAlphaHasFec, isTrue);
+
+      expect(inspected.outerParsed?.prompt, 'edited plaintext prompt');
+      expect(inspected.outerParsed?.negativePrompt, 'edited plaintext uc');
+      expect(inspected.outerParsed?.seed, 999);
+      expect(inspected.outerParsed?.steps, 28);
+
+      expect(
+        inspected.lfnWatermarkMetadata?.prompt,
+        'original watermark prompt',
+      );
+      expect(
+        inspected.lfnWatermarkMetadata?.negativePrompt,
+        'original watermark uc',
+      );
+      expect(inspected.lfnWatermarkMetadata?.seed, 4234708664);
+      expect(inspected.lfnWatermarkMetadata?.steps, 14);
+      expect(inspected.lfnWatermarkMetadata?.scale, 5.0);
+      expect(inspected.lfnWatermarkMetadata?.sampler, 'k_euler_ancestral');
+      expect(
+        inspected.lfnWatermarkMetadata?.effectiveModel,
+        'nai-diffusion-4-full',
+      );
     },
   );
 }

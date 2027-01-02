@@ -17322,6 +17322,48 @@ class AppLocalizationsZh extends AppLocalizations {
       '该图片包含受保护的 LFN 溯源数据，不支持改写受保护字段';
 
   @override
+  String get metadataInspector_tagPlainPrompt => '明文正向';
+
+  @override
+  String get metadataInspector_tagPlainNegative => '明文负向';
+
+  @override
+  String get metadataInspector_tagPlainParams => '明文参数';
+
+  @override
+  String get metadataInspector_watermarkPrompt => '水印正面提示词';
+
+  @override
+  String get metadataInspector_watermarkNegative => '水印负面提示词';
+
+  @override
+  String get metadataInspector_tagWatermarkPrompt => 'LFN 正向';
+
+  @override
+  String get metadataInspector_tagWatermarkNegative => 'LFN 负向';
+
+  @override
+  String get metadataInspector_tagWatermarkParams => 'LFN 参数';
+
+  @override
+  String get metadataInspector_watermarkDiffers => '与明文不一致';
+
+  @override
+  String get metadataInspector_watermarkPromptEmpty => '水印未内嵌正面提示词';
+
+  @override
+  String get metadataInspector_watermarkNegativeEmpty => '水印未内嵌负面提示词';
+
+  @override
+  String get metadataInspector_verifyWatermark => '校验 LFN 水印与溯源';
+
+  @override
+  String get metadataInspector_reverifyWatermark => '重新校验 LFN 水印';
+
+  @override
+  String get metadataInspector_verifyingWatermark => '正在校验 LFN 水印…';
+
+  @override
   String get comfyTask_errorConnectionLost => '与 ComfyUI 的连接已断开';
 
   @override
@@ -34985,6 +35027,48 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get metadataInspector_protectedError =>
       '該圖片包含受保護的 LFN 溯源資料，不支援改寫受保護欄位';
+
+  @override
+  String get metadataInspector_tagPlainPrompt => '明文正向';
+
+  @override
+  String get metadataInspector_tagPlainNegative => '明文負向';
+
+  @override
+  String get metadataInspector_tagPlainParams => '明文參數';
+
+  @override
+  String get metadataInspector_watermarkPrompt => '浮水印正面提示詞';
+
+  @override
+  String get metadataInspector_watermarkNegative => '浮水印負面提示詞';
+
+  @override
+  String get metadataInspector_tagWatermarkPrompt => 'LFN 正向';
+
+  @override
+  String get metadataInspector_tagWatermarkNegative => 'LFN 負向';
+
+  @override
+  String get metadataInspector_tagWatermarkParams => 'LFN 參數';
+
+  @override
+  String get metadataInspector_watermarkDiffers => '與明文不一致';
+
+  @override
+  String get metadataInspector_watermarkPromptEmpty => '浮水印未內嵌正面提示詞';
+
+  @override
+  String get metadataInspector_watermarkNegativeEmpty => '浮水印未內嵌負面提示詞';
+
+  @override
+  String get metadataInspector_verifyWatermark => '驗證 LFN 浮水印與溯源';
+
+  @override
+  String get metadataInspector_reverifyWatermark => '重新驗證 LFN 浮水印';
+
+  @override
+  String get metadataInspector_verifyingWatermark => '正在驗證 LFN 浮水印…';
 
   @override
   String get comfyTask_errorConnectionLost => '與 ComfyUI 的連線已中斷';

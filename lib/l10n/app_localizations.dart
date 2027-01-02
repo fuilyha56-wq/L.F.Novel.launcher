@@ -31499,6 +31499,90 @@ abstract class AppLocalizations {
   /// **'This image contains protected LFN provenance data that cannot be altered'**
   String get metadataInspector_protectedError;
 
+  /// No description provided for @metadataInspector_tagPlainPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Pos'**
+  String get metadataInspector_tagPlainPrompt;
+
+  /// No description provided for @metadataInspector_tagPlainNegative.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Neg'**
+  String get metadataInspector_tagPlainNegative;
+
+  /// No description provided for @metadataInspector_tagPlainParams.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Params'**
+  String get metadataInspector_tagPlainParams;
+
+  /// No description provided for @metadataInspector_watermarkPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark Positive Prompt'**
+  String get metadataInspector_watermarkPrompt;
+
+  /// No description provided for @metadataInspector_watermarkNegative.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark Negative Prompt'**
+  String get metadataInspector_watermarkNegative;
+
+  /// No description provided for @metadataInspector_tagWatermarkPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN Pos'**
+  String get metadataInspector_tagWatermarkPrompt;
+
+  /// No description provided for @metadataInspector_tagWatermarkNegative.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN Neg'**
+  String get metadataInspector_tagWatermarkNegative;
+
+  /// No description provided for @metadataInspector_tagWatermarkParams.
+  ///
+  /// In en, this message translates to:
+  /// **'LFN Params'**
+  String get metadataInspector_tagWatermarkParams;
+
+  /// No description provided for @metadataInspector_watermarkDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'Differs from text'**
+  String get metadataInspector_watermarkDiffers;
+
+  /// No description provided for @metadataInspector_watermarkPromptEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No positive prompt embedded in watermark'**
+  String get metadataInspector_watermarkPromptEmpty;
+
+  /// No description provided for @metadataInspector_watermarkNegativeEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No negative prompt embedded in watermark'**
+  String get metadataInspector_watermarkNegativeEmpty;
+
+  /// No description provided for @metadataInspector_verifyWatermark.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify LFN Watermark'**
+  String get metadataInspector_verifyWatermark;
+
+  /// No description provided for @metadataInspector_reverifyWatermark.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-verify LFN Watermark'**
+  String get metadataInspector_reverifyWatermark;
+
+  /// No description provided for @metadataInspector_verifyingWatermark.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying LFN watermark…'**
+  String get metadataInspector_verifyingWatermark;
+
   /// No description provided for @comfyTask_errorConnectionLost.
   ///
   /// In en, this message translates to:

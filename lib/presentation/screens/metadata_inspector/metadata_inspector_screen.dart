@@ -27,10 +27,23 @@ import '../../utils/clipboard_image.dart';
 import '../../utils/dropped_file_reader.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../widgets/common/themed_confirm_dialog.dart';
+import 'widgets/metadata_inspector_inspect_cards.dart';
 
 enum _InspectorTab { inspect, edit, strip }
 
 enum _EditMode { form, raw }
+
+class _WatermarkVerificationState {
+  const _WatermarkVerificationState({
+    this.inFlight = false,
+    this.result,
+    this.error,
+  });
+
+  final bool inFlight;
+  final LfnWatermarkVerification? result;
+  final String? error;
+}
 
 class _RawChunkRow {
   _RawChunkRow({
@@ -59,7 +72,22 @@ class _RawChunkRow {
 /// 2. 修改原图数据（常用字段表单 + 原始 PNG 文本块 + 可选同步 Stealth 隐写）
 /// 3. 抹去原图数据（单图与多图批量去信息，自动保留受保护的 LFN 溯源载体）
 class MetadataInspectorScreen extends ConsumerStatefulWidget {
-  const MetadataInspectorScreen({super.key});
+  const MetadataInspectorScreen({
+    super.key,
+    @visibleForTesting this.initialItems,
+    @visibleForTesting this.watermarkVerifier,
+    @visibleForTesting this.debugDisableDropRegion = false,
+  });
+
+  @visibleForTesting
+  final List<InspectedImageMetadata>? initialItems;
+
+  @visibleForTesting
+  final Future<LfnWatermarkVerification> Function(Uint8List bytes)?
+  watermarkVerifier;
+
+  @visibleForTesting
+  final bool debugDisableDropRegion;
 
   @override
   ConsumerState<MetadataInspectorScreen> createState() =>
@@ -72,16 +100,16 @@ class _MetadataInspectorScreenState
       ImageMetadataEditorService();
 
   final List<InspectedImageMetadata> _items = [];
+  final Map<InspectedImageMetadata, _WatermarkVerificationState>
+  _verificationStates = {};
+  final Set<LfnClient> _activeGuestClients = {};
   int _selectedIndex = 0;
   _InspectorTab _activeTab = _InspectorTab.inspect;
   _EditMode _editMode = _EditMode.form;
   bool _syncStealth = false;
   bool _isBusy = false;
   bool _isDragging = false;
-  bool _isVerifyingWatermark = false;
   String? _busyMessage;
-  LfnWatermarkVerification? _watermarkVerification;
-  String? _watermarkVerificationError;
 
   // 表单模式控制器
   final _promptController = TextEditingController();
@@ -99,8 +127,26 @@ class _MetadataInspectorScreenState
   InspectedImageMetadata? get _current =>
       _items.isEmpty ? null : _items[_selectedIndex.clamp(0, _items.length - 1)];
 
+  _WatermarkVerificationState? _verificationStateFor(
+    InspectedImageMetadata? item,
+  ) => item == null ? null : _verificationStates[item];
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialItems;
+    if (initial != null && initial.isNotEmpty) {
+      _items.addAll(initial);
+      _syncEditorsFromCurrent();
+    }
+  }
+
   @override
   void dispose() {
+    for (final client in _activeGuestClients) {
+      client.close();
+    }
+    _activeGuestClients.clear();
     _promptController.dispose();
     _negativeController.dispose();
     _softwareController.dispose();
@@ -123,8 +169,6 @@ class _MetadataInspectorScreenState
   void _syncEditorsFromCurrent() {
     final item = _current;
     _disposeRawRows();
-    _watermarkVerification = null;
-    _watermarkVerificationError = null;
     if (item == null) {
       _promptController.clear();
       _negativeController.clear();
@@ -163,6 +207,17 @@ class _MetadataInspectorScreenState
         ),
       );
     }
+
+    _scheduleAutoVerifyIfNeeded(item);
+  }
+
+  void _scheduleAutoVerifyIfNeeded(InspectedImageMetadata item) {
+    if (!item.hasLfnWatermark) return;
+    if (_verificationStates.containsKey(item)) return;
+    _verificationStates[item] = const _WatermarkVerificationState(
+      inFlight: true,
+    );
+    unawaited(_runWatermarkVerification(item));
   }
 
   Future<void> _pickImages() async {
@@ -273,6 +328,7 @@ class _MetadataInspectorScreenState
           _items
             ..clear()
             ..addAll(inspected);
+          _verificationStates.clear();
           _selectedIndex = 0;
         } else {
           final firstNew = _items.length;
@@ -387,29 +443,49 @@ class _MetadataInspectorScreenState
 
   Future<void> _verifyCurrentWatermark() async {
     final item = _current;
-    if (item == null || _isVerifyingWatermark) return;
+    if (item == null || (_verificationStates[item]?.inFlight ?? false)) return;
     setState(() {
-      _isVerifyingWatermark = true;
-      _watermarkVerification = null;
-      _watermarkVerificationError = null;
-    });
-    final session = ref.read(authNotifierProvider).lfnSession;
-    final guestClient = session == null
-        ? LfnClient(LfnClient.defaultOrigin)
-        : null;
-    try {
-      final result = await LfnArtifacts.inspectWatermark(
-        session?.client ?? guestClient!,
-        item.bytes,
+      _verificationStates[item] = const _WatermarkVerificationState(
+        inFlight: true,
       );
-      if (!mounted || !identical(_current, item)) return;
-      setState(() => _watermarkVerification = result);
+    });
+    await _runWatermarkVerification(item);
+  }
+
+  Future<void> _runWatermarkVerification(InspectedImageMetadata item) async {
+    final customVerifier = widget.watermarkVerifier;
+    LfnClient? guestClient;
+    try {
+      final LfnWatermarkVerification result;
+      if (customVerifier != null) {
+        result = await customVerifier(item.bytes);
+      } else {
+        final session = ref.read(authNotifierProvider).lfnSession;
+        if (session == null) {
+          guestClient = LfnClient(LfnClient.defaultOrigin);
+          _activeGuestClients.add(guestClient);
+        }
+        result = await LfnArtifacts.inspectWatermark(
+          session?.client ?? guestClient!,
+          item.bytes,
+        );
+      }
+      if (!mounted || !_items.contains(item)) return;
+      setState(() {
+        _verificationStates[item] = _WatermarkVerificationState(result: result);
+      });
     } catch (error) {
-      if (!mounted || !identical(_current, item)) return;
-      setState(() => _watermarkVerificationError = '$error');
+      if (!mounted || !_items.contains(item)) return;
+      setState(() {
+        _verificationStates[item] = _WatermarkVerificationState(
+          error: '$error',
+        );
+      });
     } finally {
-      guestClient?.close();
-      if (mounted) setState(() => _isVerifyingWatermark = false);
+      if (guestClient != null) {
+        _activeGuestClients.remove(guestClient);
+        guestClient.close();
+      }
     }
   }
 
@@ -598,6 +674,7 @@ class _MetadataInspectorScreenState
       );
       if (!mounted) return;
       setState(() {
+        _verificationStates.remove(item);
         _items[_selectedIndex] = refreshed;
         _syncEditorsFromCurrent();
       });
@@ -635,6 +712,73 @@ class _MetadataInspectorScreenState
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
 
+    final scaffold = Scaffold(
+      body: Column(
+        children: [
+          _buildHeader(context, theme, colorScheme),
+          if (_isBusy)
+            LinearProgressIndicator(
+              minHeight: 2,
+              color: colorScheme.primary,
+            ),
+          Expanded(
+            child: Stack(
+              children: [
+                _current == null
+                    ? _buildEmptyDropZone(context, theme, colorScheme)
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final sizeClass = WindowSizeClass.fromWidth(
+                            constraints.maxWidth,
+                          );
+                          if (sizeClass.isCompact) {
+                            return _buildCompactBody(
+                              context,
+                              theme,
+                              colorScheme,
+                            );
+                          }
+                          return _buildWideBody(context, theme, colorScheme);
+                        },
+                      ),
+                if (_isDragging)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Container(
+                        color: colorScheme.primary.withValues(alpha: 0.12),
+                        alignment: Alignment.center,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: overlaySurfaceColor(colorScheme),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: colorScheme.primary,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Text(
+                            l10n.metadataInspector_dropHint,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (widget.debugDisableDropRegion) return scaffold;
+
     return DropRegion(
       formats: const [
         Formats.png,
@@ -653,70 +797,7 @@ class _MetadataInspectorScreenState
         if (_isDragging) setState(() => _isDragging = false);
         await _handleDrop(event);
       },
-      child: Scaffold(
-        body: Column(
-          children: [
-            _buildHeader(context, theme, colorScheme),
-            if (_isBusy)
-              LinearProgressIndicator(
-                minHeight: 2,
-                color: colorScheme.primary,
-              ),
-            Expanded(
-              child: Stack(
-                children: [
-                  _current == null
-                      ? _buildEmptyDropZone(context, theme, colorScheme)
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            final sizeClass = WindowSizeClass.fromWidth(
-                              constraints.maxWidth,
-                            );
-                            if (sizeClass.isCompact) {
-                              return _buildCompactBody(
-                                context,
-                                theme,
-                                colorScheme,
-                              );
-                            }
-                            return _buildWideBody(context, theme, colorScheme);
-                          },
-                        ),
-                  if (_isDragging)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: Container(
-                          color: colorScheme.primary.withValues(alpha: 0.12),
-                          alignment: Alignment.center,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 14,
-                            ),
-                            decoration: BoxDecoration(
-                              color: overlaySurfaceColor(colorScheme),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: colorScheme.primary,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Text(
-                              l10n.metadataInspector_dropHint,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: scaffold,
     );
   }
 
@@ -776,6 +857,7 @@ class _MetadataInspectorScreenState
                       : () {
                           setState(() {
                             _items.clear();
+                            _verificationStates.clear();
                             _selectedIndex = 0;
                             _syncEditorsFromCurrent();
                           });
@@ -998,62 +1080,91 @@ class _MetadataInspectorScreenState
                 runSpacing: 6,
                 children: [
                   if (item.hasTextMetadata)
-                    _CarrierChip(
+                    MetadataInspectorTagBadge(
                       label: l10n.metadataInspector_carrierText,
                       color: colorScheme.primary,
                     ),
                   if (item.hasStealthMetadata)
-                    _CarrierChip(
+                    MetadataInspectorTagBadge(
                       label: l10n.metadataInspector_carrierStealth,
                       color: colorScheme.tertiary,
                     ),
                   if (item.hasExifMetadata)
-                    _CarrierChip(
+                    MetadataInspectorTagBadge(
                       label: l10n.metadataInspector_carrierExif,
                       color: colorScheme.secondary,
                     ),
                   if (item.hasProtectedLfnCarrier)
-                    _CarrierChip(
+                    MetadataInspectorTagBadge(
                       label: l10n.metadataInspector_carrierLfnProtected,
                       color: Colors.teal,
                     ),
                   if (item.hasLfnAlphaWatermark)
-                    _CarrierChip(
+                    MetadataInspectorTagBadge(
                       label: item.lfnAlphaKind != null
-                          ? 'LFN Alpha (${_provenanceLabel(LfnImageProvenance.tryParse(item.lfnAlphaKind)) ?? item.lfnAlphaKind})'
+                          ? 'LFN Alpha (${lfnProvenanceLabel(LfnImageProvenance.tryParse(item.lfnAlphaKind)) ?? item.lfnAlphaKind})'
                           : 'LFN Alpha',
                       color: Colors.indigo,
                     ),
                   if (!item.hasAnyMetadata &&
                       !item.hasProtectedLfnCarrier &&
                       !item.hasLfnAlphaWatermark)
-                    _CarrierChip(
+                    MetadataInspectorTagBadge(
                       label: l10n.metadataInspector_noMetadata,
                       color: colorScheme.outline,
                     ),
                 ],
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _isBusy || _isVerifyingWatermark
-                    ? null
-                    : _verifyCurrentWatermark,
-                icon: _isVerifyingWatermark
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.verified_user_outlined, size: 16),
-                label: Text(
-                  _isVerifyingWatermark ? '正在校验 LFN 水印…' : '校验 LFN 水印与溯源',
-                ),
+              Builder(
+                builder: (context) {
+                  final verificationState = _verificationStateFor(item);
+                  final isVerifying = verificationState?.inFlight ?? false;
+                  final hasOutcome =
+                      verificationState?.result != null ||
+                      verificationState?.error != null;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _isBusy || isVerifying
+                            ? null
+                            : _verifyCurrentWatermark,
+                        icon: isVerifying
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Icon(
+                                hasOutcome
+                                    ? Icons.refresh_rounded
+                                    : Icons.verified_user_outlined,
+                                size: 16,
+                              ),
+                        label: Text(
+                          isVerifying
+                              ? l10n.metadataInspector_verifyingWatermark
+                              : hasOutcome
+                              ? l10n.metadataInspector_reverifyWatermark
+                              : l10n.metadataInspector_verifyWatermark,
+                        ),
+                      ),
+                      if (hasOutcome) ...[
+                        const SizedBox(height: 8),
+                        MetadataWatermarkVerificationCard(
+                          theme: theme,
+                          colorScheme: colorScheme,
+                          verification: verificationState?.result,
+                          error: verificationState?.error,
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
-              if (_watermarkVerification != null ||
-                  _watermarkVerificationError != null) ...[
-                const SizedBox(height: 8),
-                _buildWatermarkVerificationCard(theme, colorScheme),
-              ],
             ],
           ),
         ),
@@ -1171,7 +1282,34 @@ class _MetadataInspectorScreenState
   ) {
     final item = _current!;
     final parsed = item.parsed;
+    final outerParsed = item.outerParsed;
     final l10n = context.l10n;
+    final verificationState = _verificationStateFor(item);
+    final verification = verificationState?.result;
+    final verificationError = verificationState?.error;
+    final isVerifying = verificationState?.inFlight ?? false;
+    final hasLfnWatermark =
+        item.hasLfnWatermark ||
+        (verification?.isVerifiedOriginal ?? false) ||
+        verification?.alpha != null;
+
+    final outerPositiveChars = buildCharacterPromptLines(
+      outerParsed,
+      negative: false,
+    );
+    final outerNegativeChars = buildCharacterPromptLines(
+      outerParsed,
+      negative: true,
+    );
+    final hasOuterPrompt =
+        (outerParsed?.prompt.trim().isNotEmpty ?? false) ||
+        outerPositiveChars.isNotEmpty;
+    final hasOuterNegative =
+        (outerParsed?.negativePrompt.trim().isNotEmpty ?? false) ||
+        outerNegativeChars.isNotEmpty;
+    final outerParamEntries = buildStandardParameterEntries(outerParsed);
+    final hasOuterSection =
+        hasOuterPrompt || hasOuterNegative || outerParamEntries.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1195,8 +1333,8 @@ class _MetadataInspectorScreenState
           ],
         ),
         const SizedBox(height: 16),
-        if (!item.hasAnyMetadata)
-          _InfoPanel(
+        if (!hasOuterSection && !hasLfnWatermark && item.rawTextChunks.isEmpty)
+          MetadataInspectorInfoPanel(
             colorScheme: colorScheme,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
@@ -1211,49 +1349,55 @@ class _MetadataInspectorScreenState
             ),
           )
         else ...[
-          if ((parsed?.prompt ?? '').isNotEmpty) ...[
-            _MetadataBlockCard(
+          if (hasOuterPrompt) ...[
+            MetadataBlockCard(
+              key: const ValueKey('metadataInspector_plainPromptCard'),
               title: l10n.metadataInspector_fieldPrompt,
-              content: parsed!.prompt,
+              shortTag: hasLfnWatermark
+                  ? l10n.metadataInspector_tagPlainPrompt
+                  : null,
+              content: outerParsed!.prompt,
+              characterLines: outerPositiveChars,
               colorScheme: colorScheme,
             ),
             const SizedBox(height: 12),
           ],
-          if ((parsed?.negativePrompt ?? '').isNotEmpty) ...[
-            _MetadataBlockCard(
+          if (hasOuterNegative) ...[
+            MetadataBlockCard(
+              key: const ValueKey('metadataInspector_plainNegativeCard'),
               title: l10n.metadataInspector_fieldNegative,
-              content: parsed!.negativePrompt,
+              shortTag: hasLfnWatermark
+                  ? l10n.metadataInspector_tagPlainNegative
+                  : null,
+              content: outerParsed!.negativePrompt,
+              characterLines: outerNegativeChars,
               colorScheme: colorScheme,
             ),
             const SizedBox(height: 12),
           ],
-          if (parsed != null)
-            _InfoPanel(
+          if (outerParamEntries.isNotEmpty) ...[
+            MetadataParametersCard(
+              key: const ValueKey('metadataInspector_plainParamsCard'),
+              shortTag: hasLfnWatermark
+                  ? l10n.metadataInspector_tagPlainParams
+                  : null,
+              entries: outerParamEntries,
               colorScheme: colorScheme,
-              child: Wrap(
-                spacing: 16,
-                runSpacing: 10,
-                children: [
-                  if (parsed.effectiveModel != null)
-                    _KeyValueItem(label: 'Model', value: parsed.effectiveModel!),
-                  if (parsed.seed != null)
-                    _KeyValueItem(label: 'Seed', value: '${parsed.seed}'),
-                  if (parsed.steps != null)
-                    _KeyValueItem(label: 'Steps', value: '${parsed.steps}'),
-                  if (parsed.scale != null)
-                    _KeyValueItem(label: 'CFG', value: '${parsed.scale}'),
-                  if ((parsed.sampler ?? '').isNotEmpty)
-                    _KeyValueItem(label: 'Sampler', value: parsed.sampler!),
-                  if ((parsed.software ?? '').isNotEmpty)
-                    _KeyValueItem(label: 'Software', value: parsed.software!),
-                  if ((parsed.source ?? '').isNotEmpty)
-                    _KeyValueItem(label: 'Source', value: parsed.source!),
-                ],
-              ),
             ),
-          if (item.rawTextChunks.isNotEmpty) ...[
             const SizedBox(height: 12),
-            _InfoPanel(
+          ],
+          if (hasLfnWatermark) ...[
+            MetadataLfnWatermarkSection(
+              item: item,
+              colorScheme: colorScheme,
+              verification: verification,
+              verificationError: verificationError,
+              isVerifying: isVerifying,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (item.rawTextChunks.isNotEmpty)
+            MetadataInspectorInfoPanel(
               colorScheme: colorScheme,
               child: ExpansionTile(
                 tilePadding: EdgeInsets.zero,
@@ -1288,7 +1432,6 @@ class _MetadataInspectorScreenState
                 ],
               ),
             ),
-          ],
         ],
       ],
     );
@@ -1302,7 +1445,7 @@ class _MetadataInspectorScreenState
     final item = _current!;
     final l10n = context.l10n;
     if (!item.canEditInPlace) {
-      return _InfoPanel(
+      return MetadataInspectorInfoPanel(
         colorScheme: colorScheme,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -1338,7 +1481,7 @@ class _MetadataInspectorScreenState
         ),
         const SizedBox(height: 12),
         if (_editMode == _EditMode.form)
-          _InfoPanel(
+          MetadataInspectorInfoPanel(
             colorScheme: colorScheme,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1444,7 +1587,7 @@ class _MetadataInspectorScreenState
             ),
           )
         else
-          _InfoPanel(
+          MetadataInspectorInfoPanel(
             colorScheme: colorScheme,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1475,7 +1618,7 @@ class _MetadataInspectorScreenState
             ),
           ),
         const SizedBox(height: 12),
-        _InfoPanel(
+        MetadataInspectorInfoPanel(
           colorScheme: colorScheme,
           child: SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -1582,7 +1725,7 @@ class _MetadataInspectorScreenState
   ) {
     final item = _current!;
     final l10n = context.l10n;
-    return _InfoPanel(
+    return MetadataInspectorInfoPanel(
       colorScheme: colorScheme,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1650,234 +1793,6 @@ class _MetadataInspectorScreenState
           ),
         ],
       ),
-    );
-  }
-
-  static String? _provenanceLabel(LfnImageProvenance? kind) => switch (kind) {
-    LfnImageProvenance.generated => 'LFN 原始生成',
-    LfnImageProvenance.processed => 'LFN 图片处理',
-    LfnImageProvenance.gallery => 'LFN 画廊作品',
-    LfnImageProvenance.shared => 'LFN 分享副本',
-    LfnImageProvenance.imported => '外部导入作品',
-    null => null,
-  };
-
-  Widget _buildWatermarkVerificationCard(
-    ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
-    final error = _watermarkVerificationError;
-    if (error != null) {
-      return Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: colorScheme.errorContainer.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          error,
-          style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.error),
-        ),
-      );
-    }
-
-    final result = _watermarkVerification!;
-    final String title;
-    final Color accent;
-    final details = <String>[];
-
-    if (result.isVerifiedOriginal) {
-      title = 'LFN 水印完整有效';
-      accent = Colors.teal;
-      final kindLabel = _provenanceLabel(result.kind);
-      if (kindLabel != null) details.add('来源：$kindLabel');
-      if (result.encrypted) {
-        details.add('载体：V2 加密签名');
-      } else if (result.legacy) {
-        details.add('载体：旧版签名');
-      }
-      if (result.alphaEmbedded) details.add('已嵌入 Alpha 隐写溯源与纠错');
-      if (result.payload case final payload?) {
-        if (payload.model != null) details.add('模型：${payload.model}');
-        if (payload.timestamp != null) details.add('签发时间：${payload.timestamp}');
-        if (payload.metadataStripped == true) details.add('已抹除生成参数');
-        if (result.recordFound == true) details.add('命中服务端签发记录');
-      }
-    } else if (result.alpha case final alpha?) {
-      final kindLabel = _provenanceLabel(alpha.kind);
-      if (alpha.recoveredPixels != null && alpha.recoveredPixels! > 0) {
-        title = '纠错后与 LFN 签发画面匹配（已修复 ${alpha.recoveredPixels} 像素）';
-        accent = Colors.orange;
-      } else if (alpha.pixelsMatch) {
-        title = 'LFN 来源标记与画面匹配';
-        accent = Colors.orange;
-      } else {
-        title = '仅检测到 LFN 来源标记（像素已变动）';
-        accent = colorScheme.error;
-      }
-      if (kindLabel != null) details.add('来源：$kindLabel');
-      details.add('原文件完整性校验未通过（不作为未改动原图证明）');
-    } else {
-      title = '未通过 LFN 水印校验';
-      accent = colorScheme.error;
-      if (result.error != null && result.error!.isNotEmpty) {
-        details.add(result.error!);
-      }
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: accent,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          for (final line in details) ...[
-            const SizedBox(height: 3),
-            Text(
-              line,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoPanel extends StatelessWidget {
-  const _InfoPanel({required this.colorScheme, required this.child});
-
-  final ColorScheme colorScheme;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: sectionSurfaceColor(colorScheme),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: child,
-    );
-  }
-}
-
-class _CarrierChip extends StatelessWidget {
-  const _CarrierChip({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _MetadataBlockCard extends StatelessWidget {
-  const _MetadataBlockCard({
-    required this.title,
-    required this.content,
-    required this.colorScheme,
-  });
-
-  final String title;
-  final String content;
-  final ColorScheme colorScheme;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return _InfoPanel(
-      colorScheme: colorScheme,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.copy_rounded, size: 16),
-                tooltip: context.l10n.common_copy,
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: content));
-                  if (context.mounted) {
-                    AppToast.success(context, context.l10n.common_copied);
-                  }
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SelectableText(content, style: theme.textTheme.bodyMedium),
-        ],
-      ),
-    );
-  }
-}
-
-class _KeyValueItem extends StatelessWidget {
-  const _KeyValueItem({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 2),
-        SelectableText(
-          value,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
     );
   }
 }
