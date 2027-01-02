@@ -69,13 +69,14 @@ class MetadataInspectorInfoPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: sectionSurfaceColor(colorScheme),
-        borderRadius: BorderRadius.circular(12),
+    return Material(
+      color: sectionSurfaceColor(colorScheme),
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: child,
       ),
-      child: child,
     );
   }
 }
