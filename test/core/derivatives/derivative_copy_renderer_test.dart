@@ -13,9 +13,11 @@ import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_entry.dart';
 import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_prompt_type.dart';
 import 'package:lfn_launcher/data/models/fixed_tag/fixed_tag_usage_snapshot.dart';
 import 'package:lfn_launcher/data/models/mosaic/mosaic_settings.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_preset.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 import 'package:lfn_launcher/data/services/fixed_tag/fixed_tag_usage_record_store.dart';
 import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:lfn_launcher/data/services/watermark/watermark_assets.dart';
 
 import '../../helpers/content_hash.dart';
 import '../../helpers/embedded_thumbnail_exif.dart';
@@ -213,6 +215,66 @@ void main() {
         greaterThan(0),
       );
       expect(_changedPixels(source, output, const (0, 120, 320, 240)), 0);
+    });
+
+    test('renders multi-layer V2 presets with multiple logos and fails if missing', () async {
+      final source = _solidSource(240, 160, (20, 20, 20));
+      final logo = await _logoPng();
+      final logoId = WatermarkAssets.identify(logo);
+      var preset = WatermarkPreset.fromV1(
+        const WatermarkSettings(
+          textStyle: WatermarkTextStyle(enabled: false),
+          logoStyle: WatermarkLogoStyle(enabled: true, opacity: 1),
+        ),
+        assetId: logoId,
+      );
+      preset = preset.add(WatermarkLayerKind.logo, source: preset.layer('logo'));
+      final secondLogo = preset.layers.last;
+      preset = preset.place(
+        secondLogo.id,
+        WatermarkLayoutKind.universal,
+        secondLogo.placements[WatermarkLayoutKind.universal]!.copyWith(
+          anchor: WatermarkAnchor.topRight,
+        ),
+      );
+
+      await expectLater(
+        DerivativeCopyRenderer.render(
+          DerivativeRenderRequest(
+            sourceBytes: source,
+            preserveMetadata: false,
+            watermark: DerivativeWatermarkLayer(preset: preset),
+          ),
+        ),
+        throwsA(
+          isA<DerivativeRenderException>().having(
+            (e) => e.message,
+            'message',
+            startsWith('The selected logo is missing'),
+          ),
+        ),
+      );
+
+      final result = await DerivativeCopyRenderer.render(
+        DerivativeRenderRequest(
+          sourceBytes: source,
+          preserveMetadata: false,
+          watermark: DerivativeWatermarkLayer(
+            preset: preset,
+            assets: {logoId: logo},
+          ),
+        ),
+      );
+      final before = img.decodePng(source)!;
+      final after = img.decodePng(result.bytes)!;
+      expect(
+        _changedPixels(before, after, const (0, 80, 120, 160)),
+        greaterThan(20),
+      );
+      expect(
+        _changedPixels(before, after, const (120, 0, 240, 80)),
+        greaterThan(20),
+      );
     });
   });
 

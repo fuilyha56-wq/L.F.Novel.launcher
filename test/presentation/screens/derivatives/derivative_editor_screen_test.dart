@@ -7,6 +7,8 @@ import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/derivatives/derivative_kind.dart';
 import 'package:lfn_launcher/core/watermark/watermark_logo_service.dart';
 import 'package:lfn_launcher/data/models/mosaic/mosaic_settings.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_library.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_preset.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_canvas.dart';
@@ -163,6 +165,7 @@ void main() {
         state: derivativeEditorState(addsWatermark: true),
         tool: DerivativeEditorTool.watermark,
       );
+      await scrollPanelTo(tester, find.byType(TextField));
       await tester.enterText(find.byType(TextField), 'Rabia');
       await tester.pump();
       final editable = tester.state<EditableTextState>(
@@ -257,6 +260,7 @@ void main() {
     expect(find.text(l10n.watermark_content), findsNothing);
     await tester.tap(find.text(l10n.derivative_addWatermark));
     await tester.pumpAndSettle();
+    await scrollPanelTo(tester, find.byType(TextField));
     await tester.enterText(find.byType(TextField), 'Rabia');
     await tester.pump();
 
@@ -545,6 +549,7 @@ void main() {
           state: derivativeEditorState(images: 2, addsWatermark: true),
         );
         final canvas = find.byType(DerivativeEditorCanvas);
+        await scrollPanelTo(tester, find.byType(TextField));
         await tester.enterText(find.byType(TextField), 'Rabia');
         await tester.tap(canvas);
         await tester.pumpAndSettle();
@@ -607,7 +612,10 @@ void main() {
       tester,
     ) async {
       final harness = await openWithPickedLogo(tester, images: 2);
-      expect(DerivativeEditorHarness.sessionOf(tester).canUndo, isFalse);
+      expect(
+        DerivativeEditorHarness.sessionOf(tester).hasUnsavedChanges,
+        isTrue,
+      );
 
       final close = find.widgetWithIcon(IconButton, Icons.close);
       await tester.tap(close);
@@ -714,11 +722,12 @@ void main() {
       await tester.pumpAndSettle();
 
       final mosaic = _storedMosaic(harness);
-      final watermark = _storedWatermark(harness);
+      final library = _storedLibrary(harness);
+      final watermarkGlobals = _storedWatermark(harness);
       expect(mosaic.opacity, 0.5);
       expect(mosaic.preserveMetadata, isTrue);
-      expect(watermark.autoPlacement, isTrue);
-      expect(watermark.preserveMetadata, isTrue);
+      expect(library.active.autoPlacement, isTrue);
+      expect(watermarkGlobals.preserveMetadata, isTrue);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
     });
@@ -739,7 +748,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_storedMosaic(harness).opacity, 0.5);
-      expect(_storedWatermark(harness).autoPlacement, isFalse);
+      expect(harness.storage.values[WatermarkLibraryV2.key], isNull);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
     });
@@ -764,15 +773,132 @@ void main() {
       writing.complete();
       await tester.pumpAndSettle();
 
-      expect(_storedWatermark(harness).autoPlacement, isTrue);
+      final savedLibrary = _storedLibrary(harness);
+      final logoId = savedLibrary.active.visibleLogos.single.assetId!;
+      expect(savedLibrary.active.autoPlacement, isTrue);
       expect(_storedWatermark(harness).preserveMetadata, isTrue);
-      expect(
-        harness.storage.values[StorageKeys.watermarkLogoPathV1],
-        'picked.png',
-      );
-      expect((harness.logoService as _PickedLogo).deleted, isEmpty);
+      expect(await harness.assets.exists(logoId), isTrue);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('V2 saved logo loads without false missing-logo error', (
+      tester,
+    ) async {
+      final harness = DerivativeEditorHarness(logoService: _PickedLogo());
+      final lease = harness.assets.retain(const []);
+      final logoId = await harness.assets.importLogo('picked.png', lease);
+      final library = WatermarkLibraryV2.migrate(
+        const WatermarkSettings(
+          logoStyle: WatermarkLogoStyle(enabled: true),
+        ),
+        assetId: logoId,
+      );
+      await harness.assets.commit(library, expected: null);
+      await lease.close();
+      expect(harness.storage.values[StorageKeys.watermarkLogoPathV1], isNull);
+
+      await harness.open(
+        tester,
+        initialLibrary: library,
+        tool: DerivativeEditorTool.watermark,
+        state: derivativeEditorState(
+          addsWatermark: true,
+          watermarkPreset: library.active,
+        ),
+      );
+      DerivativeEditorHarness.sessionOf(
+        tester,
+      ).selectLayer(WatermarkEditableLayer.logo);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.watermark_logoMissing), findsNothing);
+      await scrollPanelTo(tester, find.text(l10n.watermark_replaceLogo));
+      expect(find.text(l10n.watermark_replaceLogo), findsOneWidget);
+
+      await tester.tap(DerivativeEditorHarness.saveButton);
+      await DerivativeEditorHarness.settle(tester);
+      final request = harness.requests.single;
+      expect(request.watermark?.assets[logoId], isNotEmpty);
+      expect(find.text(l10n.derivative_saved), findsOneWidget);
+    });
+
+    testWidgets(
+      'saving defaults with an existing V2 library persists multi-layer edits and logo',
+      (tester) async {
+        final harness = DerivativeEditorHarness(logoService: _PickedLogo());
+        final initial = WatermarkLibraryV2.migrate(const WatermarkSettings());
+        await harness.assets.commit(initial, expected: null);
+
+        await harness.open(
+          tester,
+          initialLibrary: initial,
+          tool: DerivativeEditorTool.watermark,
+          state: derivativeEditorState(
+            addsWatermark: true,
+            watermarkPreset: initial.active,
+          ),
+        );
+        final session = DerivativeEditorHarness.sessionOf(tester);
+        session.addWatermarkLayer(WatermarkLayerKind.text);
+        session.editSelectedTextLayer(
+          (style) => style.copyWith(text: 'Second layer'),
+        );
+        session.selectLayer(WatermarkEditableLayer.logo);
+        await tester.pump();
+        await scrollPanelTo(tester, find.text(l10n.watermark_chooseLogo));
+        await tester.tap(find.text(l10n.watermark_chooseLogo));
+        await DerivativeEditorHarness.settle(tester);
+
+        await tester.tap(find.text(l10n.derivative_saveDefaults));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+
+        final updated = _storedLibrary(harness);
+        expect(updated.revision, 1);
+        expect(updated.active.layers, hasLength(3));
+        expect(
+          updated.active.layers.any((l) => l.text?.text == 'Second layer'),
+          isTrue,
+        );
+        final logoId = updated.active.visibleLogos.single.assetId!;
+        expect(await harness.assets.exists(logoId), isTrue);
+      },
+    );
+
+    testWidgets(
+      'multi-layer preset with hidden first layer and visible second layer still saves',
+      (tester) async {
+        var preset = WatermarkPreset.fromV1(
+          const WatermarkSettings(
+            textStyle: WatermarkTextStyle(enabled: false),
+          ),
+        );
+        preset = preset.add(WatermarkLayerKind.text);
+        final second = preset.layers.last;
+        preset = preset.replace(
+          second.copyWith(
+            text: const WatermarkTextStyle(enabled: true, text: 'Visible 2nd'),
+          ),
+        );
+        final harness = DerivativeEditorHarness();
+        await harness.open(
+          tester,
+          tool: DerivativeEditorTool.watermark,
+          state: derivativeEditorState(
+            addsWatermark: true,
+            watermarkPreset: preset,
+          ),
+        );
+        await tester.tap(DerivativeEditorHarness.saveButton);
+        await DerivativeEditorHarness.settle(tester);
+        expect(
+          harness.requests.single.watermark?.preset?.layers,
+          hasLength(3),
+        );
+        expect(find.text(l10n.derivative_saved), findsOneWidget);
+      },
+    );
 
     testWidgets('orientation layouts preview the ratio being edited', (
       tester,
@@ -820,16 +946,11 @@ final _unreadable = DerivativeEditorHarness.sourceReading(
 
 /// 选什么都给出同一张 Logo。
 class _PickedLogo extends WatermarkLogoService {
-  final deleted = <String>[];
-
   @override
-  Future<String?> pickAndImport({String? dialogTitle}) async => 'picked.png';
+  Future<String?> pickSource({String? dialogTitle}) async => 'picked.png';
 
   @override
   Future<Uint8List> readValidated(String path) async => derivativeSourcePng();
-
-  @override
-  Future<void> deleteManaged(String path) async => deleted.add(path);
 }
 
 MosaicSettings _storedMosaic(DerivativeEditorHarness harness) =>
@@ -841,3 +962,8 @@ WatermarkSettings _storedWatermark(DerivativeEditorHarness harness) =>
     WatermarkSettings.decode(
       harness.storage.getSetting<String>(StorageKeys.watermarkConfigV1),
     ).settings;
+
+WatermarkLibraryV2 _storedLibrary(DerivativeEditorHarness harness) =>
+    WatermarkLibraryV2.decode(
+      harness.storage.getSetting<String>(WatermarkLibraryV2.key)!,
+    );

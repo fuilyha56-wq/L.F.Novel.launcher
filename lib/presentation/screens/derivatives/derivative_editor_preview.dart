@@ -17,12 +17,13 @@ class DerivativeEditorPreview extends StatelessWidget {
     required this.session,
     required this.images,
     required this.sources,
-    required this.logo,
     required this.decision,
     required this.aspectRatio,
     required this.layoutKind,
     required this.focusNode,
     required this.onRetryLoad,
+    this.logos = const {},
+    this.logosVersion = 0,
     this.onChooseSource,
   });
 
@@ -32,7 +33,8 @@ class DerivativeEditorPreview extends StatelessWidget {
   final DerivativeEditorSession session;
   final DerivativePreviewImages images;
   final List<DerivativeSource> sources;
-  final ui.Image? logo;
+  final Map<String, ui.Image> logos;
+  final int logosVersion;
   final WatermarkAutoDecision decision;
   final double aspectRatio;
   final WatermarkLayoutKind layoutKind;
@@ -107,7 +109,8 @@ class DerivativeEditorPreview extends StatelessWidget {
             session: session,
             source: source,
             processed: images.processed,
-            logo: logo,
+            logos: logos,
+            logosVersion: logosVersion,
             decision: decision,
             aspectRatio: aspectRatio,
             layoutKind: layoutKind,

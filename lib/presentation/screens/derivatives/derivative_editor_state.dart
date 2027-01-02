@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/mosaic/mosaic_scene.dart';
 import '../../../data/models/mosaic/mosaic_settings.dart';
+import '../../../data/models/watermark/watermark_preset.dart';
 import '../../../data/models/watermark/watermark_settings.dart';
 
 enum DerivativeEditorTool { mosaic, watermark }
@@ -39,22 +40,62 @@ class DerivativeImageEdits {
 class DerivativeEditorState {
   DerivativeEditorState({
     required MosaicSettings mosaic,
-    required this.watermark,
+    WatermarkSettings? watermark,
+    WatermarkPreset? watermarkPreset,
+    String? selectedWatermarkLayerId,
     required this.addsWatermark,
     required this.preservesMetadata,
     required this.images,
     this.imageIndex = 0,
     this.selectedRegionId,
-  }) : mosaic = _withMaskOf(images[imageIndex], mosaic);
+  }) : mosaic = _withMaskOf(images[imageIndex], mosaic),
+       watermarkPreset =
+           watermarkPreset ??
+           WatermarkPreset.fromV1(watermark ?? const WatermarkSettings()),
+       selectedWatermarkLayerId = _resolveSelectedLayerId(
+         watermarkPreset ??
+             WatermarkPreset.fromV1(watermark ?? const WatermarkSettings()),
+         selectedWatermarkLayerId,
+       );
 
   /// 整批共用的打码样式，其中的反转遮罩始终取自当前图片。
   final MosaicSettings mosaic;
-  final WatermarkSettings watermark;
+
+  /// 整批共用的 V2 多图层水印预设。
+  final WatermarkPreset watermarkPreset;
+
+  /// 当前选中的水印图层 ID，始终存在于 [watermarkPreset.layers] 中。
+  final String selectedWatermarkLayerId;
+
   final bool addsWatermark;
   final bool preservesMetadata;
   final List<DerivativeImageEdits> images;
   final int imageIndex;
   final String? selectedRegionId;
+
+  static String _resolveSelectedLayerId(
+    WatermarkPreset preset,
+    String? candidate,
+  ) {
+    if (candidate != null && preset.layers.any((l) => l.id == candidate)) {
+      return candidate;
+    }
+    return preset.layers.first.id;
+  }
+
+  WatermarkLayer get selectedWatermarkLayer =>
+      watermarkPreset.layer(selectedWatermarkLayerId);
+
+  WatermarkEditableLayer get selectedWatermarkLayerKind =>
+      selectedWatermarkLayer.text != null
+      ? WatermarkEditableLayer.text
+      : WatermarkEditableLayer.logo;
+
+  /// 兼容视图：投影当前选中图层的 V1 样式，仅用于兼容检查，不用于序列化或渲染。
+  WatermarkSettings get watermark => watermarkPreset.project(
+    WatermarkSettings(preserveMetadata: preservesMetadata),
+    selected: selectedWatermarkLayer,
+  );
 
   bool get isBatch => images.length > 1;
 
@@ -92,14 +133,17 @@ class DerivativeEditorState {
 
   DerivativeEditorState copyWith({
     MosaicSettings? mosaic,
-    WatermarkSettings? watermark,
+    WatermarkPreset? watermarkPreset,
+    String? selectedWatermarkLayerId,
     bool? addsWatermark,
     bool? preservesMetadata,
     List<DerivativeImageEdits>? images,
     int? imageIndex,
   }) => DerivativeEditorState(
     mosaic: mosaic ?? this.mosaic,
-    watermark: watermark ?? this.watermark,
+    watermarkPreset: watermarkPreset ?? this.watermarkPreset,
+    selectedWatermarkLayerId:
+        selectedWatermarkLayerId ?? this.selectedWatermarkLayerId,
     addsWatermark: addsWatermark ?? this.addsWatermark,
     preservesMetadata: preservesMetadata ?? this.preservesMetadata,
     images: images ?? this.images,
@@ -109,13 +153,26 @@ class DerivativeEditorState {
 
   DerivativeEditorState selecting(String? regionId) => DerivativeEditorState(
     mosaic: mosaic,
-    watermark: watermark,
+    watermarkPreset: watermarkPreset,
+    selectedWatermarkLayerId: selectedWatermarkLayerId,
     addsWatermark: addsWatermark,
     preservesMetadata: preservesMetadata,
     images: images,
     imageIndex: imageIndex,
     selectedRegionId: regionId,
   );
+
+  DerivativeEditorState selectingWatermarkLayer(String layerId) =>
+      DerivativeEditorState(
+        mosaic: mosaic,
+        watermarkPreset: watermarkPreset,
+        selectedWatermarkLayerId: layerId,
+        addsWatermark: addsWatermark,
+        preservesMetadata: preservesMetadata,
+        images: images,
+        imageIndex: imageIndex,
+        selectedRegionId: selectedRegionId,
+      );
 
   DerivativeEditorState withCurrent(DerivativeImageEdits edits) =>
       copyWith(images: List.of(images)..[imageIndex] = edits);

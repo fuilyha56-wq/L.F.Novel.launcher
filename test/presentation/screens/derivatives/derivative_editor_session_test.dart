@@ -39,13 +39,15 @@ void main() {
     test('redaction and watermark edits share one history', () {
       final session = open();
       session.addDrawnRegion(drawn);
-      session.editWatermark((settings) => settings.copyWith(enabled: true));
+      session.editWatermark(
+        (settings) => settings.copyWith(autoPlacement: true),
+      );
       session.setAddsWatermark(false);
 
       session.undo();
       expect(session.state.addsWatermark, isTrue);
       session.undo();
-      expect(session.state.watermark.enabled, isFalse);
+      expect(session.state.watermark.autoPlacement, isFalse);
       expect(session.state.regions, hasLength(1));
       session.undo();
       expect(session.state.regions, isEmpty);
@@ -55,7 +57,7 @@ void main() {
       session.redo();
       session.redo();
       expect(session.state.regions, hasLength(1));
-      expect(session.state.watermark.enabled, isTrue);
+      expect(session.state.watermark.autoPlacement, isTrue);
       expect(session.state.addsWatermark, isFalse);
       expect(session.canRedo, isFalse);
     });
@@ -401,6 +403,28 @@ void main() {
         session.state.watermark.universalLayout.textPlacement.sizeRatio,
         0.1,
       );
+    });
+
+    test('multi-layer operations and preset switching keep mosaic edits', () {
+      final session = open();
+      session.addDrawnRegion(drawn);
+      session.addWatermarkLayer(WatermarkLayerKind.text);
+      expect(session.watermarkPreset.layers, hasLength(3));
+      final addedId = session.selectedWatermarkLayerId;
+      session.editSelectedTextLayer((style) => style.copyWith(text: 'Layer 2'));
+      expect(session.selectedWatermarkLayer.text?.text, 'Layer 2');
+      expect(session.isPresetDirty, isTrue);
+
+      final second = session.watermarkPreset.duplicate('Studio');
+      final saved = session.library.save(second, apply: true);
+      session.switchPreset(saved, second.id);
+      expect(session.watermarkPreset.name, 'Studio');
+      expect(session.isPresetDirty, isFalse);
+      expect(session.state.regions, hasLength(1));
+
+      session.undo();
+      expect(session.selectedWatermarkLayerId, addedId);
+      expect(session.state.regions, hasLength(1));
     });
   });
 }

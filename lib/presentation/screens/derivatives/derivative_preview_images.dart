@@ -154,7 +154,7 @@ class DerivativePreviewImages extends ChangeNotifier {
   }
 
   void _syncAnalysis() {
-    if (!_state.showsWatermark || !_state.watermark.usesSourceAnalysis) {
+    if (!_state.showsWatermark || !_state.watermarkPreset.usesSourceAnalysis) {
       if (_analysisTimer?.isActive ?? false) {
         _analysisTimer?.cancel();
         _analyzedLayers = null;

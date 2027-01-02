@@ -10,7 +10,6 @@ import '../../../providers/mosaic_settings_provider.dart';
 import '../../../providers/watermark_settings_provider.dart';
 import '../../../image_batch/image_batch_launcher.dart';
 import '../../derivatives/derivative_editor_launcher.dart';
-import '../../watermark/watermark_editor_launcher.dart';
 import 'settings_card.dart';
 import 'watermark/watermark_preset_selector.dart';
 
@@ -63,23 +62,6 @@ class DerivativeToolsSettingsCard extends ConsumerWidget {
                 : null,
           ),
           const WatermarkPresetSettings(),
-          ListTile(
-            enabled: editable,
-            leading: const Icon(Icons.layers_outlined),
-            title: Text(l10n.lfnPresetsManage),
-            subtitle: logoMissing
-                ? Text(
-                    l10n.watermark_logoMissing,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  )
-                : null,
-            trailing: const Icon(Icons.chevron_right),
-            onTap: editable
-                ? () => WatermarkEditorLauncher.editDefaults(context: context)
-                : null,
-          ),
           SwitchListTile(
             secondary: const Icon(Icons.data_object_outlined),
             title: Text(l10n.derivative_preserveMetadata),

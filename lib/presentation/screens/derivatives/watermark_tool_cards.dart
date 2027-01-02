@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/watermark/watermark_font_catalog.dart';
+import '../../../data/models/watermark/watermark_preset.dart';
 import '../../../data/models/watermark/watermark_settings.dart';
 import '../../widgets/common/horizontal_segmented_control.dart';
 import '../../widgets/common/labeled_slider_rows.dart';
 import 'derivative_editor_session.dart';
-import 'derivative_editor_state.dart';
 import 'derivative_panel_controls.dart';
 
 /// 这批副本是否加水印；关掉只影响本次，不清除水印设置。
@@ -42,7 +42,7 @@ class WatermarkSwitchCard extends StatelessWidget {
   }
 }
 
-/// 水印的文字与 Logo 图层内容。
+/// 当前选中水印图层的内容编辑（文字图层或 Logo 图层）。
 class WatermarkLayerCard extends StatelessWidget {
   const WatermarkLayerCard({
     super.key,
@@ -55,58 +55,21 @@ class WatermarkLayerCard extends StatelessWidget {
   final bool logoAvailable;
   final VoidCallback onChooseLogo;
 
-  WatermarkSettings get _settings => session.state.watermark;
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final selected = session.selectedWatermarkLayer;
     return DerivativePanelCard(
       title: l10n.watermark_content,
-      icon: Icons.branding_watermark_outlined,
+      icon: selected.text != null ? Icons.text_fields : Icons.image_outlined,
       children: [
-        HorizontalSegmentedControl(
-          child: SegmentedButton<WatermarkEditableLayer>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(
-                value: WatermarkEditableLayer.text,
-                icon: const Icon(Icons.text_fields),
-                label: Text(l10n.watermark_textLayer),
-              ),
-              ButtonSegment(
-                value: WatermarkEditableLayer.logo,
-                icon: const Icon(Icons.image_outlined),
-                label: Text(l10n.watermark_logoLayer),
-              ),
-            ],
-            selected: {session.layer},
-            onSelectionChanged: (value) => session.selectLayer(value.first),
-          ),
-        ),
-        const SizedBox(height: 8),
-        ...switch (session.layer) {
-          WatermarkEditableLayer.text => _buildText(context),
-          WatermarkEditableLayer.logo => _buildLogo(context),
+        ...switch (selected.text) {
+          final text? => _buildText(context, selected.id, text),
+          null => _buildLogo(context, selected.logo!),
         },
       ],
     );
   }
-
-  void _editText(
-    WatermarkTextStyle Function(WatermarkTextStyle style) change, {
-    DerivativeEditStep step = DerivativeEditStep.discrete,
-  }) => session.editWatermark(
-    (settings) => settings.copyWith(textStyle: change(settings.textStyle)),
-    step: step,
-  );
-
-  void _editLogo(
-    WatermarkLogoStyle Function(WatermarkLogoStyle style) change, {
-    DerivativeEditStep step = DerivativeEditStep.discrete,
-  }) => session.editWatermark(
-    (settings) => settings.copyWith(logoStyle: change(settings.logoStyle)),
-    step: step,
-  );
 
   LabeledSlider _slider(
     String label,
@@ -123,9 +86,12 @@ class WatermarkLayerCard extends StatelessWidget {
     onChanged: onChanged,
   );
 
-  List<Widget> _buildText(BuildContext context) {
+  List<Widget> _buildText(
+    BuildContext context,
+    String layerId,
+    WatermarkTextStyle text,
+  ) {
     final l10n = context.l10n;
-    final text = _settings.textStyle;
     LabeledSlider slider(
       String label,
       double value, {
@@ -141,7 +107,7 @@ class WatermarkLayerCard extends StatelessWidget {
       value,
       min: min,
       max: max,
-      onChanged: (value) => _editText(
+      onChanged: (value) => session.editSelectedTextLayer(
         (style) => apply(style, value),
         step: DerivativeEditStep.drag,
       ),
@@ -150,14 +116,16 @@ class WatermarkLayerCard extends StatelessWidget {
       DerivativePanelSwitch(
         title: l10n.watermark_enableLayer,
         value: text.enabled,
-        onChanged: (value) =>
-            _editText((style) => style.copyWith(enabled: value)),
+        onChanged: (value) => session.editSelectedTextLayer(
+          (style) => style.copyWith(enabled: value),
+        ),
       ),
       const SizedBox(height: 4),
       _WatermarkTextField(
+        key: ValueKey('watermark-text-$layerId'),
         value: text.text,
         label: l10n.watermark_text,
-        onChanged: (value) => _editText(
+        onChanged: (value) => session.editSelectedTextLayer(
           (style) => style.copyWith(text: value),
           step: DerivativeEditStep.typing,
         ),
@@ -169,15 +137,17 @@ class WatermarkLayerCard extends StatelessWidget {
         title: l10n.watermark_color,
         color: Color(text.colorArgb),
         disabledReason: text.autoTone ? l10n.watermark_colorFromAutoTone : null,
-        onChanged: (color) =>
-            _editText((style) => style.copyWith(colorArgb: color.toARGB32())),
+        onChanged: (color) => session.editSelectedTextLayer(
+          (style) => style.copyWith(colorArgb: color.toARGB32()),
+        ),
       ),
       DerivativePanelSwitch(
         title: l10n.watermark_autoTone,
         subtitle: Text(l10n.watermark_autoToneTextHint),
         value: text.autoTone,
-        onChanged: (value) =>
-            _editText((style) => style.copyWith(autoTone: value)),
+        onChanged: (value) => session.editSelectedTextLayer(
+          (style) => style.copyWith(autoTone: value),
+        ),
       ),
       const SizedBox(height: 8),
       _buildAlignment(context, text),
@@ -235,6 +205,7 @@ class WatermarkLayerCard extends StatelessWidget {
     };
     final label = context.l10n.watermark_font;
     return DerivativePanelDropdown<String>(
+      key: ValueKey('watermark-font-${text.fontFamily}'),
       label: label,
       value: WatermarkFontCatalog.contains(text.fontFamily)
           ? text.fontFamily
@@ -271,8 +242,9 @@ class WatermarkLayerCard extends StatelessWidget {
           ),
         ),
       ),
-      onChanged: (family) =>
-          _editText((style) => style.copyWith(fontFamily: family)),
+      onChanged: (family) => session.editSelectedTextLayer(
+        (style) => style.copyWith(fontFamily: family),
+      ),
     );
   }
 
@@ -314,17 +286,17 @@ class WatermarkLayerCard extends StatelessWidget {
                 ),
             ],
             selected: {text.alignment},
-            onSelectionChanged: (value) =>
-                _editText((style) => style.copyWith(alignment: value.first)),
+            onSelectionChanged: (value) => session.editSelectedTextLayer(
+              (style) => style.copyWith(alignment: value.first),
+            ),
           ),
         ),
       ],
     );
   }
 
-  List<Widget> _buildLogo(BuildContext context) {
+  List<Widget> _buildLogo(BuildContext context, WatermarkLogoStyle logo) {
     final l10n = context.l10n;
-    final logo = _settings.logoStyle;
     return [
       DerivativePanelSwitch(
         title: l10n.watermark_enableLayer,
@@ -335,8 +307,9 @@ class WatermarkLayerCard extends StatelessWidget {
               )
             : null,
         value: logo.enabled,
-        onChanged: (value) =>
-            _editLogo((style) => style.copyWith(enabled: value)),
+        onChanged: (value) => session.editSelectedLogoLayer(
+          (style) => style.copyWith(enabled: value),
+        ),
       ),
       const SizedBox(height: 4),
       Align(
@@ -356,8 +329,9 @@ class WatermarkLayerCard extends StatelessWidget {
         title: l10n.watermark_autoTone,
         subtitle: Text(l10n.watermark_autoToneLogoHint),
         value: logo.autoTone,
-        onChanged: (value) =>
-            _editLogo((style) => style.copyWith(autoTone: value)),
+        onChanged: (value) => session.editSelectedLogoLayer(
+          (style) => style.copyWith(autoTone: value),
+        ),
       ),
       LabeledSliderRows(
         sliders: [
@@ -367,7 +341,7 @@ class WatermarkLayerCard extends StatelessWidget {
               logo.toneContrast,
               min: 0,
               max: 1,
-              onChanged: (value) => _editLogo(
+              onChanged: (value) => session.editSelectedLogoLayer(
                 (style) => style.copyWith(toneContrast: value),
                 step: DerivativeEditStep.drag,
               ),
@@ -377,7 +351,7 @@ class WatermarkLayerCard extends StatelessWidget {
             logo.opacity,
             min: 0.05,
             max: 1,
-            onChanged: (value) => _editLogo(
+            onChanged: (value) => session.editSelectedLogoLayer(
               (style) => style.copyWith(opacity: value),
               step: DerivativeEditStep.drag,
             ),
@@ -388,7 +362,7 @@ class WatermarkLayerCard extends StatelessWidget {
   }
 }
 
-/// 选中图层的大小与位置，以及两个图层之间的排列。
+/// 选中图层的大小与位置、方向记忆，以及组合排列与层级。
 class WatermarkPlacementCard extends StatelessWidget {
   const WatermarkPlacementCard({
     super.key,
@@ -408,8 +382,10 @@ class WatermarkPlacementCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final settings = session.state.watermark;
+    final preset = session.watermarkPreset;
+    final selected = session.selectedWatermarkLayer;
     final placement = session.placementFor(layoutKind);
+    final group = preset.groupFor(selected.id);
     LabeledSlider slider(
       String label,
       double value, {
@@ -436,14 +412,22 @@ class WatermarkPlacementCard extends StatelessWidget {
       title: l10n.watermark_placement,
       icon: Icons.control_camera_outlined,
       children: [
-        ..._buildLayoutKind(context),
+        DerivativePanelSwitch(
+          title: l10n.settings_watermarkLayoutByOrientation,
+          value: preset.rememberLayoutsByOrientation,
+          onChanged: (value) => session.editWatermarkPreset(
+            (current) => current.copyWith(rememberLayoutsByOrientation: value),
+          ),
+        ),
+        const SizedBox(height: 4),
+        ..._buildLayoutKind(context, preset),
         LabeledSliderRows(
           sliders: [
             slider(
               l10n.watermark_size,
               placement.sizeRatio,
               min: 0.02,
-              max: session.layer == WatermarkEditableLayer.text ? 0.25 : 0.6,
+              max: selected.text != null ? 0.25 : 0.6,
               apply: (placement, value) => placement.copyWith(sizeRatio: value),
             ),
             slider(
@@ -461,39 +445,23 @@ class WatermarkPlacementCard extends StatelessWidget {
         DerivativePanelSwitch(
           title: l10n.watermark_autoPlacement,
           subtitle: Text(l10n.watermark_autoPlacementHint),
-          value: settings.autoPlacement,
-          onChanged: (value) => session.editWatermark(
-            (settings) => settings.copyWith(autoPlacement: value),
+          value: preset.autoPlacement,
+          onChanged: (value) => session.editWatermarkPreset(
+            (current) => current.copyWith(autoPlacement: value),
           ),
         ),
         if (autoPlacementStatus case final status?)
           Text(status, style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(height: 8),
-        DerivativePanelDropdown<WatermarkLayerArrangement>(
-          label: l10n.watermark_layerArrangement,
-          value: settings.composition.arrangement,
-          options: WatermarkLayerArrangement.values,
-          labelOf: (arrangement) => switch (arrangement) {
-            WatermarkLayerArrangement.independent =>
-              l10n.watermark_arrangementIndependent,
-            WatermarkLayerArrangement.horizontal =>
-              l10n.watermark_arrangementHorizontal,
-            WatermarkLayerArrangement.vertical =>
-              l10n.watermark_arrangementVertical,
-          },
-          onChanged: (arrangement) => session.editWatermark(
-            (settings) => settings.copyWith(
-              composition: settings.composition.copyWith(
-                arrangement: arrangement,
-              ),
-            ),
-          ),
-        ),
+        if (group != null || preset.layers.length == 2) ...[
+          const SizedBox(height: 8),
+          _buildArrangementDropdown(context, preset, selected, group),
+        ],
         const SizedBox(height: 8),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
-            onPressed: _bringForward,
+            onPressed: () =>
+                session.bringSelectedWatermarkLayerForward(layoutKind),
             icon: const Icon(Icons.flip_to_front_outlined),
             label: Text(l10n.watermark_zOrder),
           ),
@@ -502,11 +470,59 @@ class WatermarkPlacementCard extends StatelessWidget {
     );
   }
 
+  Widget _buildArrangementDropdown(
+    BuildContext context,
+    WatermarkPreset preset,
+    WatermarkLayer selected,
+    WatermarkGroup? group,
+  ) {
+    final l10n = context.l10n;
+    final current =
+        group?.composition.arrangement ?? WatermarkLayerArrangement.independent;
+    return DerivativePanelDropdown<WatermarkLayerArrangement>(
+      key: ValueKey('watermark-arrangement-${group?.id ?? 'none'}-$current'),
+      label: l10n.watermark_layerArrangement,
+      value: current,
+      options: WatermarkLayerArrangement.values,
+      labelOf: (arrangement) => switch (arrangement) {
+        WatermarkLayerArrangement.independent =>
+          l10n.watermark_arrangementIndependent,
+        WatermarkLayerArrangement.horizontal =>
+          l10n.watermark_arrangementHorizontal,
+        WatermarkLayerArrangement.vertical =>
+          l10n.watermark_arrangementVertical,
+      },
+      onChanged: (arrangement) {
+        if (arrangement == WatermarkLayerArrangement.independent) {
+          session.ungroupSelectedWatermarkLayer();
+          return;
+        }
+        if (group != null) {
+          session.groupWatermarkLayers(
+            group.anchorLayerId,
+            group.members,
+            group.composition.copyWith(arrangement: arrangement),
+          );
+          return;
+        }
+        final members = [for (final layer in preset.layers) layer.id];
+        final anchor =
+            preset.layers.where((l) => l.text != null).firstOrNull?.id ??
+            selected.id;
+        session.groupWatermarkLayers(
+          anchor,
+          members,
+          WatermarkComposition(arrangement: arrangement),
+        );
+      },
+    );
+  }
+
   /// 按方向分别记忆时说明正在改哪一份布局；编辑默认样式时可切换示例比例。
-  List<Widget> _buildLayoutKind(BuildContext context) {
+  List<Widget> _buildLayoutKind(BuildContext context, WatermarkPreset preset) {
     final l10n = context.l10n;
     final onChanged = onLayoutKindChanged;
-    final byOrientation = session.state.watermark.rememberLayoutsByOrientation;
+    final byOrientation = preset.rememberLayoutsByOrientation;
     if (onChanged == null) {
       if (!byOrientation) return const [];
       return [
@@ -546,6 +562,7 @@ class WatermarkPlacementCard extends StatelessWidget {
     BuildContext context,
     WatermarkPlacement placement,
   ) => DerivativePanelDropdown<WatermarkAnchor>(
+    key: ValueKey('watermark-anchor-${placement.anchor}'),
     label: context.l10n.watermark_anchor,
     value: placement.anchor,
     options: WatermarkAnchor.values,
@@ -569,17 +586,6 @@ class WatermarkPlacementCard extends StatelessWidget {
           placement.copyWith(anchor: anchor, offsetXRatio: 0, offsetYRatio: 0),
     ),
   );
-
-  void _bringForward() {
-    final layout = session.layoutFor(layoutKind);
-    final other = session.layer == WatermarkEditableLayer.text
-        ? layout.logoPlacement
-        : layout.textPlacement;
-    session.editPlacement(
-      layoutKind,
-      (placement) => placement.copyWith(zIndex: other.zIndex + 1),
-    );
-  }
 
   static IconData _anchorIcon(WatermarkAnchor anchor) => switch (anchor) {
     WatermarkAnchor.topLeft => Icons.north_west,
@@ -611,6 +617,7 @@ class WatermarkPlacementCard extends StatelessWidget {
 
 class _WatermarkTextField extends StatefulWidget {
   const _WatermarkTextField({
+    super.key,
     required this.value,
     required this.label,
     required this.onChanged,

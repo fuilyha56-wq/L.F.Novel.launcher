@@ -7,6 +7,7 @@ import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/core/watermark/watermark_logo_service.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
+import 'package:lfn_launcher/data/services/watermark/watermark_assets.dart';
 import 'package:lfn_launcher/presentation/providers/watermark_settings_provider.dart';
 
 void main() {
@@ -158,6 +159,62 @@ void main() {
           storage.getSetting<String>(StorageKeys.watermarkConfigV1),
         ).issue,
         isNull,
+      );
+    },
+  );
+
+  test(
+    'saveActivePreset and activatePreset await startup migration and persist V2',
+    () async {
+      await storage.setSetting(
+        StorageKeys.watermarkConfigV1,
+        const WatermarkSettings(
+          enabled: true,
+          textStyle: WatermarkTextStyle(text: 'Legacy'),
+        ).encode(),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(storage),
+          watermarkLogoServiceProvider.overrideWithValue(logoService),
+          watermarkAssetsProvider.overrideWithValue(
+            WatermarkAssets.memory(storage, logoService),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(watermarkSettingsProvider.notifier);
+
+      final opened = await notifier.openLibrary();
+      final custom = opened.active
+          .add(WatermarkLayerKind.text)
+          .duplicate('Custom');
+      final saved = await notifier.saveActivePreset(custom);
+      expect(saved.active.name, 'Custom');
+      expect(saved.active.layers, hasLength(3));
+      expect(
+        container.read(watermarkSettingsProvider).library?.active.name,
+        'Custom',
+      );
+
+      final switched = await notifier.activatePreset(opened.active.id);
+      expect(switched.active.id, opened.active.id);
+      expect(
+        container.read(watermarkSettingsProvider).library?.active.id,
+        opened.active.id,
+      );
+
+      await notifier.saveStyle(
+        const WatermarkSettings(
+          textStyle: WatermarkTextStyle(text: 'Updated Style'),
+          autoPlacement: true,
+        ),
+      );
+      final afterSaveStyle = container.read(watermarkSettingsProvider).library!;
+      expect(afterSaveStyle.active.autoPlacement, isTrue);
+      expect(
+        afterSaveStyle.active.layers.first.text?.text,
+        'Updated Style',
       );
     },
   );

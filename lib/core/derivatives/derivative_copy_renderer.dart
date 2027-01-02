@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../../data/models/mosaic/mosaic_settings.dart';
+import '../../data/models/watermark/watermark_preset.dart';
 import '../../data/models/watermark/watermark_settings.dart';
 import '../lfn/lfn_image_carrier.dart';
 import '../mosaic/mosaic_scene.dart';
@@ -24,10 +25,24 @@ class DerivativeMosaicLayer {
 }
 
 class DerivativeWatermarkLayer {
-  const DerivativeWatermarkLayer({required this.settings, this.logoBytes});
+  const DerivativeWatermarkLayer({
+    this.settings = const WatermarkSettings(),
+    this.logoBytes,
+    this.preset,
+    this.assets = const {},
+  });
 
   final WatermarkSettings settings;
   final Uint8List? logoBytes;
+  final WatermarkPreset? preset;
+  final Map<String, Uint8List> assets;
+
+  WatermarkPreset resolvePreset() =>
+      preset ?? WatermarkPreset.fromV1(settings, assetId: 'logo');
+
+  Map<String, Uint8List> resolveAssets() => preset == null
+      ? <String, Uint8List>{'logo': ?logoBytes}
+      : assets;
 }
 
 class DerivativeRenderRequest {
@@ -173,8 +188,7 @@ class DerivativeCopyRenderer {
       );
     }
     if (watermark != null &&
-        !watermark.settings.textStyle.enabled &&
-        !watermark.settings.logoStyle.enabled) {
+        !watermark.resolvePreset().layers.any((layer) => layer.visible)) {
       throw const DerivativeRenderException(
         'Enable at least one watermark layer before saving.',
       );
@@ -211,7 +225,7 @@ class DerivativeCopyRenderer {
     final watermark = request.watermark;
     ui.Image? source;
     ui.Image? processed;
-    ui.Image? logo;
+    final logos = <String, ui.Image>{};
     try {
       source = await DerivativeSourceDecoder.decodeFull(request.sourceBytes);
       token.throwIfCancelled();
@@ -226,15 +240,25 @@ class DerivativeCopyRenderer {
         );
         token.throwIfCancelled();
       }
+      WatermarkPreset? preset;
       var decision = WatermarkAutoDecision.none;
       if (watermark != null) {
-        logo = await _decodeLogo(watermark);
-        token.throwIfCancelled();
+        preset = watermark.resolvePreset();
+        final assets = watermark.resolveAssets();
+        final luminance = <String, WatermarkLogoLuminance?>{};
+        await _decodeLogos(
+          preset,
+          assets,
+          logos: logos,
+          luminance: luminance,
+          token: token,
+        );
         decision = await _decideAutoAdjust(
           request,
-          watermark,
+          preset,
           canvasSize: canvasSize,
-          logo: logo,
+          logos: logos,
+          luminance: luminance,
         );
         token.throwIfCancelled();
       }
@@ -251,12 +275,12 @@ class DerivativeCopyRenderer {
           processed: processed,
         );
       }
-      if (watermark != null) {
-        WatermarkScene.paint(
+      if (preset != null) {
+        WatermarkScene.paintPreset(
           canvas: canvas,
           canvasSize: canvasSize,
-          settings: watermark.settings,
-          logo: logo,
+          preset: preset,
+          logos: logos,
           decision: decision,
         );
       }
@@ -267,24 +291,60 @@ class DerivativeCopyRenderer {
         picture.dispose();
       }
     } finally {
-      logo?.dispose();
+      for (final image in logos.values) {
+        image.dispose();
+      }
       processed?.dispose();
       source?.dispose();
     }
   }
 
-  static Future<ui.Image?> _decodeLogo(
-    DerivativeWatermarkLayer watermark,
-  ) async {
-    if (!watermark.settings.logoStyle.enabled) return null;
-    final bytes = watermark.logoBytes;
-    if (bytes == null || bytes.isEmpty) {
-      throw const DerivativeRenderException(
-        'The selected logo is missing. Choose the logo again.',
-      );
+  static Future<void> _decodeLogos(
+    WatermarkPreset preset,
+    Map<String, Uint8List> assets, {
+    required Map<String, ui.Image> logos,
+    required Map<String, WatermarkLogoLuminance?> luminance,
+    required DerivativeRenderCancellationToken token,
+  }) async {
+    var pixelsLeft = 32000000;
+    for (final layer in preset.visibleLogos) {
+      final id = layer.assetId;
+      final bytes = id == null ? null : assets[id];
+      if (id == null || bytes == null || bytes.isEmpty) {
+        throw const DerivativeRenderException(
+          'The selected logo is missing. Choose the logo again.',
+        );
+      }
+      if (!logos.containsKey(id)) {
+        final logo = await _decodeLogo(bytes, pixelsLeft);
+        logos[id] = logo;
+        pixelsLeft -= logo.width * logo.height;
+        token.throwIfCancelled();
+      }
+      if (layer.autoTone && !luminance.containsKey(id)) {
+        luminance[id] = await WatermarkLogoLuminance.fromImage(logos[id]!);
+        token.throwIfCancelled();
+      }
     }
-    final codec = await ui.instantiateImageCodec(bytes);
+  }
+
+  static Future<ui.Image> _decodeLogo(Uint8List bytes, int pixelsLeft) async {
+    if (bytes.length > 32 * 1024 * 1024) {
+      throw const DerivativeRenderException('The logo is too large.');
+    }
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
     try {
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      if (descriptor.width > 8192 ||
+          descriptor.height > 8192 ||
+          descriptor.width * descriptor.height > pixelsLeft) {
+        throw const DerivativeRenderException(
+          'The combined logo size exceeds the rendering limit.',
+        );
+      }
+      codec = await descriptor.instantiateCodec();
       if (codec.frameCount != 1) {
         throw const DerivativeRenderException(
           'Animated logos are not supported. Choose a static image.',
@@ -292,18 +352,20 @@ class DerivativeCopyRenderer {
       }
       return (await codec.getNextFrame()).image;
     } finally {
-      codec.dispose();
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer.dispose();
     }
   }
 
   static Future<WatermarkAutoDecision> _decideAutoAdjust(
     DerivativeRenderRequest request,
-    DerivativeWatermarkLayer watermark, {
+    WatermarkPreset preset, {
     required ui.Size canvasSize,
-    required ui.Image? logo,
+    required Map<String, ui.Image> logos,
+    required Map<String, WatermarkLogoLuminance?> luminance,
   }) async {
-    final settings = watermark.settings;
-    if (!settings.usesSourceAnalysis) return WatermarkAutoDecision.none;
+    if (!preset.usesSourceAnalysis) return WatermarkAutoDecision.none;
     final mosaic = request.mosaic;
     final analysis = await WatermarkSourceAnalysis.fromEncoded(
       request.sourceBytes,
@@ -313,19 +375,12 @@ class DerivativeCopyRenderer {
           : (image) =>
                 MosaicScene.flatten(image, mosaic.settings, mosaic.regions),
     );
-    final logoBytes = watermark.logoBytes;
-    final logoLuminance =
-        settings.logoStyle.enabled &&
-            settings.logoStyle.autoTone &&
-            logoBytes != null
-        ? await WatermarkLogoLuminance.fromEncoded(logoBytes)
-        : null;
-    return WatermarkScene.decide(
+    return WatermarkScene.decidePreset(
       canvasSize: canvasSize,
-      settings: settings,
+      preset: preset,
       analysis: analysis,
-      logo: logo,
-      logoLuminance: logoLuminance,
+      logos: logos,
+      luminance: luminance,
     );
   }
 }

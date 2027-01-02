@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:lfn_launcher/data/models/mosaic/mosaic_settings.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_preset.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_session.dart';
@@ -31,6 +32,8 @@ DerivativeEditorState derivativeEditorState({
   int images = 1,
   MosaicSettings mosaic = const MosaicSettings(effect: MosaicEffect.solid),
   WatermarkSettings watermark = const WatermarkSettings(),
+  WatermarkPreset? watermarkPreset,
+  String? selectedWatermarkLayerId,
   bool addsWatermark = false,
   bool preservesMetadata = false,
   List<MosaicRegion> regions = const [],
@@ -38,6 +41,8 @@ DerivativeEditorState derivativeEditorState({
 }) => DerivativeEditorState(
   mosaic: mosaic,
   watermark: watermark,
+  watermarkPreset: watermarkPreset,
+  selectedWatermarkLayerId: selectedWatermarkLayerId,
   addsWatermark: addsWatermark,
   preservesMetadata: preservesMetadata,
   images: [

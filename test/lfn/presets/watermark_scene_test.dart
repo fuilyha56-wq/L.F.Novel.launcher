@@ -9,12 +9,14 @@ import 'package:lfn_launcher/core/watermark/watermark_auto_placement.dart';
 import 'package:lfn_launcher/core/watermark/watermark_logo_service.dart';
 import 'package:lfn_launcher/core/watermark/watermark_render_service.dart';
 import 'package:lfn_launcher/core/watermark/watermark_scene.dart';
+import 'package:lfn_launcher/data/models/mosaic/mosaic_settings.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_library.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_preset.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 import 'package:lfn_launcher/data/services/metadata/unified_metadata_parser.dart';
 import 'package:lfn_launcher/data/services/watermark/watermark_assets.dart';
-import 'package:lfn_launcher/presentation/screens/watermark/watermark_draft.dart';
+import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_session.dart';
+import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_state.dart';
 
 import '../../helpers/watermark_analysis_fixture.dart';
 
@@ -52,31 +54,57 @@ void main() {
           ),
         ),
       );
-      final draft = WatermarkDraft(library);
-      addTearDown(draft.dispose);
-      draft.previewKind = WatermarkLayoutKind.square;
-      draft.select('logo');
-      draft.startDrag(WatermarkMirror.horizontal);
+      final session = DerivativeEditorSession(
+        DerivativeEditorState(
+          mosaic: const MosaicSettings(),
+          watermarkPreset: library.active,
+          addsWatermark: true,
+          preservesMetadata: false,
+          images: const [DerivativeImageEdits()],
+        ),
+        tool: DerivativeEditorTool.watermark,
+        library: library,
+      );
+      addTearDown(session.dispose);
+      session.selectWatermarkLayer('logo');
+      session.beginDrag(mirror: WatermarkMirror.horizontal);
+      var offset = session.watermarkOffset(WatermarkLayoutKind.square);
       for (var i = 0; i < 5; i++) {
-        draft.move(const ui.Offset(0.002, -0.002), WatermarkMirror.none);
+        offset += session.dragMirror!.delta(const ui.Offset(0.002, -0.002));
+        session.moveWatermark(
+          WatermarkLayoutKind.square,
+          offset,
+          snaps: false,
+        );
       }
-      draft.endDrag();
-      expect(draft.dirty, isTrue);
-      expect(draft.layout.logoPlacement.offsetXRatio, closeTo(-0.01, 1e-6));
-      expect(draft.layout.logoPlacement.offsetYRatio, closeTo(-0.01, 1e-6));
+      session.endDrag();
+      expect(session.isPresetDirty, isTrue);
       expect(
-        draft.selected.placements[WatermarkLayoutKind.square]!.offsetXRatio,
+        session.placementFor(WatermarkLayoutKind.square).offsetXRatio,
+        closeTo(-0.01, 1e-6),
+      );
+      expect(
+        session.placementFor(WatermarkLayoutKind.square).offsetYRatio,
+        closeTo(-0.01, 1e-6),
+      );
+      expect(
+        session
+            .selectedWatermarkLayer
+            .placements[WatermarkLayoutKind.square]!
+            .offsetXRatio,
         0,
       );
-      draft.previewKind = WatermarkLayoutKind.portrait;
-      expect(draft.layout.textPlacement.offsetXRatio, 0);
-      draft.undo();
-      expect(draft.canUndo, isFalse);
-      expect(draft.dirty, isFalse);
-      draft.redo();
-      expect(draft.selected.id, 'logo');
       expect(
-        draft.preset
+        session.placementFor(WatermarkLayoutKind.portrait).offsetXRatio,
+        0,
+      );
+      session.undo();
+      expect(session.canUndo, isFalse);
+      expect(session.isPresetDirty, isFalse);
+      session.redo();
+      expect(session.selectedWatermarkLayer.id, 'logo');
+      expect(
+        session.watermarkPreset
             .layer('text')
             .placements[WatermarkLayoutKind.square]!
             .offsetXRatio,

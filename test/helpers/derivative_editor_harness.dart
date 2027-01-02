@@ -8,6 +8,8 @@ import 'package:lfn_launcher/core/derivatives/derivative_kind.dart';
 import 'package:lfn_launcher/core/derivatives/derivative_render.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/core/watermark/watermark_logo_service.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_library.dart';
+import 'package:lfn_launcher/data/services/watermark/watermark_assets.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/providers/watermark_settings_provider.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_copy_saver.dart';
@@ -32,6 +34,10 @@ class DerivativeEditorHarness {
   final storage = MemoryLocalStorage();
   final PendingDerivativeCopySaver saver;
   final WatermarkLogoService logoService;
+  late final WatermarkAssets assets = WatermarkAssets.memory(
+    storage,
+    logoService,
+  );
   final requests = <DerivativeRenderRequest>[];
   final submitted = <List<DerivativeCopyTask>>[];
   String? result;
@@ -71,6 +77,7 @@ class DerivativeEditorHarness {
   Future<void> open(
     WidgetTester tester, {
     DerivativeEditorState? state,
+    WatermarkLibraryV2? initialLibrary,
     int images = 1,
     DerivativeEditorTool tool = DerivativeEditorTool.mosaic,
     bool defaultsOnly = false,
@@ -97,6 +104,7 @@ class DerivativeEditorHarness {
           localStorageServiceProvider.overrideWithValue(storage),
           derivativeCopySaverProvider.overrideWithValue(saver.saver),
           watermarkLogoServiceProvider.overrideWithValue(logoService),
+          watermarkAssetsProvider.overrideWithValue(assets),
         ],
         child: MaterialApp(
           locale: locale,
@@ -121,6 +129,7 @@ class DerivativeEditorHarness {
                                 for (var index = 0; index < images; index++)
                                   source(index),
                               ],
+                          initialLibrary: initialLibrary,
                           initialState:
                               state ?? derivativeEditorState(images: images),
                           initialTool: tool,

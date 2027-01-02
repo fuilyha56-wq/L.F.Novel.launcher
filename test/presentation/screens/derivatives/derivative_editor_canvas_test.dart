@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/watermark/watermark_auto_placement.dart';
 import 'package:lfn_launcher/core/watermark/watermark_scene.dart';
 import 'package:lfn_launcher/data/models/mosaic/mosaic_settings.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_preset.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_canvas.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_session.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_state.dart';
@@ -40,7 +42,6 @@ void main() {
               session: session,
               source: source,
               processed: null,
-              logo: null,
               decision: decision,
               aspectRatio: 4 / 3,
               layoutKind: WatermarkLayoutKind.universal,
@@ -389,6 +390,40 @@ void main() {
       await tester.dragFrom(at(tester, .5, .5), const Offset(60, 0));
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       expect(session.canUndo, isFalse);
+    });
+
+    testWidgets('tapping another watermark layer on canvas selects it', (
+      tester,
+    ) async {
+      var preset = WatermarkPreset.fromV1(
+        const WatermarkSettings(
+          textStyle: WatermarkTextStyle(text: 'Bottom'),
+        ),
+      );
+      preset = preset.add(WatermarkLayerKind.text);
+      final topLayer = preset.layers.last;
+      preset = preset
+          .replace(
+            topLayer.copyWith(
+              text: const WatermarkTextStyle(text: 'Top'),
+            ),
+          )
+          .place(
+            topLayer.id,
+            WatermarkLayoutKind.universal,
+            WatermarkSettings.defaultTextPlacement.copyWith(
+              anchor: WatermarkAnchor.topLeft,
+            ),
+          );
+      final session = await pump(
+        tester,
+        derivativeEditorState(addsWatermark: true, watermarkPreset: preset),
+        tool: DerivativeEditorTool.watermark,
+      );
+      expect(session.selectedWatermarkLayerId, 'text');
+      await tester.tapAt(at(tester, .12, .12));
+      await tester.pump();
+      expect(session.selectedWatermarkLayerId, topLayer.id);
     });
   });
 }

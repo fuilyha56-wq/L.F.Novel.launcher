@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lfn_launcher/core/constants/storage_keys.dart';
 import 'package:lfn_launcher/core/storage/local_storage_service.dart';
 import 'package:lfn_launcher/data/models/mosaic/mosaic_settings.dart';
+import 'package:lfn_launcher/data/models/watermark/watermark_library.dart';
 import 'package:lfn_launcher/data/models/watermark/watermark_settings.dart';
 import 'package:lfn_launcher/l10n/app_localizations.dart';
 import 'package:lfn_launcher/presentation/screens/derivatives/derivative_editor_screen.dart';
@@ -154,6 +155,7 @@ void main() {
       findsOneWidget,
     );
     final defaults = find.text(l10n.settings_derivativeEditDefaults);
+    expect(find.text(l10n.lfnPresetsManage), findsNothing);
     await tester.ensureVisible(defaults);
     await tester.tap(defaults);
     await pumpUntilDerivativeEditorReady(tester);
@@ -164,6 +166,30 @@ void main() {
     expect(editor.defaultsOnly, isTrue);
     expect(editor.initialState.addsWatermark, isTrue);
     expect(editor.initialState.regions, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('switching preset in settings never races startup migration', (
+    tester,
+  ) async {
+    final base = WatermarkLibraryV2.migrate(const WatermarkSettings());
+    final second = base.active.duplicate('Studio');
+    final seeded = base.save(second);
+    storage.values[WatermarkLibraryV2.key] = seeded.encode();
+    await pumpCard(tester);
+
+    final select = find.byKey(const ValueKey('watermark-preset-select'));
+    await tester.ensureVisible(select);
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Studio'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.lfnPresetsError), findsNothing);
+    final updated = WatermarkLibraryV2.decode(
+      storage.values[WatermarkLibraryV2.key]! as String,
+    );
+    expect(updated.active.name, 'Studio');
     expect(tester.takeException(), isNull);
   });
 

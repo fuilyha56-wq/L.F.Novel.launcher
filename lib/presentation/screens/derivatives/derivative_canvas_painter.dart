@@ -15,28 +15,32 @@ class DerivativeCanvasPainter extends CustomPainter {
   DerivativeCanvasPainter({
     required this.source,
     required this.processed,
-    required this.logo,
     required this.state,
     required this.decision,
     required this.tool,
-    required this.layer,
     required this.gestures,
     required this.imageRect,
     required this.selectionColor,
     required this.backgroundColor,
+    this.logos = const {},
+    this.logosVersion = 0,
+    this.layoutKind = WatermarkLayoutKind.universal,
+    this.onWatermarkPainted,
   }) : super(repaint: gestures);
 
   final ui.Image source;
   final ui.Image? processed;
-  final ui.Image? logo;
+  final Map<String, ui.Image> logos;
+  final int logosVersion;
   final DerivativeEditorState state;
   final WatermarkAutoDecision decision;
   final DerivativeEditorTool tool;
-  final WatermarkEditableLayer layer;
+  final WatermarkLayoutKind layoutKind;
   final MosaicCanvasGestures gestures;
   final Rect imageRect;
   final Color selectionColor;
   final Color backgroundColor;
+  final ValueChanged<WatermarkSceneResult?>? onWatermarkPainted;
 
   MosaicSettings get _mosaic => state.mosaic;
 
@@ -68,14 +72,16 @@ class DerivativeCanvasPainter extends CustomPainter {
       ..clipRect(imageRect)
       ..translate(imageRect.left, imageRect.top);
     final watermark = state.showsWatermark
-        ? WatermarkScene.paint(
+        ? WatermarkScene.paintPreset(
             canvas: canvas,
             canvasSize: canvasSize,
-            settings: state.watermark,
-            logo: logo,
+            preset: state.watermarkPreset,
+            logos: logos,
             decision: decision,
+            direction: layoutKind,
           )
         : null;
+    onWatermarkPainted?.call(watermark);
     switch (tool) {
       case DerivativeEditorTool.mosaic:
         _paintMosaicGuides(canvas, canvasSize);
@@ -86,10 +92,7 @@ class DerivativeCanvasPainter extends CustomPainter {
   }
 
   void _paintWatermarkGuide(Canvas canvas, WatermarkSceneResult? result) {
-    final bounds = result?.boundsFor(switch (layer) {
-      WatermarkEditableLayer.text => WatermarkLayerKind.text,
-      WatermarkEditableLayer.logo => WatermarkLayerKind.logo,
-    });
+    final bounds = result?.boundsById(state.selectedWatermarkLayerId);
     if (bounds == null) return;
     canvas.drawRRect(
       RRect.fromRectAndRadius(bounds.inflate(4), const Radius.circular(4)),
@@ -278,11 +281,12 @@ class DerivativeCanvasPainter extends CustomPainter {
   bool shouldRepaint(DerivativeCanvasPainter oldDelegate) =>
       oldDelegate.source != source ||
       oldDelegate.processed != processed ||
-      oldDelegate.logo != logo ||
+      oldDelegate.logosVersion != logosVersion ||
+      oldDelegate.logos.length != logos.length ||
       oldDelegate.state != state ||
       oldDelegate.decision != decision ||
       oldDelegate.tool != tool ||
-      oldDelegate.layer != layer ||
+      oldDelegate.layoutKind != layoutKind ||
       oldDelegate.gestures != gestures ||
       oldDelegate.imageRect != imageRect ||
       oldDelegate.selectionColor != selectionColor ||

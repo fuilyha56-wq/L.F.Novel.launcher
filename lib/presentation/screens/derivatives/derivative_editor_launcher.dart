@@ -10,6 +10,7 @@ import '../../../core/derivatives/derivative_kind.dart';
 import '../../../core/derivatives/derivative_registry.dart';
 import '../../../core/lfn/lfn_image_container.dart';
 import '../../../core/storage/local_storage_service.dart';
+import '../../../data/models/watermark/watermark_library.dart';
 import '../../widgets/common/app_toast.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../adaptive/adaptive_presenter.dart';
@@ -114,6 +115,8 @@ class DerivativeEditorLauncher {
   }) async {
     if (sources.isEmpty) return null;
     final container = ProviderScope.containerOf(context, listen: false);
+    final library = await _loadLibrary(container);
+    if (!context.mounted) return null;
     final links = DerivativeLinks(container.read(localStorageServiceProvider));
     final isBatch = sources.length > 1;
     final tools = container.read(derivativeToolsSettingsProvider);
@@ -125,9 +128,10 @@ class DerivativeEditorLauncher {
       context,
       DerivativeEditorScreen(
         sources: sources,
+        initialLibrary: library,
         initialState: DerivativeEditorState(
           mosaic: mosaic,
-          watermark: container.read(watermarkSettingsProvider).configuration,
+          watermarkPreset: library.active,
           addsWatermark: addsWatermark,
           preservesMetadata: tools.preservesMetadata,
           images: [
@@ -162,6 +166,7 @@ class DerivativeEditorLauncher {
   /// 在示例图上调整默认样式；自带一个区域，效果一眼可见。
   static Future<void> editDefaults({required BuildContext context}) async {
     final container = ProviderScope.containerOf(context, listen: false);
+    final library = await _loadLibrary(container);
     final sample = await buildDerivativeSampleImage();
     if (!context.mounted) return;
     final mosaic = container.read(mosaicSettingsProvider).configuration;
@@ -169,12 +174,13 @@ class DerivativeEditorLauncher {
       context,
       DerivativeEditorScreen(
         defaultsOnly: true,
+        initialLibrary: library,
         sources: [
           DerivativeSource.memory(bytes: sample, fileName: 'sample.png'),
         ],
         initialState: DerivativeEditorState(
           mosaic: mosaic,
-          watermark: container.read(watermarkSettingsProvider).configuration,
+          watermarkPreset: library.active,
           addsWatermark: true,
           preservesMetadata: container
               .read(derivativeToolsSettingsProvider)
@@ -190,6 +196,24 @@ class DerivativeEditorLauncher {
         ),
       ),
     );
+  }
+
+  static Future<WatermarkLibraryV2> _loadLibrary(
+    ProviderContainer container,
+  ) async {
+    final state = container.read(watermarkSettingsProvider);
+    if (state.loadIssue != null) {
+      return WatermarkLibraryV2.migrate(state.configuration);
+    }
+    try {
+      return await container
+          .read(watermarkSettingsProvider.notifier)
+          .openLibrary();
+    } on Object {
+      return WatermarkLibraryV2.migrate(
+        container.read(watermarkSettingsProvider).configuration,
+      );
+    }
   }
 
   static DerivativeLinks _linksOf(BuildContext context) => DerivativeLinks(

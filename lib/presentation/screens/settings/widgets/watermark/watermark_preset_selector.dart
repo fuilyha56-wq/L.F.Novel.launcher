@@ -75,37 +75,25 @@ class WatermarkPresetSettings extends ConsumerWidget {
         state.library ?? WatermarkLibraryV2.migrate(state.configuration);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          WatermarkPresetSelector(
-            library: library,
-            selected: library.activeId,
-            active: true,
-            onChanged: state.loadIssue == null
-                ? (id) async {
-                    try {
-                      await ref
-                          .read(watermarkSettingsProvider.notifier)
-                          .saveLibrary(
-                            library.save(library.byId(id), apply: true),
-                          );
-                    } on Object {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(context.l10n.lfnPresetsError)),
-                        );
-                      }
-                    }
+      child: WatermarkPresetSelector(
+        library: library,
+        selected: library.activeId,
+        active: true,
+        onChanged: state.loadIssue == null
+            ? (id) async {
+                try {
+                  await ref
+                      .read(watermarkSettingsProvider.notifier)
+                      .activatePreset(id);
+                } on Object {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(context.l10n.lfnPresetsError)),
+                    );
                   }
-                : null,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.l10n.lfnPresetsLocal,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
+                }
+              }
+            : null,
       ),
     );
   }

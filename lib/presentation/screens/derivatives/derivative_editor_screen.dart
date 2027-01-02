@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,8 +11,9 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../core/watermark/watermark_auto_placement.dart';
 import '../../../core/watermark/watermark_scene.dart';
 import '../../../core/watermark/watermark_source_analysis.dart';
-import '../../../core/watermark/watermark_tone.dart';
-import '../../../data/models/watermark/watermark_settings.dart';
+import '../../../data/models/watermark/watermark_library.dart';
+import '../../../data/models/watermark/watermark_preset.dart';
+import '../../../data/services/watermark/watermark_assets.dart';
 import '../../providers/derivative_tools_settings_provider.dart';
 import '../../providers/mosaic_settings_provider.dart';
 import '../../providers/watermark_settings_provider.dart';
@@ -23,16 +23,16 @@ import '../../widgets/common/themed_confirm_dialog.dart';
 import 'derivative_copy_save_run.dart';
 import 'derivative_copy_saved_dialog.dart';
 import 'derivative_copy_saver.dart';
+import 'derivative_copy_task.dart';
 import 'derivative_editor_actions_bar.dart';
 import 'derivative_editor_layout.dart';
 import 'derivative_editor_panel.dart';
 import 'derivative_editor_preview.dart';
 import 'derivative_editor_session.dart';
-import 'derivative_copy_task.dart';
-import 'derivative_source.dart';
 import 'derivative_editor_state.dart';
 import 'derivative_preview_images.dart';
-import 'watermark_logo_draft.dart';
+import 'derivative_source.dart';
+import 'watermark_assets_draft.dart';
 
 /// 水印与打码编辑器：一张图时保存副本，多张图时把逐张的处理交给批量任务。
 class DerivativeEditorScreen extends ConsumerStatefulWidget {
@@ -40,6 +40,7 @@ class DerivativeEditorScreen extends ConsumerStatefulWidget {
     super.key,
     required this.sources,
     required this.initialState,
+    this.initialLibrary,
     this.initialTool = DerivativeEditorTool.mosaic,
     this.defaultsOnly = false,
     this.onChooseSource,
@@ -51,6 +52,7 @@ class DerivativeEditorScreen extends ConsumerStatefulWidget {
 
   final List<DerivativeSource> sources;
   final DerivativeEditorState initialState;
+  final WatermarkLibraryV2? initialLibrary;
   final DerivativeEditorTool initialTool;
 
   /// 只调整默认样式，来源是示例图。
@@ -70,11 +72,12 @@ class DerivativeEditorScreen extends ConsumerStatefulWidget {
 }
 
 typedef _DecisionKey = (
-  WatermarkSettings,
+  WatermarkPreset,
   WatermarkSourceAnalysis,
-  ui.Image?,
-  WatermarkLogoLuminance?,
+  int,
   Size,
+  WatermarkLayoutKind,
+  WatermarkMirror?,
 );
 
 class _DerivativeEditorScreenState
@@ -89,10 +92,13 @@ class _DerivativeEditorScreenState
   late List<DerivativeSource> _sources = widget.sources;
   late final DerivativeEditorSession _session;
   late final DerivativePreviewImages _images;
-  late final WatermarkLogoDraft _logo;
+  late final WatermarkAssetsDraft _assetsDraft;
   late final Listenable _changes;
   // 保存完成时编辑器可能已经卸载，届时不能再读 ref
   late final MosaicSettingsNotifier _mosaicSettings;
+  late final WatermarkSettingsNotifier _watermarkSettings;
+  late final DerivativeToolsSettingsNotifier _toolsSettings;
+  late final WatermarkAssets _watermarkAssets;
   late int _loadedIndex;
   WatermarkLayoutKind _sampleKind = WatermarkLayoutKind.universal;
   DerivativeCopySaveRun? _saveRun;
@@ -105,21 +111,27 @@ class _DerivativeEditorScreenState
   void initState() {
     super.initState();
     _mosaicSettings = ref.read(mosaicSettingsProvider.notifier);
+    _watermarkSettings = ref.read(watermarkSettingsProvider.notifier);
+    _toolsSettings = ref.read(derivativeToolsSettingsProvider.notifier);
+    _watermarkAssets = ref.read(watermarkAssetsProvider);
+    final initialLibrary =
+        widget.initialLibrary ?? ref.read(watermarkSettingsProvider).library;
     _session = DerivativeEditorSession(
       widget.initialState,
       tool: widget.initialTool,
+      library: initialLibrary,
     );
     _images = DerivativePreviewImages(decode: widget.decodePreview);
-    _logo = WatermarkLogoDraft(
-      service: ref.read(watermarkLogoServiceProvider),
+    _assetsDraft = WatermarkAssetsDraft(
+      assets: _watermarkAssets,
       decode: widget.decodePreview,
-      savedPath: ref.read(watermarkSettingsProvider).localLogoPath,
     );
-    _changes = Listenable.merge([_session, _images, _logo]);
+    _changes = Listenable.merge([_session, _images, _assetsDraft]);
     _loadedIndex = _session.state.imageIndex;
     _session.addListener(_followSession);
+    _syncWatermarkAssets();
     unawaited(_loadCurrent());
-    unawaited(_logo.load());
+    if (widget.initialLibrary == null) unawaited(_hydrateLibrary());
   }
 
   @override
@@ -129,13 +141,39 @@ class _DerivativeEditorScreenState
       ..removeListener(_followSession)
       ..dispose();
     _images.dispose();
-    _logo.dispose();
+    _assetsDraft.dispose();
     _canvasFocus.dispose();
     super.dispose();
   }
 
+  Future<void> _hydrateLibrary() async {
+    try {
+      final state = ref.read(watermarkSettingsProvider);
+      if (state.loadIssue != null) return;
+      final opened = await _watermarkSettings.openLibrary();
+      if (!mounted) return;
+      final persisted = ref.read(watermarkSettingsProvider).library;
+      if (persisted == null) return;
+      _assetsDraft.retain(opened.assetIds);
+      _session.rebaseLibrary(persisted);
+      _syncWatermarkAssets();
+    } on Object {
+      // 设置存在损坏或尚未迁移时继续使用当前会话预设预览，等待用户显式修复。
+    }
+  }
+
+  void _syncWatermarkAssets() {
+    _assetsDraft.retain(_session.library.assetIds);
+    _assetsDraft.syncNeeded(
+      _session.watermarkPreset.visibleLogos
+          .map((layer) => layer.assetId)
+          .nonNulls,
+    );
+  }
+
   void _followSession() {
     final state = _session.state;
+    _syncWatermarkAssets();
     if (state.imageIndex == _loadedIndex) {
       _images.sync(state);
     } else {
@@ -161,7 +199,7 @@ class _DerivativeEditorScreenState
   }
 
   WatermarkLayoutKind get _layoutKind {
-    final byOrientation = _session.state.watermark.rememberLayoutsByOrientation;
+    final byOrientation = _session.watermarkPreset.rememberLayoutsByOrientation;
     if (widget.defaultsOnly) {
       // 分方向记忆时没有“原图比例”这份布局，示例图本身是横图
       return byOrientation && _sampleKind == WatermarkLayoutKind.universal
@@ -191,17 +229,28 @@ class _DerivativeEditorScreenState
     if (analysis == null || !_session.state.showsWatermark) {
       return WatermarkAutoDecision.none;
     }
-    final settings = _session.state.watermark;
+    final preset = _session.watermarkPreset;
     final canvasSize = _decisionCanvasSize(analysis.sourceSize);
-    final key = (settings, analysis, _logo.image, _logo.luminance, canvasSize);
+    final layoutKind = _layoutKind;
+    final dragMirror = _session.dragMirror;
+    final key = (
+      preset,
+      analysis,
+      _assetsDraft.version,
+      canvasSize,
+      layoutKind,
+      dragMirror,
+    );
     final cached = _decisionCache;
     if (cached != null && cached.key == key) return cached.value;
-    final value = WatermarkScene.decide(
+    final value = WatermarkScene.decidePreset(
       canvasSize: canvasSize,
-      settings: settings,
+      preset: preset,
       analysis: analysis,
-      logo: _logo.image,
-      logoLuminance: _logo.luminance,
+      logos: _assetsDraft.images,
+      luminance: _assetsDraft.luminance,
+      direction: layoutKind,
+      fixedMirror: dragMirror,
     );
     _decisionCache = (key: key, value: value);
     return value;
@@ -221,12 +270,12 @@ class _DerivativeEditorScreenState
 
   String? _autoPlacementStatus(WatermarkAutoDecision decision) {
     final state = _session.state;
-    final settings = state.watermark;
-    if (!state.showsWatermark || !settings.usesSourceAnalysis) return null;
+    final preset = state.watermarkPreset;
+    if (!state.showsWatermark || !preset.usesSourceAnalysis) return null;
     final l10n = context.l10n;
     if (_images.analysisFailed) return l10n.watermark_autoAnalysisFailed;
     if (_images.analysis == null) return l10n.watermark_autoAnalyzing;
-    if (!settings.autoPlacement) return null;
+    if (!preset.autoPlacement) return null;
     return switch (decision.mirror) {
       WatermarkMirror.none => l10n.watermark_autoPlacementKept,
       WatermarkMirror.horizontal =>
@@ -238,15 +287,11 @@ class _DerivativeEditorScreenState
 
   Future<void> _chooseLogo() async {
     try {
-      final picked = await _logo.pick(context.l10n.watermark_chooseLogo);
-      if (!picked || !mounted) return;
-      if (!_session.state.watermark.logoStyle.enabled) {
-        _session.editWatermark(
-          (settings) => settings.copyWith(
-            logoStyle: settings.logoStyle.copyWith(enabled: true),
-          ),
-        );
-      }
+      final assetId = await _assetsDraft.pickAndImport(
+        context.l10n.watermark_chooseLogo,
+      );
+      if (assetId == null || !mounted) return;
+      _session.setSelectedLogoAsset(assetId);
     } on Object catch (error, stackTrace) {
       AppLogger.e(
         'Failed to import watermark logo',
@@ -270,7 +315,9 @@ class _DerivativeEditorScreenState
 
   Future<void> _reset() async {
     _session.reset();
-    await _logo.restoreSaved();
+    if (!_session.hasUnsavedChanges) {
+      _assetsDraft.clearUnsavedMark();
+    }
   }
 
   /// 平时只存当前工具的样式；专门编辑默认样式时两边一起存。
@@ -280,27 +327,48 @@ class _DerivativeEditorScreenState
         : {_session.tool};
     final savesWatermark = tools.contains(DerivativeEditorTool.watermark);
     final state = _session.state;
-    // 写盘期间编辑器可能被关掉：要用的先取好，新选的 Logo 也先收下，免得当草稿删了
-    final toolsSettings = ref.read(derivativeToolsSettingsProvider.notifier);
-    final watermarkSettings = ref.read(watermarkSettingsProvider.notifier);
-    final logoService = ref.read(watermarkLogoServiceProvider);
-    final logoPath = savesWatermark ? _logo.path : null;
-    final replacedLogo = logoPath == null ? null : _logo.markSaved();
-    if (tools.contains(DerivativeEditorTool.mosaic)) {
-      await _mosaicSettings.saveStyle(state.mosaic);
-    }
-    if (savesWatermark) await watermarkSettings.saveStyle(state.watermark);
-    if (logoPath != null) await watermarkSettings.updateLocalLogoPath(logoPath);
-    if (replacedLogo != null) await logoService.deleteManaged(replacedLogo);
-    await toolsSettings.setPreservesMetadata(state.preservesMetadata);
-    _session.markDefaultsSaved(tools);
-    if (mounted) {
-      AppToast.success(context, context.l10n.derivative_defaultsSaved);
+    final preset = state.watermarkPreset;
+    // 写盘期间编辑器可能被关掉：预先持有租约与 notifier 句柄，确保新选 Logo 不会被提前回收
+    final writeLease = savesWatermark
+        ? _watermarkAssets.retain({
+            ..._session.library.assetIds,
+            for (final layer in preset.layers) ?layer.assetId,
+          })
+        : null;
+    try {
+      if (tools.contains(DerivativeEditorTool.mosaic)) {
+        await _mosaicSettings.saveStyle(state.mosaic);
+      }
+      WatermarkLibraryV2? savedLibrary;
+      if (savesWatermark) {
+        savedLibrary = await _watermarkSettings.saveActivePreset(preset);
+      }
+      await _toolsSettings.setPreservesMetadata(state.preservesMetadata);
+      if (savedLibrary != null) {
+        _assetsDraft.markLibrarySaved(savedLibrary);
+      }
+      if (mounted) {
+        _session.markDefaultsSaved(tools, library: savedLibrary);
+        AppToast.success(context, context.l10n.derivative_defaultsSaved);
+      }
+    } on Object catch (error, stackTrace) {
+      AppLogger.e(
+        'Failed to save derivative defaults',
+        error,
+        stackTrace,
+        _logTag,
+      );
+      if (mounted) {
+        AppToast.error(context, context.l10n.lfnPresetsError);
+      }
+    } finally {
+      await writeLease?.close();
     }
   }
 
   DerivativeCopyTask _taskFor(int index) {
     final state = _session.state;
+    final preset = state.watermarkPreset;
     return DerivativeCopyTask(
       source: _sources[index],
       preservesMetadata: state.preservesMetadata,
@@ -313,7 +381,8 @@ class _DerivativeEditorScreenState
       watermark: state.watermarksImage(index)
           ? DerivativeWatermarkLayer(
               settings: state.watermark,
-              logoBytes: _logo.bytes,
+              preset: preset,
+              assets: _assetsDraft.snapshotLoaded(preset),
             )
           : null,
     );
@@ -328,11 +397,15 @@ class _DerivativeEditorScreenState
     final l10n = context.l10n;
     final state = _session.state;
     if (!_changedImages.any(state.watermarksImage)) return null;
-    final WatermarkSettings(:textStyle, :logoStyle) = state.watermark;
-    final hasText = textStyle.enabled && textStyle.text.trim().isNotEmpty;
-    if (!hasText && !logoStyle.enabled) return l10n.watermark_noLayer;
-    if (logoStyle.enabled && _logo.bytes == null) {
-      return l10n.watermark_logoMissing;
+    final preset = state.watermarkPreset;
+    if (!preset.layers.any((layer) => layer.visible)) {
+      return l10n.watermark_noLayer;
+    }
+    for (final logo in preset.visibleLogos) {
+      if (!_assetsDraft.isAvailable(logo.assetId)) {
+        _session.selectWatermarkLayer(logo.id);
+        return l10n.watermark_logoMissing;
+      }
     }
     return null;
   }
@@ -489,7 +562,9 @@ class _DerivativeEditorScreenState
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _changes,
     builder: (context, _) => PopScope(
-      canPop: !_isBatch || !(_session.canUndo || _logo.hasUnsavedPick),
+      canPop:
+          !_isBatch ||
+          !(_session.hasUnsavedChanges || _assetsDraft.hasUnsavedPick),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
           _saveRun?.close();
@@ -517,7 +592,8 @@ class _DerivativeEditorScreenState
     session: _session,
     images: _images,
     sources: _sources,
-    logo: _logo.image,
+    logos: _assetsDraft.images,
+    logosVersion: _assetsDraft.version,
     decision: _autoDecision,
     aspectRatio: _images.source == null ? 1 : _previewAspect,
     layoutKind: _layoutKind,
@@ -532,8 +608,9 @@ class _DerivativeEditorScreenState
     session: _session,
     defaultsOnly: widget.defaultsOnly,
     layoutKind: _layoutKind,
-    logoAvailable: _logo.image != null,
+    availableAssetIds: _assetsDraft.availableAssetIds,
     onChooseLogo: _chooseLogo,
+    onLibrarySaved: _assetsDraft.markLibrarySaved,
     autoPlacementStatus: _autoPlacementStatus(_autoDecision),
     onLayoutKindChanged: widget.defaultsOnly
         ? (kind) => setState(() => _sampleKind = kind)

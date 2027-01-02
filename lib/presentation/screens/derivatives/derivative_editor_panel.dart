@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/watermark/watermark_scene.dart';
+import '../../../data/models/watermark/watermark_library.dart';
 import '../../widgets/common/horizontal_segmented_control.dart';
 import 'derivative_editor_session.dart';
 import 'derivative_editor_state.dart';
 import 'derivative_panel_controls.dart';
 import 'mosaic_tool_cards.dart';
+import 'watermark_layer_list_card.dart';
+import 'watermark_preset_card.dart';
 import 'watermark_tool_cards.dart';
 
 /// 编辑器的参数面板：上方切换工具，下方是该工具的分组参数与共用的输出设置。
@@ -16,8 +19,9 @@ class DerivativeEditorPanel extends StatelessWidget {
     required this.session,
     required this.defaultsOnly,
     required this.layoutKind,
-    required this.logoAvailable,
+    required this.availableAssetIds,
     required this.onChooseLogo,
+    this.onLibrarySaved,
     this.autoPlacementStatus,
     this.onLayoutKindChanged,
   });
@@ -25,8 +29,9 @@ class DerivativeEditorPanel extends StatelessWidget {
   final DerivativeEditorSession session;
   final bool defaultsOnly;
   final WatermarkLayoutKind layoutKind;
-  final bool logoAvailable;
+  final Set<String> availableAssetIds;
   final VoidCallback onChooseLogo;
+  final ValueChanged<WatermarkLibraryV2>? onLibrarySaved;
   final String? autoPlacementStatus;
 
   /// 仅编辑默认样式时提供，用来切换示例图的比例。
@@ -80,9 +85,17 @@ class DerivativeEditorPanel extends StatelessWidget {
   List<Widget> _buildWatermarkCards() => [
     if (!defaultsOnly) WatermarkSwitchCard(session: session),
     if (session.state.addsWatermark) ...[
+      WatermarkPresetCard(session: session, onLibrarySaved: onLibrarySaved),
+      WatermarkLayerListCard(
+        session: session,
+        layoutKind: layoutKind,
+        availableAssetIds: availableAssetIds,
+      ),
       WatermarkLayerCard(
         session: session,
-        logoAvailable: logoAvailable,
+        logoAvailable: availableAssetIds.contains(
+          session.selectedWatermarkLayer.assetId,
+        ),
         onChooseLogo: onChooseLogo,
       ),
       WatermarkPlacementCard(

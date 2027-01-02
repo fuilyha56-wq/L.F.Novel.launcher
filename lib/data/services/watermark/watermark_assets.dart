@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
@@ -15,10 +16,26 @@ import '../../models/watermark/watermark_preset.dart';
 /// V1 files are never moved or collected. V2 assets are named by content;
 /// owning the file name is enough to reopen a resource after a path change.
 class WatermarkAssets {
-  WatermarkAssets(this.storage, this.logos, {this.baseDirectory});
+  WatermarkAssets(this.storage, this.logos, {this.baseDirectory})
+    : _memoryFiles = null,
+      _memoryReaders = null,
+      _memoryRetired = null;
+
+  /// In-memory V2 asset store for widget tests running under FakeAsync.
+  @visibleForTesting
+  WatermarkAssets.memory(this.storage, this.logos)
+    : baseDirectory = null,
+      _memoryFiles = <String, Uint8List>{},
+      _memoryReaders = <String, int>{},
+      _memoryRetired = <String>{};
+
   final LocalStorageService storage;
   final WatermarkLogoService logos;
   final Directory? baseDirectory;
+  final Map<String, Uint8List>? _memoryFiles;
+  final Map<String, int>? _memoryReaders;
+  final Set<String>? _memoryRetired;
+  Future<void>? _memoryTail;
   static const maxFileBytes = 32 * 1024 * 1024;
   static const maxSnapshotBytes = 128 * 1024 * 1024;
 
@@ -27,18 +44,30 @@ class WatermarkAssets {
   static final _readers = <String, int>{};
   static final _retired = <String>{};
 
+  Map<String, int> get _activeReaders => _memoryReaders ?? _readers;
+  Set<String> get _activeRetired => _memoryRetired ?? _retired;
+
   Future<T> _serial<T>(Future<T> Function() action) {
-    final next = (_tail ?? Future<void>.value()).then<T>((_) => action());
+    final currentTail = _memoryFiles != null ? _memoryTail : _tail;
+    final next = (currentTail ?? Future<void>.value()).then<T>((_) => action());
     late final Future<void> tail;
     void finished() {
-      if (identical(tail, _tail)) _tail = null;
+      if (_memoryFiles != null) {
+        if (identical(tail, _memoryTail)) _memoryTail = null;
+      } else {
+        if (identical(tail, _tail)) _tail = null;
+      }
     }
 
     tail = next.then<void>(
       (_) => finished(),
       onError: (Object _) => finished(),
     );
-    _tail = tail;
+    if (_memoryFiles != null) {
+      _memoryTail = tail;
+    } else {
+      _tail = tail;
+    }
     return next;
   }
 
@@ -59,9 +88,28 @@ class WatermarkAssets {
     return '${sha256.convert(bytes)}.$ext';
   }
 
-  Future<bool> exists(String id) async => (await _file(id)).exists();
+  Future<bool> exists(String id) async {
+    if (!WatermarkLayer.assetPattern.hasMatch(id)) {
+      throw const WatermarkLogoException('Invalid asset id');
+    }
+    if (_memoryFiles case final memory?) return memory.containsKey(id);
+    return (await _file(id)).exists();
+  }
 
   Future<Uint8List> read(String id) async {
+    if (!WatermarkLayer.assetPattern.hasMatch(id)) {
+      throw const WatermarkLogoException('Invalid asset id');
+    }
+    if (_memoryFiles case final memory?) {
+      final bytes = memory[id];
+      if (bytes == null ||
+          bytes.isEmpty ||
+          bytes.length > maxFileBytes ||
+          identify(bytes) != id) {
+        throw const WatermarkLogoException('Missing or corrupted logo');
+      }
+      return bytes.asUnmodifiableView();
+    }
     final file = await _file(id);
     if (await file.length() > maxFileBytes) {
       throw const WatermarkLogoException('Oversized logo');
@@ -117,6 +165,11 @@ class WatermarkAssets {
     final id = identify(bytes);
     return _serial(() async {
       lease.retain([id]);
+      if (_memoryFiles case final memory?) {
+        memory[id] = Uint8List.fromList(bytes);
+        _activeRetired.add(id); // Cancelled drafts are reclaimed on release.
+        return id;
+      }
       final target = await _file(id);
       if (await target.exists()) {
         try {
@@ -134,7 +187,7 @@ class WatermarkAssets {
           throw const WatermarkLogoException('Logo write failed');
         }
         await temp.rename(target.path);
-        _retired.add(id); // Cancelled drafts are reclaimed on release.
+        _activeRetired.add(id); // Cancelled drafts are reclaimed on release.
         return id;
       } finally {
         if (await temp.exists()) await temp.delete();
@@ -148,7 +201,7 @@ class WatermarkAssets {
     final previous = storage.getSetting<Object?>(key);
     if (previous is String) {
       try {
-        _retired.addAll(WatermarkLibraryV2.decode(previous).assetIds);
+        _activeRetired.addAll(WatermarkLibraryV2.decode(previous).assetIds);
       } on FormatException {
         // Keep damaged library's assets untouched on disk.
       }
@@ -181,30 +234,40 @@ class WatermarkAssets {
     if (storage.getSetting<Object?>(key) != encoded) {
       throw StateError('Watermark library read-back failed');
     }
-    _retired.addAll(priorIds.difference(library.assetIds));
-    _retired.removeAll(library.assetIds);
+    _activeRetired.addAll(priorIds.difference(library.assetIds));
+    _activeRetired.removeAll(library.assetIds);
     await _collect();
   });
 
   Future<void> _collect() async {
-    if (_retired.isEmpty) return;
+    final retired = _activeRetired;
+    if (retired.isEmpty) return;
     final raw = storage.getSetting<Object?>(WatermarkLibraryV2.key);
     if (raw != null && raw is! String) return;
     try {
       if (raw is String) {
-        _retired.removeAll(WatermarkLibraryV2.decode(raw).assetIds);
+        retired.removeAll(WatermarkLibraryV2.decode(raw).assetIds);
       }
     } on FormatException {
       return; // Keep all assets of a damaged library for recovery.
     }
-    for (final id in _retired.toList()) {
-      if (_readers.containsKey(id)) continue;
+    final readers = _activeReaders;
+    if (_memoryFiles case final memory?) {
+      for (final id in retired.toList()) {
+        if (readers.containsKey(id)) continue;
+        memory.remove(id);
+        retired.remove(id);
+      }
+      return;
+    }
+    for (final id in retired.toList()) {
+      if (readers.containsKey(id)) continue;
       try {
         final target = await _file(id);
         final exists = await target.exists();
-        if (_readers.containsKey(id)) continue;
+        if (readers.containsKey(id)) continue;
         if (exists) await target.delete();
-        _retired.remove(id);
+        retired.remove(id);
       } on Exception {
         // Directory lookup and deletion can fail after persistence has already
         // succeeded. Keep this asset for a later collection attempt.
@@ -222,7 +285,7 @@ class WatermarkAssetLease {
   bool _closed = false;
   void retain(Iterable<String> ids) {
     if (_closed) throw StateError('Watermark editor closed');
-    final readers = WatermarkAssets._readers;
+    final readers = _owner._activeReaders;
     for (final id in ids) {
       if (_ids.add(id)) readers[id] = (readers[id] ?? 0) + 1;
     }
@@ -231,7 +294,7 @@ class WatermarkAssetLease {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    final readers = WatermarkAssets._readers;
+    final readers = _owner._activeReaders;
     for (final id in _ids) {
       final count = readers[id]!;
       if (count == 1) {

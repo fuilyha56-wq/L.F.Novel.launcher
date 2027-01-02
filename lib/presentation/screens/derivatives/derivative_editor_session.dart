@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../../../core/watermark/watermark_scene.dart';
+import '../../../core/watermark/watermark_auto_placement.dart';
 import '../../../data/models/mosaic/mosaic_settings.dart';
+import '../../../data/models/watermark/watermark_library.dart';
+import '../../../data/models/watermark/watermark_preset.dart';
 import '../../../data/models/watermark/watermark_settings.dart';
 import 'derivative_editor_state.dart';
 import 'mosaic_region_geometry.dart';
@@ -19,45 +22,114 @@ enum DerivativeEditStep {
   typing,
 }
 
-/// 编辑器的唯一状态来源：当前现场、撤销重做，以及全部编辑操作。
+/// 编辑器的唯一状态来源：当前现场、V2 水印库、撤销重做，以及全部编辑操作。
 class DerivativeEditorSession extends ChangeNotifier {
   DerivativeEditorSession(
     DerivativeEditorState initial, {
     DerivativeEditorTool tool = DerivativeEditorTool.mosaic,
+    WatermarkLibraryV2? library,
   }) : _state = initial,
        _initial = initial,
-       _tool = tool;
+       _tool = tool,
+       _library =
+           library ??
+           WatermarkLibraryV2(
+             revision: 0,
+             activeId: initial.watermarkPreset.id,
+             defaultId: initial.watermarkPreset.id,
+             presets: [initial.watermarkPreset],
+           );
 
   static const _maxUndo = 60;
 
   DerivativeEditorState _state;
   DerivativeEditorState _initial;
   DerivativeEditorTool _tool;
-  WatermarkEditableLayer _layer = WatermarkEditableLayer.text;
+  WatermarkLibraryV2 _library;
   final _undo = <DerivativeEditorState>[];
   final _redo = <DerivativeEditorState>[];
   DerivativeEditorState? _dragOrigin;
+  WatermarkMirror? _dragMirror;
   bool _typing = false;
   int _regionSequence = 0;
 
   DerivativeEditorState get state => _state;
   DerivativeEditorTool get tool => _tool;
-  WatermarkEditableLayer get layer => _layer;
+  WatermarkLibraryV2 get library => _library;
+  WatermarkPreset get watermarkPreset => _state.watermarkPreset;
+  WatermarkLayer get selectedWatermarkLayer => _state.selectedWatermarkLayer;
+  String get selectedWatermarkLayerId => _state.selectedWatermarkLayerId;
+  WatermarkEditableLayer get layer => _state.selectedWatermarkLayerKind;
+  WatermarkMirror? get dragMirror => _dragMirror;
+  bool get isPresetDirty {
+    final current = _state.watermarkPreset;
+    final saved = _library.presets
+        .where((preset) => preset.id == current.id)
+        .firstOrNull;
+    if (saved == null) return true;
+    if (identical(saved, current)) return false;
+    return jsonEncode(saved.toJson()) != jsonEncode(current.toJson());
+  }
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
+
+  /// 当前现场相比打开或上次保存默认样式后仍有未落盘/未导出的改动。
+  bool get hasUnsavedChanges {
+    if (_state.mosaic != _initial.mosaic ||
+        _state.addsWatermark != _initial.addsWatermark ||
+        _state.preservesMetadata != _initial.preservesMetadata ||
+        jsonEncode(_state.watermarkPreset.toJson()) !=
+            jsonEncode(_initial.watermarkPreset.toJson()) ||
+        _state.images.length != _initial.images.length) {
+      return true;
+    }
+    for (var i = 0; i < _state.images.length; i++) {
+      final a = _state.images[i];
+      final b = _initial.images[i];
+      if (a.invertsMask != b.invertsMask ||
+          a.skipsWatermark != b.skipsWatermark ||
+          a.regions.length != b.regions.length) {
+        return true;
+      }
+      for (var j = 0; j < a.regions.length; j++) {
+        if (a.regions[j] != b.regions[j]) return true;
+      }
+    }
+    return false;
+  }
+
+  String get watermarkAnchorLayerId =>
+      watermarkPreset.groupFor(selectedWatermarkLayerId)?.anchorLayerId ??
+      selectedWatermarkLayerId;
+
+  WatermarkLayoutKind effectiveLayoutKind(WatermarkLayoutKind kind) =>
+      watermarkPreset.direction(kind);
 
   void selectTool(DerivativeEditorTool value) {
     if (_tool == value) return;
     _tool = value;
     _typing = false;
+    _dragMirror = null;
+    notifyListeners();
+  }
+
+  void selectWatermarkLayer(String id) {
+    if (id == _state.selectedWatermarkLayerId) return;
+    if (!_state.watermarkPreset.layers.any((layer) => layer.id == id)) return;
+    _typing = false;
+    _state = _state.selectingWatermarkLayer(id);
     notifyListeners();
   }
 
   void selectLayer(WatermarkEditableLayer value) {
-    if (_layer == value) return;
-    _layer = value;
-    _typing = false;
-    notifyListeners();
+    final target = _state.watermarkPreset.layers
+        .where(
+          (layer) => value == WatermarkEditableLayer.text
+              ? layer.text != null
+              : layer.logo != null,
+        )
+        .firstOrNull;
+    if (target != null) selectWatermarkLayer(target.id);
   }
 
   void showImage(int index) {
@@ -68,6 +140,7 @@ class DerivativeEditorSession extends ChangeNotifier {
     }
     _typing = false;
     _dragOrigin = null;
+    _dragMirror = null;
     _state = _state.copyWith(imageIndex: index).selecting(null);
     notifyListeners();
   }
@@ -78,7 +151,18 @@ class DerivativeEditorSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  void beginDrag() => _dragOrigin = _state;
+  void beginDrag({WatermarkMirror? mirror}) {
+    _dragOrigin = _state;
+    _dragMirror = mirror;
+  }
+
+  void endDrag() {
+    if (_dragMirror != null || _dragOrigin != null) {
+      _dragOrigin = null;
+      _dragMirror = null;
+      notifyListeners();
+    }
+  }
 
   void undo() => _travel(from: _undo, to: _redo);
 
@@ -94,6 +178,7 @@ class DerivativeEditorSession extends ChangeNotifier {
     to.add(_state.copyWith(imageIndex: target.imageIndex));
     _typing = false;
     _dragOrigin = null;
+    _dragMirror = null;
     _state = target;
     notifyListeners();
   }
@@ -104,13 +189,72 @@ class DerivativeEditorSession extends ChangeNotifier {
     DerivativeEditStep.discrete,
   );
 
+  /// 用当前默认模板替换正在编辑的水印预设；仍可撤销。
+  void resetWatermarkToTemplate() {
+    final template = _library.template;
+    final current = _state.watermarkPreset;
+    final replaced = template.id == current.id
+        ? template
+        : template.duplicate(current.name).copyWith(id: current.id);
+    editWatermarkPreset((_) => replaced);
+  }
+
+  /// 同步异步打开完成的 V2 水印库；若用户尚未改动水印，则同时对齐初始基准。
+  void syncInitialLibrary(
+    WatermarkLibraryV2 value, {
+    required bool replaceWatermark,
+  }) {
+    _library = value;
+    if (replaceWatermark) {
+      final active = value.active;
+      _state = _state.copyWith(
+        watermarkPreset: active,
+        selectedWatermarkLayerId: active.layers.first.id,
+      );
+      _initial = _initial.copyWith(
+        watermarkPreset: active,
+        selectedWatermarkLayerId: active.layers.first.id,
+      );
+    }
+    notifyListeners();
+  }
+
+  /// 保存预设后更新库快照，保留当前撤销栈。
+  void rebaseLibrary(WatermarkLibraryV2 value) {
+    _library = value;
+    notifyListeners();
+  }
+
+  /// 切换到库中的另一份预设；保留打码区域并作为一次可撤销步骤。
+  void switchPreset(WatermarkLibraryV2 value, String presetId) {
+    final next = value.byId(presetId);
+    final previous = _state.selectedWatermarkLayerId;
+    _library = value;
+    _dragMirror = null;
+    _commit(
+      _state.copyWith(
+        watermarkPreset: next,
+        selectedWatermarkLayerId: next.layers.any((l) => l.id == previous)
+            ? previous
+            : next.layers.first.id,
+      ),
+      DerivativeEditStep.discrete,
+    );
+  }
+
   /// 当前样式已存为默认，之后的重置以它为准。
-  void markDefaultsSaved(Set<DerivativeEditorTool> tools) {
+  void markDefaultsSaved(
+    Set<DerivativeEditorTool> tools, {
+    WatermarkLibraryV2? library,
+  }) {
+    if (library != null) _library = library;
     final savesMosaic = tools.contains(DerivativeEditorTool.mosaic);
+    final savesWatermark = tools.contains(DerivativeEditorTool.watermark);
     _initial = _initial.copyWith(
       mosaic: savesMosaic ? _state.mosaic : null,
-      watermark: tools.contains(DerivativeEditorTool.watermark)
-          ? _state.watermark
+      watermarkPreset: savesWatermark ? _state.watermarkPreset : null,
+      selectedWatermarkLayerId: savesWatermark
+          ? _state.selectedWatermarkLayerId
           : null,
       preservesMetadata: _state.preservesMetadata,
       images: savesMosaic
@@ -120,6 +264,7 @@ class DerivativeEditorSession extends ChangeNotifier {
             ]
           : null,
     );
+    notifyListeners();
   }
 
   void _commit(DerivativeEditorState next, DerivativeEditStep step) {
@@ -149,10 +294,227 @@ class DerivativeEditorSession extends ChangeNotifier {
     DerivativeEditStep step = DerivativeEditStep.discrete,
   }) => _commit(_state.copyWith(mosaic: change(_state.mosaic)), step);
 
+  void editWatermarkPreset(
+    WatermarkPreset Function(WatermarkPreset preset) change, {
+    String? selectLayerId,
+    DerivativeEditStep step = DerivativeEditStep.discrete,
+  }) {
+    final nextPreset = change(_state.watermarkPreset);
+    _commit(
+      _state.copyWith(
+        watermarkPreset: nextPreset,
+        selectedWatermarkLayerId:
+            selectLayerId ?? _state.selectedWatermarkLayerId,
+      ),
+      step,
+    );
+  }
+
+  void addWatermarkLayer(WatermarkLayerKind kind, {WatermarkLayer? source}) {
+    final next = _state.watermarkPreset.add(kind, source: source);
+    editWatermarkPreset((_) => next, selectLayerId: next.layers.last.id);
+  }
+
+  void removeSelectedWatermarkLayer() {
+    if (_state.watermarkPreset.layers.length < 2) return;
+    editWatermarkPreset(
+      (preset) => preset.remove(_state.selectedWatermarkLayerId),
+    );
+  }
+
+  void toggleWatermarkLayerVisibility(String id) {
+    final preset = _state.watermarkPreset;
+    if (!preset.layers.any((layer) => layer.id == id)) return;
+    editWatermarkPreset(
+      (current) => current.replace(current.layer(id).toggle()),
+      selectLayerId: id,
+    );
+  }
+
+  void moveWatermarkLayer(
+    WatermarkLayoutKind kind,
+    int from,
+    int to, {
+    String? selectLayerId,
+  }) => editWatermarkPreset(
+    (preset) => preset.move(kind, from, to),
+    selectLayerId: selectLayerId,
+  );
+
+  void bringSelectedWatermarkLayerForward(WatermarkLayoutKind kind) {
+    final ordered = _state.watermarkPreset.ordered(kind);
+    final from = ordered.indexWhere(
+      (layer) => layer.id == _state.selectedWatermarkLayerId,
+    );
+    if (from < 0 || from == ordered.length - 1) return;
+    moveWatermarkLayer(kind, from, ordered.length - 1);
+  }
+
+  void groupWatermarkLayers(
+    String anchorLayerId,
+    List<String> memberIds,
+    WatermarkComposition composition,
+  ) => editWatermarkPreset(
+    (preset) => preset.group(anchorLayerId, memberIds, composition),
+  );
+
+  void ungroupSelectedWatermarkLayer() => editWatermarkPreset(
+    (preset) => preset.group(
+      _state.selectedWatermarkLayerId,
+      const [],
+      const WatermarkComposition(),
+    ),
+  );
+
+  void editSelectedTextLayer(
+    WatermarkTextStyle Function(WatermarkTextStyle style) change, {
+    DerivativeEditStep step = DerivativeEditStep.discrete,
+  }) {
+    final current = selectedWatermarkLayer;
+    final style = current.text;
+    if (style == null) return;
+    editWatermarkPreset(
+      (preset) => preset.replace(current.copyWith(text: change(style))),
+      step: step,
+    );
+  }
+
+  void editSelectedLogoLayer(
+    WatermarkLogoStyle Function(WatermarkLogoStyle style) change, {
+    String? assetId,
+    DerivativeEditStep step = DerivativeEditStep.discrete,
+  }) {
+    final current = selectedWatermarkLayer;
+    final style = current.logo;
+    if (style == null) return;
+    editWatermarkPreset(
+      (preset) => preset.replace(
+        current.copyWith(logo: change(style), assetId: assetId),
+      ),
+      step: step,
+    );
+  }
+
+  void setSelectedLogoAsset(String assetId) {
+    final current = selectedWatermarkLayer;
+    if (current.logo != null) {
+      editSelectedLogoLayer(
+        (style) => style.copyWith(enabled: true),
+        assetId: assetId,
+      );
+      return;
+    }
+    final existingLogo = _state.watermarkPreset.layers
+        .where((layer) => layer.logo != null)
+        .firstOrNull;
+    if (existingLogo != null) {
+      editWatermarkPreset(
+        (preset) => preset.replace(
+          existingLogo.copyWith(
+            assetId: assetId,
+            logo: existingLogo.logo!.copyWith(enabled: true),
+          ),
+        ),
+        selectLayerId: existingLogo.id,
+      );
+    } else {
+      final added = _state.watermarkPreset.add(WatermarkLayerKind.logo);
+      final target = added.layers.last;
+      editWatermarkPreset(
+        (_) => added.replace(
+          target.copyWith(
+            assetId: assetId,
+            logo: target.logo!.copyWith(enabled: true),
+          ),
+        ),
+        selectLayerId: target.id,
+      );
+    }
+  }
+
+  /// 兼容修改入口：把 V1 风格的修改投影回当前 V2 预设。
   void editWatermark(
     WatermarkSettings Function(WatermarkSettings settings) change, {
     DerivativeEditStep step = DerivativeEditStep.discrete,
-  }) => _commit(_state.copyWith(watermark: change(_state.watermark)), step);
+  }) {
+    final before = _state.watermark;
+    final after = change(before);
+    var preset = _state.watermarkPreset.copyWith(
+      autoPlacement: after.autoPlacement,
+      rememberLayoutsByOrientation: after.rememberLayoutsByOrientation,
+    );
+    final selected = preset.layer(_state.selectedWatermarkLayerId);
+    final textLayer = selected.text != null
+        ? selected
+        : preset.layers.where((l) => l.text != null).firstOrNull;
+    final logoLayer = selected.logo != null
+        ? selected
+        : preset.layers.where((l) => l.logo != null).firstOrNull;
+
+    if (textLayer != null && after.textStyle != before.textStyle) {
+      preset = preset.replace(textLayer.copyWith(text: after.textStyle));
+    }
+    if (logoLayer != null && after.logoStyle != before.logoStyle) {
+      preset = preset.replace(logoLayer.copyWith(logo: after.logoStyle));
+    }
+    if (after.composition != before.composition) {
+      final currentGroup = preset.groupFor(selected.id);
+      if (after.composition.arrangement ==
+          WatermarkLayerArrangement.independent) {
+        if (currentGroup != null) {
+          preset = preset.group(
+            currentGroup.anchorLayerId,
+            const [],
+            const WatermarkComposition(),
+          );
+        }
+      } else if (currentGroup != null) {
+        preset = preset.group(
+          currentGroup.anchorLayerId,
+          currentGroup.members,
+          after.composition,
+        );
+      } else if (textLayer != null && logoLayer != null) {
+        preset = preset.group(textLayer.id, [
+          textLayer.id,
+          logoLayer.id,
+        ], after.composition);
+      }
+    }
+    final beforeLayouts = {
+      WatermarkLayoutKind.universal: before.universalLayout,
+      WatermarkLayoutKind.portrait: before.portraitLayout,
+      WatermarkLayoutKind.square: before.squareLayout,
+      WatermarkLayoutKind.landscape: before.landscapeLayout,
+    };
+    final afterLayouts = {
+      WatermarkLayoutKind.universal: after.universalLayout,
+      WatermarkLayoutKind.portrait: after.portraitLayout,
+      WatermarkLayoutKind.square: after.squareLayout,
+      WatermarkLayoutKind.landscape: after.landscapeLayout,
+    };
+    for (final kind in WatermarkLayoutKind.values) {
+      final prev = beforeLayouts[kind]!;
+      final next = afterLayouts[kind]!;
+      if (textLayer != null && next.textPlacement != prev.textPlacement) {
+        final current = preset.layer(textLayer.id);
+        preset = preset.replace(
+          current.copyWith(
+            placements: {...current.placements, kind: next.textPlacement},
+          ),
+        );
+      }
+      if (logoLayer != null && next.logoPlacement != prev.logoPlacement) {
+        final current = preset.layer(logoLayer.id);
+        preset = preset.replace(
+          current.copyWith(
+            placements: {...current.placements, kind: next.logoPlacement},
+          ),
+        );
+      }
+    }
+    editWatermarkPreset((_) => preset, step: step);
+  }
 
   /// 反转决定遮住哪里，和区域一样只属于当前图片；要整批一致时用 [applyRegionsToAllImages]。
   void setInvertsMask(bool value) => _commit(
@@ -175,35 +537,60 @@ class DerivativeEditorSession extends ChangeNotifier {
     DerivativeEditStep.discrete,
   );
 
-  WatermarkLayout layoutFor(WatermarkLayoutKind kind) {
-    final settings = _state.watermark;
-    if (!settings.rememberLayoutsByOrientation) return settings.universalLayout;
-    return switch (kind) {
-      WatermarkLayoutKind.portrait => settings.portraitLayout,
-      WatermarkLayoutKind.square => settings.squareLayout,
-      WatermarkLayoutKind.landscape => settings.landscapeLayout,
-      WatermarkLayoutKind.universal => settings.universalLayout,
-    };
+  /// 面板里正在编辑的图层位置；组合内成员共享锚点图层的定位与边距，各自保留大小。
+  WatermarkPlacement placementFor(WatermarkLayoutKind kind) {
+    final k = effectiveLayoutKind(kind);
+    final selected = selectedWatermarkLayer.placements[k]!;
+    final anchor = watermarkPreset.layer(watermarkAnchorLayerId).placements[k]!;
+    return selected.copyWith(
+      anchor: anchor.anchor,
+      marginRatio: anchor.marginRatio,
+      offsetXRatio: anchor.offsetXRatio,
+      offsetYRatio: anchor.offsetYRatio,
+    );
   }
-
-  /// 面板里正在编辑的图层位置。
-  WatermarkPlacement placementFor(WatermarkLayoutKind kind) =>
-      _placement(layoutFor(kind), _layer == WatermarkEditableLayer.text);
 
   void editPlacement(
     WatermarkLayoutKind kind,
     WatermarkPlacement Function(WatermarkPlacement placement) change, {
     DerivativeEditStep step = DerivativeEditStep.discrete,
-  }) => _replacePlacement(
-    kind,
-    change,
-    text: _layer == WatermarkEditableLayer.text,
-    step: step,
-  );
+  }) {
+    final before = placementFor(kind);
+    final after = change(before);
+    final k = effectiveLayoutKind(kind);
+    final anchorId = watermarkAnchorLayerId;
+    final selectedId = selectedWatermarkLayerId;
+    editWatermarkPreset((preset) {
+      final anchorPlacement = preset.layer(anchorId).placements[k]!;
+      var updated = preset.place(
+        anchorId,
+        k,
+        anchorPlacement.copyWith(
+          anchor: after.anchor,
+          marginRatio: after.marginRatio,
+          offsetXRatio: after.offsetXRatio,
+          offsetYRatio: after.offsetYRatio,
+        ),
+      );
+      final selectedPlacement = updated.layer(selectedId).placements[k]!;
+      updated = updated.place(
+        selectedId,
+        k,
+        selectedPlacement.copyWith(
+          sizeRatio: after.sizeRatio,
+          zIndex: after.zIndex,
+        ),
+      );
+      return updated;
+    }, step: step);
+  }
 
-  /// 画布上可移动的位置；组合排列时整组以文字的位置为准。
+  /// 画布上可移动的位置；组合排列时整组以组合锚点图层的位置为准。
   Offset watermarkOffset(WatermarkLayoutKind kind) {
-    final placement = _placement(layoutFor(kind), _movesTextPlacement);
+    final k = effectiveLayoutKind(kind);
+    final placement = watermarkPreset
+        .layer(watermarkAnchorLayerId)
+        .placements[k]!;
     return Offset(placement.offsetXRatio, placement.offsetYRatio);
   }
 
@@ -215,43 +602,19 @@ class DerivativeEditorSession extends ChangeNotifier {
   }) {
     double settle(double value) =>
         snaps && value.abs() < 0.012 ? 0 : value.clamp(-0.5, 0.5);
-    _replacePlacement(
-      kind,
-      (placement) => placement.copyWith(
-        offsetXRatio: settle(offset.dx),
-        offsetYRatio: settle(offset.dy),
-      ),
-      text: _movesTextPlacement,
-      step: DerivativeEditStep.drag,
-    );
-  }
-
-  bool get _movesTextPlacement =>
-      _layer == WatermarkEditableLayer.text ||
-      _state.watermark.composition.arrangement !=
-          WatermarkLayerArrangement.independent;
-
-  static WatermarkPlacement _placement(WatermarkLayout layout, bool text) =>
-      text ? layout.textPlacement : layout.logoPlacement;
-
-  void _replacePlacement(
-    WatermarkLayoutKind kind,
-    WatermarkPlacement Function(WatermarkPlacement placement) change, {
-    required bool text,
-    required DerivativeEditStep step,
-  }) {
-    final layout = layoutFor(kind);
-    final placement = change(_placement(layout, text));
-    editWatermark(
-      (settings) => WatermarkScene.updateLayout(
-        settings,
-        kind,
-        text
-            ? layout.copyWith(textPlacement: placement)
-            : layout.copyWith(logoPlacement: placement),
-      ),
-      step: step,
-    );
+    final k = effectiveLayoutKind(kind);
+    final anchorId = watermarkAnchorLayerId;
+    editWatermarkPreset((preset) {
+      final current = preset.layer(anchorId).placements[k]!;
+      return preset.place(
+        anchorId,
+        k,
+        current.copyWith(
+          offsetXRatio: settle(offset.dx),
+          offsetYRatio: settle(offset.dy),
+        ),
+      );
+    }, step: DerivativeEditStep.drag);
   }
 
   String _nextRegionId() =>

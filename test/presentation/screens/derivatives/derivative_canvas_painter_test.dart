@@ -32,11 +32,9 @@ void main() {
     DerivativeCanvasPainter(
       source: source,
       processed: null,
-      logo: null,
       state: state,
       decision: WatermarkAutoDecision.none,
       tool: DerivativeEditorTool.mosaic,
-      layer: WatermarkEditableLayer.text,
       gestures: gestures,
       imageRect: Offset.zero & _size,
       selectionColor: selectionColor,
@@ -90,11 +88,9 @@ void main() {
     DerivativeCanvasPainter(
       source: source,
       processed: processed,
-      logo: null,
       state: session.state,
       decision: WatermarkAutoDecision.none,
       tool: DerivativeEditorTool.watermark,
-      layer: WatermarkEditableLayer.text,
       gestures: gestures,
       imageRect: Offset.zero & _size,
       selectionColor: Colors.white,

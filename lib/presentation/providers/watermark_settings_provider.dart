@@ -9,6 +9,7 @@ import '../../core/storage/local_storage_service.dart';
 import '../../core/watermark/watermark_logo_service.dart';
 import '../../core/watermark/watermark_render_service.dart';
 import '../../data/models/watermark/watermark_library.dart';
+import '../../data/models/watermark/watermark_preset.dart';
 import '../../data/models/watermark/watermark_settings.dart';
 import '../../data/services/watermark/watermark_assets.dart';
 
@@ -234,6 +235,8 @@ class WatermarkSettingsNotifier extends Notifier<WatermarkSettingsState> {
   }
 
   Future<void> saveLibrary(WatermarkLibraryV2 value) async {
+    if (_opening case final opening?) await opening;
+    if (!ref.mounted) return;
     final generation = _generation;
     final previous = state.library;
     if (state.loadIssue != null ||
@@ -244,10 +247,44 @@ class WatermarkSettingsNotifier extends Notifier<WatermarkSettingsState> {
     if (ref.mounted && generation == _generation) state = _read();
   }
 
+  /// 保存并激活指定水印预设；先等待可能进行中的 V1 迁移，避免与初始化竞态。
+  Future<WatermarkLibraryV2> saveActivePreset(WatermarkPreset preset) async {
+    final current = await openLibrary();
+    final next = current.save(preset, apply: true);
+    await saveLibrary(next);
+    return state.library ?? next;
+  }
+
+  /// 切换并持久化当前激活的水印预设。
+  Future<WatermarkLibraryV2> activatePreset(String presetId) async {
+    final current = await openLibrary();
+    if (!current.presets.any((preset) => preset.id == presetId)) {
+      throw StateError('Unknown watermark preset: $presetId');
+    }
+    if (current.activeId == presetId && state.library != null) {
+      return current;
+    }
+    final next = current.save(current.byId(presetId), apply: true);
+    await saveLibrary(next);
+    return state.library ?? next;
+  }
+
   /// 只存水印样式；编辑器打开后启用或元数据开关可能已经改过，不能用旧值盖回去。
   Future<void> saveStyle(WatermarkSettings style) async {
     if (_opening case final opening?) await opening;
     if (!ref.mounted || state.loadIssue != null) return;
+    if (state.library case final library?) {
+      final active = library.active;
+      final existingLogo = active.layers
+          .where((layer) => layer.logo != null)
+          .firstOrNull;
+      final updated = WatermarkPreset.fromV1(
+        style,
+        assetId: existingLogo?.assetId,
+      ).copyWith(id: active.id, name: active.name);
+      await saveActivePreset(updated);
+      return;
+    }
     await _persistConfiguration(
       style.copyWith(
         enabled: state.configuration.enabled,

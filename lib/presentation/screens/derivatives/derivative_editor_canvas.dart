@@ -20,17 +20,19 @@ class DerivativeEditorCanvas extends StatefulWidget {
     required this.session,
     required this.source,
     required this.processed,
-    required this.logo,
     required this.decision,
     required this.aspectRatio,
     required this.layoutKind,
     required this.focusNode,
+    this.logos = const {},
+    this.logosVersion = 0,
   });
 
   final DerivativeEditorSession session;
   final ui.Image source;
   final ui.Image? processed;
-  final ui.Image? logo;
+  final Map<String, ui.Image> logos;
+  final int logosVersion;
   final WatermarkAutoDecision decision;
 
   /// 编辑默认样式时会把示例图拉伸到所选比例。
@@ -55,6 +57,7 @@ class _DerivativeEditorCanvasState extends State<DerivativeEditorCanvas> {
 
   /// 拖动中的水印位置；没有在拖时为空。
   Offset? _watermarkOffset;
+  WatermarkSceneResult? _watermarkScene;
 
   DerivativeEditorSession get _session => widget.session;
 
@@ -100,8 +103,15 @@ class _DerivativeEditorCanvasState extends State<DerivativeEditorCanvas> {
     _nudge(delta);
   }
 
-  void _startWatermarkDrag() {
-    _session.beginDrag();
+  void _hitSelectWatermark(Offset localPosition, Rect imageRect) {
+    if (!_session.state.showsWatermark) return;
+    final hit = _watermarkScene?.hitTest(localPosition - imageRect.topLeft);
+    if (hit != null) _session.selectWatermarkLayer(hit);
+  }
+
+  void _startWatermarkDrag(Offset localPosition, Rect imageRect) {
+    _hitSelectWatermark(localPosition, imageRect);
+    _session.beginDrag(mirror: widget.decision.mirror);
     _watermarkOffset = _session.watermarkOffset(widget.layoutKind);
   }
 
@@ -109,10 +119,16 @@ class _DerivativeEditorCanvasState extends State<DerivativeEditorCanvas> {
     final from = _watermarkOffset;
     if (from == null || !_session.state.showsWatermark) return;
     // 画面上看到的是镜像后的位置，位移换回布局坐标再累计
+    final mirror = _session.dragMirror ?? widget.decision.mirror;
     final offset = _watermarkOffset =
-        from +
-        widget.decision.mirror.delta(details.delta / imageRect.shortestSide);
+        from + mirror.delta(details.delta / imageRect.shortestSide);
     _session.moveWatermark(widget.layoutKind, offset, snaps: true);
+  }
+
+  void _endWatermarkDrag() {
+    if (_watermarkOffset == null) return;
+    _watermarkOffset = null;
+    _session.endDrag();
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
@@ -207,10 +223,8 @@ class _DerivativeEditorCanvasState extends State<DerivativeEditorCanvas> {
         DerivativeEditorTool.mosaic =>
           '${l10n.derivative_toolMosaic}. ${l10n.mosaic_canvasHint}',
         DerivativeEditorTool.watermark =>
-          '${switch (_session.layer) {
-            WatermarkEditableLayer.text => l10n.watermark_textLayer,
-            WatermarkEditableLayer.logo => l10n.watermark_logoLayer,
-          }}. ${l10n.watermark_dragHint}',
+          '${_session.selectedWatermarkLayer.text != null ? l10n.watermark_textLayer : l10n.watermark_logoLayer}. '
+              '${l10n.watermark_dragHint}',
       },
       customSemanticsActions: {
         for (final (label, direction) in [
@@ -234,18 +248,18 @@ class _DerivativeEditorCanvasState extends State<DerivativeEditorCanvas> {
       onTapDown: (_) => widget.focusNode.requestFocus(),
       onTapUp: editsMosaic
           ? (details) => _gestures.tap(details.localPosition, imageRect)
-          : null,
+          : (details) => _hitSelectWatermark(details.localPosition, imageRect),
       onPanStart: (details) {
         widget.focusNode.requestFocus();
         editsMosaic
             ? _gestures.start(details.localPosition, imageRect)
-            : _startWatermarkDrag();
+            : _startWatermarkDrag(details.localPosition, imageRect);
       },
       onPanUpdate: (details) => editsMosaic
           ? _gestures.update(details.localPosition, imageRect)
           : _dragWatermark(details, imageRect),
-      onPanEnd: editsMosaic ? (_) => _gestures.end() : null,
-      onPanCancel: editsMosaic ? _gestures.cancel : null,
+      onPanEnd: editsMosaic ? (_) => _gestures.end() : (_) => _endWatermarkDrag(),
+      onPanCancel: editsMosaic ? _gestures.cancel : _endWatermarkDrag,
       child: child,
     );
   }
@@ -256,15 +270,17 @@ class _DerivativeEditorCanvasState extends State<DerivativeEditorCanvas> {
       painter: DerivativeCanvasPainter(
         source: widget.source,
         processed: widget.processed,
-        logo: widget.logo,
+        logos: widget.logos,
+        logosVersion: widget.logosVersion,
         state: _session.state,
         decision: widget.decision,
         tool: _session.tool,
-        layer: _session.layer,
+        layoutKind: widget.layoutKind,
         gestures: _gestures,
         imageRect: imageRect,
         selectionColor: colors.primary,
         backgroundColor: colors.surfaceContainerLowest,
+        onWatermarkPainted: (result) => _watermarkScene = result,
       ),
       child: const SizedBox.expand(),
     );

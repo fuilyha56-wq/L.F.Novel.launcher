@@ -7,67 +7,79 @@ import '../../adaptive/adaptive_presenter.dart';
 import '../../adaptive/content_sized_adaptive_form.dart';
 import '../../providers/watermark_settings_provider.dart';
 import '../../themes/core/layered_surface_style.dart';
+import '../../widgets/common/app_toast.dart';
 import '../../widgets/common/menu_action_label.dart';
 import '../../widgets/common/themed_confirm_dialog.dart';
-import '../settings/widgets/settings_card.dart';
 import '../settings/widgets/watermark/watermark_preset_selector.dart';
-import 'watermark_draft.dart';
+import 'derivative_editor_session.dart';
+import 'derivative_panel_controls.dart';
 
-class WatermarkPresetPanel extends ConsumerStatefulWidget {
-  const WatermarkPresetPanel({super.key, required this.draft});
-  final WatermarkDraft draft;
+/// 水印预设选择与管理（统一集成于水印与打码面板内）。
+class WatermarkPresetCard extends ConsumerStatefulWidget {
+  const WatermarkPresetCard({
+    super.key,
+    required this.session,
+    this.onLibrarySaved,
+  });
+
+  final DerivativeEditorSession session;
+  final ValueChanged<WatermarkLibraryV2>? onLibrarySaved;
+
   @override
-  ConsumerState<WatermarkPresetPanel> createState() =>
-      _WatermarkPresetPanelState();
+  ConsumerState<WatermarkPresetCard> createState() =>
+      _WatermarkPresetCardState();
 }
 
-class _WatermarkPresetPanelState extends ConsumerState<WatermarkPresetPanel>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-  WatermarkDraft get draft => widget.draft;
+class _WatermarkPresetCardState extends ConsumerState<WatermarkPresetCard> {
   bool _busy = false;
 
-  Future<bool> _commit(WatermarkLibraryV2 library, String id) async {
+  DerivativeEditorSession get _session => widget.session;
+
+  Future<bool> _commit(WatermarkLibraryV2 library, String targetId) async {
     if (_busy || !mounted) return false;
-    final before = draft.preset;
+    final before = _session.watermarkPreset;
+    final notifier = ref.read(watermarkSettingsProvider.notifier);
+    final assets = ref.read(watermarkAssetsProvider);
+    final lease = assets.retain(library.assetIds);
     setState(() => _busy = true);
     try {
-      await ref.read(watermarkSettingsProvider.notifier).saveLibrary(library);
-      if (!mounted) return false;
-      if (draft.preset == before ||
-          !library.presets.any((p) => p.id == draft.preset.id)) {
-        if (identical(library.byId(id), draft.preset)) {
-          // Saving the same draft keeps its undo history and asset leases.
-          draft.rebase(library);
+      await notifier.saveLibrary(library);
+      widget.onLibrarySaved?.call(library);
+      if (!mounted) return true;
+      if (_session.watermarkPreset == before ||
+          !library.presets.any((p) => p.id == _session.watermarkPreset.id)) {
+        if (identical(library.byId(targetId), _session.watermarkPreset)) {
+          _session.rebaseLibrary(library);
         } else {
-          draft.switchTo(library, id);
+          _session.switchPreset(library, targetId);
         }
         return true;
       }
-      // A later keystroke must survive a slow disk write. Abort a requested
-      // switch instead of discarding that subsequent edit.
-      draft.rebase(library);
+      // 写盘较慢时若用户继续编辑了文字，不丢弃后续编辑。
+      _session.rebaseLibrary(library);
       return false;
     } on Object {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.lfnPresetsError)));
+        AppToast.error(context, context.l10n.lfnPresetsError);
       }
       return false;
     } finally {
+      await lease.close();
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<bool> _save({bool apply = false, bool setDefault = false}) => _commit(
-    draft.library.save(draft.preset, apply: apply, setDefault: setDefault),
-    draft.preset.id,
+    _session.library.save(
+      _session.watermarkPreset,
+      apply: apply,
+      setDefault: setDefault,
+    ),
+    _session.watermarkPreset.id,
   );
 
   Future<bool> _canSwitch() async {
-    if (!draft.dirty) return true;
+    if (!_session.isPresetDirty) return true;
     final choice = await _confirmSwitch(context);
     if (!mounted || choice == null) return false;
     if (!choice) return true;
@@ -75,7 +87,10 @@ class _WatermarkPresetPanelState extends ConsumerState<WatermarkPresetPanel>
   }
 
   Future<void> _select(String id) async {
-    if (await _canSwitch() && mounted) draft.switchTo(draft.library, id);
+    if (id == _session.watermarkPreset.id) return;
+    if (await _canSwitch() && mounted) {
+      _session.switchPreset(_session.library, id);
+    }
   }
 
   Future<void> _name({
@@ -97,22 +112,27 @@ class _WatermarkPresetPanelState extends ConsumerState<WatermarkPresetPanel>
           : copySaved
           ? l10n.lfnPresetsDuplicate
           : l10n.lfnPresetsSaveAs,
-      builder: (panel, controller) =>
-          _NameForm(controller: controller, draft: draft, rename: rename),
+      builder: (panel, controller) => _NameForm(
+        controller: controller,
+        library: _session.library,
+        currentPresetId: _session.watermarkPreset.id,
+        currentPresetName: _session.watermarkPreset.name,
+        rename: rename,
+      ),
     );
     if (!mounted || name == null) return;
     final source = fromDefault
-        ? draft.library.template
+        ? _session.library.template
         : copySaved
-        ? draft.library.byId(draft.preset.id)
-        : draft.preset;
+        ? _session.library.byId(_session.watermarkPreset.id)
+        : _session.watermarkPreset;
     final next = rename ? source.copyWith(name: name) : source.duplicate(name);
-    await _commit(draft.library.save(next), next.id);
+    await _commit(_session.library.save(next), next.id);
   }
 
   Future<void> _delete() async {
-    final library = draft.library;
-    final preset = draft.preset;
+    final library = _session.library;
+    final preset = _session.watermarkPreset;
     final last = library.presets.length == 1;
     final l10n = context.l10n;
     final confirmed = await ThemedConfirmDialog.show(
@@ -129,8 +149,8 @@ class _WatermarkPresetPanelState extends ConsumerState<WatermarkPresetPanel>
     );
     if (!mounted ||
         !confirmed ||
-        draft.preset != preset ||
-        draft.library != library) {
+        _session.watermarkPreset != preset ||
+        _session.library != library) {
       return;
     }
     final next = library.remove(preset.id);
@@ -157,59 +177,39 @@ class _WatermarkPresetPanelState extends ConsumerState<WatermarkPresetPanel>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final l10n = context.l10n;
-    final library = draft.library;
-    return SettingsCard(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final library = _session.library;
+    return DerivativePanelCard(
+      children: [
+        WatermarkPresetSelector(
+          library: library,
+          selected: _session.watermarkPreset.id,
+          dirty: _session.isPresetDirty,
+          onChanged: _busy ? null : _select,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            WatermarkPresetSelector(
-              library: library,
-              selected: draft.preset.id,
-              dirty: draft.dirty,
-              onChanged: _busy ? null : _select,
+            FilledButton(
+              key: const ValueKey('watermark-preset-apply'),
+              onPressed: _busy ? null : () => _save(apply: true),
+              child: Text(l10n.common_apply, textAlign: TextAlign.center),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton(
-                  key: const ValueKey('watermark-preset-apply'),
-                  onPressed: _busy ? null : () => _save(apply: true),
-                  child: Text(l10n.common_apply, textAlign: TextAlign.center),
-                ),
-                FilledButton.tonal(
-                  key: const ValueKey('watermark-preset-save'),
-                  onPressed: _busy ? null : () => _save(),
-                  child: Text(l10n.lfnPresetsSave, textAlign: TextAlign.center),
-                ),
-              ],
+            FilledButton.tonal(
+              key: const ValueKey('watermark-preset-save'),
+              onPressed: _busy ? null : () => _save(),
+              child: Text(l10n.lfnPresetsSave, textAlign: TextAlign.center),
             ),
-            const SizedBox(height: 8),
             _PresetMenu(
               last: library.presets.length == 1,
               onSelected: _busy ? null : _manage,
             ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.settings_watermarkLayoutByOrientation),
-              value: draft.preset.rememberLayoutsByOrientation,
-              onChanged: _busy
-                  ? null
-                  : (value) => draft.change(
-                      draft.preset.copyWith(
-                        rememberLayoutsByOrientation: value,
-                      ),
-                    ),
-            ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -335,22 +335,29 @@ Future<bool?> _confirmSwitch(BuildContext context) =>
 class _NameForm extends StatefulWidget {
   const _NameForm({
     required this.controller,
-    required this.draft,
+    required this.library,
+    required this.currentPresetId,
+    required this.currentPresetName,
     required this.rename,
   });
+
   final ScrollController controller;
-  final WatermarkDraft draft;
+  final WatermarkLibraryV2 library;
+  final String currentPresetId;
+  final String currentPresetName;
   final bool rename;
+
   @override
   State<_NameForm> createState() => _NameFormState();
 }
 
 class _NameFormState extends State<_NameForm> {
-  late String _name = widget.rename ? widget.draft.preset.name : '';
+  late String _name = widget.rename ? widget.currentPresetName : '';
   bool _invalid = false;
+
   void _submit() {
-    final except = widget.rename ? widget.draft.preset.id : null;
-    final library = widget.draft.library;
+    final except = widget.rename ? widget.currentPresetId : null;
+    final library = widget.library;
     if (!library.acceptsName(_name, exceptId: except) ||
         library.presets.any(
           (p) =>
